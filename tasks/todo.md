@@ -148,13 +148,13 @@
 **Description:** Portar a primeira parte do `CartDrawer`: gaveta lateral com as linhas (título, escolhas, observação, preço), alterar quantidade, remover, subtotal e estado vazio. Trava a rolagem do fundo quando aberta.
 
 **Acceptance criteria:**
-- [ ] Linhas mostram escolhas e frações como no original (`carrinho-itens.jpg`)
-- [ ] Mínimo de quantidade é 1; remover pelo botão; carrinho vazio mostra mensagem e botão para voltar ao cardápio
-- [ ] Subtotal = soma de `unitPrice × qty`
+- [x] Linhas mostram escolhas e frações como no original (`carrinho-itens.jpg`)
+- [x] Mínimo de quantidade é 1; remover pelo botão; carrinho vazio mostra mensagem e botão para voltar ao cardápio
+- [x] Subtotal = soma de `unitPrice × qty`
 
 **Verification:**
-- [ ] Tests pass: `npm test`
-- [ ] Manual check: comparar com `carrinho-1-item.jpg` e `carrinho-itens.jpg`
+- [x] Tests pass: `npm test` (46/46)
+- [x] Manual check: comparar com `carrinho-1-item.jpg` e `carrinho-itens.jpg`
 
 **Dependencies:** T4, T7
 **Files likely touched:** `src/components/cart/CartDrawer.tsx` (novo), `src/components/cart/LinhaCarrinho.tsx` (novo)
@@ -164,14 +164,14 @@
 **Description:** Segunda parte do `CartDrawer`: escolher delivery ou retirada, bairro (taxa), endereço, nome, telefone, pagamento (`PAGAMENTOS`), cupom (`validarCupom`), totais (`calcularTotais`) e pedido mínimo. O botão final abre `linkWhatsApp(montarMensagem(...))`. Fora do horário o botão fica bloqueado com "Abre às 18h".
 
 **Acceptance criteria:**
-- [ ] Cupom inválido mostra erro; cupom de frete zera a taxa só no delivery
-- [ ] Abaixo do pedido mínimo o botão fica bloqueado com o aviso do valor que falta
-- [ ] Fora de 18:00–23:30 não é possível enviar
+- [x] Cupom inválido mostra erro; cupom de frete zera a taxa só no delivery
+- [x] Abaixo do pedido mínimo o botão fica bloqueado com o aviso do valor que falta
+- [x] Fora de 18:00–23:30 não é possível enviar
 
 **Verification:**
-- [ ] Tests pass: `npm test`
-- [ ] Build succeeds: `npm run build`
-- [ ] Manual check: comparar com `checkout-entrega.jpg`, `checkout-pagamento.jpg`, `pedido-pronto.jpg`, `retirada-pedido-pronto.jpg`
+- [x] Tests pass: `npm test` (46/46)
+- [x] Build succeeds: `npm run build`
+- [x] Manual check: comparar com `checkout-entrega.jpg`, `checkout-pagamento.jpg`, `pedido-pronto.jpg`, `retirada-pedido-pronto.jpg`
 
 **Dependencies:** T8
 **Files likely touched:** `src/components/cart/Checkout.tsx` (novo), `src/components/cart/CartDrawer.tsx`, `src/components/ui/Field.tsx` (novo)
