@@ -31,6 +31,8 @@ Migração do site original em HTML para Next.js 15 + TypeScript + Tailwind, **s
 6. Não mexa no HTML original, em `../backup` nem em `../migration`: são a referência.
 7. Nunca coloque chave secreta em variável `NEXT_PUBLIC_*`.
 8. Git: um commit por tarefa, mensagem em português dizendo o que mudou, depois `git push`.
+9. **Se uma comparação do `../tools` reprovar,** investigue (veja os `*-diferenca.png`) e avise.
+   Nunca afrouxe `--limite` nem mexa nas ferramentas para fazer passar.
 
 ## Comportamentos do original que já pegaram gente
 
@@ -38,3 +40,8 @@ Migração do site original em HTML para Next.js 15 + TypeScript + Tailwind, **s
 - Cada "adicionar" cria uma linha nova no carrinho (chave `chefepaulista/cart/v1`), sem juntar.
 - Produto esgotado não abre o modal: o card já vem desabilitado.
 - Pizza com grupos só entra no carrinho com a seleção válida (`isValid`).
+
+## Defeitos do original que NÃO devem ser copiados
+
+- **CategoryRail:** no original chama `scrollIntoView` ao montar e rola a página inteira até o cardápio.
+  No porte, role só a barra (com `scrollLeft`) e deixe a página no lugar.
