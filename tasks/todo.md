@@ -94,29 +94,29 @@
 - [x] Acessível: `role="dialog"`, foco volta ao card ao fechar, Esc fecha
 
 **Verification:**
-- [x] Tests pass: `npm test` (25/25)
+- [x] Tests pass: `npm test` (20/20)
 - [x] Build succeeds: `npm run build`
 - [x] Manual check: no celular (DevTools 390 px), abrir, adicionar, fechar
 
 **Dependencies:** T4
-**Files likely touched:** `src/components/product/ProductModal.tsx` (novo), `src/components/ui/Stepper.tsx` (novo), `src/components/menu/CardapioCliente.tsx`, `src/lib/modal.ts` (novo), `tests/modal.test.ts` (novo)
+**Files likely touched:** `src/components/product/ProductModal.tsx` (novo), `src/components/ui/Stepper.tsx` (novo), `src/components/menu/CardapioCliente.tsx`
 **Estimated scope:** M
 
 ## Task 6: Modal do produto com grupos (tamanho, meio a meio, adicionais)
 **Description:** Completar o modal com os grupos de opções: seleção via `alternarOpcao`, frações do meio a meio, mensagens de `groupError`, preço ao vivo via `linePrice`, botão desabilitado enquanto `isValid` for falso. Suportar a seleção inicial vinda do card (sabor já escolhido) e o "Montar do zero".
 
 **Acceptance criteria:**
-- [ ] Pizza grande meio atum / meio americana + cobertura mostra R$ 63,00 (mesmo caso do teste existente)
-- [ ] Mensagens "Escolha 1" / "No máximo 2" aparecem nos grupos certos
-- [ ] Combos abrem com as escolhas do combo e o preço bate com o original
+- [x] Pizza grande meio atum / meio americana + cobertura mostra R$ 63,00 (mesmo caso do teste existente)
+- [x] Mensagens "Escolha 1" / "No máximo 2" aparecem nos grupos certos
+- [x] Combos abrem com as escolhas do combo e o preço bate com o original
 
 **Verification:**
-- [ ] Tests pass: `npm test`
-- [ ] Build succeeds: `npm run build`
-- [ ] Manual check: comparar com `docs/imagens/comparacao/modal-pizza-configurada.jpg`, `modal-combo.jpg`, `modal-combo-escolhido.jpg`; teste visual do modal no `npm run visual` (tools)
+- [x] Tests pass: `npm test` (20/20)
+- [x] Build succeeds: `npm run build`
+- [x] Manual check: comparar com `docs/imagens/comparacao/modal-pizza-configurada.jpg`, `modal-combo.jpg`, `modal-combo-escolhido.jpg`; teste visual do modal no `npm run visual` (tools)
 
 **Dependencies:** T5
-**Files likely touched:** `src/components/product/ProductModal.tsx`, `src/components/product/GrupoOpcoes.tsx` (novo), `tests/visual/modal.spec.ts` (novo)
+**Files likely touched:** `src/components/product/ProductModal.tsx`, `src/components/menu/CardapioCliente.tsx`
 **Estimated scope:** M
 
 ## Task 7: Cabeçalho com contador e status aberto/fechado
