@@ -17,9 +17,8 @@ Daqui em diante o objetivo é que o cliente consiga **fazer um pedido de verdade
 ### Estado verificado em 30/09/2026
 - `npm test`: 9 de 9 passam
 - `npx tsc --noEmit`: sem erros
-- Não existe repositório git em `app-next/` (só em `marketplaces/`, que é outra coisa)
-- Os scripts de verificação em `tools/sprint1_*.mjs` usam caminhos fixos de um ambiente Linux
-  (`/home/claude/...`), então **não rodam no Windows** do jeito que estão
+- ~~Não existe repositório git em `app-next/`~~ criado pelo Alfredo em 30/09 (T1)
+- ~~Os scripts `tools/sprint1_*.mjs` usavam caminhos fixos de Linux~~ corrigidos em 30/09 (T3)
 
 ## Decisões de arquitetura
 
@@ -64,13 +63,13 @@ T2 ─ T16 schema Supabase + seed ─ T17 leitura via Supabase ─ T18 login adm
 ## Lista de tarefas
 
 ### Fase 0: Fundação
-- [ ] T1: Colocar o projeto no git (XS)
-- [ ] T2: Camada de dados única `lib/dados.ts` (S)
-- [ ] T3: Tornar a comparação visual executável no Windows (Playwright) (M)
+- [x] T1: Colocar o projeto no git (XS)
+- [x] T2: Camada de dados única `lib/dados.ts` (S)
+- [x] T3: Tornar os scripts de comparação da pasta `tools` executáveis no Windows (M)
 
 ### Checkpoint 0
 - [ ] `npm test`, `npm run typecheck` e `npm run build` passam
-- [ ] Comparação visual da grade roda no seu PC e passa
+- [ ] Comparação visual da grade roda no seu PC e passa (`tools`: `npm run verificar`)
 
 ### Fase 1 (Sprint 2a): o cliente monta e adiciona itens
 - [ ] T4: Estado do carrinho (Context + localStorage) (S)
@@ -137,7 +136,7 @@ T2 ─ T16 schema Supabase + seed ─ T17 leitura via Supabase ─ T18 login adm
 |---|---|---|
 | Modal e checkout divergirem do original (preço, mensagem) | Alto: pedido errado chega na pizzaria | Reusar só `src/lib` (já equivalente ao original); T10 compara a mensagem do WhatsApp com os pedidos reais da Fase 3 |
 | Sem git: uma mudança ruim não tem volta | Alto | T1 antes de qualquer código |
-| Ferramentas de verificação não rodam no Windows | Médio: perde a prova visual | T3 porta a comparação para Playwright dentro do `app-next` |
+| Ferramentas de verificação não rodam no Windows | Médio: perde a prova visual | ✅ Resolvido na T3 (`tools/README.md`) |
 | RLS mal configurado deixa qualquer um editar o cardápio | Alto | Política de escrita só para admin + teste com usuário anônimo no Checkpoint 5 |
 | Chave `service_role` vazar para o navegador | Alto | Nunca com prefixo `NEXT_PUBLIC_` (já avisado no `.env.example`); conferir o bundle no build |
 | Horário calculado no fuso do celular do cliente | Médio | `hours.ts` já usa o fuso da loja (`America/Sao_Paulo`); manter teste |

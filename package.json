@@ -10,7 +10,7 @@
     "prebuild": "node scripts/copiar-fotos.mjs",
     "build": "next build",
     "start": "next start",
-    "test": "tsx --test tests/regras.test.ts",
+    "test": "tsx --test tests/regras.test.ts tests/dados.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

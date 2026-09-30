@@ -20,14 +20,14 @@ Outros comandos:
 
 | Comando | O que faz |
 |---|---|
-| `npm test` | roda os testes das regras de negócio (9 casos, incluindo os pedidos reais da Fase 3) |
+| `npm test` | roda os testes das regras de negócio e da camada de dados (11 casos, incluindo os pedidos reais da Fase 3) |
 | `npm run build` | gera a versão de produção (também confere os tipos) |
 | `npm run fotos` | recopia as fotos de `../assets/images` para `public/fotos` (roda sozinho antes do `dev` e do `build`) |
 
 ## O que já está pronto
 
 - **Tema idêntico ao HTML**: mesmas cores, fontes (Anton, Barlow, Barlow Condensed), bordas, sombras e animações — `tailwind.config.ts` + `src/app/globals.css`.
-- **Dados**: `src/data/cardapio.json` — o cardápio, a loja, os bairros e os cupons do HTML, com a configuração completa da loja (o HTML completava WhatsApp e telefone em tempo de execução).
+- **Dados**: lidos só por `src/lib/dados.ts` (`carregarCardapio()`), que hoje usa `src/data/cardapio.json` e no Sprint 4 passa a usar o Supabase — o cardápio, a loja, os bairros e os cupons do HTML, com a configuração completa da loja (o HTML completava WhatsApp e telefone em tempo de execução).
 - **Fotos**: copiadas das imagens validadas na Fase 3, sem recompressão.
 - **Regras de negócio em `src/lib/`** (TypeScript, fora dos componentes):
   - `pricing.ts` — preço (meio a meio cobra o sabor mais caro), validação dos grupos, montagem do item do carrinho
@@ -37,6 +37,9 @@ Outros comandos:
 - **Componentes**: `ProductCard`, `Foto` (com a ilustração de reserva), ilustrações SVG, `Badge`, grade do cardápio.
 
 ## Como foi verificado
+
+Para refazer as verificações abaixo no seu PC: pasta `../tools`, `npm run verificar` (instruções em `../tools/README.md`).
+
 
 - **Regras**: 161.554 comparações com as funções originais do HTML (casos aleatórios de produtos, cupons, bairros, horários) — todas idênticas.
 - **Visual**: a grade nova comparada pixel a pixel com a do HTML original, no celular e no desktop — mesmos 55 cards, mesma altura, diferença máxima de 4/255 (suavização de borda nos desenhos SVG).

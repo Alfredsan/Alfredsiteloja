@@ -15,12 +15,12 @@
 **Description:** Criar o repositório git em `app-next/`, conferir o `.gitignore` (`node_modules`, `.next`, `.env.local`, `public/fotos`) e fazer o primeiro commit com o estado do Sprint 1.
 
 **Acceptance criteria:**
-- [ ] `git log` mostra o commit inicial "Sprint 1: fundação e grade do cardápio"
-- [ ] `git status` limpo; `node_modules` e `.env.local` não aparecem
+- [x] `git log` mostra o commit inicial (feito pelo Alfredo em 30/09)
+- [x] `git status` limpo; `node_modules` e `.env.local` não aparecem
 
 **Verification:**
-- [ ] Tests pass: `npm test`
-- [ ] Manual check: `git status` sem arquivos pendentes
+- [x] Tests pass: `npm test`
+- [x] Manual check: `git status` sem arquivos pendentes
 
 **Dependencies:** None
 **Files likely touched:** `.gitignore`
@@ -30,37 +30,39 @@
 **Description:** Criar `carregarCardapio(): Promise<Cardapio>` que hoje lê o `cardapio.json`. `page.tsx` passa a usar essa função em vez de importar o JSON direto. No Sprint 4 só este arquivo muda.
 
 **Acceptance criteria:**
-- [ ] `page.tsx` não importa mais `@/data/cardapio.json`
-- [ ] A página renderiza exatamente os mesmos 55 cards
-- [ ] Teste novo: `carregarCardapio()` retorna menu, loja, bairros e cupons
+- [x] `page.tsx` não importa mais `@/data/cardapio.json` (só `dados.ts` importa)
+- [x] A página renderiza exatamente os mesmos 55 cards (teste novo + comparação visual aprovada)
+- [x] Teste novo: `carregarCardapio()` retorna menu, loja, bairros e cupons (`tests/dados.test.ts`)
 
 **Verification:**
-- [ ] Tests pass: `npm test`
-- [ ] Build succeeds: `npm run build`
-- [ ] Manual check: `npm run dev` e ver a grade igual
+- [x] Tests pass: `npm test` (11 de 11)
+- [x] Build succeeds: `npm run build` (conferido na nuvem com as fontes desligadas, pois lá não há acesso ao Google Fonts; **rodar também no seu PC**)
+- [ ] Manual check: `npm run dev` e ver a grade igual (no seu PC)
 
 **Dependencies:** T1
 **Files likely touched:** `src/lib/dados.ts` (novo), `src/app/page.tsx`, `tests/regras.test.ts`
 **Estimated scope:** S
 
 ## Task 3: Tornar a comparação visual executável no Windows
-**Description:** Os scripts `tools/sprint1_visual.mjs` e `sprint1_equivalencia.mjs` apontam para `/home/claude/...` e não rodam no seu PC. Portar a comparação visual para `@playwright/test` dentro do `app-next`: abre o HTML original e o app, tira capturas nas mesmas larguras (celular 390, tablet 820, desktop 1280) e compara.
+**Description:** Os scripts `tools/sprint1_visual.mjs` e `sprint1_equivalencia.mjs` apontavam para `/home/claude/...` e para uma pasta de apoio que não existe no seu PC. Corrigidos na própria pasta `tools` (a pedido do Alfredo): dependências em `tools/package.json`, caminhos relativos, sem internet, e o visual agora compara os pixels sozinho e dá o veredito.
 
 **Acceptance criteria:**
-- [ ] `npm run test:visual` roda no Windows sem caminhos fixos
-- [ ] A grade passa com a mesma tolerância do Sprint 1 (diferença máx. ≤ 4/255)
-- [ ] Uma mudança proposital de cor faz o teste falhar (prova de que ele detecta)
+- [x] `npm run visual` (pasta `tools`) roda sem caminhos fixos, inclusive com espaços, parênteses e "Ç" no nome da pasta
+- [x] A grade passa com a mesma tolerância do Sprint 1 (diferença máx. 4/255, no celular e no desktop)
+- [x] Uma mudança proposital de cor faz o teste falhar (dourado 240→250: reprovou com 10/255)
 
 **Verification:**
-- [ ] Tests pass: `npm run test:visual`
-- [ ] Manual check: abrir o relatório HTML do Playwright e ver as capturas
+- [x] Tests pass: `npm run verificar` numa cópia limpa (instalação do zero pelo lockfile)
+- [ ] Manual check: rodar `npm install`, `npm run preparar` e `npm run verificar` no seu Windows
 
 **Dependencies:** T1
-**Files likely touched:** `package.json`, `playwright.config.ts` (novo), `tests/visual/grade.spec.ts` (novo)
+**Files touched:** `tools/sprint1_visual.mjs`, `tools/sprint1_equivalencia.mjs`, `tools/comum.mjs` (novo), `tools/package.json` (novo), `tools/package-lock.json` (novo), `tools/README.md` (novo), `tools/.gitignore` (novo)
 **Estimated scope:** M
 
 ### Checkpoint 0: Fundação
-- [ ] `npm test`, `npm run typecheck`, `npm run build` e `npm run test:visual` passam
+- [x] `npm test` e `npm run typecheck` passam (app-next)
+- [ ] `npm run build` passa no seu PC
+- [x] `npm run verificar` (tools) aprovado
 - [ ] Commit feito
 
 ---
@@ -111,7 +113,7 @@
 **Verification:**
 - [ ] Tests pass: `npm test`
 - [ ] Build succeeds: `npm run build`
-- [ ] Manual check: comparar com `docs/imagens/comparacao/modal-pizza-configurada.jpg`, `modal-combo.jpg`, `modal-combo-escolhido.jpg`; teste visual do modal no `test:visual`
+- [ ] Manual check: comparar com `docs/imagens/comparacao/modal-pizza-configurada.jpg`, `modal-combo.jpg`, `modal-combo-escolhido.jpg`; teste visual do modal no `npm run visual` (tools)
 
 **Dependencies:** T5
 **Files likely touched:** `src/components/product/ProductModal.tsx`, `src/components/product/GrupoOpcoes.tsx` (novo), `tests/visual/modal.spec.ts` (novo)
@@ -127,7 +129,7 @@
 
 **Verification:**
 - [ ] Tests pass: `npm test`
-- [ ] Manual check: `test:visual` do cabeçalho
+- [ ] Manual check: `npm run visual` (tools) do cabeçalho
 
 **Dependencies:** T4
 **Files likely touched:** `src/components/layout/Header.tsx` (novo), `src/components/ui/Marca.tsx` (novo), `src/app/page.tsx`
@@ -135,7 +137,7 @@
 
 ### Checkpoint 1: Montar e adicionar
 - [ ] Todos os 55 cards abrem o modal e adicionam ao carrinho
-- [ ] Testes, build e `test:visual` passam
+- [ ] Testes, build e `npm run visual` (tools) passam
 - [ ] **Revisão sua antes de seguir**
 
 ---
@@ -206,7 +208,7 @@
 - [ ] Com "reduzir movimento" ligado, mostra a pizza pronta sem animar
 
 **Verification:**
-- [ ] Manual check: `test:visual` do hero com a animação pausada
+- [ ] Manual check: `npm run visual` (tools) do hero com a animação pausada
 
 **Dependencies:** T7
 **Files likely touched:** `src/components/home/Hero.tsx` (novo), `src/components/home/MontagemPizza.tsx` (novo)
@@ -221,7 +223,7 @@
 - [ ] Banner some quando não há cupom ativo
 
 **Verification:**
-- [ ] Manual check: rolar no celular; `test:visual` das seções
+- [ ] Manual check: rolar no celular; `npm run visual` (tools) das seções
 
 **Dependencies:** T5
 **Files likely touched:** `src/components/menu/CategoryRail.tsx`, `src/components/home/Destaques.tsx`, `src/components/home/PromoBanner.tsx` (novos), `src/app/page.tsx`
@@ -253,7 +255,7 @@
 **Description:** Trocar `<img>` por `next/image` com `sizes` corretos para a grade (2/3/4 colunas), carregamento preguiçoso fora da primeira tela e AVIF/WebP automáticos.
 
 **Acceptance criteria:**
-- [ ] Grade continua visualmente igual (`test:visual`)
+- [ ] Grade continua visualmente igual (`npm run visual` (tools))
 - [ ] Imagens abaixo da primeira tela só carregam ao rolar
 
 **Verification:**
@@ -304,7 +306,7 @@
 **Description:** Trocar a implementação de `carregarCardapio()` para ler do Supabase, com revalidação (ex.: 60 s) e o JSON como reserva se o banco falhar.
 
 **Acceptance criteria:**
-- [ ] Site idêntico (`test:visual` e `test:e2e` passam)
+- [ ] Site idêntico (`npm run visual` (tools) e `test:e2e` passam)
 - [ ] Banco fora do ar → site mostra o cardápio de reserva, não uma tela de erro
 
 **Verification:**
