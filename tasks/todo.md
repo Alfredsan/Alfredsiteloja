@@ -1,0 +1,446 @@
+# Tarefas: Pizzaria Chefe Paulista (app Next.js)
+
+> Lista de tarefas do plano em [`plan.md`](./plan.md). Marque `[x]` ao concluir.
+> Comandos padrão de verificação (rodar dentro de `app-next/`):
+> `npm test` · `npm run typecheck` · `npm run build`
+>
+> **Definição de pronto (vale para toda tarefa):** testes passam, nada que funcionava quebrou,
+> comportamento conferido rodando (`npm run dev`), README atualizado se algo mudou para quem usa.
+
+---
+
+## Fase 0: Fundação
+
+## Task 1: Colocar o projeto no git
+**Description:** Criar o repositório git em `app-next/`, conferir o `.gitignore` (`node_modules`, `.next`, `.env.local`, `public/fotos`) e fazer o primeiro commit com o estado do Sprint 1.
+
+**Acceptance criteria:**
+- [ ] `git log` mostra o commit inicial "Sprint 1: fundação e grade do cardápio"
+- [ ] `git status` limpo; `node_modules` e `.env.local` não aparecem
+
+**Verification:**
+- [ ] Tests pass: `npm test`
+- [ ] Manual check: `git status` sem arquivos pendentes
+
+**Dependencies:** None
+**Files likely touched:** `.gitignore`
+**Estimated scope:** XS
+
+## Task 2: Camada de dados única `lib/dados.ts`
+**Description:** Criar `carregarCardapio(): Promise<Cardapio>` que hoje lê o `cardapio.json`. `page.tsx` passa a usar essa função em vez de importar o JSON direto. No Sprint 4 só este arquivo muda.
+
+**Acceptance criteria:**
+- [ ] `page.tsx` não importa mais `@/data/cardapio.json`
+- [ ] A página renderiza exatamente os mesmos 55 cards
+- [ ] Teste novo: `carregarCardapio()` retorna menu, loja, bairros e cupons
+
+**Verification:**
+- [ ] Tests pass: `npm test`
+- [ ] Build succeeds: `npm run build`
+- [ ] Manual check: `npm run dev` e ver a grade igual
+
+**Dependencies:** T1
+**Files likely touched:** `src/lib/dados.ts` (novo), `src/app/page.tsx`, `tests/regras.test.ts`
+**Estimated scope:** S
+
+## Task 3: Tornar a comparação visual executável no Windows
+**Description:** Os scripts `tools/sprint1_visual.mjs` e `sprint1_equivalencia.mjs` apontam para `/home/claude/...` e não rodam no seu PC. Portar a comparação visual para `@playwright/test` dentro do `app-next`: abre o HTML original e o app, tira capturas nas mesmas larguras (celular 390, tablet 820, desktop 1280) e compara.
+
+**Acceptance criteria:**
+- [ ] `npm run test:visual` roda no Windows sem caminhos fixos
+- [ ] A grade passa com a mesma tolerância do Sprint 1 (diferença máx. ≤ 4/255)
+- [ ] Uma mudança proposital de cor faz o teste falhar (prova de que ele detecta)
+
+**Verification:**
+- [ ] Tests pass: `npm run test:visual`
+- [ ] Manual check: abrir o relatório HTML do Playwright e ver as capturas
+
+**Dependencies:** T1
+**Files likely touched:** `package.json`, `playwright.config.ts` (novo), `tests/visual/grade.spec.ts` (novo)
+**Estimated scope:** M
+
+### Checkpoint 0: Fundação
+- [ ] `npm test`, `npm run typecheck`, `npm run build` e `npm run test:visual` passam
+- [ ] Commit feito
+
+---
+
+## Fase 1 (Sprint 2a): o cliente monta e adiciona itens
+
+## Task 4: Estado do carrinho (Context + localStorage)
+**Description:** `CartProvider` com adicionar, alterar quantidade, remover e limpar, salvando em `localStorage` com a mesma chave `CART_KEY` do original (quem já tinha itens no carrinho não perde). Funções puras separadas do React para poder testar.
+
+**Acceptance criteria:**
+- [ ] Adicionar o mesmo item duas vezes cria linhas separadas, igual ao original (conferir `uid`)
+- [ ] Recarregar a página mantém o carrinho
+- [ ] `localStorage` indisponível (aba anônima) não quebra: carrinho só fica em memória
+
+**Verification:**
+- [ ] Tests pass: `npm test` (novos testes do reducer do carrinho)
+- [ ] Build succeeds: `npm run build`
+
+**Dependencies:** T1
+**Files likely touched:** `src/lib/carrinho.ts` (novo), `src/components/cart/CartProvider.tsx` (novo), `src/app/layout.tsx`, `tests/carrinho.test.ts` (novo)
+**Estimated scope:** S
+
+## Task 5: Modal do produto, produto sem opções
+**Description:** Portar o `ProductModal` para produtos sem grupos (bebidas, extras): foto, descrição, quantidade (`Stepper`), observação e botão "Adicionar" usando `montarLinha`. Fecha com Esc, clique fora e botão; foco preso dentro do modal.
+
+**Acceptance criteria:**
+- [ ] Clicar num card de bebida abre o modal; "Adicionar" coloca no carrinho com qtd e observação
+- [ ] Produto esgotado não pode ser adicionado
+- [ ] Acessível: `role="dialog"`, foco volta ao card ao fechar, Esc fecha
+
+**Verification:**
+- [ ] Tests pass: `npm test`
+- [ ] Build succeeds: `npm run build`
+- [ ] Manual check: no celular (DevTools 390 px), abrir, adicionar, fechar
+
+**Dependencies:** T4
+**Files likely touched:** `src/components/product/ProductModal.tsx` (novo), `src/components/ui/Stepper.tsx` (novo), `src/components/menu/CardapioCliente.tsx`
+**Estimated scope:** M
+
+## Task 6: Modal do produto com grupos (tamanho, meio a meio, adicionais)
+**Description:** Completar o modal com os grupos de opções: seleção via `alternarOpcao`, frações do meio a meio, mensagens de `groupError`, preço ao vivo via `linePrice`, botão desabilitado enquanto `isValid` for falso. Suportar a seleção inicial vinda do card (sabor já escolhido) e o "Montar do zero".
+
+**Acceptance criteria:**
+- [ ] Pizza grande meio atum / meio americana + cobertura mostra R$ 63,00 (mesmo caso do teste existente)
+- [ ] Mensagens "Escolha 1" / "No máximo 2" aparecem nos grupos certos
+- [ ] Combos abrem com as escolhas do combo e o preço bate com o original
+
+**Verification:**
+- [ ] Tests pass: `npm test`
+- [ ] Build succeeds: `npm run build`
+- [ ] Manual check: comparar com `docs/imagens/comparacao/modal-pizza-configurada.jpg`, `modal-combo.jpg`, `modal-combo-escolhido.jpg`; teste visual do modal no `test:visual`
+
+**Dependencies:** T5
+**Files likely touched:** `src/components/product/ProductModal.tsx`, `src/components/product/GrupoOpcoes.tsx` (novo), `tests/visual/modal.spec.ts` (novo)
+**Estimated scope:** M
+
+## Task 7: Cabeçalho com contador e status aberto/fechado
+**Description:** Portar o `Header`: logo (`Marca`), nome, selo "Aberto agora / Abre às 18h" via `statusLoja` (atualiza a cada minuto) e botão do carrinho com a quantidade de itens.
+
+**Acceptance criteria:**
+- [ ] Contador reflete o carrinho ao adicionar e remover
+- [ ] Às 17:59 mostra fechado; às 18:00 aberto (fuso da loja, não do celular)
+- [ ] Visual igual a `mobile-hero.jpg` / `desktop-hero.jpg` na faixa do cabeçalho
+
+**Verification:**
+- [ ] Tests pass: `npm test`
+- [ ] Manual check: `test:visual` do cabeçalho
+
+**Dependencies:** T4
+**Files likely touched:** `src/components/layout/Header.tsx` (novo), `src/components/ui/Marca.tsx` (novo), `src/app/page.tsx`
+**Estimated scope:** S
+
+### Checkpoint 1: Montar e adicionar
+- [ ] Todos os 55 cards abrem o modal e adicionam ao carrinho
+- [ ] Testes, build e `test:visual` passam
+- [ ] **Revisão sua antes de seguir**
+
+---
+
+## Fase 2 (Sprint 2b): o cliente fecha o pedido
+
+## Task 8: Gaveta do carrinho
+**Description:** Portar a primeira parte do `CartDrawer`: gaveta lateral com as linhas (título, escolhas, observação, preço), alterar quantidade, remover, subtotal e estado vazio. Trava a rolagem do fundo quando aberta.
+
+**Acceptance criteria:**
+- [ ] Linhas mostram escolhas e frações como no original (`carrinho-itens.jpg`)
+- [ ] Qtd 0 remove a linha; carrinho vazio mostra mensagem e botão para voltar ao cardápio
+- [ ] Subtotal = soma de `unitPrice × qty`
+
+**Verification:**
+- [ ] Tests pass: `npm test`
+- [ ] Manual check: comparar com `carrinho-1-item.jpg` e `carrinho-itens.jpg`
+
+**Dependencies:** T4, T7
+**Files likely touched:** `src/components/cart/CartDrawer.tsx` (novo), `src/components/cart/LinhaCarrinho.tsx` (novo)
+**Estimated scope:** M
+
+## Task 9: Checkout até o WhatsApp
+**Description:** Segunda parte do `CartDrawer`: escolher delivery ou retirada, bairro (taxa), endereço, nome, telefone, pagamento (`PAGAMENTOS`), cupom (`validarCupom`), totais (`calcularTotais`) e pedido mínimo. O botão final abre `linkWhatsApp(montarMensagem(...))`. Fora do horário o botão fica bloqueado com "Abre às 18h".
+
+**Acceptance criteria:**
+- [ ] Cupom inválido mostra erro; cupom de frete zera a taxa só no delivery
+- [ ] Abaixo do pedido mínimo o botão fica bloqueado com o aviso do valor que falta
+- [ ] Fora de 18:00–23:30 não é possível enviar
+
+**Verification:**
+- [ ] Tests pass: `npm test`
+- [ ] Build succeeds: `npm run build`
+- [ ] Manual check: comparar com `checkout-entrega.jpg`, `checkout-pagamento.jpg`, `pedido-pronto.jpg`, `retirada-pedido-pronto.jpg`
+
+**Dependencies:** T8
+**Files likely touched:** `src/components/cart/Checkout.tsx` (novo), `src/components/cart/CartDrawer.tsx`, `src/components/ui/Field.tsx` (novo)
+**Estimated scope:** M
+
+## Task 10: Teste ponta a ponta do pedido
+**Description:** Teste Playwright que faz no navegador os pedidos reais gravados na Fase 3 (clicar, montar, preencher checkout) e confere que o link do WhatsApp gerado tem **exatamente** a mesma mensagem que o original gerava. O relógio é fixado em horário aberto e em horário fechado.
+
+**Acceptance criteria:**
+- [ ] Pedido delivery com cupom e pedido de retirada geram mensagens idênticas às da Fase 3
+- [ ] Com o relógio em 15:00 o envio fica bloqueado
+
+**Verification:**
+- [ ] Tests pass: `npm run test:e2e`
+
+**Dependencies:** T9, T3
+**Files likely touched:** `tests/e2e/pedido.spec.ts` (novo), `package.json`
+**Estimated scope:** M
+
+### Checkpoint 2: Primeira versão utilizável
+- [ ] Fluxo completo no celular: card → modal → carrinho → checkout → WhatsApp
+- [ ] Todos os testes passam; commit feito
+- [ ] **Decisão sua:** publicar prévia na Vercel agora? (plan.md, pergunta 1)
+
+---
+
+## Fase 3 (Sprint 2c): vitrine
+
+## Task 11: Hero com a montagem da pizza
+**Description:** Portar `Hero` + `MontagemPizza` (animação com a folha de sprites e legenda), respeitando `prefers-reduced-motion`.
+
+**Acceptance criteria:**
+- [ ] Hero igual a `mobile-hero.jpg`, `tablet-hero.jpg`, `desktop-hero.jpg` (ignorando a legenda que muda com o tempo)
+- [ ] Com "reduzir movimento" ligado, mostra a pizza pronta sem animar
+
+**Verification:**
+- [ ] Manual check: `test:visual` do hero com a animação pausada
+
+**Dependencies:** T7
+**Files likely touched:** `src/components/home/Hero.tsx` (novo), `src/components/home/MontagemPizza.tsx` (novo)
+**Estimated scope:** M
+
+## Task 12: Barra de categorias, Destaques e banner de promoção
+**Description:** Portar `CategoryRail` (fixa no topo, rola até a seção e marca a ativa), `Destaques` e `PromoBanner` (mostra só cupons ativos).
+
+**Acceptance criteria:**
+- [ ] Tocar numa categoria rola até ela sem ficar escondida atrás do cabeçalho
+- [ ] A categoria visível fica marcada durante a rolagem
+- [ ] Banner some quando não há cupom ativo
+
+**Verification:**
+- [ ] Manual check: rolar no celular; `test:visual` das seções
+
+**Dependencies:** T5
+**Files likely touched:** `src/components/menu/CategoryRail.tsx`, `src/components/home/Destaques.tsx`, `src/components/home/PromoBanner.tsx` (novos), `src/app/page.tsx`
+**Estimated scope:** M
+
+## Task 13: Seção da loja e rodapé
+**Description:** Portar a seção `Loja`: endereço, horários da semana, telefone, WhatsApp, Instagram e link do Google Maps.
+
+**Acceptance criteria:**
+- [ ] Horários listados a partir de `loja.semana`
+- [ ] Links de WhatsApp, telefone, Instagram e mapa abrem o destino certo no celular
+
+**Verification:**
+- [ ] Manual check: tocar em cada link no celular
+
+**Dependencies:** T2
+**Files likely touched:** `src/components/home/Loja.tsx` (novo), `src/app/page.tsx`
+**Estimated scope:** S
+
+### Checkpoint 3: Página completa
+- [ ] Página inteira comparada com `mobile-`, `tablet-`, `desktop-pagina-inteira.jpg`
+- [ ] Todos os testes passam; commit feito
+
+---
+
+## Fase 4 (Sprint 3): imagens e desempenho
+
+## Task 14: `next/image` no componente Foto
+**Description:** Trocar `<img>` por `next/image` com `sizes` corretos para a grade (2/3/4 colunas), carregamento preguiçoso fora da primeira tela e AVIF/WebP automáticos.
+
+**Acceptance criteria:**
+- [ ] Grade continua visualmente igual (`test:visual`)
+- [ ] Imagens abaixo da primeira tela só carregam ao rolar
+
+**Verification:**
+- [ ] Build succeeds: `npm run build`
+- [ ] Manual check: aba Rede do DevTools no celular 4G
+
+**Dependencies:** Checkpoint 3
+**Files likely touched:** `src/components/product/Foto.tsx`, `next.config.mjs`
+**Estimated scope:** S
+
+## Task 15: Reduzir a folha de sprites da montagem (1,47 MB)
+**Description:** Medir o Lighthouse mobile antes; depois recortar/recomprimir a folha de sprites ou carregá-la só quando o hero estiver visível. Medir de novo.
+
+**Acceptance criteria:**
+- [ ] Folha de sprites ≤ 500 KB ou fora do carregamento inicial
+- [ ] LCP mobile ≤ 2,5 s (Lighthouse, 4G simulado)
+
+**Verification:**
+- [ ] Manual check: relatório Lighthouse antes/depois anexado ao commit
+
+**Dependencies:** T11, T14
+**Files likely touched:** `public/fotos/*`, `src/components/home/MontagemPizza.tsx`, `src/lib/fotos.ts`
+**Estimated scope:** M
+
+### Checkpoint 4: Desempenho
+- [ ] Lighthouse mobile registrado; nenhuma regressão visual
+
+---
+
+## Fase 5 (Sprint 4): Supabase e painel admin
+
+## Task 16: Projeto Supabase: tabelas, RLS e carga inicial
+**Description:** Criar o projeto; tabelas `categorias` (id, ordem, titulo, blurb, produtos jsonb) e `config` (chave, valor jsonb) para loja/bairros/cupons; RLS com leitura pública e escrita só para usuários da tabela `admins`; script de carga inicial a partir do `cardapio.json`.
+
+**Acceptance criteria:**
+- [ ] Carga inicial reproduz o `cardapio.json` inteiro (comparação automática)
+- [ ] Usuário anônimo consegue ler e **não** consegue gravar (testado)
+
+**Verification:**
+- [ ] Manual check: advisors de segurança do Supabase sem alertas
+- [ ] Tests pass: teste de RLS com chave anônima
+
+**Dependencies:** T2
+**Files likely touched:** `supabase/migrations/*.sql` (novo), `scripts/carga-inicial.mjs` (novo), `.env.example`
+**Estimated scope:** M
+
+## Task 17: Site lê o cardápio do Supabase
+**Description:** Trocar a implementação de `carregarCardapio()` para ler do Supabase, com revalidação (ex.: 60 s) e o JSON como reserva se o banco falhar.
+
+**Acceptance criteria:**
+- [ ] Site idêntico (`test:visual` e `test:e2e` passam)
+- [ ] Banco fora do ar → site mostra o cardápio de reserva, não uma tela de erro
+
+**Verification:**
+- [ ] Tests pass: `npm test`, `npm run test:e2e`
+
+**Dependencies:** T16
+**Files likely touched:** `src/lib/dados.ts`, `src/lib/supabase.ts` (novo)
+**Estimated scope:** S
+
+## Task 18: Login do admin e rota `/admin` protegida
+**Description:** Página `/admin/login` (e-mail + senha, Supabase Auth com `@supabase/ssr`), middleware que protege `/admin/*`, botão sair. Esqueleto do painel com as abas do original (Cardápio, Loja, Bairros, Cupons).
+
+**Acceptance criteria:**
+- [ ] Sem login, `/admin` redireciona para o login
+- [ ] Usuário logado mas fora de `admins` não entra
+- [ ] Nenhuma chave secreta no JavaScript do navegador (conferir o build)
+
+**Verification:**
+- [ ] Tests pass: teste e2e de acesso negado/permitido
+- [ ] Build succeeds: `npm run build`
+
+**Dependencies:** T16
+**Files likely touched:** `src/middleware.ts`, `src/app/admin/login/page.tsx`, `src/app/admin/layout.tsx`, `src/lib/supabase-server.ts` (novos)
+**Estimated scope:** M
+
+## Task 19: Admin da loja
+**Description:** Portar `LojaAdmin`: nome, endereço, WhatsApp, telefone, horários por dia, pedido mínimo, taxa de serviço, tempos de entrega/retirada, modos atendidos.
+
+**Acceptance criteria:**
+- [ ] Mudar o horário no admin muda o status aberto/fechado do site
+- [ ] Campos inválidos (WhatsApp sem dígitos, horário mal formatado) não salvam e mostram o erro
+
+**Verification:**
+- [ ] Manual check: editar, salvar, ver no site em até 60 s
+
+**Dependencies:** T18
+**Files likely touched:** `src/app/admin/loja/page.tsx`, `src/components/admin/LojaAdmin.tsx` (novos)
+**Estimated scope:** M
+
+## Task 20: Admin de categorias e produtos
+**Description:** Portar `CardapioAdmin` + `ProdEditor` (sem grupos): criar/editar/apagar categoria e produto, preço, descrição, selo, esgotado, ordem.
+
+**Acceptance criteria:**
+- [ ] Marcar um produto como esgotado reflete no site e bloqueia no modal
+- [ ] Apagar pede confirmação
+- [ ] Salvar uma categoria não apaga as outras
+
+**Verification:**
+- [ ] Manual check: fluxo completo no celular
+
+**Dependencies:** T18
+**Files likely touched:** `src/components/admin/CardapioAdmin.tsx`, `src/components/admin/ProdEditor.tsx` (novos)
+**Estimated scope:** M
+
+## Task 21: Admin dos grupos de opções
+**Description:** Portar `GroupEditor`: grupos (min, max, modelo de preço soma/maior/média, fracionado) e opções (preço, esgotado).
+
+**Acceptance criteria:**
+- [ ] Criar um tamanho novo aparece no modal com o preço certo
+- [ ] min > max não salva
+
+**Verification:**
+- [ ] Tests pass: `npm test` (validação do grupo)
+- [ ] Manual check: editar e testar no modal
+
+**Dependencies:** T20
+**Files likely touched:** `src/components/admin/GroupEditor.tsx` (novo), `src/components/admin/ProdEditor.tsx`
+**Estimated scope:** M
+
+## Task 22: Upload de foto do produto
+**Description:** Portar `FotoUploader` com Supabase Storage: aceita JPG/PNG/WebP até 5 MB, redimensiona no navegador para no máx. 1200 px e salva o endereço no produto.
+
+**Acceptance criteria:**
+- [ ] Foto nova aparece no card e no modal
+- [ ] Arquivo acima do limite ou de outro tipo é recusado com mensagem clara
+- [ ] Só admin consegue enviar (política do bucket)
+
+**Verification:**
+- [ ] Manual check: enviar foto pelo celular
+
+**Dependencies:** T20
+**Files likely touched:** `src/components/admin/FotoUploader.tsx` (novo), `src/components/product/Foto.tsx`, `supabase/migrations/*`
+**Estimated scope:** M
+
+## Task 23: Admin de bairros e cupons
+**Description:** Portar `EntregaAdmin` (bairros, taxa, ativo) e `CuponsAdmin` (código, tipo, valor, ativo).
+
+**Acceptance criteria:**
+- [ ] Desativar um bairro tira ele do checkout
+- [ ] Cupom novo funciona no checkout; código repetido não salva
+
+**Verification:**
+- [ ] Manual check: criar cupom e usar num pedido de teste
+
+**Dependencies:** T18
+**Files likely touched:** `src/components/admin/EntregaAdmin.tsx`, `src/components/admin/CuponsAdmin.tsx` (novos)
+**Estimated scope:** M
+
+### Checkpoint 5: Admin completo
+- [ ] Revisão de segurança (`security-and-hardening`): anônimo não grava; logado sem permissão não grava
+- [ ] Alterar preço no admin aparece no site sem novo deploy
+- [ ] Todos os testes passam; commit feito
+
+---
+
+## Fase 6: Lançamento
+
+## Task 24: Publicar na Vercel
+**Description:** Conectar o repositório à Vercel, configurar as variáveis de ambiente (a `service_role` só no servidor), domínio e HTTPS.
+
+**Acceptance criteria:**
+- [ ] Site acessível pelo endereço final com HTTPS
+- [ ] Cada push na branch principal publica sozinho; cada PR gera prévia
+
+**Verification:**
+- [ ] Manual check: abrir no celular pela rede móvel (fora do Wi-Fi)
+
+**Dependencies:** Checkpoint 2 (prévia) ou Checkpoint 5 (versão final)
+**Files likely touched:** configuração na Vercel; `README.md`
+**Estimated scope:** S
+
+## Task 25: QR code das mesas, teste real e plano de volta atrás
+**Description:** Gerar os QR codes (com `?mesa=N` se decidido), testar um pedido real em Android e iPhone até chegar no WhatsApp da pizzaria, e documentar como voltar para a versão anterior (rollback da Vercel; o HTML original continua guardado).
+
+**Acceptance criteria:**
+- [ ] Pedido de teste chegou no WhatsApp da pizzaria, nos dois sistemas
+- [ ] QR impresso abre o cardápio direto
+- [ ] README explica como voltar atrás em 1 clique
+
+**Verification:**
+- [ ] Manual check: pedido real de ponta a ponta
+
+**Dependencies:** T24
+**Files likely touched:** `README.md`, `docs/qrcodes/*` (novo)
+**Estimated scope:** S
+
+### Checkpoint final
+- [ ] Todos os critérios de aceite atendidos
+- [ ] Pronto para uso na pizzaria

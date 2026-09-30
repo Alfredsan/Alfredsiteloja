@@ -1,0 +1,31 @@
+{
+  "name": "pizzaria-chefe-paulista",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cardápio e pedidos da Pizzaria Chefe Paulista — migração do HTML para Next.js",
+  "scripts": {
+    "fotos": "node scripts/copiar-fotos.mjs",
+    "predev": "node scripts/copiar-fotos.mjs",
+    "dev": "next dev",
+    "prebuild": "node scripts/copiar-fotos.mjs",
+    "build": "next build",
+    "start": "next start",
+    "test": "tsx --test tests/regras.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "next": "^15.5.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3"
+  }
+}

@@ -1,0 +1,71 @@
+// Copia as fotos de ../assets/images (bytes exatos da Fase 3) para public/fotos.
+// Roda sozinho antes de `npm run dev` e `npm run build`.
+import { copyFileSync, existsSync, mkdirSync, statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const aqui = dirname(fileURLToPath(import.meta.url));
+const raizProjeto = join(aqui, '..', '..');          // SITE (2) INOVAÇÃO/
+const destino = join(aqui, '..', 'public', 'fotos');
+
+// nome no site → caminho de origem (relativo a SITE (2) INOVAÇÃO/)
+const COPIAS = {
+  "logo.webp": "assets/images/optimized/webp/image-001.webp",
+  "generico.webp": "assets/images/optimized/webp/image-002.webp",
+  "calabresa.webp": "assets/images/optimized/webp/image-003.webp",
+  "alho.webp": "assets/images/optimized/webp/image-004.webp",
+  "marguerita.webp": "assets/images/optimized/webp/image-005.webp",
+  "milho-1.webp": "assets/images/optimized/webp/image-006.webp",
+  "milho-2.webp": "assets/images/optimized/webp/image-007.webp",
+  "mussarela.webp": "assets/images/optimized/webp/image-008.webp",
+  "napolitano.webp": "assets/images/optimized/webp/image-009.webp",
+  "branca-de-neve.webp": "assets/images/optimized/webp/image-010.webp",
+  "bacon.webp": "assets/images/optimized/webp/image-011.webp",
+  "frango-mussarela.webp": "assets/images/optimized/webp/image-012.webp",
+  "atum.webp": "assets/images/optimized/webp/image-013.webp",
+  "americana.webp": "assets/images/optimized/webp/image-014.webp",
+  "caipira.webp": "assets/images/optimized/webp/image-015.webp",
+  "caletos.webp": "assets/images/optimized/webp/image-016.webp",
+  "palmito.webp": "assets/images/optimized/webp/image-017.webp",
+  "portuguesa-2.webp": "assets/images/optimized/webp/image-018.webp",
+  "quatro-queijos.webp": "assets/images/optimized/webp/image-019.webp",
+  "suprema.webp": "assets/images/optimized/webp/image-020.webp",
+  "toscana.webp": "assets/images/optimized/webp/image-021.webp",
+  "vegetariana.webp": "assets/images/optimized/webp/image-022.webp",
+  "maysa.webp": "assets/images/optimized/webp/image-023.webp",
+  "frango-cream-cheese.webp": "assets/images/optimized/webp/image-024.webp",
+  "a-moda-chefe-paulista.webp": "assets/images/optimized/webp/image-025.webp",
+  "a-moda-do-fregues.webp": "assets/images/optimized/webp/image-026.webp",
+  "mista.webp": "assets/images/optimized/webp/image-027.webp",
+  "peperoni.webp": "assets/images/optimized/webp/image-028.webp",
+  "romeu-e-julieta.webp": "assets/images/optimized/webp/image-029.webp",
+  "frango-catupiry.webp": "assets/images/optimized/webp/image-030.webp",
+  "bauru.webp": "assets/images/optimized/webp/image-031.webp",
+  "baiana.webp": "assets/images/optimized/webp/image-032.webp",
+  "portuguesa-1.webp": "assets/images/optimized/webp/image-033.webp",
+  "baiacatu.webp": "assets/images/optimized/webp/image-034.webp",
+  "francheddar.webp": "assets/images/optimized/webp/image-035.webp",
+  "montagem-pizza.webp": "assets/images/optimized/webp/image-036.webp",
+  "combo-1.jpg": "assets/images/original/image-037.jpg",
+  "combo-2.webp": "assets/images/optimized/webp/image-038.webp",
+  "combo-3.webp": "assets/images/optimized/webp/image-039.webp"
+};
+
+mkdirSync(destino, { recursive: true });
+let copiadas = 0, iguais = 0;
+const faltando = [];
+for (const [nome, origemRel] of Object.entries(COPIAS)) {
+  const origem = join(raizProjeto, ...origemRel.split('/'));
+  const alvo = join(destino, nome);
+  if (!existsSync(origem)) { faltando.push(origemRel); continue; }
+  if (existsSync(alvo) && statSync(alvo).size === statSync(origem).size) { iguais++; continue; }
+  copyFileSync(origem, alvo);
+  copiadas++;
+}
+if (faltando.length) {
+  console.error('\n[fotos] ERRO: não encontrei ' + faltando.length + ' arquivo(s) em assets/images:');
+  for (const f of faltando) console.error('  - ' + f);
+  console.error('Confira se a pasta app-next está dentro de "SITE (2) INOVAÇÃO".\n');
+  process.exit(1);
+}
+console.log(`[fotos] ${copiadas} copiada(s), ${iguais} já em dia — ${Object.keys(COPIAS).length} no total.`);

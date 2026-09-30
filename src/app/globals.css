@@ -1,0 +1,127 @@
+/* Estilos globais — copiados do <style> do HTML original (linhas 41–161),
+   sem mudanças além da fonte do body, que agora vem de next/font. */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ── TOKENS DE DESIGN ─────────────────────────────────────────────
+   Paleta tirada do logotipo: vermelho #D80000, dourado #F0C060,
+   branco #F0F0F0 e o verde de bandeira #207020. O fundo continua
+   fosco, só que puxando para o vermelho em vez do marrom.
+   Cores em canais R G B para o Tailwind aplicar opacidade.       */
+:root {
+  --c-bg:        15 10 10;    /* #0F0A0A carvão avermelhado  */
+  --c-surface:   26 17 17;    /* #1A1111 card                */
+  --c-surface-2: 38 24 24;    /* #261818 card elevado        */
+  --c-line:      56 34 34;    /* #382222 borda               */
+  --c-text:      240 240 240; /* #F0F0F0 branco do logotipo  */
+  --c-muted:     188 163 158; /* #BCA39E texto apagado       */
+  --c-accent:    240 192 96;  /* #F0C060 dourado do logotipo */
+  --c-hot:       192 0 0;     /* #C00000 vermelho de fundo   */
+  --c-hot-2:     240 48 48;   /* #F03030 vermelho de texto   */
+  --c-ok:        79 170 90;   /* #4FAA5A verde de bandeira   */
+  --c-closed:    198 128 118; /* #C68076 fechada             */
+
+  --r-sm: 8px; --r-md: 14px; --r-lg: 22px;
+  color-scheme: dark;
+}
+
+body {
+  background: rgb(var(--c-bg));
+  color: rgb(var(--c-text));
+  font-family: var(--font-barlow), 'Barlow', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.ember-field {
+  background:
+    radial-gradient(60% 50% at 78% 18%, rgb(216 0 0 / .30), transparent 68%),
+    radial-gradient(45% 40% at 12% 8%,  rgb(240 192 96 / .14), transparent 70%),
+    radial-gradient(80% 60% at 50% 110%, rgb(216 0 0 / .12), transparent 70%);
+}
+
+/* .rail: trilhos horizontais. .sem-barra: a lista de sabores do modal.
+   Nos dois a barra some, mas a rolagem continua inteira — roda do mouse,
+   dedo, teclado e o scrollIntoView que leva ao grupo com erro.        */
+.rail, .sem-barra { scrollbar-width: none; -ms-overflow-style: none; }
+.rail::-webkit-scrollbar, .sem-barra::-webkit-scrollbar { width: 0; height: 0; display: none; }
+
+.clamp2 {
+  display: -webkit-box; -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical; overflow: hidden;
+}
+
+/* Em tela baixa — notebook, celular deitado — a foto do produto abre menor,
+   para o grupo Tamanho caber sem precisar rolar. A regra sai de cena quando
+   a foto recolhe, senão ela brigaria com a altura zero do estado compacto. */
+@media (max-height: 700px) {
+  .foto-modal:not(.foto-modal--fechada) { height: 8rem; }
+}
+
+/* ── MONTAGEM DA PIZZA ─────────────────────────────────────────────
+   192 quadros numa folha de 16 colunas × 12 linhas. Duas animações em
+   steps() varrem a folha: quadro-x anda uma coluna por passo e repete
+   a cada linha; quadro-y desce uma linha por vez, na duração total.
+   Os deslocamentos são múltiplos exatos de --quadro, então cada passo
+   cai sobre um quadro inteiro em qualquer tamanho de tela.          */
+.montagem {
+  --quadro: clamp(232px, 38vw, 320px);   /* lado do quadro; todo o resto deriva daí */
+  --duracao: 8s;                         /* 192 quadros ÷ 8s = 24 quadros por segundo */
+  display: block;
+  width: var(--quadro);
+  height: var(--quadro);
+  background-repeat: no-repeat;
+  background-size: calc(var(--quadro) * 16) calc(var(--quadro) * 12);
+  /* Em repouso: 16ª coluna da 12ª linha — a pizza pronta, fumegando. */
+  background-position: calc(var(--quadro) * -15) calc(var(--quadro) * -11);
+  -webkit-mask-image: radial-gradient(closest-side, #000 75%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 75%, transparent 100%);
+}
+
+/* Uma linha inteira leva --duracao ÷ 12 e se repete 12 vezes, enquanto a
+   coluna desce uma linha por vez. jump-none inclui as duas pontas, então os
+   16 passos caem em 0 … -15 quadros (e não em -16, que seria fora da folha),
+   e "both" segura o último quadro no fim, sem piscar o primeiro. */
+.montagem--rodando {
+  will-change: background-position;
+  /* Longhands em vez do atalho: calc() na posição de <time> dentro de
+     "animation:" trava em alguns navegadores e derruba a regra inteira. */
+  animation-name: quadro-coluna, quadro-linha;
+  animation-duration: calc(var(--duracao) / 12), var(--duracao);
+  animation-timing-function: steps(16, jump-none), steps(12, jump-none);
+  animation-iteration-count: 12, 1;
+  animation-fill-mode: both, both;
+}
+
+@keyframes quadro-coluna {
+  from { background-position-x: 0; }
+  to   { background-position-x: calc(var(--quadro) * -15); }
+}
+@keyframes quadro-linha {
+  from { background-position-y: 0; }
+  to   { background-position-y: calc(var(--quadro) * -11); }
+}
+
+/* Respiro lento do logotipo enquanto o cardápio carrega — é o que diz que a
+   página está viva sem precisar de um rodinha girando. */
+.marca-pulso { animation: marca-pulso 1.8s ease-in-out infinite; }
+@keyframes marca-pulso { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+
+.rise { animation: rise .45s cubic-bezier(.16,1,.3,1) both; }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+
+.sheet-in { animation: sheet .28s cubic-bezier(.16,1,.3,1) both; }
+@keyframes sheet { from { transform: translateY(18px); opacity: .4; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .rise, .sheet-in { animation: none !important; }
+  /* A montagem da pizza continua rodando mesmo aqui, por pedido do dono do
+     cardápio: ela é o conteúdo do topo, não um enfeite. Quem não quiser vê-la
+     para com um toque na pizza, e ela descansa no último quadro.          */
+  * { transition-duration: .01ms !important; }
+}
+
+:focus-visible { outline: 2px solid rgb(var(--c-accent)); outline-offset: 2px; }
+::selection { background: rgb(var(--c-accent)); color: rgb(var(--c-bg)); }
+
+input[type="time"]::-webkit-calendar-picker-indicator { filter: invert(.7); }
