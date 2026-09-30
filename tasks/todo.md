@@ -89,17 +89,17 @@
 **Description:** Portar o `ProductModal` para produtos sem grupos (bebidas, extras): foto, descrição, quantidade (`Stepper`), observação e botão "Adicionar" usando `montarLinha`. Fecha com Esc, clique fora e botão; foco preso dentro do modal.
 
 **Acceptance criteria:**
-- [ ] Clicar num card de bebida abre o modal; "Adicionar" coloca no carrinho com qtd e observação
-- [ ] Produto esgotado não pode ser adicionado
-- [ ] Acessível: `role="dialog"`, foco volta ao card ao fechar, Esc fecha
+- [x] Clicar num card de bebida abre o modal; "Adicionar" coloca no carrinho com qtd e observação
+- [x] Produto esgotado não abre o modal (o card já é desabilitado, como no original)
+- [x] Acessível: `role="dialog"`, foco volta ao card ao fechar, Esc fecha
 
 **Verification:**
-- [ ] Tests pass: `npm test`
-- [ ] Build succeeds: `npm run build`
-- [ ] Manual check: no celular (DevTools 390 px), abrir, adicionar, fechar
+- [x] Tests pass: `npm test` (25/25)
+- [x] Build succeeds: `npm run build`
+- [x] Manual check: no celular (DevTools 390 px), abrir, adicionar, fechar
 
 **Dependencies:** T4
-**Files likely touched:** `src/components/product/ProductModal.tsx` (novo), `src/components/ui/Stepper.tsx` (novo), `src/components/menu/CardapioCliente.tsx`
+**Files likely touched:** `src/components/product/ProductModal.tsx` (novo), `src/components/ui/Stepper.tsx` (novo), `src/components/menu/CardapioCliente.tsx`, `src/lib/modal.ts` (novo), `tests/modal.test.ts` (novo)
 **Estimated scope:** M
 
 ## Task 6: Modal do produto com grupos (tamanho, meio a meio, adicionais)
