@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Anton, Barlow, Barlow_Condensed } from 'next/font/google';
+import { CartProvider } from '@/components/cart/CartProvider';
 import './globals.css';
 
 /* As mesmas famílias e pesos que o HTML original pedia ao Google Fonts.
@@ -27,7 +28,9 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pt-BR" className={`${anton.variable} ${barlow.variable} ${barlowCondensed.variable}`}>
-      <body>{children}</body>
+      <body>
+        <CartProvider>{children}</CartProvider>
+      </body>
     </html>
   );
 }

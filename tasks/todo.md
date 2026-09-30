@@ -73,13 +73,13 @@
 **Description:** `CartProvider` com adicionar, alterar quantidade, remover e limpar, salvando em `localStorage` com a mesma chave `CART_KEY` do original (quem já tinha itens no carrinho não perde). Funções puras separadas do React para poder testar.
 
 **Acceptance criteria:**
-- [ ] Adicionar o mesmo item duas vezes cria linhas separadas, igual ao original (conferir `uid`)
-- [ ] Recarregar a página mantém o carrinho
-- [ ] `localStorage` indisponível (aba anônima) não quebra: carrinho só fica em memória
+- [x] Adicionar o mesmo item duas vezes cria linhas separadas, igual ao original (conferir `uid`)
+- [x] Recarregar a página mantém o carrinho
+- [x] `localStorage` indisponível (aba anônima) não quebra: carrinho só fica em memória
 
 **Verification:**
-- [ ] Tests pass: `npm test` (novos testes do reducer do carrinho)
-- [ ] Build succeeds: `npm run build`
+- [x] Tests pass: `npm test` (novos testes do reducer do carrinho)
+- [x] Build succeeds: `npm run build`
 
 **Dependencies:** T1
 **Files likely touched:** `src/lib/carrinho.ts` (novo), `src/components/cart/CartProvider.tsx` (novo), `src/app/layout.tsx`, `tests/carrinho.test.ts` (novo)
@@ -149,7 +149,7 @@
 
 **Acceptance criteria:**
 - [ ] Linhas mostram escolhas e frações como no original (`carrinho-itens.jpg`)
-- [ ] Qtd 0 remove a linha; carrinho vazio mostra mensagem e botão para voltar ao cardápio
+- [ ] Mínimo de quantidade é 1; remover pelo botão; carrinho vazio mostra mensagem e botão para voltar ao cardápio
 - [ ] Subtotal = soma de `unitPrice × qty`
 
 **Verification:**
