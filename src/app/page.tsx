@@ -10,7 +10,7 @@ export default async function Home() {
   const cardapio = await carregarCardapio();
   return (
     <>
-      <PageClient loja={cardapio.loja} />
+      <PageClient loja={cardapio.loja} bairros={cardapio.bairros} cupons={cardapio.cupons} />
       <main className="min-h-full">
         <CardapioCliente menu={ordenarCategorias(cardapio.menu)} />
       </main>
