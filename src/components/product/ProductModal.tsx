@@ -7,6 +7,7 @@ import { Stepper } from '@/components/ui/Stepper';
 import { fotoUrl } from '@/lib/fotos';
 import { brl } from '@/lib/format';
 import { linePrice, isValid, groupError, alternarOpcao } from '@/lib/pricing';
+import { deveRecolherFoto } from '@/lib/modal';
 
 interface ProductModalProps {
   product: Product;
@@ -37,7 +38,7 @@ export function ProductModal({ product, inicial, onClose, onAdd }: ProductModalP
 
   const onRolar = (e: React.UIEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
-    setCompacto((c) => (c ? el.scrollTop > 16 : el.scrollTop > 72));
+    setCompacto((c) => deveRecolherFoto(el.scrollTop, c));
     medirFim(el);
   };
 

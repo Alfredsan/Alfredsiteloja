@@ -106,3 +106,26 @@ test('cardápio: categorias de um produto viram grade de sabores', () => {
   assert.equal(entradasDaCategoria(promo).length, 4);
   assert.deepEqual(partirTitulo('07 · Calabresa'), { num: '07', nome: 'Calabresa' });
 });
+
+test('Pizza Tradicional com seleção vazia não é válida', () => {
+  const p = produto('trad-g');
+  const sel = {};
+  assert.equal(isValid(p, sel), false);
+});
+
+test('entrada de sabor traz inicial com gt-s, válida com tamanho Grande', () => {
+  const trad = D.menu.find((c) => c.id === 'tradicionais')!;
+  const es = entradasDaCategoria(trad);
+  const entrada = es[0];
+  const saborId = entrada.id.split(':')[1];
+
+  assert.ok(entrada.inicial);
+  assert.deepEqual(entrada.inicial, { 'gt-s': [saborId] });
+
+  const p = produto('trad-g');
+  const selComInicial = { ...entrada.inicial };
+  assert.equal(isValid(p, selComInicial), false);
+
+  const selComTamanho = { ...entrada.inicial, 'gt-t': ['grande'] };
+  assert.equal(isValid(p, selComTamanho), true);
+});
