@@ -27,7 +27,10 @@ export function carregarDoStorage(): LinhaCarrinho[] {
   if (typeof window === 'undefined') return [];
   try {
     const json = localStorage.getItem(STORAGE_KEY);
-    return json ? JSON.parse(json) : [];
+    if (!json) return [];
+    const parsed = JSON.parse(json);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((linha) => linha && typeof linha.uid === 'string' && typeof linha.qty === 'number' && linha.qty >= 1);
   } catch {
     return [];
   }

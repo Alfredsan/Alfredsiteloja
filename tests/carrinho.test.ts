@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gerarUid, adicionar, alterarQuantidade, remover } from '../src/lib/carrinho';
+import { gerarUid, adicionar, alterarQuantidade, remover, carregarDoStorage, salvarNoStorage } from '../src/lib/carrinho';
 import type { LinhaCarrinho } from '../src/types/cardapio';
 
 function criarLinha(overrides?: Partial<LinhaCarrinho>): LinhaCarrinho {
@@ -79,4 +79,75 @@ test('gerarUid gera strings únicas', () => {
   assert.ok(uid1);
   assert.ok(uid2);
   assert.notEqual(uid1, uid2);
+});
+
+// Testes de storage com mock do window e localStorage
+test('carregarDoStorage com JSON inválido retorna []', () => {
+  const mockStorage: Record<string, string> = {
+    'chefepaulista/cart/v1': '{"invalid": "json"}',
+  };
+  const mockWindow = {
+    localStorage: {
+      getItem: (key: string) => mockStorage[key] || null,
+    },
+  };
+
+  // Mock global.window
+  const originalWindow = global.window;
+  Object.defineProperty(global, 'window', {
+    value: mockWindow,
+    writable: true,
+  });
+
+  try {
+    const resultado = carregarDoStorage();
+    assert.deepEqual(resultado, [], 'deve retornar [] para JSON que não é array');
+  } finally {
+    Object.defineProperty(global, 'window', { value: originalWindow });
+  }
+});
+
+
+test('carregarDoStorage com null retorna []', () => {
+  const mockWindow = {
+    localStorage: {
+      getItem: () => null,
+    },
+  };
+
+  const originalWindow = global.window;
+  Object.defineProperty(global, 'window', {
+    value: mockWindow,
+    writable: true,
+  });
+
+  try {
+    const resultado = carregarDoStorage();
+    assert.deepEqual(resultado, []);
+  } finally {
+    Object.defineProperty(global, 'window', { value: originalWindow });
+  }
+});
+
+test('carregarDoStorage com localStorage indisponível não quebra', () => {
+  const mockWindow = {
+    localStorage: {
+      getItem: () => {
+        throw new Error('localStorage blocked');
+      },
+    },
+  };
+
+  const originalWindow = global.window;
+  Object.defineProperty(global, 'window', {
+    value: mockWindow,
+    writable: true,
+  });
+
+  try {
+    const resultado = carregarDoStorage();
+    assert.deepEqual(resultado, [], 'deve retornar [] quando localStorage lança erro');
+  } finally {
+    Object.defineProperty(global, 'window', { value: originalWindow });
+  }
 });
