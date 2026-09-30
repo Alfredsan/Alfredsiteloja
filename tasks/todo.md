@@ -123,13 +123,13 @@
 **Description:** Portar o `Header`: logo (`Marca`), nome, selo "Aberta / Fechada" (escondido no celular) via `statusLoja` (atualiza a cada minuto) e botão do carrinho com a quantidade de itens.
 
 **Acceptance criteria:**
-- [ ] Contador reflete o carrinho ao adicionar e remover
-- [ ] Às 17:59 mostra fechado; às 18:00 aberto (fuso da loja, não do celular)
-- [ ] Visual igual a `mobile-hero.jpg` / `desktop-hero.jpg` na faixa do cabeçalho
+- [x] Contador reflete o carrinho ao adicionar e remover
+- [x] Às 17:59 mostra fechado; às 18:00 aberto (fuso da loja, não do celular)
+- [x] Visual igual a `mobile-hero.jpg` / `desktop-hero.jpg` na faixa do cabeçalho
 
 **Verification:**
-- [ ] Tests pass: `npm test`
-- [ ] Manual check: `npm run visual` (tools) do cabeçalho
+- [x] Tests pass: `npm test` (37/37)
+- [x] Manual check: `npm run verificar` (tools) cabeçalho APROVADO
 
 **Dependencies:** T4
 **Files likely touched:** `src/components/layout/Header.tsx` (novo), `src/components/ui/Marca.tsx` (novo), `src/app/page.tsx`
