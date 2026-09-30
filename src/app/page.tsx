@@ -5,12 +5,17 @@
 import { carregarCardapio } from '@/lib/dados';
 import { ordenarCategorias } from '@/lib/menu';
 import { CardapioCliente } from '@/components/menu/CardapioCliente';
+import { Header } from '@/components/layout/Header';
+import { PageClient } from './page-client';
 
 export default async function Home() {
   const cardapio = await carregarCardapio();
   return (
-    <main className="min-h-full">
-      <CardapioCliente menu={ordenarCategorias(cardapio.menu)} />
-    </main>
+    <>
+      <PageClient loja={cardapio.loja} />
+      <main className="min-h-full">
+        <CardapioCliente menu={ordenarCategorias(cardapio.menu)} />
+      </main>
+    </>
   );
 }

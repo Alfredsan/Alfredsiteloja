@@ -120,7 +120,7 @@
 **Estimated scope:** M
 
 ## Task 7: Cabeçalho com contador e status aberto/fechado
-**Description:** Portar o `Header`: logo (`Marca`), nome, selo "Aberto agora / Abre às 18h" via `statusLoja` (atualiza a cada minuto) e botão do carrinho com a quantidade de itens.
+**Description:** Portar o `Header`: logo (`Marca`), nome, selo "Aberta / Fechada" (escondido no celular) via `statusLoja` (atualiza a cada minuto) e botão do carrinho com a quantidade de itens.
 
 **Acceptance criteria:**
 - [ ] Contador reflete o carrinho ao adicionar e remover
