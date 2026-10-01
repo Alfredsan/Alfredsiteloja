@@ -27,6 +27,7 @@ const mockProduct = (overrides?: Partial<Product>): Product => ({
   art: 'Pizza clássica',
   imageId: 'img1',
   basePrice: 25,
+  fromPrice: 25,
   groups: [mockGroup()],
   ...overrides,
 });

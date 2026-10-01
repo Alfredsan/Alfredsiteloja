@@ -9,16 +9,19 @@ export function groupPrice(prices: number[], model: PriceModel): number {
   if (model === 'avg') return prices.reduce((a, b) => a + b, 0) / prices.length;
   return prices.reduce((a, b) => a + b, 0);
 }
-
+/**
+ * Módulo de cálculo de preços para os produtos da loja.
+ * Fonte original da regra de negócio: Documentação de precificação interna / Requisitos do projeto (Alfredsiloja).
+ */
 /** Preço unitário do produto com as opções escolhidas. */
 export function linePrice(product: Product, sel: Selecao): number {
   return (product.groups || []).reduce((sum, g) => {
     const prices = (sel[g.id] || []).map((id) => {
       const o = g.options.find((x) => x.id === id);
-      return o ? Number(o.price) ?? 0 : 0;
+      return o ? o.price : 0;
     });
     return sum + groupPrice(prices, g.priceModel);
-  }, Number(product.basePrice) || 0);
+  }, product.basePrice || 0);
 }
 
 /** Mensagem de erro do grupo, ou null se a escolha está válida. */
@@ -45,7 +48,7 @@ export function montarLinha(product: Product, sel: Selecao, qty: number, note: s
   const groups = product.groups || [];
   return {
     productId: product.id, title: product.title, art: product.art,
-    imageId: product.imageId || '',
+    imageId: product.imageId ?? '',
     qty, unitPrice: linePrice(product, sel), note,
     choices: groups.flatMap((g) => {
       const escolhidas = (sel[g.id] || [])
