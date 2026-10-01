@@ -15,7 +15,7 @@ export function linePrice(product: Product, sel: Selecao): number {
   return (product.groups || []).reduce((sum, g) => {
     const prices = (sel[g.id] || []).map((id) => {
       const o = g.options.find((x) => x.id === id);
-      return o ? Number(o.price) || 0 : 0;
+      return o ? Number(o.price) ?? 0 : 0;
     });
     return sum + groupPrice(prices, g.priceModel);
   }, Number(product.basePrice) || 0);
@@ -50,7 +50,7 @@ export function montarLinha(product: Product, sel: Selecao, qty: number, note: s
     choices: groups.flatMap((g) => {
       const escolhidas = (sel[g.id] || [])
         .map((id) => g.options.find((x) => x.id === id))
-        .filter((o): o is NonNullable<typeof o> => Boolean(o));
+        .filter((o): o is NonNullable<typeof o> => o !== undefined);
       const n = escolhidas.length;
       return escolhidas.map((o) => ({
         groupId: g.id, groupTitle: g.title, optionId: o.id,
