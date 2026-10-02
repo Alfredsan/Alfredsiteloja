@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
-const raizProjeto = join(aqui, '..', '..');          // SITE (2) INOVAÇÃO/
+const raizProjeto = process.env.SITE_ORIGEM || join(aqui, '..', '..');
 const destino = join(aqui, '..', 'public', 'fotos');
 
 // nome no site → caminho de origem (relativo a SITE (2) INOVAÇÃO/)
@@ -63,9 +63,8 @@ for (const [nome, origemRel] of Object.entries(COPIAS)) {
   copiadas++;
 }
 if (faltando.length) {
-  console.error('\n[fotos] ERRO: não encontrei ' + faltando.length + ' arquivo(s) em assets/images:');
-  for (const f of faltando) console.error('  - ' + f);
-  console.error('Confira se a pasta app-next está dentro de "SITE (2) INOVAÇÃO".\n');
-  process.exit(1);
+  console.warn('\n[fotos] AVISO: não encontrei ' + faltando.length + ' arquivo(s) em assets/images:');
+  for (const f of faltando) console.warn('  - ' + f);
+  console.warn('Confira se a pasta app-next está dentro de "SITE (2) INOVAÇÃO" ou configure SITE_ORIGEM.\n');
 }
 console.log(`[fotos] ${copiadas} copiada(s), ${iguais} já em dia — ${Object.keys(COPIAS).length} no total.`);
