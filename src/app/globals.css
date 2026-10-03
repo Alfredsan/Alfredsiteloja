@@ -105,6 +105,9 @@ body {
 /* Respiro lento do logotipo enquanto o cardápio carrega — é o que diz que a
    página está viva sem precisar de um rodinha girando. */
 .marca-pulso { animation: marca-pulso 1.8s ease-in-out infinite; }
+/* Tela "Acendendo o forno": se o JavaScript não rodar, ela some sozinha em 3 s. */
+.carregando { animation: carregando-some 0s linear 3s forwards; }
+@keyframes carregando-some { to { visibility: hidden; } }
 @keyframes marca-pulso { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
 
 .rise { animation: rise .45s cubic-bezier(.16,1,.3,1) both; }

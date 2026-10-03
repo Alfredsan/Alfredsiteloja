@@ -213,6 +213,7 @@
 **Dependencies:** T7
 **Files likely touched:** `src/components/home/Hero.tsx` (novo), `src/components/home/MontagemPizza.tsx` (novo)
 **Estimated scope:** M
+> **03/10 — implementado, falta verificar no PC** (comparado aqui com o original: mesma altura no celular e no desktop. A montagem continua rodando com "reduzir movimento", como já estava decidido em `globals.css` a pedido do dono; o critério acima precisa ser revisto). Não marcado como feito: `npm run build` e `SITE_ORIGEM\tools npm run verificar` ainda não rodaram.
 
 ## Task 12: Barra de categorias, Destaques e banner de promoção
 **Description:** Portar `CategoryRail` (fixa no topo, rola até a seção e marca a ativa), `Destaques` e `PromoBanner` (mostra só cupons ativos).
@@ -228,6 +229,7 @@
 **Dependencies:** T5
 **Files likely touched:** `src/components/menu/CategoryRail.tsx`, `src/components/home/Destaques.tsx`, `src/components/home/PromoBanner.tsx` (novos), `src/app/page.tsx`
 **Estimated scope:** M
+> **03/10 — implementado, falta verificar no PC** (barra dentro de `CardapioGrid.tsx`; ela rola só a si mesma, sem o defeito do original de rolar a página). Não marcado como feito: `npm run build` e `SITE_ORIGEM\tools npm run verificar` ainda não rodaram.
 
 ## Task 13: Seção da loja e rodapé
 **Description:** Portar a seção `Loja`: endereço, horários da semana, telefone, WhatsApp, Instagram e link do Google Maps.
@@ -242,6 +244,7 @@
 **Dependencies:** T2
 **Files likely touched:** `src/components/home/Loja.tsx` (novo), `src/app/page.tsx`
 **Estimated scope:** S
+> **03/10 — implementado, falta verificar no PC** (o original não tem link do Google Maps; não foi inventado. A nota de rodapé do protótipo ("dados de exemplo… não é canal oficial") ficou de fora de propósito. Tela "Acendendo o forno" e barra do carrinho no celular também entraram). Não marcado como feito: `npm run build` e `SITE_ORIGEM\tools npm run verificar` ainda não rodaram.
 
 ### Checkpoint 3: Página completa
 - [ ] Página inteira comparada com `mobile-`, `tablet-`, `desktop-pagina-inteira.jpg`
