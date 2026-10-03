@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useMemo } from 'react';
 import type { Loja, Bairro, Cupom } from '@/types/cardapio';
 import type { LinhaCarrinho } from '@/types/cardapio';
 import { useCart } from './CartProvider';
-import { statusLoja } from '@/lib/hours';
+import { statusLoja, proximaAbertura, horariosAgendamento, rotuloAgendamento, hhmm, type Abertura } from '@/lib/hours';
 import { calcularTotais, validarCupom, montarMensagem, linkWhatsApp, numeroWhatsApp, PAGAMENTOS } from '@/lib/checkout';
 import { brl } from '@/lib/format';
 import { Stepper } from '@/components/ui/Stepper';
@@ -35,6 +35,9 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons }: CartDrawerP
   const [enviado, setEnviado] = useState(false);
   const [teclado, setTeclado] = useState<{ topo: number; altura: number } | null>(null);
   const [status, setStatus] = useState<{ aberta: boolean; texto: string } | null>(null);
+  const [abertura, setAbertura] = useState<Abertura | null | undefined>(null);
+  const [horario, setHorario] = useState('');
+  const [copiado, setCopiado] = useState(false);
   const painelRef = useRef<HTMLElement>(null);
 
   const bairrosAtivos = bairros.filter((b) => b.ativo !== false);
@@ -50,7 +53,11 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons }: CartDrawerP
   }, [bairrosAtivos]);
 
   useEffect(() => {
-    const atualizar = () => setStatus(statusLoja(loja, new Date()));
+    const atualizar = () => {
+      const agora = new Date();
+      setStatus(statusLoja(loja, agora));
+      setAbertura(proximaAbertura(loja, agora));
+    };
     atualizar();
     const interval = setInterval(atualizar, 60000);
     return () => clearInterval(interval);
@@ -83,6 +90,7 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons }: CartDrawerP
       document.body.style.overflow = '';
       setStep(0);
       setEnviado(false);
+      setCopiado(false);
       setTroco('');
       setCupomInput('');
       setCupomErro('');
@@ -100,9 +108,22 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons }: CartDrawerP
     : step === 1 ? nome && (modo === 'retirada' || (bairro && endereco)) && falta <= 0
     : true;
 
+  /* Loja fechada: o pedido sai como agendado, no horário escolhido (padrão: a abertura). */
+  const horarios = useMemo(() => (abertura ? horariosAgendamento(abertura) : []), [abertura]);
+  const horarioEscolhido = horarios.includes(horario) ? horario : horarios[0];
+  const agendamento = useMemo(() =>
+    (abertura && horarioEscolhido ? { quando: abertura.quando, horario: horarioEscolhido } : null),
+    [abertura, horarioEscolhido]);
+
   const mensagem = useMemo(() =>
-    montarMensagem({ lines: carrinho, totais, cupom, modo, regiao: regiao || null, nome, endereco, pagamento, troco, cfg: loja }),
-    [carrinho, totais, cupom, modo, regiao, nome, endereco, pagamento, troco, loja]);
+    montarMensagem({ lines: carrinho, totais, cupom, modo, regiao: regiao || null, nome, endereco, pagamento, troco, cfg: loja, agendamento }),
+    [carrinho, totais, cupom, modo, regiao, nome, endereco, pagamento, troco, loja, agendamento]);
+
+  const copiarMensagem = () => {
+    navigator.clipboard.writeText(mensagem)
+      .then(() => { setCopiado(true); setTimeout(() => setCopiado(false), 2500); })
+      .catch(() => {});
+  };
 
   const aplicarCupom = () => {
     const resultado = validarCupom(cupomInput, cuponsAtivos, modo);
@@ -132,7 +153,7 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons }: CartDrawerP
           <ol className="mt-4 flex items-center gap-2">
             {STEPS.map((s, i) => (
               <li key={s} className="flex flex-1 items-center gap-2">
-                <button type="button" onClick={() => i < step && setStep(i)}
+                <button type="button" onClick={() => { if (i < step) { setStep(i); setEnviado(false); } }}
                         className={`flex-1 rounded-pill px-2 py-1.5 font-cond text-[11px] uppercase tracking-widest transition ${
                           i === step ? 'bg-accent text-bg' : i < step ? 'bg-surface2 text-ink' : 'text-muted'}`}>
                   {i + 1}. {s}
@@ -231,8 +252,68 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons }: CartDrawerP
             </div>
           )}
 
-          {step === 2 && (
+          {step === 2 && enviado && (
+            <div className="space-y-5 p-5">
+              <div className="text-center">
+                <p className="font-display text-xl uppercase tracking-wider text-accent">Pedido montado</p>
+                <p className="mx-auto mt-1.5 max-w-xs text-sm text-muted">
+                  {zap
+                    ? 'Toque em “Enviar no WhatsApp”: a mensagem já vai preenchida, é só enviar.'
+                    : 'Copie a mensagem e mande para a loja.'}
+                </p>
+                {agendamento && (
+                  <p className="mt-3 inline-block rounded-pill border border-closed/50 bg-closed/15 px-4 py-1.5 font-cond text-xs uppercase tracking-widest text-closed">
+                    Agendado · {rotuloAgendamento(agendamento, modo)}
+                  </p>
+                )}
+              </div>
+              <div className="space-y-3">
+                {zap && (
+                  <a href={linkWhatsApp(zap, mensagem)}
+                     target="_blank" rel="noopener noreferrer"
+                     className="flex w-full items-center justify-center gap-2 rounded-pill bg-accent py-4 font-display text-base uppercase tracking-[.1em] text-bg transition hover:brightness-110">
+                    Enviar no WhatsApp
+                  </a>
+                )}
+                <button type="button" onClick={copiarMensagem}
+                        className={`w-full rounded-pill border py-3.5 font-display text-sm uppercase tracking-[.1em] transition ${
+                          copiado ? 'border-ok text-ok' : 'border-accent text-accent hover:bg-accent/10'}`}>
+                  {copiado ? 'Mensagem copiada ✓' : 'Copiar mensagem'}
+                </button>
+              </div>
+              <details className="rounded-[var(--r-sm)] border border-line bg-surface">
+                <summary className="cursor-pointer px-4 py-3 font-cond text-xs uppercase tracking-widest text-muted">Ver a mensagem</summary>
+                <pre className="max-h-56 overflow-auto whitespace-pre-wrap border-t border-line p-3 text-[11px] leading-relaxed text-ink">{mensagem}</pre>
+              </details>
+              <button type="button" onClick={() => setEnviado(false)}
+                      className="mx-auto block font-cond text-xs uppercase tracking-widest text-muted underline hover:text-ink">
+                Voltar e editar o pedido
+              </button>
+            </div>
+          )}
+
+          {step === 2 && !enviado && (
             <div className="space-y-6 p-5">
+              {abertura && status && (
+                <section role="status" className="rounded-[var(--r-sm)] border-2 border-closed bg-closed/15 p-4">
+                  <p className="flex items-center gap-2 font-display text-base uppercase tracking-wider text-closed">
+                    <span className="h-2 w-2 shrink-0 rounded-pill bg-closed" />
+                    Loja fechada agora
+                  </p>
+                  <p className="mt-1.5 text-sm leading-relaxed text-ink">
+                    Estamos aceitando <strong>pedidos agendados</strong>. {status.texto} e seu pedido entra
+                    como agendado para o horário escolhido abaixo.
+                  </p>
+                  <label htmlFor="horario" className="mt-3 block font-display text-sm uppercase tracking-wider text-ink">
+                    Horário {modo === 'delivery' ? 'da entrega' : 'da retirada'} ({abertura.quando})
+                  </label>
+                  <select id="horario" value={horarioEscolhido} onChange={(e) => setHorario(e.target.value)}
+                          className="mt-2 w-full rounded-[var(--r-sm)] border border-line bg-surface p-3 text-sm text-ink focus:border-accent focus:outline-none">
+                    {horarios.map((h) => <option key={h} value={h}>{hhmm(h)}</option>)}
+                  </select>
+                </section>
+              )}
+
               <fieldset>
                 <legend className="font-display text-sm uppercase tracking-wider text-ink">Forma de pagamento</legend>
                 <div className="mt-3 space-y-2">
@@ -280,37 +361,11 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons }: CartDrawerP
                 )}
               </div>
 
-              {enviado && (
-                <div className="rounded-[var(--r-sm)] border border-accent/40 bg-surface p-4">
-                  <p className="font-display text-sm uppercase tracking-wider text-accent">Pedido pronto</p>
-                  <p className="mt-1 text-xs text-muted">
-                    {zap
-                      ? 'Abra no WhatsApp com o texto já preenchido e toque em enviar.'
-                      : 'Copie o texto e mande para a loja.'}
-                  </p>
-                  <pre className="mt-3 max-h-56 overflow-auto whitespace-pre-wrap rounded-[var(--r-sm)] bg-bg p-3 text-[11px] leading-relaxed text-ink">{mensagem}</pre>
-                  <div className="mt-3 space-y-2">
-                    {zap && (
-                      <a href={linkWhatsApp(zap, mensagem)}
-                         target="_blank" rel="noopener noreferrer"
-                         className="flex w-full items-center justify-center gap-2 rounded-pill bg-accent py-3 font-display text-sm uppercase tracking-[.1em] text-bg transition hover:brightness-110">
-                        Enviar no WhatsApp
-                      </a>
-                    )}
-                    <button type="button" onClick={() => {
-                      navigator.clipboard.writeText(mensagem).catch(() => {});
-                    }}
-                            className="w-full rounded-pill border border-accent py-2.5 font-cond text-sm uppercase tracking-widest text-accent hover:bg-accent/10">
-                      Copiar mensagem
-                    </button>
-                  </div>
-                </div>
-              )}
             </div>
           )}
         </div>
 
-        {carrinho.length > 0 && !teclado && (
+        {carrinho.length > 0 && !teclado && !enviado && (
           <footer className="shrink-0 space-y-3 border-t border-line bg-surface p-5"
                   style={{ paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom, 0px))' }}>
             <div className="space-y-1.5">
@@ -329,9 +384,10 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons }: CartDrawerP
               </p>
             )}
 
-            {status && !status.aberta && (
-              <p className="rounded-[var(--r-sm)] border border-line bg-surface2 p-3 text-xs text-muted">
-                A loja está fechada. {status.texto} — dá para montar o pedido agora e enviar na abertura.
+            {status && !status.aberta && !(step === 2 && abertura) && (
+              <p className="rounded-[var(--r-sm)] border border-closed/40 bg-closed/10 p-3 text-xs text-ink">
+                <strong className="text-closed">Loja fechada.</strong> {status.texto}
+                {abertura ? ' — dá para fazer o pedido agora como agendado.' : '.'}
               </p>
             )}
 
@@ -344,7 +400,7 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons }: CartDrawerP
             ) : (
               <button type="button" onClick={() => setEnviado(true)}
                       className="w-full rounded-pill bg-accent py-3.5 font-display text-sm uppercase tracking-[.1em] text-bg transition hover:brightness-110">
-                {enviado ? 'Pedido montado' : 'Fechar pedido'}
+                {agendamento ? 'Fechar pedido agendado' : 'Fechar pedido'}
               </button>
             )}
           </footer>

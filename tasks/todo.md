@@ -182,7 +182,7 @@
 
 **Acceptance criteria:**
 - [ ] Pedido delivery com cupom e pedido de retirada geram mensagens idênticas às da Fase 3
-- [ ] Com o relógio em 15:00 o envio fica bloqueado
+- [ ] Com o relógio em 15:00 o pedido sai como **agendado** (aviso de loja fechada antes do pagamento, escolha de horário, marcação na mensagem). Decisão de 03/10, substitui o bloqueio
 
 **Verification:**
 - [ ] Tests pass: `npm run test:e2e`

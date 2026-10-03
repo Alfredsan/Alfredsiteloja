@@ -2,6 +2,7 @@
    original. As fórmulas e os textos são os mesmos, só saíram do componente. */
 import type { Bairro, Cupom, LinhaCarrinho, Loja, Modo } from '@/types/cardapio';
 import { brl } from './format';
+import { rotuloAgendamento, type Agendamento } from './hours';
 
 export const PAGAMENTOS = [
   { id: 'pix',      nome: 'PIX',               nota: 'Chave enviada no WhatsApp' },
@@ -58,11 +59,17 @@ export function montarMensagem(args: {
   lines: LinhaCarrinho[]; totais: Totais; cupom?: Cupom | null; modo: Modo;
   regiao?: Bairro | null; nome: string; endereco: string; pagamento: string; troco: string;
   cfg: Pick<Loja, 'nome'>;
+  /** Só quando a loja está fechada. Sem ele a mensagem é idêntica à do original. */
+  agendamento?: Agendamento | null;
 }): string {
-  const { lines, totais, cupom, modo, regiao, nome, endereco, pagamento, troco, cfg } = args;
+  const { lines, totais, cupom, modo, regiao, nome, endereco, pagamento, troco, cfg, agendamento } = args;
   const { subtotal, descontoProdutos, freteFinal, servico, total } = totais;
   const L: string[] = [];
   L.push(`*Pedido — ${cfg.nome}*`);
+  if (agendamento) {
+    L.push(`*PEDIDO AGENDADO: ${rotuloAgendamento(agendamento, modo)}*`);
+    L.push('(enviado com a loja fechada)');
+  }
   L.push('');
   lines.forEach((l) => {
     L.push(`${l.qty}x ${l.title} — ${brl(l.unitPrice * l.qty)}`);

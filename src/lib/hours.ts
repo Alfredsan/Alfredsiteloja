@@ -54,3 +54,50 @@ export function statusLoja(cfg: Pick<Loja, 'semana' | 'fuso'> | null | undefined
   }
   return { aberta: false, texto: 'Fechada' };
 }
+
+/* ── Pedido agendado (não existe no original) ────────────────────────────────
+   Decisão de 03/10/2026: com a loja fechada o pedido é aceito e marcado como
+   agendado para a próxima abertura; o cliente escolhe o horário dentro dela. */
+
+/** Próxima faixa de funcionamento. `quando` = 'hoje', 'amanhã' ou o nome do dia. */
+export interface Abertura { quando: string; inicio: string; fim: string }
+
+/** null = a loja está aberta agora (não há o que agendar);
+ *  undefined = não há nenhum horário cadastrado na semana. */
+export function proximaAbertura(cfg: Pick<Loja, 'semana' | 'fuso'> | null | undefined, agora: Date = new Date()): Abertura | null | undefined {
+  if (statusLoja(cfg, agora).aberta) return null;
+  const semana = (cfg && cfg.semana) || {};
+  const { dia, min } = horaLoja(cfg ? cfg.fuso : undefined, agora);
+  const faixasDe = (d: number) => semana[d] || semana[String(d)] || [];
+  const hoje = faixasDe(dia).find((f) => min < toMin(f[0]));
+  if (hoje) return { quando: 'hoje', inicio: hoje[0], fim: hoje[1] };
+  for (let i = 1; i <= 7; i++) {
+    const d = (dia + i) % 7;
+    const f = faixasDe(d)[0];
+    if (f) return { quando: i === 1 ? 'amanhã' : NOMES_DIA[d], inicio: f[0], fim: f[1] };
+  }
+  return undefined;
+}
+
+const doisDigitos = (n: number) => String(n).padStart(2, '0');
+
+/** Horários oferecidos ao cliente ('HH:MM'): de `passo` em `passo` minutos,
+ *  da abertura até `passo` minutos antes de fechar. Aceita faixa que passa da meia-noite. */
+export function horariosAgendamento(ab: Pick<Abertura, 'inicio' | 'fim'>, passo = 30): string[] {
+  const ini = toMin(ab.inicio);
+  let fim = toMin(ab.fim);
+  if (fim <= ini) fim += 24 * 60;
+  const lista: string[] = [];
+  for (let m = ini; m <= fim - passo; m += passo) {
+    const h = Math.floor(m / 60) % 24;
+    lista.push(`${doisDigitos(h)}:${doisDigitos(m % 60)}`);
+  }
+  if (!lista.length) lista.push(ab.inicio);
+  return lista;
+}
+
+export interface Agendamento { quando: string; horario: string }
+
+/** Ex.: "entrega hoje às 18h", "retirada amanhã às 19h30". */
+export const rotuloAgendamento = (ag: Agendamento, modo: 'delivery' | 'retirada'): string =>
+  `${modo === 'delivery' ? 'entrega' : 'retirada'} ${ag.quando} às ${hhmm(ag.horario)}`;
