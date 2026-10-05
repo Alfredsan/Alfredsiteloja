@@ -9,6 +9,12 @@ interface CartContextType {
   adicionar: (linha: LinhaCarrinho) => void;
   alterarQuantidade: (uid: string, qtd: number) => void;
   remover: (uid: string) => void;
+  /** Código de cupom pedido fora do carrinho (botão "Aplicar" da faixa de promoção). */
+  cupomPedido: string | null;
+  pedirCupom: (codigo: string | null) => void;
+  /** Cupom que está valendo no carrinho agora (o carrinho informa). */
+  cupomAplicado: string | null;
+  informarCupom: (codigo: string | null) => void;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
@@ -16,6 +22,8 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 export function CartProvider({ children }: { children: ReactNode }) {
   const [carrinho, setCarrinho] = useState<LinhaCarrinho[]>([]);
   const [hidratado, setHidratado] = useState(false);
+  const [cupomPedido, setCupomPedido] = useState<string | null>(null);
+  const [cupomAplicado, setCupomAplicado] = useState<string | null>(null);
 
   useEffect(() => {
     const salvo = carregarDoStorage();
@@ -41,7 +49,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <CartContext.Provider value={{ carrinho, adicionar: handleAdicionar, alterarQuantidade: handleAlterarQuantidade, remover: handleRemover }}>
+    <CartContext.Provider value={{ carrinho, adicionar: handleAdicionar, alterarQuantidade: handleAlterarQuantidade, remover: handleRemover, cupomPedido, pedirCupom: setCupomPedido, cupomAplicado, informarCupom: setCupomAplicado }}>
       {children}
     </CartContext.Provider>
   );

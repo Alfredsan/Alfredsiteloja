@@ -21,7 +21,7 @@ interface CartDrawerProps {
 const STEPS = ['Itens', 'Entrega', 'Pagamento'];
 
 export function CartDrawer({ open, onClose, loja, bairros, cupons }: CartDrawerProps) {
-  const { carrinho, alterarQuantidade, remover } = useCart();
+  const { carrinho, alterarQuantidade, remover, cupomPedido, pedirCupom, informarCupom } = useCart();
   const [step, setStep] = useState(0);
   const [modo, setModo] = useState<'delivery' | 'retirada'>('delivery');
   const [bairro, setBairro] = useState('');
@@ -131,6 +131,17 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons }: CartDrawerP
     if (resultado.ok) { setCupom(resultado.cupom); setCupomErro(''); }
     else { setCupomErro(resultado.erro); if (resultado.limpar) setCupom(null); }
   };
+
+  /* "Aplicar" na faixa de promoção: aplica o cupom como se fosse digitado aqui. */
+  useEffect(() => {
+    if (!cupomPedido) return;
+    const resultado = validarCupom(cupomPedido, cuponsAtivos, modo);
+    if (resultado && resultado.ok) { setCupom(resultado.cupom); setCupomErro(''); }
+    pedirCupom(null);
+  }, [cupomPedido, cuponsAtivos, modo, pedirCupom]);
+
+  /* Conta para a faixa de promoção qual cupom está valendo. */
+  useEffect(() => { informarCupom(cupom ? cupom.codigo : null); }, [cupom, informarCupom]);
 
   const zap = numeroWhatsApp(loja.whatsapp);
 

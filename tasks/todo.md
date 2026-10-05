@@ -205,7 +205,7 @@
 
 **Acceptance criteria:**
 - [ ] Hero igual a `mobile-hero.jpg`, `tablet-hero.jpg`, `desktop-hero.jpg` (ignorando a legenda que muda com o tempo)
-- [ ] Com "reduzir movimento" ligado, mostra a pizza pronta sem animar
+- [ ] Com "reduzir movimento" ligado, a montagem continua rodando (decisão do Alfredo em 04/10, igual ao original)
 
 **Verification:**
 - [ ] Manual check: `npm run visual` (tools) do hero com a animação pausada
@@ -213,7 +213,7 @@
 **Dependencies:** T7
 **Files likely touched:** `src/components/home/Hero.tsx` (novo), `src/components/home/MontagemPizza.tsx` (novo)
 **Estimated scope:** M
-> **03/10 — implementado, falta verificar no PC** (comparado aqui com o original: mesma altura no celular e no desktop. A montagem continua rodando com "reduzir movimento", como já estava decidido em `globals.css` a pedido do dono; o critério acima precisa ser revisto). Não marcado como feito: `npm run build` e `SITE_ORIGEM\tools npm run verificar` ainda não rodaram.
+> **03/10 — implementado, falta verificar no PC** (comparado aqui com o original: mesma altura no celular e no desktop. A montagem continua rodando com "reduzir movimento", confirmado pelo Alfredo em 04/10). Não marcado como feito: `npm run build` e `SITE_ORIGEM\tools npm run verificar` ainda não rodaram.
 
 ## Task 12: Barra de categorias, Destaques e banner de promoção
 **Description:** Portar `CategoryRail` (fixa no topo, rola até a seção e marca a ativa), `Destaques` e `PromoBanner` (mostra só cupons ativos).
@@ -222,6 +222,7 @@
 - [ ] Tocar numa categoria rola até ela sem ficar escondida atrás do cabeçalho
 - [ ] A categoria visível fica marcada durante a rolagem
 - [ ] Banner some quando não há cupom ativo
+- [ ] Botão "Aplicar" no banner coloca o cupom no carrinho e mostra "Aplicado ✓" (pedido do Alfredo em 04/10)
 
 **Verification:**
 - [ ] Manual check: rolar no celular; `npm run visual` (tools) das seções
