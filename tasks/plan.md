@@ -147,6 +147,7 @@ T2 ─ T16 schema Supabase + seed ─ T17 leitura via Supabase ─ T18 login adm
 
 1. **Publicar cedo?** Depois do Checkpoint 2 o site já recebe pedidos com o cardápio fixo do JSON.
    Publico uma prévia na Vercel nessa hora (e só troco a fonte de dados no Sprint 4), ou espero o admin ficar pronto?
+   → **Respondida em 05/10: esperar o painel do dono (Supabase) ficar pronto** antes de publicar.
 2. **Modelo do banco:** tudo bem a categoria com os produtos em JSONB (mais simples, igual ao original)?
    A alternativa são tabelas separadas para produtos e opções, o que dá mais trabalho mas permite relatórios depois.
 3. **Mesa pelo QR code:** o pedido feito na mesa deve levar o número da mesa (ex.: `?mesa=7` no QR)?
