@@ -57,7 +57,9 @@ test('loja FECHADA: o aviso aparece antes das formas de pagamento', async ({ pag
   await montarNoModal(page, ['gt-t-broto', 'gt-s-caipira']);
   await page.getByRole('button', { name: /^Abrir carrinho/ }).click();
   const gaveta = page.getByRole('complementary', { name: 'Seu pedido' });
-  await gaveta.getByRole('button', { name: 'Continuar' }).click();
+
+  // Navega até o pagamento
+  await gaveta.getByRole('button', { name: /^Continuar/ }).click();
   await gaveta.locator('#nome').fill('Ana');
   await gaveta.getByText('Retirada', { exact: true }).click();
   await gaveta.getByRole('button', { name: 'Ir para o pagamento' }).click();

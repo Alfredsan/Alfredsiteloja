@@ -181,11 +181,11 @@
 **Description:** Teste Playwright que faz no navegador os pedidos reais gravados na Fase 3 (clicar, montar, preencher checkout) e confere que o link do WhatsApp gerado tem **exatamente** a mesma mensagem que o original gerava. O relógio é fixado em horário aberto e em horário fechado.
 
 **Acceptance criteria:**
-- [ ] Pedido delivery com cupom e pedido de retirada geram mensagens idênticas às da Fase 3
-- [ ] Com o relógio em 15:00 o pedido sai como **agendado** (aviso de loja fechada antes do pagamento, escolha de horário, marcação na mensagem). Decisão de 03/10, substitui o bloqueio
+- [x] Pedido delivery com cupom e pedido de retirada geram mensagens idênticas às da Fase 3
+- [x] Com o relógio em 15:00 o pedido sai como **agendado** (aviso de loja fechada antes do pagamento, escolha de horário, marcação na mensagem). Decisão de 03/10, substitui o bloqueio
 
 **Verification:**
-- [ ] Tests pass: `npm run test:e2e`
+- [x] Tests pass: `npm run test:e2e`
 
 **Dependencies:** T9, T3
 **Files likely touched:** `tests/e2e/pedido.spec.ts` (novo), `package.json`
@@ -195,8 +195,8 @@
 
 
 ### Checkpoint 2: Primeira versão utilizável
-- [ ] Fluxo completo no celular: card → modal → carrinho → checkout → WhatsApp
-- [ ] Todos os testes passam; commit feito
+- [x] Fluxo completo no celular: card → modal → carrinho → checkout → WhatsApp
+- [x] Todos os testes passam; commit feito
 - [ ] **Decisão sua:** publicar prévia na Vercel agora? (plan.md, pergunta 1)
 
 ---

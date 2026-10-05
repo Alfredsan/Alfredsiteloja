@@ -28,14 +28,14 @@ test('depois do fechamento: agenda para amanhã às 18h', () => {
 });
 
 test('horários de 30 em 30 min, da abertura até 30 min antes de fechar', () => {
-  const h = horariosAgendamento({ quando: 'hoje', inicio: '18:00', fim: '23:30' });
+  const h = horariosAgendamento({ inicio: '18:00', fim: '23:30' });
   assert.equal(h[0], '18:00');
   assert.equal(h[h.length - 1], '23:00');
   assert.equal(h.length, 11);
 });
 
 test('faixa que passa da meia-noite gera horários depois das 00h', () => {
-  const h = horariosAgendamento({ quando: 'hoje', inicio: '22:00', fim: '01:00' });
+  const h = horariosAgendamento({ inicio: '22:00', fim: '01:00' });
   assert.deepEqual(h, ['22:00', '22:30', '23:00', '23:30', '00:00', '00:30']);
 });
 
