@@ -297,15 +297,17 @@
 ## Task 16: Projeto Supabase: tabelas, RLS e carga inicial
 **Description:** Criar o projeto; **tabelas separadas** (decisão de 05/10): `categorias`, `produtos`, `grupos_opcoes`, `opcoes`, `loja`, `horarios`, `bairros`, `cupons`; RLS com leitura pública e escrita só para usuários da tabela `admins` (só o Alfredo); carga inicial gerada do `cardapio.json`.
 
-> **05/10 — esquema e carga prontos e testados num Postgres 16 local** (`supabase/migrations/20261005120000_cardapio.sql`, `scripts/gerar-seed.mjs` → `supabase/seed.sql`): o cardápio remontado do banco bate 100% com o `cardapio.json`; visitante lê e não grava; logado que não é admin não grava; admin grava. Falta criar o projeto no Supabase e rodar os advisors.
+> **05/10 — esquema e carga prontos e testados num Postgres 16 local** (`supabase/migrations/20261005120000_cardapio.sql`, `scripts/gerar-seed.mjs` → `supabase/seed.sql`): o cardápio remontado do banco bate 100% com o `cardapio.json`; visitante lê e não grava; logado que não é admin não grava; admin grava. 
+>
+> **05/10 — projeto criado e carregado:** `chefe-paulista` (ref `rlwmeirtxlocznbpfvff`, região São Paulo). As duas migrações foram aplicadas e o cardápio carregado; o cardápio remontado do Supabase tem o mesmo hash do banco local verificado (= `cardapio.json`). Visitante lê e não grava (0 linhas alteradas/apagadas; sem permissão de escrita); logado não-admin não altera nada; advisors de segurança e desempenho sem alertas.
 
 **Acceptance criteria:**
 - [x] Carga inicial reproduz o `cardapio.json` inteiro (comparação automática, Postgres local)
-- [x] Usuário anônimo consegue ler e **não** consegue gravar (testado no Postgres local; repetir no Supabase)
+- [x] Usuário anônimo consegue ler e **não** consegue gravar (testado no Postgres local e no Supabase)
 
 **Verification:**
-- [ ] Manual check: advisors de segurança do Supabase sem alertas
-- [ ] Tests pass: teste de RLS com chave anônima
+- [x] Manual check: advisors de segurança do Supabase sem alertas (05/10)
+- [x] Tests pass: teste de RLS como anon e como logado não-admin (05/10, via SQL no Supabase)
 
 **Dependencies:** T2
 **Files likely touched:** `supabase/migrations/*.sql` (novo), `scripts/gerar-seed.mjs` (novo), `supabase/seed.sql` (gerado), `.env.example`
