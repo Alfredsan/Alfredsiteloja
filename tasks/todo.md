@@ -191,7 +191,7 @@
 **Files likely touched:** `tests/e2e/pedido.spec.ts` (novo), `package.json`
 **Estimated scope:** M
 
-> **04/10 — escrito e conferido aqui** (os mesmos passos rodados com a biblioteca do Playwright contra a página: as duas mensagens da Fase 3 saíram idênticas e o pedido agendado saiu marcado). Falta rodar `npm run test:e2e` no PC para marcar como feito.
+> **04/10 — escrito e conferido aqui** (os mesmos passos rodados com a biblioteca do Playwright contra a página: as duas mensagens da Fase 3 saíram idênticas e o pedido agendado saiu marcado). **05/10 — confirmado no PC: 4 testes passaram (3.7m).**
 
 
 ### Checkpoint 2: Primeira versão utilizável
