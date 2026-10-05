@@ -191,6 +191,9 @@
 **Files likely touched:** `tests/e2e/pedido.spec.ts` (novo), `package.json`
 **Estimated scope:** M
 
+> **04/10 — escrito e conferido aqui** (os mesmos passos rodados com a biblioteca do Playwright contra a página: as duas mensagens da Fase 3 saíram idênticas e o pedido agendado saiu marcado). Falta rodar `npm run test:e2e` no PC para marcar como feito.
+
+
 ### Checkpoint 2: Primeira versão utilizável
 - [ ] Fluxo completo no celular: card → modal → carrinho → checkout → WhatsApp
 - [ ] Todos os testes passam; commit feito
