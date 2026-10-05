@@ -90,7 +90,7 @@ T2 ─ T16 schema Supabase + seed ─ T17 leitura via Supabase ─ T18 login adm
 
 ### Checkpoint 2 (primeira versão utilizável)
 - [ ] Fluxo completo no celular: card → modal → carrinho → checkout → WhatsApp
-- [ ] Fora de 18:00–23:30 o pedido fica bloqueado
+- [ ] Fora de 18:00–23:30 o pedido sai como agendado para o horário escolhido (decisão de 03/10, substitui o bloqueio)
 - [ ] **Decisão sua:** publicar já uma prévia na Vercel com o cardápio fixo (ver pergunta 1)
 
 ### Fase 3 (Sprint 2c): vitrine
