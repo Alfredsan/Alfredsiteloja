@@ -1,6 +1,11 @@
 /* Ilustrações desenhadas em SVG — portadas do HTML original (Pizza, Bottle,
    Extra, Art). Aparecem quando o produto não tem foto ou a foto falha. */
 
+/* Arredonda as coordenadas a 3 casas: Math.cos/Math.sin podem diferir na última
+   casa decimal entre o Node (servidor) e o navegador, e essa diferença fazia o
+   React acusar "hydration mismatch". Na escala do desenho (0–100) é invisível. */
+const c3 = (n: number) => Math.round(n * 1000) / 1000;
+
 function rng(seed: number) {
   let s = seed;
   return () => ((s = (s * 9301 + 49297) % 233280) / 233280);
@@ -14,7 +19,7 @@ export function Pizza({ variant = 'pizza-classic', size = 180 }: { variant?: str
   for (let i = 0; i < n; i++) {
     const ang = r() * Math.PI * 2;
     const rad = 10 + r() * 26;
-    toppings.push({ x: 50 + Math.cos(ang) * rad, y: 50 + Math.sin(ang) * rad, s: 2.6 + r() * 2.4, k: r() });
+    toppings.push({ x: c3(50 + Math.cos(ang) * rad), y: c3(50 + Math.sin(ang) * rad), s: c3(2.6 + r() * 2.4), k: r() });
   }
   const meat = variant === 'pizza-supreme' ? '#8E2F1C' : '#B03A20';
   const veg = variant === 'pizza-premium' ? '#3F7A46' : '#2F6B39';
@@ -35,8 +40,8 @@ export function Pizza({ variant = 'pizza-classic', size = 180 }: { variant?: str
       <circle cx="50" cy="50" r="40" fill="none" stroke="#C4742B" strokeWidth="1.2" opacity=".5" />
       {[...Array(8)].map((_, i) => (
         <line key={i} x1="50" y1="50"
-              x2={50 + Math.cos((i * Math.PI) / 4) * 40}
-              y2={50 + Math.sin((i * Math.PI) / 4) * 40}
+              x2={c3(50 + Math.cos((i * Math.PI) / 4) * 40)}
+              y2={c3(50 + Math.sin((i * Math.PI) / 4) * 40)}
               stroke="#C98B33" strokeWidth=".7" opacity=".45" />
       ))}
       {toppings.map((t, i) => (
