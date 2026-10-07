@@ -5,9 +5,9 @@
   "description": "Cardápio e pedidos da Pizzaria Chefe Paulista — migração do HTML para Next.js",
   "scripts": {
     "fotos": "node scripts/copiar-fotos.mjs",
-    "predev": "node scripts/copiar-fotos.mjs",
+    "predev": "node scripts/copiar-fotos.mjs && node scripts/gerar-seed.mjs",
     "dev": "next dev",
-    "prebuild": "node scripts/copiar-fotos.mjs",
+    "prebuild": "node scripts/copiar-fotos.mjs && node scripts/gerar-seed.mjs",
     "build": "next build",
     "start": "next start",
     "test": "tsx --test tests/*.test.ts",
@@ -15,6 +15,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.117.2",
     "next": "^15.5.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"

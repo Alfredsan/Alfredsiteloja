@@ -295,18 +295,22 @@
 ## Fase 5 (Sprint 4): Supabase e painel admin
 
 ## Task 16: Projeto Supabase: tabelas, RLS e carga inicial
-**Description:** Criar o projeto; tabelas `categorias` (id, ordem, titulo, blurb, produtos jsonb) e `config` (chave, valor jsonb) para loja/bairros/cupons; RLS com leitura pública e escrita só para usuários da tabela `admins`; script de carga inicial a partir do `cardapio.json`.
+**Description:** Criar o projeto; **tabelas separadas** (decisão de 05/10): `categorias`, `produtos`, `grupos_opcoes`, `opcoes`, `loja`, `horarios`, `bairros`, `cupons`; RLS com leitura pública e escrita só para usuários da tabela `admins` (só o Alfredo); carga inicial gerada do `cardapio.json`.
+
+> **05/10 — esquema e carga prontos e testados num Postgres 16 local** (`supabase/migrations/20261005120000_cardapio.sql`, `scripts/gerar-seed.mjs` → `supabase/seed.sql`): o cardápio remontado do banco bate 100% com o `cardapio.json`; visitante lê e não grava; logado que não é admin não grava; admin grava. 
+>
+> **05/10 — projeto criado e carregado:** `chefe-paulista` (ref `rlwmeirtxlocznbpfvff`, região São Paulo). As duas migrações foram aplicadas e o cardápio carregado; o cardápio remontado do Supabase tem o mesmo hash do banco local verificado (= `cardapio.json`). Visitante lê e não grava (0 linhas alteradas/apagadas; sem permissão de escrita); logado não-admin não altera nada; advisors de segurança e desempenho sem alertas.
 
 **Acceptance criteria:**
-- [ ] Carga inicial reproduz o `cardapio.json` inteiro (comparação automática)
-- [ ] Usuário anônimo consegue ler e **não** consegue gravar (testado)
+- [x] Carga inicial reproduz o `cardapio.json` inteiro (comparação automática, Postgres local)
+- [x] Usuário anônimo consegue ler e **não** consegue gravar (testado no Postgres local e no Supabase)
 
 **Verification:**
-- [ ] Manual check: advisors de segurança do Supabase sem alertas
-- [ ] Tests pass: teste de RLS com chave anônima
+- [x] Manual check: advisors de segurança do Supabase sem alertas (05/10)
+- [x] Tests pass: teste de RLS como anon e como logado não-admin (05/10, via SQL no Supabase)
 
 **Dependencies:** T2
-**Files likely touched:** `supabase/migrations/*.sql` (novo), `scripts/carga-inicial.mjs` (novo), `.env.example`
+**Files likely touched:** `supabase/migrations/*.sql` (novo), `scripts/gerar-seed.mjs` (novo), `supabase/seed.sql` (gerado), `.env.example`
 **Estimated scope:** M
 
 ## Task 17: Site lê o cardápio do Supabase
@@ -448,6 +452,21 @@
 
 **Dependencies:** T24
 **Files likely touched:** `README.md`, `docs/qrcodes/*` (novo)
+**Estimated scope:** S
+
+## Task 26: Pedido na mesa pelo QR code
+**Description:** O QR de cada mesa abre o site com `?mesa=N`. Com mesa definida, o checkout oferece "Na mesa" (sem bairro/endereço/taxa de entrega) e a mensagem do WhatsApp sai com "Mesa N". Decisão do Alfredo em 05/10.
+
+**Acceptance criteria:**
+- [ ] `/?mesa=7` mostra a mesa no carrinho e a mensagem sai com "Mesa 7"
+- [ ] Sem `?mesa`, delivery e retirada continuam com as mensagens idênticas às da Fase 3 (testes e2e)
+- [ ] Valor de mesa inválido (`?mesa=abc`) é ignorado
+
+**Verification:**
+- [ ] Tests pass: teste e2e novo com `?mesa=7`
+
+**Dependencies:** T10
+**Files likely touched:** `src/lib/checkout.ts`, `src/components/cart/CartDrawer.tsx`, `tests/e2e/pedido.spec.ts`
 **Estimated scope:** S
 
 ### Checkpoint final

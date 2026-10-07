@@ -32,7 +32,7 @@ Daqui em diante o objetivo é que o cliente consiga **fazer um pedido de verdade
 4. **Primeiro o fluxo de pedido, depois a vitrine.** Modal, carrinho e checkout (o que gera
    pedido) vêm antes de hero, destaques e banner. São também as partes mais arriscadas
    (`ProductModal` tem ~240 linhas no original, `CartDrawer` ~360), e a skill manda atacar o risco cedo.
-5. **Supabase: uma linha por categoria com os produtos em JSONB** *(proposta; ver Perguntas em aberto)*.
+5. **Supabase: tabelas separadas** (decidido pelo Alfredo em 05/10): `categorias`, `produtos`, `grupos_opcoes`, `opcoes`, `loja`, `horarios`, `bairros`, `cupons` (ver `supabase/migrations/`). *Proposta original, descartada: uma linha por categoria com os produtos em JSONB.*
    Espelha o modelo do original (`menu/{categoria}` com `products[]`), e o admin salva a categoria
    inteira como o `saveCat` original fazia. Loja, bairros e cupons ficam numa tabela `config`
    (chave → JSON). Leitura pública, escrita só para admin, garantidas por RLS.
@@ -148,10 +148,10 @@ T2 ─ T16 schema Supabase + seed ─ T17 leitura via Supabase ─ T18 login adm
 1. **Publicar cedo?** Depois do Checkpoint 2 o site já recebe pedidos com o cardápio fixo do JSON.
    Publico uma prévia na Vercel nessa hora (e só troco a fonte de dados no Sprint 4), ou espero o admin ficar pronto?
    → **Respondida em 05/10: esperar o painel do dono (Supabase) ficar pronto** antes de publicar.
-2. **Modelo do banco:** tudo bem a categoria com os produtos em JSONB (mais simples, igual ao original)?
-   A alternativa são tabelas separadas para produtos e opções, o que dá mais trabalho mas permite relatórios depois.
-3. **Mesa pelo QR code:** o pedido feito na mesa deve levar o número da mesa (ex.: `?mesa=7` no QR)?
-   O original tem `atendeSalao`, mas o checkout só oferece delivery e retirada.
-4. **Quem terá login no admin?** Só você, ou também funcionários (e aí com permissões diferentes)?
+2. ~~**Modelo do banco:** tudo bem a categoria com os produtos em JSONB (mais simples, igual ao original)?
+   A alternativa são tabelas separadas para produtos e opções, o que dá mais trabalho mas permite relatórios depois.~~ → **05/10: tabelas separadas** (permite relatórios depois).
+3. ~~**Mesa pelo QR code:** o pedido feito na mesa deve levar o número da mesa (ex.: `?mesa=7` no QR)?
+   O original tem `atendeSalao`, mas o checkout só oferece delivery e retirada.~~ → **05/10: sim, o QR de cada mesa leva `?mesa=N` e a mensagem sai com o número da mesa** (Task 26).
+4. ~~**Quem terá login no admin?** Só você, ou também funcionários (e aí com permissões diferentes)?~~ → **05/10: só o Alfredo** (um login; funcionários podem entrar depois).
 5. **Domínio:** vai usar domínio próprio (ex.: chefepaulista.com.br) ou o endereço grátis `.vercel.app`?
 6. **GitHub:** posso criar um repositório (privado) para o projeto? A Vercel publica a partir dele.
