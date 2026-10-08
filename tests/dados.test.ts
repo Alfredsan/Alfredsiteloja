@@ -21,3 +21,20 @@ test('o cardápio carregado gera os mesmos 55 cards da grade', async () => {
   const cards = c.menu.reduce((n, cat) => n + entradasDaCategoria(cat).length, 0);
   assert.equal(cards, 55);
 });
+
+test('Supabase fora do ar: usa o cardápio salvo no projeto (o site não fica sem cardápio)', async () => {
+  const antes = { url: process.env.NEXT_PUBLIC_SUPABASE_URL, chave: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY, fetch: globalThis.fetch, erro: console.error };
+  process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://exemplo.supabase.co';
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'chave-de-teste';
+  globalThis.fetch = (async () => { throw new Error('sem rede'); }) as typeof fetch;
+  console.error = () => {};
+  try {
+    const c = await carregarCardapio();
+    assert.equal(c.loja.nome, 'Pizzaria Chefe Paulista');
+    assert.equal(c.menu.length, 10);
+  } finally {
+    if (antes.url === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL; else process.env.NEXT_PUBLIC_SUPABASE_URL = antes.url;
+    if (antes.chave === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY; else process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = antes.chave;
+    globalThis.fetch = antes.fetch; console.error = antes.erro;
+  }
+});

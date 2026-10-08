@@ -327,6 +327,9 @@
 **Files likely touched:** `src/lib/dados.ts`, `src/lib/supabase.ts` (novo)
 **Estimated scope:** S
 
+> **08/10 — código pronto** (`src/lib/cardapioSupabase.ts`, `src/lib/supabase/env.ts`, `src/lib/dados.ts`): lê as 5 tabelas pela API REST do Supabase com a chave pública (sem biblioteca nova), guarda por 60 s (etiqueta `cardapio`) e usa o `cardapio.json` se o Supabase falhar ou não estiver configurado. Testes: o cardápio montado das respostas do Supabase = `cardapio.json`; fora do ar → cardápio salvo (84/84). Falta rodar no PC com o `.env.local`.
+
+
 ## Task 18: Login do admin e rota `/admin` protegida
 **Description:** Página `/admin/login` (e-mail + senha, Supabase Auth com `@supabase/ssr`), middleware que protege `/admin/*`, botão sair. Esqueleto do painel com as abas do original (Cardápio, Loja, Bairros, Cupons).
 
@@ -342,6 +345,9 @@
 **Dependencies:** T16
 **Files likely touched:** `src/middleware.ts`, `src/app/admin/login/page.tsx`, `src/app/admin/layout.tsx`, `src/lib/supabase-server.ts` (novos)
 **Estimated scope:** M
+
+> **08/10 — código pronto, falta instalar e testar no PC:** `npm install @supabase/ssr @supabase/supabase-js`. Login por ação no servidor (`src/app/admin/acoes.ts`), sessão em cookie renovada pelo `src/middleware.ts` (só em `/admin`), painel em `src/app/admin/page.tsx` (sem login → `/admin/login`; logado fora de `admins` → "Sem acesso"). O Alfredo (alfredsantos030@gmail.com) já está na tabela `admins`. Teste e2e em `tests/e2e/admin.spec.ts`. As abas de edição entram com as Tasks 19–23.
+
 
 ## Task 19: Admin da loja
 **Description:** Portar `LojaAdmin`: nome, endereço, WhatsApp, telefone, horários por dia, pedido mínimo, taxa de serviço, tempos de entrega/retirada, modos atendidos.
