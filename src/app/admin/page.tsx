@@ -1,22 +1,17 @@
-/* Painel do dono (T18: só a entrada protegida; as telas de edição vêm nas Tasks 19–23).
+/* Painel do dono — resumo. Telas de edição: /admin/loja (T19); as demais vêm nas Tasks 20–23.
    Quem não está logado vai para /admin/login. Logado mas fora da tabela `admins`
    vê "sem acesso" — e mesmo que tentasse gravar, a RLS do banco recusaria. */
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
-import { criarClienteServidor } from '@/lib/supabase/server';
+import Link from 'next/link';
+import { CabecalhoAdmin } from '@/components/admin/CabecalhoAdmin';
 import { sair } from './acoes';
+import { exigirLogin } from './exigirAdmin';
 
 export const metadata: Metadata = { title: 'Painel — Pizzaria Chefe Paulista', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
 
 export default async function Painel() {
-  const supabase = await criarClienteServidor();
-  const { data } = await supabase.auth.getClaims();
-  const claims = data?.claims;
-  if (!claims) redirect('/admin/login');
-
-  const { data: ehAdmin } = await supabase.rpc('is_admin');
-  const email = typeof claims.email === 'string' ? claims.email : '';
+  const { supabase, email, ehAdmin } = await exigirLogin();
 
   const botaoSair = (
     <form action={sair}>
@@ -46,18 +41,10 @@ export default async function Painel() {
   ]);
 
   return (
-    <main className="min-h-screen bg-bg px-4 py-8">
-      <div className="mx-auto max-w-3xl">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
-          <div>
-            <p className="font-cond text-xs uppercase tracking-[.22em] text-accent">Painel do dono</p>
-            <h1 className="mt-1 font-display text-2xl uppercase tracking-wide text-ink">Pizzaria Chefe Paulista</h1>
-            <p className="mt-1 text-xs text-muted">Entrou como {email}</p>
-          </div>
-          {botaoSair}
-        </header>
-
-        <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-[var(--r-md)] border border-line bg-line sm:grid-cols-4">
+    <main className="min-h-screen bg-bg">
+      <CabecalhoAdmin aba="inicio" email={email} />
+      <div className="mx-auto max-w-5xl px-4 py-6">
+        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-[var(--r-md)] border border-line bg-line sm:grid-cols-4">
           {[['Categorias', categorias], ['Produtos', produtos], ['Bairros', bairros], ['Cupons', cupons]].map(([k, v]) => (
             <div key={String(k)} className="bg-surface px-4 py-4">
               <dt className="font-cond text-[11px] uppercase tracking-[.18em] text-muted">{k}</dt>
@@ -67,7 +54,8 @@ export default async function Painel() {
         </dl>
 
         <p className="mt-6 rounded-[var(--r-sm)] border border-line bg-surface p-4 text-sm text-muted">
-          As telas para editar a loja, os produtos, os sabores, as fotos, os bairros e os cupons chegam nas próximas etapas.
+          Já dá para editar <Link href="/admin/loja" className="text-accent hover:underline">a loja e os horários</Link>.
+          As telas de produtos, sabores, fotos, bairros e cupons chegam nas próximas etapas.
         </p>
       </div>
     </main>
