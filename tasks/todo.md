@@ -478,3 +478,80 @@
 ### Checkpoint final
 - [ ] Todos os critérios de aceite atendidos
 - [ ] Pronto para uso na pizzaria
+
+---
+
+## Fase 7 (depois do lançamento): pedidos no banco, relatórios e assistente com IA
+
+> Origem: ideia do "Pizzaria Copilot" (PDF "NXT Companies", 09/10/2026). Ver `plan.md`, Fase 7, riscos e perguntas 7 e 8.
+
+## Task 27: Gravar o pedido no Supabase
+**Description:** Tabelas `pedidos` (número, criado_em, modo entrega/retirada/mesa, mesa, bairro, subtotal, desconto, frete, taxa, total, cupom, pagamento, agendado_para, status) e `pedido_itens` (produto, título, quantidade, preço unitário, escolhas, observação). Ao tocar em "Enviar no WhatsApp", uma ação no servidor grava o pedido com status `enviado`. **O servidor recalcula itens e totais a partir dos preços do banco** (o navegador pode ser adulterado). Gravação que falha não impede o cliente de mandar o WhatsApp.
+
+**Acceptance criteria:**
+- [ ] Pedido do site aparece no banco com os mesmos valores da mensagem do WhatsApp
+- [ ] Preço alterado no navegador não muda o valor gravado
+- [ ] Visitante não lê nem altera pedidos (RLS: só inserção pela ação do servidor; leitura só do admin)
+- [ ] Dados pessoais do cliente seguem a decisão da pergunta 7 do plano
+- [ ] Mensagem do WhatsApp continua idêntica (testes e2e da T10)
+
+**Verification:**
+- [ ] Tests pass: `npm test`, `npm run test:e2e`; teste de RLS como anon
+- [ ] Manual check: advisors de segurança do Supabase sem alertas
+
+**Dependencies:** T17, T24 (lançamento)
+**Files likely touched:** `supabase/migrations/*_pedidos.sql`, `src/app/acoes-pedido.ts`, `src/components/cart/CartDrawer.tsx`
+**Estimated scope:** M
+
+## Task 28: Pedidos no painel
+**Description:** Aba "Pedidos" no `/admin`: lista do dia (mais novos primeiro), detalhe do pedido, botões **Confirmar** e **Cancelar** (com motivo). Formulário rápido para registrar pedido feito por telefone/balcão (canal = telefone/balcão). Só pedido `confirmado` conta nos relatórios.
+
+**Acceptance criteria:**
+- [ ] Confirmar/cancelar muda o status e fica registrado quem e quando
+- [ ] Pedido manual entra com canal diferente do site
+- [ ] Logado que não é admin não vê pedidos
+
+**Verification:**
+- [ ] Tests pass: e2e do painel (com login do dono via variáveis de ambiente)
+
+**Dependencies:** T27, T18
+**Files likely touched:** `src/app/admin/pedidos/*`
+**Estimated scope:** M
+
+## Task 29: Relatórios no painel (sem IA)
+**Description:** Funções no banco/servidor, no fuso `America/Sao_Paulo`, só com pedidos confirmados: `resumoVendas(periodo)` (faturamento, pedidos, ticket médio), `maisVendidos(periodo)`, `compararPeriodos(a, b)`, `resumoStatus(periodo)` (cancelados e motivos), vendas por dia da semana. Tela de relatórios no painel com esses números.
+
+**Acceptance criteria:**
+- [ ] Com um conjunto de pedidos conhecido, todos os números batem com a conta feita à mão (teste automático)
+- [ ] "Hoje" e "esta semana" seguem o calendário da pizzaria (pedido às 23h50 conta no dia certo)
+- [ ] Pedido cancelado ou só "enviado" não entra no faturamento
+- [ ] Tela deixa claro quando o número é só do canal digital
+
+**Verification:**
+- [ ] Tests pass: testes das funções com pedidos de exemplo
+
+**Dependencies:** T28
+**Files likely touched:** `supabase/migrations/*_relatorios.sql`, `src/lib/relatorios.ts`, `src/app/admin/relatorios/*`
+**Estimated scope:** M
+
+## Task 30: Assistente do dono (chat com IA)
+**Description:** Chat no painel ("Quanto vendemos hoje?", "Qual pizza vendeu mais no mês?", "Compare esta semana com a anterior"). A IA **não acessa o banco nem faz contas**: ela escolhe uma das funções da T29 (por chamada de ferramenta), o servidor valida os parâmetros, executa e devolve os números, e a IA só explica. Atalhos: "Resumir o dia", "Comparar semanas", "Mais vendidos". Cada resposta mostra de onde vieram os números.
+
+**Acceptance criteria:**
+- [ ] Só o admin usa o chat; chave da IA só no servidor (nunca `NEXT_PUBLIC_`)
+- [ ] Nenhum nome, telefone ou endereço de cliente é enviado à IA
+- [ ] Os números da resposta são exatamente os das funções da T29
+- [ ] Limite de uso por dia e registro de custo
+
+**Verification:**
+- [ ] Tests pass: perguntas de exemplo → função certa com parâmetros certos (IA simulada)
+- [ ] Manual check: 10 perguntas reais do dono conferidas com a tela de relatórios
+
+**Dependencies:** T29; decisão da pergunta 8 do plano (provedor de IA)
+**Files likely touched:** `src/app/admin/assistente/*`, `src/lib/assistente.ts`
+**Estimated scope:** M
+
+### Checkpoint 7
+- [ ] Relatórios conferidos com conta manual
+- [ ] Assistente responde só com números do servidor; nenhum dado pessoal vai para a IA
+- [ ] **Revisão sua antes de seguir** para alertas, custos ou multiempresa

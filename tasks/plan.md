@@ -130,6 +130,25 @@ T2 ─ T16 schema Supabase + seed ─ T17 leitura via Supabase ─ T18 login adm
 - [ ] Todos os critérios de aceite atendidos
 - [ ] Um pedido real de teste chegou no WhatsApp da pizzaria
 
+### Fase 7 (depois do lançamento): pedidos no banco, relatórios e assistente com IA
+Origem: ideia do "Pizzaria Copilot" (PDF "NXT Companies", 09/10/2026), adaptada ao projeto real.
+Hoje **nenhum pedido é gravado**: o pedido vai do navegador direto para o WhatsApp. Por isso a
+ordem é: gravar → confirmar → calcular → só então a IA explica os números.
+- [ ] T27: Gravar o pedido no Supabase ao tocar em "Enviar no WhatsApp" (M)
+- [ ] T28: Pedidos no painel: confirmar, cancelar e registrar pedido de telefone/balcão (M)
+- [ ] T29: Relatórios no painel, sem IA: vendas por período, ticket médio, ranking, comparação (M)
+- [ ] T30: Assistente do dono (chat com IA) que só usa as funções de relatório da T29 (M)
+
+### Checkpoint 7
+- [ ] Números dos relatórios batem com uma conta feita à mão sobre pedidos conhecidos
+- [ ] Chat responde às perguntas do dono só com números calculados pelo servidor
+- [ ] Nenhum dado pessoal de cliente enviado à IA; chave da IA só no servidor
+
+### Depois da Fase 7 (ideias, sem tarefas ainda)
+- Alertas automáticos (queda de vendas, dia fraco) e resumo semanal
+- Custos de ingredientes, compras e margens → medir economia de verdade
+- Várias pizzarias no mesmo sistema (SaaS multiempresa, dados isolados por loja)
+
 ## Riscos e mitigações
 
 | Risco | Impacto | Mitigação |
@@ -142,6 +161,11 @@ T2 ─ T16 schema Supabase + seed ─ T17 leitura via Supabase ─ T18 login adm
 | Horário calculado no fuso do celular do cliente | Médio | `hours.ts` já usa o fuso da loja (`America/Sao_Paulo`); manter teste |
 | Folha de sprites pesada no 4G | Médio | T15; medir com Lighthouse antes e depois |
 | Fotos novas enviadas pelo admin muito grandes | Baixo | T22 limita tamanho e redimensiona no envio |
+| Pedido aberto no WhatsApp mas nunca enviado infla o faturamento | Alto (Fase 7) | T28: só pedido **confirmado** entra nos relatórios |
+| Pedidos por telefone/balcão ficam fora dos números | Médio (Fase 7) | T28: registro manual rápido no painel; relatórios dizem "canal digital" quando só há pedidos do site |
+| Preço adulterado no navegador gravado como venda | Alto (Fase 7) | T27: o servidor recalcula itens e totais a partir do banco |
+| IA inventa ou calcula errado | Alto (Fase 7) | T30: a IA não faz contas nem acessa o banco; só recebe resultados das funções da T29 |
+| Dados pessoais de clientes (LGPD) | Alto (Fase 7) | Decisão pendente (pergunta 7); padrão: não guardar nome/telefone/endereço |
 
 ## Perguntas em aberto (preciso da sua resposta)
 
@@ -155,3 +179,7 @@ T2 ─ T16 schema Supabase + seed ─ T17 leitura via Supabase ─ T18 login adm
 4. ~~**Quem terá login no admin?** Só você, ou também funcionários (e aí com permissões diferentes)?~~ → **05/10: só o Alfredo** (um login; funcionários podem entrar depois).
 5. **Domínio:** vai usar domínio próprio (ex.: chefepaulista.com.br) ou o endereço grátis `.vercel.app`?
 6. **GitHub:** posso criar um repositório (privado) para o projeto? A Vercel publica a partir dele.
+7. **(Fase 7) Dados do cliente nos pedidos:** guardar nome, telefone e endereço no banco? Recomendação: **não** —
+   guardar só itens, valores, modo (entrega/retirada/mesa), bairro e horário; nome e endereço ficam apenas na
+   mensagem do WhatsApp. Guardar dados pessoais exige cuidados da LGPD (aviso ao cliente, prazo de guarda).
+8. **(Fase 7) Provedor de IA da T30:** OpenAI, Google Gemini ou Anthropic Claude? Pode esperar até a T30.
