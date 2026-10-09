@@ -363,6 +363,15 @@
 **Files likely touched:** `src/app/admin/loja/page.tsx`, `src/components/admin/LojaAdmin.tsx` (novos)
 **Estimated scope:** M
 
+**Notas (09/10/2026) — código pronto, falta conferir no PC:**
+- `src/lib/validarLoja.ts` (12 testes em `tests/validarLoja.test.ts`): WhatsApp com 55+DDD, horário HH:MM, abrir ≠ fechar,
+  valores ≥ 0, máximo ≥ mínimo, pelo menos um serviço, Instagram https. Os dois critérios de aceite têm teste.
+- Migração `20261009120000_salvar_loja.sql`: grava loja + horários numa transação só (faixa errada = nada muda).
+  Testada num Postgres local: visitante e logado não-admin são barrados. **Ainda não aplicada no Supabase.**
+- Telas: `/admin/loja` (porte do LojaAdmin) e abas no cabeçalho do painel. Comparada com o original:
+  igual, menos a caixa de envio do logotipo, que vem com as fotos (T22).
+- Salvar chama `revalidateTag('cardapio')`: o site mostra na hora, sem esperar os 60 s.
+
 ## Task 20: Admin de categorias e produtos
 **Description:** Portar `CardapioAdmin` + `ProdEditor` (sem grupos): criar/editar/apagar categoria e produto, preço, descrição, selo, esgotado, ordem.
 

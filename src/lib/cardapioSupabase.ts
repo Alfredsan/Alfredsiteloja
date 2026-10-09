@@ -31,13 +31,13 @@ interface ProdutoDB {
   imagem_id: string | null; esgotado: boolean; tag: string; grupos_opcoes: GrupoDB[];
 }
 interface CategoriaDB { id: string; ordem: number; titulo: string; blurb: string; produtos: ProdutoDB[] }
-interface LojaDB {
+export interface LojaDB {
   nome: string; tagline: string; endereco: string; telefone: string; whatsapp: string; instagram: string;
   logo_id: string | null; atende_salao: boolean; atende_retirada: boolean; atende_delivery: boolean; cidades: string;
   pedido_minimo: number; taxa_servico: number; entrega_min: number; entrega_max: number;
   retirada_min: number; retirada_max: number; fuso: string;
 }
-interface HorarioDB { dia: number; inicio: string; fim: string }
+export interface HorarioDB { dia: number; inicio: string; fim: string }
 interface BairroDB { id: string; cidade: string; nome: string; taxa: number; ativo: boolean }
 interface CupomDB { codigo: string; tipo: Cupom['tipo']; valor: number; rotulo: string; ativo: boolean }
 
