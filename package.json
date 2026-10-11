@@ -5,6 +5,7 @@
   "description": "Cardápio e pedidos da Pizzaria Chefe Paulista — migração do HTML para Next.js",
   "scripts": {
     "fotos": "node scripts/copiar-fotos.mjs",
+    "referencia": "node scripts/preparar-referencia.mjs",
     "predev": "node scripts/copiar-fotos.mjs && node scripts/gerar-seed.mjs",
     "dev": "next dev",
     "prebuild": "node scripts/copiar-fotos.mjs && node scripts/gerar-seed.mjs",

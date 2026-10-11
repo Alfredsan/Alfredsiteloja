@@ -1,11 +1,14 @@
 # Tarefas: Pizzaria Chefe Paulista (app Next.js)
 
 > Lista de tarefas do plano em [`plan.md`](./plan.md). Marque `[x]` ao concluir.
-> Comandos padrão de verificação (rodar dentro de `app-next/`):
+> Comandos padrão de verificação (rodar na raiz do projeto, `C:\Users\alfre\Alfredsiteloja`):
 > `npm test` · `npm run typecheck` · `npm run build`
 >
 > **Definição de pronto (vale para toda tarefa):** testes passam, nada que funcionava quebrou,
 > comportamento conferido rodando (`npm run dev`), README atualizado se algo mudou para quem usa.
+>
+> **11/10/2026 — fonte da verdade trocada para a referência v5** (`SITE_ORIGEM\referencia\pizzaria-referencia.html`).
+> Toda comparação visual passa a ser contra ela, nos dois temas. Ver a Fase 2.5 (Tasks V1–V5) e o `CLAUDE.md`.
 
 ---
 
@@ -86,6 +89,7 @@
 **Estimated scope:** S
 
 ## Task 5: Modal do produto, produto sem opções
+> **11/10 — refazer a comparação visual contra a referência v5, nos dois temas (Task V4).** O comportamento já aprovado continua valendo; só a referência visual mudou.
 **Description:** Portar o `ProductModal` para produtos sem grupos (bebidas, extras): foto, descrição, quantidade (`Stepper`), observação e botão "Adicionar" usando `montarLinha`. Fecha com Esc, clique fora e botão; foco preso dentro do modal.
 
 **Acceptance criteria:**
@@ -103,6 +107,7 @@
 **Estimated scope:** M
 
 ## Task 6: Modal do produto com grupos (tamanho, meio a meio, adicionais)
+> **11/10 — refazer a comparação visual contra a referência v5, nos dois temas (Task V4).** O comportamento já aprovado continua valendo; só a referência visual mudou.
 **Description:** Completar o modal com os grupos de opções: seleção via `alternarOpcao`, frações do meio a meio, mensagens de `groupError`, preço ao vivo via `linePrice`, botão desabilitado enquanto `isValid` for falso. Suportar a seleção inicial vinda do card (sabor já escolhido) e o "Montar do zero".
 
 **Acceptance criteria:**
@@ -120,6 +125,7 @@
 **Estimated scope:** M
 
 ## Task 7: Cabeçalho com contador e status aberto/fechado
+> **11/10 — refazer a comparação visual contra a referência v5, nos dois temas (Task V4).** O comportamento já aprovado continua valendo; só a referência visual mudou.
 **Description:** Portar o `Header`: logo (`Marca`), nome, selo "Aberta / Fechada" (escondido no celular) via `statusLoja` (atualiza a cada minuto) e botão do carrinho com a quantidade de itens.
 
 **Acceptance criteria:**
@@ -145,6 +151,7 @@
 ## Fase 2 (Sprint 2b): o cliente fecha o pedido
 
 ## Task 8: Gaveta do carrinho
+> **11/10 — refazer a comparação visual contra a referência v5, nos dois temas (Task V4).** O comportamento já aprovado continua valendo; só a referência visual mudou.
 **Description:** Portar a primeira parte do `CartDrawer`: gaveta lateral com as linhas (título, escolhas, observação, preço), alterar quantidade, remover, subtotal e estado vazio. Trava a rolagem do fundo quando aberta.
 
 **Acceptance criteria:**
@@ -161,6 +168,7 @@
 **Estimated scope:** M
 
 ## Task 9: Checkout até o WhatsApp
+> **11/10 — refazer a comparação visual contra a referência v5, nos dois temas (Task V4).** O comportamento já aprovado continua valendo; só a referência visual mudou.
 **Description:** Segunda parte do `CartDrawer`: escolher delivery ou retirada, bairro (taxa), endereço, nome, telefone, pagamento (`PAGAMENTOS`), cupom (`validarCupom`), totais (`calcularTotais`) e pedido mínimo. O botão final abre `linkWhatsApp(montarMensagem(...))`. Fora do horário o botão fica bloqueado com "Abre às 18h".
 
 **Acceptance criteria:**
@@ -201,9 +209,155 @@
 
 ---
 
+## Fase 2.5 (11/10/2026): realinhamento com a referência v5
+
+> Decisão do Alfredo em 11/10: trocar a fonte da verdade agora, antes da vitrine, para a lógica, o carrinho e a
+> paleta nova não divergirem lá na frente. Ordem: V1 → V2 → V3 → V4 (fecha também a verificação das T11–T13) →
+> T17–T19 → V5.
+
+## Task V1: Referência v5 local para comparação
+**Description:** A v5 usa o cardápio de exemplo (`MENU_PADRAO`, `LOJA_PADRAO`, `BAIRROS_PADRAO`, `CUPONS_PADRAO`)
+e busca logotipo, folha da montagem e fotos em `/_blob/<id>` (só existe no Claude). Criar `scripts/preparar-referencia.mjs`
+que gera `SITE_ORIGEM\referencia\pizzaria-referencia-local.html` a partir da v5 **sem mudar o código dela**: injeta os
+dados do `src/data/cardapio.json`, troca `/_blob/` pelos arquivos de `SITE_ORIGEM\assets` e aceita `?tema=claro|noturno`
+(atributo `data-tema`). Apontar as ferramentas de `SITE_ORIGEM\tools` para esse arquivo e acrescentar o tema às capturas
+(mudança autorizada pelo Alfredo em 11/10; `--limite` continua o mesmo).
+
+**Acceptance criteria:**
+- [ ] A versão local mostra os mesmos 55 cards do app, com as fotos reais, nos dois temas
+- [ ] Rodar o script de novo depois de um PODE ATUALIZAR regenera o arquivo sem edição manual
+- [ ] `npm run verificar` (tools) roda contra a v5 local em `claro` e em `noturno`
+
+**Verification:**
+- [ ] Manual check: abrir a versão local no navegador nos dois temas
+- [ ] Tests pass: um teste confere que o script não altera o `<script type="text/babel">` além dos dados e caminhos
+
+**Status (12/10): feita com exceção.** Exceção aprovada pelo Alfredo: **verificar roda e reprova só pelos motivos esperados até a V4.** Rodou até o fim nos dois temas, sem erro do harness. Cada reprovação está atribuída abaixo:
+- **Grade** (`sprint1_visual`, claro e noturno): altura diferente, v5 19.168 px × app 18.716 px no mobile (+452) e 7.678 × 7.420 no desktop. Cards 55/55 e fotos 36/36 batem. Motivo: layout e tema (**V4**, **V2**).
+- **Modal** (`sprint2_modal`): texto e cores diferentes; o combo tem diferença máxima de 255/255. **V2** (cores) e **V4** (porte do texto e da janela).
+- **Cabeçalho** (`sprint2_cabecalho`): cores diferentes, texto igual. **V2**.
+- **Carrinho** (`sprint2_carrinho`): texto e cores diferentes. **V2** e **V4**.
+- **Checkout** (`sprint2_checkout`): o seletor de bairro do harness espera `<select>` nativo, e a v5 usa uma lista própria. **V4** (ajuste do harness à v5).
+- **Montagem** (conferida fora do `verificar`): o quadro em repouso é o mesmo nos dois lados (quadro 192, a pizza pronta, posição −3480px −2552px). Os selos "FORNO A LENHA" e "NA SUA PORTA" existem só na v5. **V4**.
+- **Equivalência de regras**: passa contra a v5 (161.554 comparações idênticas). Não há regra diferente.
+- **Pendência para a V4**: a v5 tem a validação de campos do passo de entrega (`erros`: "Diga como devemos chamar você.", "Escolha o bairro da entrega.", "Informe rua, número e complemento.") e o app não tem. Não altera regra de preço nem de cupom, mas é tela a portar.
+- **Tailwind embutido × CDN**: equivalência aceita pelos estilos computados (1.554 elementos, sem diferença além de 6 transforms de animação do Framer). Pixels de borda de foto no desktop variam também entre duas execuções do mesmo CDN.
+- **Pendência (não investigada):** numa execução, o mobile noturno no modo CDN saiu com 44.102 px de altura e 1 erro de JS. Nas execuções seguintes não reproduziu. Registrado para investigar depois.
+- **Pendência do harness**: `sprint3_visual` ainda é do HTML antigo (procura `#hero-animation` e um SVG da montagem). Não está no `verificar`. Corrigir na V4.
+**Dependencies:** nenhuma
+**Files likely touched:** `scripts/preparar-referencia.mjs` (novo), `SITE_ORIGEM\tools/comum.mjs`, `SITE_ORIGEM\tools/README.md`
+**Estimated scope:** M
+
+## Task V2: Tokens e os dois temas
+**Description:** Copiar da v5 os blocos `:root, :root[data-tema="claro"]` e `:root[data-tema="noturno"]` para o
+`globals.css`, com os tokens novos (`--c-on-hot`, `--c-hot-mark`, `--c-pop`, `--c-pop-text`, `--c-shadow`/`--a-shadow`,
+`--c-field`, `--c-brilho`, `--c-extra-*`, `--g-ember-*`, `--f-picker`); cores `onhot`, `hotmark`, `pop`, `popink` e a sombra
+`card` no `tailwind.config.ts`; trocar as cores fixas que a v5 trocou (lista de bairros, fita, selos, sombra, brilho,
+ilustração de adicional). `layout.tsx` entrega `<html data-tema>` (por enquanto fixo em `claro`, até a V5).
+
+**Acceptance criteria:**
+- [ ] Nenhuma cor fora do tema (regra 2); `grep` por `white`, `black`, `#` solto em componentes não acha nada
+- [ ] Tema `noturno` continua pixel a pixel igual ao que já estava aprovado
+- [ ] Tema `claro` igual à v5 local (comparação da V4)
+
+**Verification:**
+- [ ] Tests pass: `npm test`, `npm run typecheck`, `npm run build`
+
+**Dependencies:** V1
+**Files likely touched:** `src/app/globals.css`, `tailwind.config.ts`, `src/app/layout.tsx`, `src/components/cart/CartDrawer.tsx`, `src/components/home/*`, `src/components/ui/Arte.tsx`
+**Estimated scope:** S
+
+## Task V3: Janela do produto da v5 e trava de rolagem
+**Description:** Portar a nova estrutura do `ProductModal` (barra de cima fixa de 56 px que não rola; foto e nome rolam
+junto com as opções; miniatura e título na barra só quando a foto sai da tela) e criar `src/lib/rolagem.ts` com
+`travarRolagem()` (body `position: fixed` guardando o `scrollY`, com contador para modal, carrinho e painel empilhados).
+Usar no modal, na gaveta do carrinho e no painel.
+
+**Acceptance criteria:**
+- [ ] No iPhone (ou simulação de toque), arrastar sobre a foto do modal não rola o cardápio por trás
+- [ ] Abrir o modal com o carrinho aberto e fechar um deles não destrava a página antes da hora
+- [ ] Ao fechar, a página volta exatamente para onde estava
+- [ ] Seleção, preço e validação do modal continuam iguais (testes da T6)
+
+**Verification:**
+- [ ] Tests pass: `npm test` (teste novo do contador da trava), `npm run test:e2e`
+- [ ] Manual check: celular real ou DevTools com toque
+
+**Dependencies:** V2
+**Files likely touched:** `src/components/product/ProductModal.tsx`, `src/lib/rolagem.ts` (novo), `src/components/cart/CartDrawer.tsx`, `src/app/admin/*`
+**Estimated scope:** M
+
+## Task V6: Animações da v5 no app (framer-motion)
+**Description:** A v5 anima a entrada da grade, do modal e de outros elementos com `framer-motion` 11.18.2 (`window.Motion`).
+O app não tem o pacote, então essas animações não existem nele. Esta task é só para o app: adicionar `framer-motion`,
+portar as animações de entrada da v5 e manter a comparação do `SITE_ORIGEM\tools` depois que elas terminam (estado final).
+Ainda não começada. Não adicionar `framer-motion` ao app antes desta task.
+**Animações da v5 a portar (levantadas em 11/10, conferir na V6):** entrada dos cards da grade, entrada do modal do
+produto, transições do carrinho e do painel (a conferir no código da v5 em `motion.` / `AnimatePresence`).
+Nas ferramentas, a captura espera as animações de entrada terminarem; a montagem da pizza fica parada no quadro inicial,
+como já é hoje (sem a classe `montagem--rodando`).
+
+**Acceptance criteria:**
+- [ ] Cada animação da v5 listada acima existe no app, com a mesma duração e curva
+- [ ] Com "reduzir movimento" ligado, o estado final é o mesmo da captura (sem animação)
+- [ ] `SITE_ORIGEM\tools npm run verificar` passa nas telas que dependem da animação, nos dois temas
+
+**Verification:**
+- [ ] Tests pass: `npm test`, `npm run typecheck`, `npm run build`
+- [ ] Manual check: abrir o cardápio no navegador e ver a entrada
+
+**Dependencies:** V3
+**Files likely touched:** `package.json` (framer-motion), `src/components/menu/*`, `src/components/product/ProductModal.tsx`, `src/components/cart/CartDrawer.tsx`
+**Estimated scope:** M
+
+## Task V4: Refazer as comparações das Tasks 5 a 13 contra a v5
+**Description:** Rodar as comparações do `SITE_ORIGEM\tools` contra a v5 local, **em `claro` e em `noturno`**: grade,
+modal (bebida, sabor, Combo 1 e 2), cabeçalho, carrinho, checkout, topo com a montagem, barra de categorias, destaques,
+banner e seção da loja. Corrigir o que divergir (porte literal da v5). Fecha também a verificação pendente das T11–T13.
+As exceções do `CLAUDE.md` (agendamento, mesa, barra de categorias) são conferidas por teste, não por pixel.
+
+**Acceptance criteria:**
+- [ ] Todas as comparações APROVADAS nos dois temas, com o mesmo `--limite` de antes
+- [ ] Mensagem do WhatsApp idêntica à dos testes e2e da T10
+- [ ] Critérios pendentes das T11, T12 e T13 marcados
+
+**Verification:**
+- [ ] Tests pass: `npm test`, `npm run typecheck`, `npm run build`, `SITE_ORIGEM\tools npm run verificar`, `npm run test:e2e`
+
+**Dependencies:** V3
+**Files likely touched:** componentes que divergirem; capturas em `SITE_ORIGEM\tools/saida`
+**Estimated scope:** M
+
+## Task V5: Tema no banco e aba Cores no painel
+**Description:** Migração que acrescenta `tema text not null default 'claro' check (tema in ('claro','noturno'))` à
+tabela `loja` (a RLS da `loja` já cobre: leitura pública, escrita só admin). `carregarCardapio()` devolve o tema; o
+`layout.tsx` usa no `<html data-tema>`. Portar a aba **Cores** da v5 (`CoresAdmin`): cartões com prévia dos dois temas,
+clique só mostra a prévia, "Aplicar no site" grava e chama `revalidateTag('cardapio')`.
+
+**Acceptance criteria:**
+- [ ] Aplicar "Noturno" no painel muda o site para todos sem novo deploy
+- [ ] Sair do painel sem aplicar volta ao tema salvo
+- [ ] Visitante e logado não-admin não conseguem mudar o tema (teste de RLS)
+- [ ] A página não pisca o tema errado ao carregar
+
+**Verification:**
+- [ ] Tests pass: `npm test`, `npm run test:e2e` (admin), teste de RLS como anon
+- [ ] Manual check: trocar o tema no celular e no computador
+
+**Dependencies:** T19, V2
+**Files likely touched:** `supabase/migrations/*_tema_loja.sql`, `src/lib/cardapioSupabase.ts`, `src/lib/dados.ts`, `src/app/layout.tsx`, `src/app/admin/cores/*`, `src/components/admin/CoresAdmin.tsx`
+**Estimated scope:** M
+
+### Checkpoint 2.5: realinhado com a v5
+- [ ] V1 a V4 feitas; todas as comparações aprovadas nos dois temas
+- [ ] **Revisão sua antes de seguir** para as Tasks 17 a 19
+
+---
+
 ## Fase 3 (Sprint 2c): vitrine
 
 ## Task 11: Hero com a montagem da pizza
+> **11/10 — refazer a comparação visual contra a referência v5, nos dois temas (Task V4).** O comportamento já aprovado continua valendo; só a referência visual mudou.
 **Description:** Portar `Hero` + `MontagemPizza` (animação com a folha de sprites e legenda), respeitando `prefers-reduced-motion`.
 
 **Acceptance criteria:**
@@ -219,6 +373,7 @@
 > **03/10 — implementado, falta verificar no PC** (comparado aqui com o original: mesma altura no celular e no desktop. A montagem continua rodando com "reduzir movimento", confirmado pelo Alfredo em 04/10). Não marcado como feito: `npm run build` e `SITE_ORIGEM\tools npm run verificar` ainda não rodaram.
 
 ## Task 12: Barra de categorias, Destaques e banner de promoção
+> **11/10 — refazer a comparação visual contra a referência v5, nos dois temas (Task V4).** O comportamento já aprovado continua valendo; só a referência visual mudou.
 **Description:** Portar `CategoryRail` (fixa no topo, rola até a seção e marca a ativa), `Destaques` e `PromoBanner` (mostra só cupons ativos).
 
 **Acceptance criteria:**
@@ -236,6 +391,7 @@
 > **03/10 — implementado, falta verificar no PC** (barra dentro de `CardapioGrid.tsx`; ela rola só a si mesma, sem o defeito do original de rolar a página). Não marcado como feito: `npm run build` e `SITE_ORIGEM\tools npm run verificar` ainda não rodaram.
 
 ## Task 13: Seção da loja e rodapé
+> **11/10 — refazer a comparação visual contra a referência v5, nos dois temas (Task V4).** O comportamento já aprovado continua valendo; só a referência visual mudou.
 **Description:** Portar a seção `Loja`: endereço, horários da semana, telefone, WhatsApp, Instagram e link do Google Maps.
 
 **Acceptance criteria:**
