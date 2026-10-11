@@ -1,11 +1,13 @@
-// Copia as fotos de ../assets/images (bytes exatos da Fase 3) para public/fotos.
+// Copia as fotos de SITE_ORIGEM/assets/images (bytes exatos da Fase 3) para public/fotos.
 // Roda sozinho antes de `npm run dev` e `npm run build`.
+// SITE_ORIGEM vem da variável de ambiente ou do .env.local do app (ver site-origem.mjs).
 import { copyFileSync, existsSync, mkdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { lerSiteOrigem } from './site-origem.mjs';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
-const raizProjeto = process.env.SITE_ORIGEM || join(aqui, '..', '..');
+const raizProjeto = lerSiteOrigem(join(aqui, '..'));
 const destino = join(aqui, '..', 'public', 'fotos');
 
 // nome no site → caminho de origem (relativo a SITE (2) INOVAÇÃO/)
@@ -55,9 +57,13 @@ mkdirSync(destino, { recursive: true });
 let copiadas = 0, iguais = 0;
 const faltando = [];
 for (const [nome, origemRel] of Object.entries(COPIAS)) {
-  const origem = join(raizProjeto, ...origemRel.split('/'));
+  const origem = raizProjeto ? join(raizProjeto, ...origemRel.split('/')) : null;
   const alvo = join(destino, nome);
-  if (!existsSync(origem)) { faltando.push(origemRel); continue; }
+  if (!origem || !existsSync(origem)) {
+    // sem origem, a foto ainda vale se já estiver em public/fotos
+    if (existsSync(alvo)) iguais++; else faltando.push(origemRel);
+    continue;
+  }
   if (existsSync(alvo) && statSync(alvo).size === statSync(origem).size) { iguais++; continue; }
   copyFileSync(origem, alvo);
   copiadas++;
@@ -65,6 +71,13 @@ for (const [nome, origemRel] of Object.entries(COPIAS)) {
 if (faltando.length) {
   console.warn('\n[fotos] AVISO: não encontrei ' + faltando.length + ' arquivo(s) em assets/images:');
   for (const f of faltando) console.warn('  - ' + f);
-  console.warn('Confira se a pasta app-next está dentro de "SITE (2) INOVAÇÃO" ou configure SITE_ORIGEM.\n');
+  console.warn(raizProjeto
+    ? `SITE_ORIGEM aponta para: ${raizProjeto}\n`
+    : 'SITE_ORIGEM não está definida (no .env.local do app ou no ambiente).\n');
 }
 console.log(`[fotos] ${copiadas} copiada(s), ${iguais} já em dia — ${Object.keys(COPIAS).length} no total.`);
+// Nenhuma foto disponível (nem copiada, nem já em public/fotos): o site sairia sem imagens. Para aqui.
+if (copiadas + iguais === 0) {
+  console.error('[fotos] ERRO: nenhuma foto disponível. Defina SITE_ORIGEM (no .env.local do app ou no ambiente) apontando para a pasta SITE (2) INOVAÇÃO.');
+  process.exit(1);
+}
