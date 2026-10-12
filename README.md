@@ -38,7 +38,7 @@ Outros comandos:
 
 ## Como foi verificado
 
-Para refazer as verificações abaixo no seu PC: pasta `../tools`, `npm run verificar` (instruções em `../tools/README.md`).
+Para refazer as verificações abaixo no seu PC: pasta `tools`, `npm run verificar` (instruções em `tools/README.md`).
 
 
 - **Regras**: 161.554 comparações com as funções originais do HTML (casos aleatórios de produtos, cupons, bairros, horários) — todas idênticas.

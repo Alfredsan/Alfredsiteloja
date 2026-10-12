@@ -125,11 +125,11 @@ export async function gerarReferencia({
     fotosLocais[id] = barra(path.relative(pastaRef, arq));
   }
 
-  // 2) Pacotes locais (mesmas versões dos CDNs): React e ReactDOM vêm de tools\node_modules.
+  // 2) Pacotes locais (mesmas versões dos CDNs): React e ReactDOM vêm de tools\node_modules (dentro do repositório).
   const pacotes = {
-    react: path.join(siteOrigem, 'tools', 'node_modules', 'react', 'umd', 'react.production.min.js'),
-    reactDom: path.join(siteOrigem, 'tools', 'node_modules', 'react-dom', 'umd', 'react-dom.production.min.js'),
-    framer: path.join(siteOrigem, 'tools', 'node_modules', 'framer-motion', 'dist', 'framer-motion.js'),
+    react: path.join(appDir, 'tools', 'node_modules', 'react', 'umd', 'react.production.min.js'),
+    reactDom: path.join(appDir, 'tools', 'node_modules', 'react-dom', 'umd', 'react-dom.production.min.js'),
+    framer: path.join(appDir, 'tools', 'node_modules', 'framer-motion', 'dist', 'framer-motion.js'),
   };
   for (const [nome, arq] of Object.entries(pacotes)) {
     if (!fs.existsSync(arq)) throw falha(`Falta o pacote local "${nome}" em ${arq}. Rode npm install dentro de tools.`);

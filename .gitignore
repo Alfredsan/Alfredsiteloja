@@ -13,3 +13,7 @@ public/fotos/
 # saídas do teste ponta a ponta (npm run test:e2e)
 test-results/
 playwright-report/
+
+# ferramentas de verificação (pasta tools): pacotes e capturas
+tools/node_modules/
+tools/saida/

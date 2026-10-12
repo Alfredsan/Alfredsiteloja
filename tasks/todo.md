@@ -220,7 +220,7 @@
 e busca logotipo, folha da montagem e fotos em `/_blob/<id>` (só existe no Claude). Criar `scripts/preparar-referencia.mjs`
 que gera `SITE_ORIGEM\referencia\pizzaria-referencia-local.html` a partir da v5 **sem mudar o código dela**: injeta os
 dados do `src/data/cardapio.json`, troca `/_blob/` pelos arquivos de `SITE_ORIGEM\assets` e aceita `?tema=claro|noturno`
-(atributo `data-tema`). Apontar as ferramentas de `SITE_ORIGEM\tools` para esse arquivo e acrescentar o tema às capturas
+(atributo `data-tema`). Apontar as ferramentas de `tools` para esse arquivo e acrescentar o tema às capturas
 (mudança autorizada pelo Alfredo em 11/10; `--limite` continua o mesmo).
 
 **Acceptance criteria:**
@@ -245,7 +245,7 @@ dados do `src/data/cardapio.json`, troca `/_blob/` pelos arquivos de `SITE_ORIGE
 - **Pendência (não investigada):** numa execução, o mobile noturno no modo CDN saiu com 44.102 px de altura e 1 erro de JS. Nas execuções seguintes não reproduziu. Registrado para investigar depois.
 - **Pendência do harness**: `sprint3_visual` ainda é do HTML antigo (procura `#hero-animation` e um SVG da montagem). Não está no `verificar`. Corrigir na V4.
 **Dependencies:** nenhuma
-**Files likely touched:** `scripts/preparar-referencia.mjs` (novo), `SITE_ORIGEM\tools/comum.mjs`, `SITE_ORIGEM\tools/README.md`
+**Files likely touched:** `scripts/preparar-referencia.mjs` (novo), `tools/comum.mjs`, `tools/README.md`
 **Estimated scope:** M
 
 ## Task V2: Tokens e os dois temas
@@ -290,7 +290,7 @@ Usar no modal, na gaveta do carrinho e no painel.
 ## Task V6: Animações da v5 no app (framer-motion)
 **Description:** A v5 anima a entrada da grade, do modal e de outros elementos com `framer-motion` 11.18.2 (`window.Motion`).
 O app não tem o pacote, então essas animações não existem nele. Esta task é só para o app: adicionar `framer-motion`,
-portar as animações de entrada da v5 e manter a comparação do `SITE_ORIGEM\tools` depois que elas terminam (estado final).
+portar as animações de entrada da v5 e manter a comparação do `tools` depois que elas terminam (estado final).
 Ainda não começada. Não adicionar `framer-motion` ao app antes desta task.
 **Animações da v5 a portar (levantadas em 11/10, conferir na V6):** entrada dos cards da grade, entrada do modal do
 produto, transições do carrinho e do painel (a conferir no código da v5 em `motion.` / `AnimatePresence`).
@@ -300,7 +300,7 @@ como já é hoje (sem a classe `montagem--rodando`).
 **Acceptance criteria:**
 - [ ] Cada animação da v5 listada acima existe no app, com a mesma duração e curva
 - [ ] Com "reduzir movimento" ligado, o estado final é o mesmo da captura (sem animação)
-- [ ] `SITE_ORIGEM\tools npm run verificar` passa nas telas que dependem da animação, nos dois temas
+- [ ] `cd tools && npm run verificar` passa nas telas que dependem da animação, nos dois temas
 
 **Verification:**
 - [ ] Tests pass: `npm test`, `npm run typecheck`, `npm run build`
@@ -311,7 +311,7 @@ como já é hoje (sem a classe `montagem--rodando`).
 **Estimated scope:** M
 
 ## Task V4: Refazer as comparações das Tasks 5 a 13 contra a v5
-**Description:** Rodar as comparações do `SITE_ORIGEM\tools` contra a v5 local, **em `claro` e em `noturno`**: grade,
+**Description:** Rodar as comparações do `tools` contra a v5 local, **em `claro` e em `noturno`**: grade,
 modal (bebida, sabor, Combo 1 e 2), cabeçalho, carrinho, checkout, topo com a montagem, barra de categorias, destaques,
 banner e seção da loja. Corrigir o que divergir (porte literal da v5). Fecha também a verificação pendente das T11–T13.
 As exceções do `CLAUDE.md` (agendamento, mesa, barra de categorias) são conferidas por teste, não por pixel.
@@ -322,10 +322,10 @@ As exceções do `CLAUDE.md` (agendamento, mesa, barra de categorias) são confe
 - [ ] Critérios pendentes das T11, T12 e T13 marcados
 
 **Verification:**
-- [ ] Tests pass: `npm test`, `npm run typecheck`, `npm run build`, `SITE_ORIGEM\tools npm run verificar`, `npm run test:e2e`
+- [ ] Tests pass: `npm test`, `npm run typecheck`, `npm run build`, `cd tools && npm run verificar`, `npm run test:e2e`
 
 **Dependencies:** V3
-**Files likely touched:** componentes que divergirem; capturas em `SITE_ORIGEM\tools/saida`
+**Files likely touched:** componentes que divergirem; capturas em `tools/saida`
 **Estimated scope:** M
 
 ## Task V5: Tema no banco e aba Cores no painel
@@ -370,7 +370,7 @@ clique só mostra a prévia, "Aplicar no site" grava e chama `revalidateTag('car
 **Dependencies:** T7
 **Files likely touched:** `src/components/home/Hero.tsx` (novo), `src/components/home/MontagemPizza.tsx` (novo)
 **Estimated scope:** M
-> **03/10 — implementado, falta verificar no PC** (comparado aqui com o original: mesma altura no celular e no desktop. A montagem continua rodando com "reduzir movimento", confirmado pelo Alfredo em 04/10). Não marcado como feito: `npm run build` e `SITE_ORIGEM\tools npm run verificar` ainda não rodaram.
+> **03/10 — implementado, falta verificar no PC** (comparado aqui com o original: mesma altura no celular e no desktop. A montagem continua rodando com "reduzir movimento", confirmado pelo Alfredo em 04/10). Não marcado como feito: `npm run build` e `cd tools && npm run verificar` ainda não rodaram.
 
 ## Task 12: Barra de categorias, Destaques e banner de promoção
 > **11/10 — refazer a comparação visual contra a referência v5, nos dois temas (Task V4).** O comportamento já aprovado continua valendo; só a referência visual mudou.
@@ -388,7 +388,7 @@ clique só mostra a prévia, "Aplicar no site" grava e chama `revalidateTag('car
 **Dependencies:** T5
 **Files likely touched:** `src/components/menu/CategoryRail.tsx`, `src/components/home/Destaques.tsx`, `src/components/home/PromoBanner.tsx` (novos), `src/app/page.tsx`
 **Estimated scope:** M
-> **03/10 — implementado, falta verificar no PC** (barra dentro de `CardapioGrid.tsx`; ela rola só a si mesma, sem o defeito do original de rolar a página). Não marcado como feito: `npm run build` e `SITE_ORIGEM\tools npm run verificar` ainda não rodaram.
+> **03/10 — implementado, falta verificar no PC** (barra dentro de `CardapioGrid.tsx`; ela rola só a si mesma, sem o defeito do original de rolar a página). Não marcado como feito: `npm run build` e `cd tools && npm run verificar` ainda não rodaram.
 
 ## Task 13: Seção da loja e rodapé
 > **11/10 — refazer a comparação visual contra a referência v5, nos dois temas (Task V4).** O comportamento já aprovado continua valendo; só a referência visual mudou.
@@ -404,7 +404,7 @@ clique só mostra a prévia, "Aplicar no site" grava e chama `revalidateTag('car
 **Dependencies:** T2
 **Files likely touched:** `src/components/home/Loja.tsx` (novo), `src/app/page.tsx`
 **Estimated scope:** S
-> **03/10 — implementado, falta verificar no PC** (o original não tem link do Google Maps; não foi inventado. A nota de rodapé do protótipo ("dados de exemplo… não é canal oficial") ficou de fora de propósito. Tela "Acendendo o forno" e barra do carrinho no celular também entraram). Não marcado como feito: `npm run build` e `SITE_ORIGEM\tools npm run verificar` ainda não rodaram.
+> **03/10 — implementado, falta verificar no PC** (o original não tem link do Google Maps; não foi inventado. A nota de rodapé do protótipo ("dados de exemplo… não é canal oficial") ficou de fora de propósito. Tela "Acendendo o forno" e barra do carrinho no celular também entraram). Não marcado como feito: `npm run build` e `cd tools && npm run verificar` ainda não rodaram.
 
 ### Checkpoint 3: Página completa
 - [ ] Página inteira comparada com `mobile-`, `tablet-`, `desktop-pagina-inteira.jpg`
@@ -605,6 +605,8 @@ clique só mostra a prévia, "Aplicar no site" grava e chama `revalidateTag('car
 
 **Verification:**
 - [ ] Manual check: abrir no celular pela rede móvel (fora do Wi-Fi)
+
+> **Decisão pendente (11/10/2026):** `public/fotos` está no `.gitignore`; antes do deploy, versionar as fotos (~3,5 MB) ou servir do Supabase Storage, senão o build falha pela regra nova do `copiar-fotos` (ele para com erro quando nenhuma foto fica disponível).
 
 **Dependencies:** Checkpoint 2 (prévia) ou Checkpoint 5 (versão final)
 **Files likely touched:** configuração na Vercel; `README.md`
