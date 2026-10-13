@@ -103,3 +103,9 @@ A referência v5 fica em `SITE_ORIGEM\referencia\pizzaria-referencia.html` (só 
   - `ProductModal.tsx:120` → `bg-black/75` (véu do modal; a v5 usa `bg-black/70`)
   - `CartDrawer.tsx:297` → `whitespace-pre-wrap` (utility de quebra de texto, não é cor)
   - Nenhum `gray-*`, `orange-*` nem cor `white`/`black` fora desses véus intencionais. O `#` solto que resta é só nas ilustrações de pizza/bebida (`Arte.tsx`) e em `href="#..."` — as comidas usam cor fixa de propósito, igual à v5.
+
+**Exceções aprovadas pelo Alfredo (registro da revisão):**
+
+- Os véus `bg-black/65` (`CartDrawer.tsx`) e `bg-black/75` (`ProductModal.tsx`) ficam como estão: são iguais aos da v5 e foram aceitos como exceção da regra 2 do `CLAUDE.md`.
+- Os hex fixos das ilustrações de pizza e bebida em `Arte.tsx` ficam como estão: são arte de comida, iguais à v5, e foram aceitos como exceção da regra 2.
+- O `data-tema="claro"` fixo no `<html>` (`layout.tsx`) foi confirmado: o site passa a abrir no tema claro para todos, como decidido em 11/10.
