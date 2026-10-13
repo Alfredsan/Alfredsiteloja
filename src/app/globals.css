@@ -5,11 +5,45 @@
 @tailwind utilities;
 
 /* ── TOKENS DE DESIGN ─────────────────────────────────────────────
-   Paleta tirada do logotipo: vermelho #D80000, dourado #F0C060,
-   branco #F0F0F0 e o verde de bandeira #207020. O fundo continua
-   fosco, só que puxando para o vermelho em vez do marrom.
-   Cores em canais R G B para o Tailwind aplicar opacidade.       */
-:root {
+   Dois temas, trocados pelo atributo data-tema no <html>. O painel de
+   administração escolhe qual vale para todo mundo (config/tema no banco).
+   Cores em canais R G B para o Tailwind aplicar opacidade.
+
+   · "claro" (padrão) — os três pilares do logotipo: vermelho do anel
+     #D7141A, branco do letreiro e verde do lenço #1E8A3C.
+   · "noturno" — a paleta escura original do site, intacta.          */
+:root,
+:root[data-tema="claro"] {
+  --c-bg:        255 250 246; /* #FFFAF6 branco quente (fundo)        */
+  --c-surface:   255 255 255; /* #FFFFFF branco do letreiro (cards)   */
+  --c-surface-2: 253 236 233; /* #FDECE9 vermelho bem clarinho        */
+  --c-line:      242 211 206; /* #F2D3CE borda                        */
+  --c-text:      43 12 13;    /* #2B0C0D quase preto avermelhado      */
+  --c-muted:     110 74 71;   /* #6E4A47 texto apagado (= 7:1)        */
+  --c-accent:    215 20 26;   /* #D7141A vermelho do anel do logotipo */
+  --c-hot:       30 138 60;   /* #1E8A3C verde do lenço               */
+  --c-hot-2:     226 35 42;   /* #E2232A vermelho vivo de texto       */
+  --c-ok:        21 122 51;   /* #157A33 verde (aberto, WhatsApp)     */
+  --c-closed:    168 40 30;   /* #A8281E tijolo (fechada, erros)      */
+  --c-field:     176 146 142; /* #B0928E borda de campo (= 3:1)       */
+  --c-on-hot:    255 255 255; /* texto sobre o verde                  */
+  --c-hot-mark:  255 255 255; /* estrelinhas da fita                  */
+  --c-pop:       255 255 255; /* lista de bairros                     */
+  --c-pop-text:  43 12 13;
+  --c-shadow:    90 14 14;  --a-shadow: .16;
+  --c-extra-fill: 253 236 233; --c-extra-line: 242 211 206;
+  --c-brilho:    255 128 118; /* reflexo que corre no nome            */
+  --g-ember-1:   rgb(215 20 26 / .10);
+  --g-ember-2:   rgb(30 138 60 / .08);
+  --g-ember-3:   rgb(215 20 26 / .06);
+  --f-picker:    none;
+
+  --r-sm: 8px; --r-md: 14px; --r-lg: 22px;
+  color-scheme: light;
+}
+
+/* NOTURNO — exatamente as cores escuras de antes. */
+:root[data-tema="noturno"] {
   --c-bg:        15 10 10;    /* #0F0A0A carvão avermelhado  */
   --c-surface:   26 17 17;    /* #1A1111 card                */
   --c-surface-2: 38 24 24;    /* #261818 card elevado        */
@@ -21,8 +55,18 @@
   --c-hot-2:     240 48 48;   /* #F03030 vermelho de texto   */
   --c-ok:        79 170 90;   /* #4FAA5A verde de bandeira   */
   --c-closed:    198 128 118; /* #C68076 fechada             */
-
-  --r-sm: 8px; --r-md: 14px; --r-lg: 22px;
+  --c-field:     120 92 88;   /* #785C58 borda de campo e opção (= 3:1 sobre o fundo) */
+  --c-on-hot:    240 240 240;
+  --c-hot-mark:  240 192 96;
+  --c-pop:       0 0 0;
+  --c-pop-text:  255 255 255;
+  --c-shadow:    0 0 0;  --a-shadow: .5;
+  --c-extra-fill: 42 33 26; --c-extra-line: 74 58 38;
+  --c-brilho:    255 241 201;
+  --g-ember-1:   rgb(216 0 0 / .30);
+  --g-ember-2:   rgb(240 192 96 / .14);
+  --g-ember-3:   rgb(216 0 0 / .12);
+  --f-picker:    invert(.7);
   color-scheme: dark;
 }
 
@@ -35,9 +79,9 @@ body {
 
 .ember-field {
   background:
-    radial-gradient(60% 50% at 78% 18%, rgb(216 0 0 / .30), transparent 68%),
-    radial-gradient(45% 40% at 12% 8%,  rgb(240 192 96 / .14), transparent 70%),
-    radial-gradient(80% 60% at 50% 110%, rgb(216 0 0 / .12), transparent 70%);
+    radial-gradient(60% 50% at 78% 18%, var(--g-ember-1), transparent 68%),
+    radial-gradient(45% 40% at 12% 8%,  var(--g-ember-2), transparent 70%),
+    radial-gradient(80% 60% at 50% 110%, var(--g-ember-3), transparent 70%);
 }
 
 /* .rail: trilhos horizontais. .sem-barra: a lista de sabores do modal.
@@ -127,4 +171,4 @@ body {
 :focus-visible { outline: 2px solid rgb(var(--c-accent)); outline-offset: 2px; }
 ::selection { background: rgb(var(--c-accent)); color: rgb(var(--c-bg)); }
 
-input[type="time"]::-webkit-calendar-picker-indicator { filter: invert(.7); }
+input[type="time"]::-webkit-calendar-picker-indicator { filter: var(--f-picker); }

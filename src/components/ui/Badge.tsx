@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 const TONES = {
   accent: 'bg-accent text-bg',
-  hot: 'bg-hot text-ink',
+  hot: 'bg-hot text-onhot',
   ghost: 'border border-line bg-surface2 text-muted',
 } as const;
 
