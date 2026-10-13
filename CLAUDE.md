@@ -71,3 +71,9 @@ rejeitou e por quê.
 - A revisão do Gemini não substitui `npm test`, `typecheck`, `build` e `SITE_ORIGEM\tools npm run verificar`.
 
 **Nunca envie ao Gemini:** `.env`* (a ponte já bloqueia), chaves, dados de clientes ou pedidos reais.
+
+## Equipe de IAs e tarefas
+
+- A sequência de trabalho fica em `tarefas/` (ver `tarefas/README.md`). DeepSeek (OpenCode) faz as tarefas marcadas para ele; você faz as marcadas como Claude Code e revisa o diff das do DeepSeek.
+- Banco, autenticação e pagamentos: só nas tarefas marcadas como Claude Code, com OK do Alfredo antes de aplicar qualquer coisa no Supabase. `.env` e segredos: nunca.
+- Merges na `main` só com OK do Alfredo.
