@@ -83,7 +83,7 @@ export function Extra({ size = 80 }: { size?: number }) {
   return (
     <svg viewBox="0 0 100 100" width={size} height={size} role="img"
          aria-label="Ilustração de adicional" className="max-w-full">
-      <circle cx="50" cy="50" r="34" fill="#2A211A" stroke="#4A3A26" strokeWidth="2" />
+      <circle cx="50" cy="50" r="34" fill="rgb(var(--c-extra-fill))" stroke="rgb(var(--c-extra-line))" strokeWidth="2" />
       <path d="M32 58c6-12 12-18 18-18s12 6 18 18" fill="none"
             stroke="rgb(var(--c-accent))" strokeWidth="4" strokeLinecap="round" />
       <circle cx="50" cy="38" r="5" fill="rgb(var(--c-accent))" />

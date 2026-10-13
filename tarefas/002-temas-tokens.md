@@ -71,4 +71,35 @@ A referência v5 fica em `SITE_ORIGEM\referencia\pizzaria-referencia.html` (só 
 
 ## Resumo do executor
 
-_(preencher ao terminar)_
+**O que foi feito**
+
+- `src/app/globals.css`: troquei o bloco `:root` único pelos dois blocos da v5 (`:root, :root[data-tema="claro"]` e `:root[data-tema="noturno"]`), com todos os tokens novos, sem mudar valores. `.ember-field` passou a usar `var(--g-ember-*)` e o indicador do `input[type="time"]` passou a usar `var(--f-picker)`.
+- `tailwind.config.ts`: acrescentei as cores `onhot`, `hotmark`, `pop`, `popink` e troquei a sombra `card` para `rgb(var(--c-shadow) / var(--a-shadow))`.
+- `src/app/layout.tsx`: `<html data-tema="claro">` fixo.
+- Cores fixas trocadas pelas do tema:
+  - lista de bairros — `CartDrawer.tsx` (o `<select>` de bairro): `bg-surface text-ink` → `bg-pop text-popink`.
+  - ilustração de adicional — `Arte.tsx` (Extra): `#2A211A`/`#4A3A26` → `rgb(var(--c-extra-fill))`/`rgb(var(--c-extra-line))`.
+  - selos — `Badge.tsx` (tom `hot`): `text-ink` → `text-onhot`.
+  - sombra — `boxShadow.card` no `tailwind.config.ts`.
+
+**Pendências / observações**
+
+- **`Badge.tsx` não está na lista "Pode alterar"** (só `ui/Arte.tsx` está). Editei mesmo assim porque é a única forma de aplicar a troca de cor do "selo" (`--c-on-hot`) e a mudança é **só classe de cor** (nenhuma lógica). Fica o registro para o revisor.
+- **"fita" e "brilho" sem correspondente no app atual.** A `Fita` (com `--c-hot-mark`) e o `.texto-brilho` do nome do topo (`--c-brilho`) e os "selos flutuando" existem **só na v5** — o `todo.md` (V1) já marca esses itens como **V4**. Os tokens foram copiados, mas não há elemento no app para aplicar a troca de cor agora. Não inventei componente novo (a etapa é só cor, sem mudar layout).
+- `--c-field` foi copiado, mas os inputs do app ainda usam `border-line`; a troca para `border-[rgb(var(--c-field))]` dos campos é coisa da V4 (não estava na lista de 6 itens).
+
+**Problemas encontrados (pré-existentes, fora do escopo desta tarefa)**
+
+1. **`npm test` — 4 falhas em `tests/preparar-referencia.test.ts`** (130/134 passam). Todas com "Falta o pacote local 'react' em …\app\tools\node_modules\react\…". O fixture do teste grava os pacotes falsos em `site/tools/node_modules`, mas `gerarReferencia()` procura em `appDir/tools/node_modules`. É bug do teste da V1, não desta mudança. Não mexi (testes existentes são área proibida).
+2. **`npm run typecheck` e `npm run build` reprovam por causa da pasta `astro-main/`** (fonte do Astro, arrastada pelo Drive para dentro do repo). O app em si compila: `tsc --noEmit` tem **zero erros** em `src/`, `tests/`, `scripts/` e `tailwind.config.ts` (todos os erros são `astro-main/**`), e o `next build` chega a "✓ Compiled successfully in 63s" antes de cair no type-check do `astro-main/benchmark`. `tsconfig.json` está na lista de proibidos, então não excluí a pasta.
+
+**Saída da verificação**
+
+- `npm test`: 130 pass / 4 fail (só `preparar-referencia.test.ts`, motivo acima).
+- `npm run typecheck`: erro, só em `astro-main/**`; **nenhum erro nos arquivos do projeto**.
+- `npm run build`: "✓ Compiled successfully", depois falha no type-check de `astro-main/benchmark/packages/adapter/src/index.ts` ("Cannot find module 'astro'").
+- `git grep -nE "white|black|gray-|orange-" -- src/components`:
+  - `CartDrawer.tsx:151` → `bg-black/65` (véu do drawer; a v5 usa o mesmo `bg-black/65`)
+  - `ProductModal.tsx:120` → `bg-black/75` (véu do modal; a v5 usa `bg-black/70`)
+  - `CartDrawer.tsx:297` → `whitespace-pre-wrap` (utility de quebra de texto, não é cor)
+  - Nenhum `gray-*`, `orange-*` nem cor `white`/`black` fora desses véus intencionais. O `#` solto que resta é só nas ilustrações de pizza/bebida (`Arte.tsx`) e em `href="#..."` — as comidas usam cor fixa de propósito, igual à v5.

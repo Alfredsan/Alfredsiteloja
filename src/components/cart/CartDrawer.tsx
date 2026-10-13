@@ -244,7 +244,7 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons }: CartDrawerP
                     <label htmlFor="bairro" className="font-display text-sm uppercase tracking-wider text-ink">Bairro</label>
                     <p className="mt-0.5 text-xs text-muted">A taxa é por bairro cadastrado, não por distância.</p>
                     <select id="bairro" value={bairro} onChange={(e) => setBairro(e.target.value)}
-                            className="mt-2 w-full rounded-[var(--r-sm)] border border-line bg-surface p-3 text-sm text-ink focus:border-accent focus:outline-none">
+                            className="mt-2 w-full rounded-[var(--r-sm)] border border-line bg-pop p-3 text-sm text-popink focus:border-accent focus:outline-none">
                       <option value="">Selecione o bairro</option>
                       {porCidade.map(([cidade, lista]) => (
                         <optgroup key={cidade} label={cidade}>
