@@ -244,6 +244,7 @@ dados do `src/data/cardapio.json`, troca `/_blob/` pelos arquivos de `SITE_ORIGE
 - **Tailwind embutido × CDN**: equivalência aceita pelos estilos computados (1.554 elementos, sem diferença além de 6 transforms de animação do Framer). Pixels de borda de foto no desktop variam também entre duas execuções do mesmo CDN.
 - **Pendência (não investigada):** numa execução, o mobile noturno no modo CDN saiu com 44.102 px de altura e 1 erro de JS. Nas execuções seguintes não reproduziu. Registrado para investigar depois.
 - **Pendência do harness**: `sprint3_visual` ainda é do HTML antigo (procura `#hero-animation` e um SVG da montagem). Não está no `verificar`. Corrigir na V4.
+- **13/10: verificar com 80 falhas, as mesmas antes e depois da 002; investigação na tarefa 005.** Linha de base (`6c55f3d`, antes da 002) e rodada completa da 002 têm o mesmo conjunto de falhas (nenhuma nova). Timeout de 30 s no `page.goto` do tema noturno: aconteceu só na primeira rodada da 002, que foi interrompida; não ocorreu na linha de base nem na rodada completa da 002.
 **Dependencies:** nenhuma
 **Files likely touched:** `scripts/preparar-referencia.mjs` (novo), `tools/comum.mjs`, `tools/README.md`
 **Estimated scope:** M
