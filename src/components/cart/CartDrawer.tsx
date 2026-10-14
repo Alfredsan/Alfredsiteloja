@@ -7,6 +7,7 @@ import { useCart } from './CartProvider';
 import { statusLoja, proximaAbertura, horariosAgendamento, rotuloAgendamento, hhmm, type Abertura } from '@/lib/hours';
 import { calcularTotais, validarCupom, montarMensagem, linkWhatsApp, numeroWhatsApp, PAGAMENTOS } from '@/lib/checkout';
 import { brl } from '@/lib/format';
+import { travarRolagem } from '@/lib/rolagem';
 import { Stepper } from '@/components/ui/Stepper';
 import { Foto } from '@/components/product/Foto';
 
@@ -84,18 +85,16 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons }: CartDrawerP
   }, [open]);
 
   useEffect(() => {
-    if (open) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
+    if (!open) {
       setStep(0);
       setEnviado(false);
       setCopiado(false);
       setTroco('');
       setCupomInput('');
       setCupomErro('');
+      return;
     }
-    return () => { document.body.style.overflow = ''; };
+    return travarRolagem();
   }, [open]);
 
   const regiao = bairro && bairrosAtivos.find((b) => b.id === bairro);
