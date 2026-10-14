@@ -57,6 +57,11 @@ Revisão do Alfredo no Checkpoint 2.5, antes de seguir para as tarefas 006 em di
 2. Escreva abaixo o resumo: o que foi feito, o que ficou pendente, problemas encontrados e a saída dos comandos de verificação.
 3. Não faça merge. O revisor confere o `git diff main...claude/005` e o Alfredo faz o merge.
 
+## Registros
+
+- O `sprint2_checkout` no tema claro não abre a gaveta do carrinho da referência original (no noturno funciona). Suspeita: tempo de carregamento. Ajustar o harness, sem afrouxar o `--limite`.
+- Linha de base oficial do verificar: `tools/linha-base/2026-10-14` (61 itens reprovados). Toda comparação usa essa linha de base.
+
 ## Resumo do executor
 
 _(preencher ao terminar)_
