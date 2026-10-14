@@ -7,7 +7,7 @@ import { Stepper } from '@/components/ui/Stepper';
 import { fotoUrl } from '@/lib/fotos';
 import { brl } from '@/lib/format';
 import { linePrice, isValid, groupError, alternarOpcao } from '@/lib/pricing';
-import { deveRecolherFoto } from '@/lib/modal';
+import { travarRolagem } from '@/lib/rolagem';
 
 interface ProductModalProps {
   product: Product;
@@ -30,15 +30,20 @@ export function ProductModal({ product, inicial, onClose, onAdd }: ProductModalP
 
   const caixaRef = useRef<HTMLDivElement>(null);
   const listaRef = useRef<HTMLDivElement>(null);
+  const heroRef = useRef<HTMLDivElement>(null);
 
   const medirFim = (el: HTMLDivElement | null) => {
     if (!el) return;
     setNoFim(el.scrollTop + el.clientHeight >= el.scrollHeight - 4);
   };
 
+  /* A foto rola junto com as opções, dentro da lista: nada muda de tamanho
+     enquanto o dedo arrasta. A miniatura só aparece na barra quando a foto
+     já saiu da tela (mesmo limite da v5). */
   const onRolar = (e: React.UIEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
-    setCompacto((c) => deveRecolherFoto(el.scrollTop, c));
+    const limite = heroRef.current ? heroRef.current.offsetHeight - 12 : 160;
+    setCompacto(el.scrollTop > limite);
     medirFim(el);
   };
 
@@ -71,11 +76,11 @@ export function ProductModal({ product, inicial, onClose, onAdd }: ProductModalP
     };
 
     document.addEventListener('keydown', onKey);
-    document.body.style.overflow = 'hidden';
-    if (caixaRef.current) caixaRef.current.focus();
+    const destravar = travarRolagem();
+    if (caixaRef.current) caixaRef.current.focus({ preventScroll: true });
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = '';
+      destravar();
       if (anterior && anterior.focus) anterior.focus();
     };
   }, [onClose]);
@@ -120,31 +125,38 @@ export function ProductModal({ product, inicial, onClose, onAdd }: ProductModalP
          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-sm sm:items-center sm:p-4">
       <div ref={caixaRef} tabIndex={-1}
            className="sheet-in flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[var(--r-lg)] border border-line bg-bg shadow-card focus:outline-none sm:rounded-[var(--r-lg)]">
-        <header className="relative shrink-0 border-b border-line">
-          <div className={`foto-modal overflow-hidden bg-surface2 transition-[height,opacity] duration-500 ease-[cubic-bezier(.22,1,.36,1)] ${
-                 compacto ? 'foto-modal--fechada h-0 opacity-0' : product.imageId ? 'h-48 opacity-100 sm:h-56' : 'h-[168px] opacity-100'}`}
-               aria-hidden={compacto}>
-            <div className={product.imageId ? 'h-full' : 'grid h-full place-items-center'}>
-              <Foto item={product} size={120} />
+        <div className="relative shrink-0 touch-none border-b border-line bg-bg">
+          <div className="flex h-14 items-center gap-3 py-2 pl-4 pr-16">
+            <div className={`h-10 w-10 shrink-0 overflow-hidden rounded-[10px] bg-surface2 transition-[opacity,transform] duration-300 ${
+                   compacto ? 'scale-100 opacity-100' : 'pointer-events-none -ml-[52px] scale-75 opacity-0'}`} aria-hidden="true">
+              <Foto item={product} size={40} />
+            </div>
+            <div className="min-w-0 flex-1">
+              {compacto
+                ? <p className="truncate font-display text-base uppercase leading-tight tracking-wide text-ink">{product.title}</p>
+                : <p className="font-cond text-[11px] uppercase tracking-[.22em] text-accent">Monte a sua</p>}
             </div>
           </div>
           <button type="button" onClick={onClose} aria-label="Fechar"
-                  className="absolute right-3 top-3 z-10 grid h-9 w-9 place-items-center rounded-pill border border-line bg-bg/80 text-muted hover:text-ink">✕</button>
-          <div className={`flex items-center gap-3 transition-[padding] duration-500 ease-[cubic-bezier(.22,1,.36,1)] ${compacto ? 'py-2.5 pl-4 pr-14' : 'p-5'}`}>
-            {compacto && (
-              <div className="h-11 w-11 shrink-0 overflow-hidden rounded-[var(--r-sm)] bg-surface2">
-                <Foto item={product} size={40} />
-              </div>
-            )}
-            <div className="min-w-0 flex-1">
-              <h2 className={`font-display uppercase leading-tight tracking-wide text-ink ${compacto ? 'truncate text-base' : 'text-xl'}`}>{product.title}</h2>
-              {product.description && !compacto && <p className="mt-1.5 text-sm leading-relaxed text-muted">{product.description}</p>}
-            </div>
-          </div>
-        </header>
+                  className="absolute right-2 top-1.5 z-10 grid h-11 w-11 place-items-center rounded-pill border border-line bg-bg/70 text-muted backdrop-blur hover:text-ink">✕</button>
+        </div>
 
         <div ref={listaRef} onScroll={onRolar}
              className="sem-barra min-h-0 flex-1 scroll-pt-16 overflow-y-auto overscroll-contain">
+          <div ref={heroRef} className="relative overflow-hidden">
+            <div aria-hidden="true" className="ember-field pointer-events-none absolute inset-0 opacity-70" />
+            <div className={`foto-modal relative overflow-hidden ${product.imageId ? 'h-48 sm:h-56' : 'h-[176px]'}`} aria-hidden="true">
+              <div className={product.imageId ? 'h-full' : 'grid h-full place-items-center pt-3'}>
+                <Foto item={product} size={136} />
+              </div>
+              {product.imageId && <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-bg to-transparent" />}
+            </div>
+            <div className="relative px-5 pb-4 pt-1">
+              <h2 className="font-display text-2xl uppercase leading-tight tracking-wide text-ink">{product.title}</h2>
+              {product.description && <p className="mt-1 text-sm leading-relaxed text-muted">{product.description}</p>}
+            </div>
+          </div>
+
           {groups.map((g) => {
             const chosen = sel[g.id] || [];
             const err = groupError(g, chosen);
