@@ -23,6 +23,7 @@ O código está pronto desde 08–09/10, mas `20261009120000_salvar_loja.sql` **
 - Rodar o site com o `.env.local`: cardápio vem do Supabase; com o Supabase fora, usa o JSON de reserva.
 - Conferir login, "Sem acesso" para não-admin e salvar a loja refletindo no site.
 - Conferir no build que nenhuma chave secreta foi para o navegador.
+- Investigar e corrigir as 2 falhas do `tests/e2e/admin.spec.ts` (sem login: `ERR_ABORTED` em `/admin`; senha errada: `role=alert` não aparece). Já falham na `main` antes da 003.
 
 ## Pode alterar (somente estes)
 
