@@ -83,3 +83,7 @@ rejeitou e por quê.
 - Fonte da referência v5: Artifact https://claude.ai/artifact/B5hJp79LJeNEVpKx2aNPvd. Identifique sempre pelo link, nunca pelo nome (o nome pode mudar).
 - O Artifact é **somente leitura**: nunca publicar, editar ou comentar nele sem OK explícito do Alfredo.
 - Quando o Alfredo disser **PODE ATUALIZAR**: ler o Artifact pelo link, salvar em `SITE_ORIGEM\referencia\pizzaria-referencia.html`, mostrar o que mudou antes de sobrescrever e rodar `npm run referencia`.
+- `SITE_ORIGEM` é a variável do `.env.local` (lida por `scripts/site-origem.mjs`); hoje aponta para a pasta `SITE (2) INOVAÇÃO`.
+- Os dois arquivos da referência:
+  - `pizzaria-referencia.html` = cópia exata do Artifact `B5hJp79LJeNEVpKx2aNPvd` (só leitura).
+  - `pizzaria-referencia-local.html` = gerado por `npm run referencia` a partir dele; é o que o `verificar` usa. Nunca editar à mão.
