@@ -77,3 +77,9 @@ rejeitou e por quê.
 - A sequência de trabalho fica em `tarefas/` (ver `tarefas/README.md`). DeepSeek (OpenCode) faz as tarefas marcadas para ele; você faz as marcadas como Claude Code e revisa o diff das do DeepSeek.
 - Banco, autenticação e pagamentos: só nas tarefas marcadas como Claude Code, com OK do Alfredo antes de aplicar qualquer coisa no Supabase. `.env` e segredos: nunca.
 - Merges na `main` só com OK do Alfredo.
+
+## Referência v5 (Artifact)
+
+- Fonte da referência v5: Artifact https://claude.ai/artifact/B5hJp79LJeNEVpKx2aNPvd. Identifique sempre pelo link, nunca pelo nome (o nome pode mudar).
+- O Artifact é **somente leitura**: nunca publicar, editar ou comentar nele sem OK explícito do Alfredo.
+- Quando o Alfredo disser **PODE ATUALIZAR**: ler o Artifact pelo link, salvar em `SITE_ORIGEM\referencia\pizzaria-referencia.html`, mostrar o que mudou antes de sobrescrever e rodar `npm run referencia`.
