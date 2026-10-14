@@ -14,9 +14,8 @@ public/fotos/
 test-results/
 playwright-report/
 
-# ferramentas de verificação (pasta tools): pacotes e capturas
-tools/node_modules/
-tools/saida/
+# ferramentas de verificação (pasta tools): é um repositório git próprio, não entra no principal
+tools/
 
 # arquivos temporários de upload (Drive etc.): nunca vão para o GitHub
 .tmp.driveupload/
