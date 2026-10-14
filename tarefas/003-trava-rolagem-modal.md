@@ -68,4 +68,25 @@ Na v5, a barra de cima do modal tem 56 px e fica fixa; a foto e o nome rolam jun
 
 ## Resumo do executor
 
-_(preencher ao terminar)_
+Branch: `deepseek/003` (3 commits, sem merge).
+
+**O que foi feito**
+
+- `src/lib/rolagem.ts`: `travarRolagem()` com `body { position: fixed }`, guardando o `scrollY`, e um **contador** (`trava.n`) para modal + carrinho empilhados — só o último a fechar destrava e devolve a página ao lugar (`window.scrollTo({ top, behavior: 'instant' })`). Idêntico ao `travarRolagem` da v5.
+- `tests/rolagem.test.ts`: cobre travar 2x/destravar 1x (segue travado), destravar a última (volta ao `scrollY` salvo) e chamada repetida ignorada.
+- `src/components/product/ProductModal.tsx`: portada a **estrutura** da v5 — barra de cima fixa de 56 px (`h-14`, `shrink-0`, `touch-none`, que não rola) com a miniatura e o título aparecendo só quando a foto sai da tela (`heroRef`, limite da v5); a foto e o nome agora rolam junto com as opções, dentro da lista. A trava de rolagem entrou no lugar do `overflow:hidden` do body, e o foco usa `preventScroll: true`. Seleção, preço e validação (`alternarOpcao`, `linePrice`, `isValid`, `groupError`, `confirm`) **não** mudaram.
+- `src/components/cart/CartDrawer.tsx`: a gaveta usa `travarRolagem()` (era `body.style.overflow`), mantendo os resets ao fechar.
+
+**Verificação**
+
+- `npm test` → **137 pass / 0 fail** (inclui `tests/rolagem.test.ts` e `tests/modal.test.ts` sem alteração).
+- `npm run typecheck` → sem erros.
+- `npm run build` → `✓ Compiled successfully` (5 páginas geradas).
+- `npm run test:e2e` → **5 passou, 1 pulado, 1 falhou**. A falha é a `admin.spec.ts › senha errada: avisa e não entra` (`getByRole('alert')` casa 2 elementos: o erro do formulário e o `__next-route-announcer__` do Next). **É pré-existente**: rodei `npx playwright test tests/e2e/admin.spec.ts` com as minhas mudanças no stash e falha igual, sem relação com esta tarefa. Os 4 testes de pedido (`pedido.spec.ts`) passam.
+
+**Pendências / problemas para o revisor**
+
+1. **`src/lib/modal.ts` ficou sem uso.** A lógica de recolher a foto agora segue a v5 (`heroRef.offsetHeight - 12`), então `deveRecolherFoto` não é mais chamada pelo modal — mas `tests/modal.test.ts` continua passando (testa `modal.ts` direto). Como `src/lib/modal.ts` está na lista de "PROIBIDO alterar", não removi; o Claude Code decide se apaga o par `modal.ts`/`modal.test.ts`.
+2. **Extras da v5 não portados de propósito:** barra de progresso dos grupos obrigatórios, indicadores animados das opções e `ValorAnimado` dependem de `framer-motion` (que o app não tem — **Task V6**) e não são exigidos pelo critério de pronto desta tarefa. Ficam para a V4/V6.
+3. **Teste e2e do admin (`tests/e2e/admin.spec.ts`) falhando antes desta tarefa.** Está em `tests/**`, que não posso alterar nesta etapa — precisa de um ajuste (`getByRole('alert')` → seletor específico do erro, ex. `#erro`/`getByText`). Sugestão, não feito.
+4. Bom lembrar: a verificação visual contra a v5 (`tools npm run verificar`) é da **Task V4**; esta tarefa pediu só `npm test`, `typecheck`, `build` e `test:e2e`.
