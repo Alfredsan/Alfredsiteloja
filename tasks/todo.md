@@ -731,3 +731,4 @@ clique só mostra a prévia, "Aplicar no site" grava e chama `revalidateTag('car
 - [ ] Falha antiga do e2e `tests/e2e/admin.spec.ts` (já existia na `main` antes da 003): "sem login, /admin" dá `net::ERR_ABORTED` e estoura o timeout; "senha errada" não recebe o aviso `role="alert"`. Investigar antes de tratar o painel do dono como pronto.
 - [ ] Ao clicar num produto, um `scrollIntoView` pula a página antes de abrir o modal (o `scrollY` muda sozinho). Conferir contra a v5 na tarefa 005.
 - [ ] Pasta original `C:\Users\alfre\Alfredsiteloja` bagunçada: está no branch `claude/referencia-artifact`, com arquivos fora do Git (`src/app`, `src/components`, `src/lib/*`, `src/middleware.ts` etc.) e 4 scripts faltando no repositório. Organizar antes de qualquer merge a partir dela.
+- [ ] Duas pastas tools (`SITE_ORIGEM\tools` com node_modules e `Alfredsiteloja\tools` com as ferramentas). Unificar em uma só antes da tarefa 005, sem enfraquecer o teste de preparar-referencia.
