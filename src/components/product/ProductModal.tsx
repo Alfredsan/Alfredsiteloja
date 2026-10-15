@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useMemo } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import type { Product, Selecao, LinhaCarrinho } from '@/types/cardapio';
 import { Foto } from './Foto';
 import { Stepper } from '@/components/ui/Stepper';
@@ -8,6 +9,12 @@ import { fotoUrl } from '@/lib/fotos';
 import { brl } from '@/lib/format';
 import { linePrice, isValid, groupError, alternarOpcao } from '@/lib/pricing';
 import { travarRolagem } from '@/lib/rolagem';
+
+/* Curvas e molas copiadas da v5 (EASE, MOLA, entrada da caixa e do selo). */
+const EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
+const MOLA = { type: 'spring', stiffness: 380, damping: 30 } as const;
+const CAIXA = { type: 'spring', stiffness: 340, damping: 32 } as const;
+const SELO = { type: 'spring', stiffness: 180, damping: 20 } as const;
 
 interface ProductModalProps {
   product: Product;
@@ -31,6 +38,7 @@ export function ProductModal({ product, inicial, onClose, onAdd }: ProductModalP
   const caixaRef = useRef<HTMLDivElement>(null);
   const listaRef = useRef<HTMLDivElement>(null);
   const heroRef = useRef<HTMLDivElement>(null);
+  const parado = useReducedMotion();
 
   const medirFim = (el: HTMLDivElement | null) => {
     if (!el) return;
@@ -120,11 +128,17 @@ export function ProductModal({ product, inicial, onClose, onAdd }: ProductModalP
   };
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={product.title}
+    <motion.div role="dialog" aria-modal="true" aria-label={product.title}
          onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+         initial={parado ? false : { opacity: 0 }}
+         animate={{ opacity: 1 }}
+         transition={parado ? { duration: 0 } : { duration: 0.2 }}
          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-sm sm:items-center sm:p-4">
-      <div ref={caixaRef} tabIndex={-1}
-           className="sheet-in flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[var(--r-lg)] border border-line bg-bg shadow-card focus:outline-none sm:rounded-[var(--r-lg)]">
+      <motion.div ref={caixaRef} tabIndex={-1}
+           initial={parado ? false : { opacity: 0, y: 60, scale: 0.97 }}
+           animate={{ opacity: 1, y: 0, scale: 1 }}
+           transition={parado ? { duration: 0 } : CAIXA}
+           className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[var(--r-lg)] border border-line bg-bg shadow-card focus:outline-none sm:rounded-[var(--r-lg)]">
         <div className="relative shrink-0 touch-none border-b border-line bg-bg">
           <div className="flex h-14 items-center gap-3 py-2 pl-4 pr-16">
             <div className={`h-10 w-10 shrink-0 overflow-hidden rounded-[10px] bg-surface2 transition-[opacity,transform] duration-300 ${
@@ -137,8 +151,11 @@ export function ProductModal({ product, inicial, onClose, onAdd }: ProductModalP
                 : <p className="font-cond text-[11px] uppercase tracking-[.22em] text-accent">Monte a sua</p>}
             </div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Fechar"
-                  className="absolute right-2 top-1.5 z-10 grid h-11 w-11 place-items-center rounded-pill border border-line bg-bg/70 text-muted backdrop-blur hover:text-ink">✕</button>
+          <motion.button type="button" onClick={onClose} aria-label="Fechar"
+                  whileHover={parado ? undefined : { rotate: 90 }}
+                  whileTap={parado ? undefined : { scale: 0.9 }}
+                  transition={MOLA}
+                  className="absolute right-2 top-1.5 z-10 grid h-11 w-11 place-items-center rounded-pill border border-line bg-bg/70 text-muted backdrop-blur hover:text-ink">✕</motion.button>
         </div>
 
         <div ref={listaRef} onScroll={onRolar}
@@ -198,9 +215,13 @@ export function ProductModal({ product, inicial, onClose, onAdd }: ProductModalP
                             <span className="flex flex-wrap items-center gap-2 text-sm text-ink">
                               {o.title}
                               {g.fractional && on && chosen.length > 1 && (
-                                <span className="rounded-pill bg-accent/15 px-1.5 py-0.5 font-cond text-[10px] uppercase tracking-widest text-accent">
+                                <motion.span key={chosen.length}
+                                             initial={parado ? false : { opacity: 0, scale: 0.85, rotate: -10 }}
+                                             animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                                             transition={parado ? { duration: 0 } : { ...SELO, delay: 0.05 }}
+                                             className="rounded-pill bg-accent/15 px-1.5 py-0.5 font-cond text-[10px] uppercase tracking-widest text-accent">
                                   1/{chosen.length}
-                                </span>
+                                </motion.span>
                               )}
                               {o.soldOut && <span className="text-[11px] text-closed">esgotado</span>}
                             </span>
@@ -235,14 +256,16 @@ export function ProductModal({ product, inicial, onClose, onAdd }: ProductModalP
         <footer className="flex shrink-0 items-center gap-3 border-t border-line bg-surface p-4"
                 style={{ paddingBottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }}>
           <Stepper qty={qty} onChange={setQty} />
-          <button type="button" onClick={confirm}
+          <motion.button type="button" onClick={confirm}
+                  whileTap={parado ? undefined : { scale: ok ? 0.97 : 0.98 }}
+                  transition={ok ? MOLA : { duration: 0.35, ease: EASE }}
                   className={`flex flex-1 items-center justify-between gap-2 rounded-pill px-5 py-3.5 font-display text-sm uppercase tracking-[.1em] transition ${
                     ok ? 'bg-accent text-bg hover:brightness-110' : 'bg-surface2 text-muted'}`}>
             <span>Adicionar</span>
             <span className="tabular-nums">{brl(unit * qty)}</span>
-          </button>
+          </motion.button>
         </footer>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }
