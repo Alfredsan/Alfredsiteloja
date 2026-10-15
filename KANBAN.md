@@ -4,7 +4,7 @@
 > WhatsApp da pizzaria, painel do dono com login para editar o cardápio, visual idêntico à referência v5,
 > publicado na Vercel.
 >
-> **Última atualização:** 15/10/2026 — por Claude Code (cartão BUG-02 criado, após a validação final da 004).
+> **Última atualização:** 15/10/2026 — por Claude Code (merge da 004 na `main` em `547f830`; BUG-01 fechado; BUG-02 confirmado).
 
 ## Como este quadro funciona
 
@@ -21,9 +21,7 @@
 
 ## 🟡 Em Andamento
 
-| ID | Tarefa | Quem | Início | Branch | Situação |
-|---|---|---|---|---|---|
-| 004 | Animações da v5 (grade, modal, carrinho) | 🤖 + 🧠 revisão | 14/10 | `deepseek/004` | Código pronto. Claude Code aplicando as correções aprovadas: grade visível sem JS, aviso de hidratação, `reducedMotion` nos testes de pedido + 1 teste com animação. Falta: teste com itens no carrinho, relatório e merge. |
+Nenhuma no momento.
 
 ---
 
@@ -33,8 +31,7 @@
 
 | ID | Tarefa | Quem | Depende de | Observação |
 |---|---|---|---|---|
-| 🔴 BUG-01 | Investigar o teste de ENTREGA (`pedido.spec.ts`) que já falha na `main` | 🧠 💎 | — | Investigado em 15/10 (sem correção): o ENTREGA passou nas 4 rodadas na `main` e nas 4 na 004; não reproduziu a falha. Nos registros, a falha anterior foi timeout com overlay do dev server, não defeito de pedido. A divergência do link do WhatsApp (nota do commit 6d8d56a) é do teste de pedido **agendado** (loja fechada), ainda não investigado. 💎 revisar, se houver correção. |
-| 🔴 BUG-02 | Divergência do link do WhatsApp no pedido **agendado** (loja fechada) | 🧠 | — | `sprint2_checkout` reprova nos dois temas, celular e desktop: "link do WhatsApp DIFERENTE do esperado (original + linha de agendamento)" (581 caracteres). Já aparece na linha de base de 14/10 e não é regressão da 004. Os links de entrega e retirada conferem. Origem: nota do commit 6d8d56a. Investigar qual dos dois lados está certo antes de mexer no código. |
+| 🔴 BUG-02 | Divergência do link do WhatsApp no pedido **agendado** (loja fechada) | 🧠 | — | `sprint2_checkout` reprova nos dois temas, celular e desktop: "link do WhatsApp DIFERENTE do esperado (original + linha de agendamento)" (581 caracteres). Já aparece na linha de base de 14/10 e não é regressão da 004. Os links de entrega e retirada conferem. Origem: nota do commit 6d8d56a. Investigar qual dos dois lados está certo antes de mexer no código. **Confirmado pelo `verificar` (sprint2_checkout): WhatsApp de loja fechada diferente do original, já na linha de base.** Só investigar, sem correção, sem OK do Alfredo. |
 | 004b | Animação de saída do modal (`AnimatePresence` em `CardapioCliente.tsx`) | 🤖 | 004 | Arquivo estava fora da lista da 004. |
 | INF-01 | Unificar as duas pastas `tools` (SITE_ORIGEM e repositório) | 🧠 | — | Sem enfraquecer o teste de `preparar-referencia`. |
 | INF-02 | Publicar o repositório `tools` num GitHub privado (`Alfredsiteloja-tools`) | 👤 cria o repo · 🧠 publica | — | Hoje só existe no PC. |
@@ -45,7 +42,7 @@
 | ID | Tarefa | Quem | Depende de |
 |---|---|---|---|
 | 005 | Comparações visuais contra a v5 nos dois temas (zerar a linha de base de 61 itens) | 🧠 | 004 |
-| 006 | Aplicar a migração da loja + conferir T17–T19 no PC + corrigir as 2 falhas do `admin.spec.ts` | 🧠 💎 ⏸ OK do Supabase | 005 |
+| 006 | Aplicar a migração da loja + conferir T17–T19 no PC + corrigir as 2 falhas do `admin.spec.ts` | 🧠 💎 ⏸ OK do Supabase | 005 · **hoje: 1 falha (senha errada, dois `role=alert`) + 1 pulado (faltam `E2E_ADMIN_EMAIL`/`E2E_ADMIN_SENHA`)** |
 | 007 | Tema salvo no banco (servidor) | 🧠 💎 ⏸ | 002, 006 |
 | 008 | Aba Cores no painel (tela) | 🤖 | 007 |
 | 009 | Gravar categorias, produtos e grupos (servidor) | 🧠 💎 ⏸ | 006 |
@@ -69,7 +66,7 @@
 | PEN-01 | `src/lib/modal.ts` sem uso no código (o teste ainda usa) | 🧠 | Revisão da 003 |
 | PEN-02 | O prebuild regenera `supabase/seed.sql` com quebra de linha diferente | 🧠 | Revisão da 003 |
 | PEN-03 | Ao clicar num produto, um `scrollIntoView` pula a página antes do modal | 🧠 | Teste da trava (003) → conferir na 005 |
-| PEN-04 | `sprint2_checkout` no tema claro não abre a gaveta da referência | 🧠 | `verificar` de 14/10 → na 005 |
+| PEN-04 | `sprint2_checkout` no tema claro não abre a gaveta da referência | 🧠 | `verificar` de 14/10 → na 005 · **na 004 a gaveta do tema claro já abre; confirmar e fechar na 005** |
 | PEN-06 | Tarefa 001 (README do projeto) nunca foi concluída | 🤖 | Piloto de 12/10 |
 | PEN-07 | Modal, COMBO 1: "Falta escolher: sabores da pizza 0/2" aparece na linha de base (nos dois temas), não é regressão da 004 | 🧠 | Linha de base de 14/10 → conferir na 005 |
 
@@ -97,4 +94,6 @@
 | — | Ferramentas (`tools`) recuperadas + linha de base do `verificar` (61 itens) | 👤 + 🧠 | 14/10 | tools 1ae334a, 344542d · main 225d6f7 | não se aplica |
 | — | `@supabase/ssr` 0.12.7 declarado no `package.json` | 🧠 | 15/10 | claude/deps-supabase | não se aplica |
 | — | `npm audit` levantado (9 itens, nenhum do Supabase) | 🧠 | 15/10 | 23a614e → tarefa 016 | não se aplica |
+| 004 | Animações da v5 (grade, modal, carrinho) | 🤖 + 🧠 | 15/10 | merge `547f830` (branch `deepseek/004`) · sem reprovação nova vs linha de base 14/10 · *marcar no todo só após a 005* | — |
+| 🔴 BUG-01 | Teste de ENTREGA (`pedido.spec.ts`) que falhava na `main` | 🧠 | 15/10 | não reproduzido (8/8 passou); a falha antiga era timeout do overlay do dev server | — |
 | T1–T3, T16, V1 | Fundação, Supabase criado, referência v5 local | 🧠 | até 12/10 | ver `tasks/todo.md` | não se aplica |
