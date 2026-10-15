@@ -7,7 +7,7 @@
    A entrada da grade (framer-motion) copia da v5: container com stagger e cada
    card subindo com a mesma duração e curva. Com "reduzir movimento" ligado, a
    grade aparece direto no estado final. */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion, type Variants } from 'framer-motion';
 import type { Category } from '@/types/cardapio';
 import { entradasDaCategoria } from '@/lib/menu';
@@ -26,18 +26,15 @@ const subir: Variants = {
   show: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.55, ease: EASE } },
 };
 
-/* Versões sem movimento, usadas só com prefers-reduced-motion: mesmo estado
-   inicial (para o HTML do servidor não divergir) e transição de duração zero,
-   então a grade aparece direto no estado final, sem espera nem deslocamento. */
-const gradeEstatica: Variants = {
-  hidden: {},
-  show: { transition: { staggerChildren: 0, delayChildren: 0 } },
-};
-
-const subirEstatica: Variants = {
-  hidden: { opacity: 0, y: 26, scale: 0.97 },
-  show: { opacity: 1, y: 0, scale: 1, transition: { duration: 0 } },
-};
+/* A grade só começa oculta depois de montar no navegador. No HTML do servidor
+   (e sem JavaScript, ou com JavaScript lento) ela aparece pronta, sem o estado
+   inicial escondido, e a animação entra só depois da montagem. Com
+   "reduzir movimento" ligado, a grade nem usa essas variantes: aparece direto. */
+function useMontado() {
+  const [montado, setMontado] = useState(false);
+  useLayoutEffect(() => setMontado(true), []);
+  return montado;
+}
 
 function CategoryRail({ cats, active, onPick }: { cats: Category[]; active: string; onPick: (id: string) => void }) {
   const railRef = useRef<HTMLDivElement>(null);
@@ -71,6 +68,8 @@ export function CardapioGrid({ menu, onOpen }: { menu: Category[]; onOpen: AoAbr
   const [active, setActive] = useState(menu[0] ? menu[0].id : '');
   const refs = useRef<Record<string, HTMLDivElement | null>>({});
   const parado = useReducedMotion();
+  const montado = useMontado();
+  const animar = montado && !parado;
 
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return;
@@ -116,15 +115,21 @@ export function CardapioGrid({ menu, onOpen }: { menu: Category[]; onOpen: AoAbr
               </div>
 
               {entradas.length ? (
-                <motion.div variants={parado ? gradeEstatica : grade} initial="hidden"
-                            whileInView="show" viewport={{ once: true, amount: 0.05 }}
-                            className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-                  {entradas.map((e) => (
-                    <motion.div key={e.id} variants={parado ? subirEstatica : subir}>
-                      <ProductCard entrada={e} onOpen={onOpen} />
-                    </motion.div>
-                  ))}
-                </motion.div>
+                animar ? (
+                  <motion.div variants={grade} initial="hidden"
+                              whileInView="show" viewport={{ once: true, amount: 0.05 }}
+                              className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+                    {entradas.map((e) => (
+                      <motion.div key={e.id} variants={subir}>
+                        <ProductCard entrada={e} onOpen={onOpen} />
+                      </motion.div>
+                    ))}
+                  </motion.div>
+                ) : (
+                  <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+                    {entradas.map((e) => <ProductCard key={e.id} entrada={e} onOpen={onOpen} />)}
+                  </div>
+                )
               ) : (
                 <p className="mt-4 text-sm text-muted">Nenhum produto nesta categoria ainda.</p>
               )}

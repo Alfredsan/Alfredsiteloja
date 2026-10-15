@@ -6,6 +6,10 @@
 import { test, expect } from '@playwright/test';
 import { abrirSite, abrirCard, montarDoZero, montarNoModal, fecharPedido, semNbsp } from './passos';
 
+// Os testes de pedido checam o fluxo e a mensagem, não a animação: movimento reduzido
+// deixa o modal e a gaveta no estado final, sem depender do relógio do Playwright.
+test.use({ reducedMotion: 'reduce' });
+
 const ABERTA = new Date('2026-09-26T20:00:00-03:00');   // sábado, 20h
 const FECHADA = new Date('2026-09-30T15:00:00-03:00');  // quarta, 15h
 

@@ -22,6 +22,15 @@ interface CartDrawerProps {
 
 const STEPS = ['Itens', 'Entrega', 'Pagamento'];
 
+/* Movimento reduzido só vale depois de montar: no HTML do servidor não há como saber
+   a preferência, então o primeiro render do cliente usa o mesmo estado do servidor. */
+function useReducedMovimentoDepoisDeMontar() {
+  const reduzido = useReducedMotion();
+  const [montado, setMontado] = useState(false);
+  useEffect(() => setMontado(true), []);
+  return montado && reduzido === true;
+}
+
 /* Curvas e molas copiadas da v5 (EASE, MOLA, gaveta e cupom). */
 const EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 const MOLA = { type: 'spring', stiffness: 380, damping: 30 } as const;
@@ -47,7 +56,7 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons }: CartDrawerP
   const [horario, setHorario] = useState('');
   const [copiado, setCopiado] = useState(false);
   const painelRef = useRef<HTMLElement>(null);
-  const parado = useReducedMotion();
+  const parado = useReducedMovimentoDepoisDeMontar();
 
   const bairrosAtivos = bairros.filter((b) => b.ativo !== false);
   const cuponsAtivos = cupons.filter((c) => c.ativo !== false);
@@ -191,7 +200,7 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons }: CartDrawerP
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           <motion.div key={`${open ? 'on' : 'off'}-${step}-${enviado}`}
-                      initial={parado ? false : { opacity: 0, x: 28 }}
+                      initial={{ opacity: 0, x: 28 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={parado ? { duration: 0 } : { duration: 0.26, ease: EASE }}>
           {step === 0 && (
@@ -313,7 +322,7 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons }: CartDrawerP
                           copiado ? 'border-ok text-ok' : 'border-accent text-accent hover:bg-accent/10'}`}>
                   <AnimatePresence mode="wait" initial={false}>
                     <motion.span key={copiado ? 'ok' : 'copiar'} className="inline-block"
-                                 initial={parado ? false : { opacity: 0, y: 6 }}
+                                 initial={{ opacity: 0, y: 6 }}
                                  animate={{ opacity: 1, y: 0 }}
                                  exit={parado ? undefined : { opacity: 0, y: -6 }}
                                  transition={parado ? { duration: 0 } : { duration: 0.15 }}>
@@ -396,7 +405,7 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons }: CartDrawerP
                 {cupomErro && <p className="mt-2 text-xs text-closed">{cupomErro}</p>}
                 {cupom && (
                   <motion.p key={cupom.codigo}
-                            initial={parado ? false : { opacity: 0, scale: 0.9, rotate: -2 }}
+                            initial={{ opacity: 0, scale: 0.9, rotate: -2 }}
                             animate={{ opacity: 1, scale: 1, rotate: 0 }}
                             transition={parado ? { duration: 0 } : CUPOM}
                             className="mt-2 flex items-center gap-2 text-xs text-ok">
@@ -412,13 +421,13 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons }: CartDrawerP
         </div>
 
         {carrinho.length > 0 && !teclado && !enviado && (
-          <motion.footer initial={parado ? false : { opacity: 0, y: 40 }}
+          <motion.footer initial={{ opacity: 0, y: 40 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={parado ? { duration: 0 } : { duration: 0.22, ease: EASE }}
                   className="shrink-0 space-y-3 border-t border-line bg-surface p-5"
                   style={{ paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom, 0px))' }}>
             <motion.div className="space-y-1.5"
-                        initial={parado ? false : { opacity: 0, y: 12 }}
+                        initial={{ opacity: 0, y: 12 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={parado ? { duration: 0 } : { duration: 0.5, ease: EASE, delay: 0.6 }}>
               <LinhaTotal label="Subtotal" value={brl(subtotal)} />
