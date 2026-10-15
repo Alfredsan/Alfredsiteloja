@@ -1,0 +1,98 @@
+# KANBAN — Pizzaria Chefe Paulista
+
+> **Objetivo final:** cardápio digital no celular (QR code na mesa e delivery) com pedido saindo pelo
+> WhatsApp da pizzaria, painel do dono com login para editar o cardápio, visual idêntico à referência v5,
+> publicado na Vercel.
+>
+> **Última atualização:** 15/10/2026 — por Claude Code (inclusão do Gemini no quadro).
+
+## Como este quadro funciona
+
+- **Quem atualiza:** o agente que mexe na tarefa (Claude Code ou DeepSeek), no mesmo commit do trabalho.
+  - Ao **começar**: mover o cartão de "A Fazer" para "Em Andamento" e preencher `Início` e `Branch`.
+  - Ao **terminar** (merge na `main` feito pelo Alfredo): mover para "Concluído" com a data e o commit.
+  - Ao descobrir algo novo: criar um cartão em "A Fazer" com a origem.
+  - Sempre atualizar a linha **Última atualização** acima.
+- Quando uma tarefa marcada com 💎 terminar, o Claude Code registra no cartão o que o Gemini apontou, o que foi aceito e o que foi rejeitado.
+- **Detalhes de cada tarefa:** em `tarefas/NNN-*.md`. O plano completo continua em `tasks/plan.md` e `tasks/todo.md`.
+- **Legenda:** 🤖 DeepSeek · 🧠 Claude Code · 👤 Alfredo · 💎 Gemini (revisor, chamado pelo Claude Code) · 🔴 prioridade alta · ⏸ aguardando decisão/OK
+
+---
+
+## 🟡 Em Andamento
+
+| ID | Tarefa | Quem | Início | Branch | Situação |
+|---|---|---|---|---|---|
+| 004 | Animações da v5 (grade, modal, carrinho) | 🤖 + 🧠 revisão | 14/10 | `deepseek/004` | Código pronto. Claude Code aplicando as correções aprovadas: grade visível sem JS, aviso de hidratação, `reducedMotion` nos testes de pedido + 1 teste com animação. Falta: teste com itens no carrinho, relatório e merge. |
+
+---
+
+## 📋 A Fazer
+
+### Agora (antes da 005)
+
+| ID | Tarefa | Quem | Depende de | Observação |
+|---|---|---|---|---|
+| 🔴 BUG-01 | Investigar o teste de ENTREGA (`pedido.spec.ts`) que já falha na `main` | 🧠 💎 | — | Suspeita: link do WhatsApp do pedido agendado diverge (nota do commit 6d8d56a). É o coração do site. 💎 revisar, se houver correção. |
+| 004b | Animação de saída do modal (`AnimatePresence` em `CardapioCliente.tsx`) | 🤖 | 004 | Arquivo estava fora da lista da 004. |
+| INF-01 | Unificar as duas pastas `tools` (SITE_ORIGEM e repositório) | 🧠 | — | Sem enfraquecer o teste de `preparar-referencia`. |
+| INF-02 | Publicar o repositório `tools` num GitHub privado (`Alfredsiteloja-tools`) | 👤 cria o repo · 🧠 publica | — | Hoje só existe no PC. |
+| PEN-05 | Recriar a ponte do Gemini (`ai/gemini_bridge.py`), perdida na limpeza | 🧠 | — | Bloqueia a 006: sem a ponte não há revisão do Gemini. Numa branch própria. |
+
+### Fila principal (ordem de `tarefas/README.md`)
+
+| ID | Tarefa | Quem | Depende de |
+|---|---|---|---|
+| 005 | Comparações visuais contra a v5 nos dois temas (zerar a linha de base de 61 itens) | 🧠 | 004 |
+| 006 | Aplicar a migração da loja + conferir T17–T19 no PC + corrigir as 2 falhas do `admin.spec.ts` | 🧠 💎 ⏸ OK do Supabase | 005 |
+| 007 | Tema salvo no banco (servidor) | 🧠 💎 ⏸ | 002, 006 |
+| 008 | Aba Cores no painel (tela) | 🤖 | 007 |
+| 009 | Gravar categorias, produtos e grupos (servidor) | 🧠 💎 ⏸ | 006 |
+| 010 | Painel de categorias e produtos (tela) | 🤖 | 009 |
+| 011 | Editor de grupos de opções (tela) | 🤖 | 010 |
+| 012 | Armazenamento das fotos (Supabase Storage) | 🧠 💎 ⏸ | 009 |
+| 013 | Envio de foto no painel (tela) | 🤖 | 012 |
+| 014 | Gravar bairros e cupons (servidor) | 🧠 💎 ⏸ | 006 · 💎 perguntar sobre o esquema do Supabase e validar bairros e cupons |
+| 015 | Painel de bairros e cupons (tela) | 🤖 | 014 |
+| 016 | Revisão de segurança do painel (+ as 9 vulnerabilidades do `npm audit`) | 🧠 💎 | 008, 011, 013, 015 · 💎 segunda opinião de segurança |
+| 017 | Fotos com `next/image` | 🤖 | 016 |
+| 018 | Desempenho: folha de sprites, tela "Acendendo o forno", +38 kB do framer-motion | 🤖 | 017 |
+| 019 | Pedido na mesa pelo QR code (`?mesa=N`) | 🧠 💎 | 005 · 💎 revisar, mexe em checkout |
+| 020 | Publicar na Vercel | 🧠 + 👤 ⏸ domínio e variáveis | 016, 018, 019 |
+| 021 | QR codes das mesas e plano de volta atrás | 🤖 + 👤 teste real | 020 |
+
+### Pendências registradas (pequenas, sem data)
+
+| ID | Pendência | Quem | Origem |
+|---|---|---|---|
+| PEN-01 | `src/lib/modal.ts` sem uso no código (o teste ainda usa) | 🧠 | Revisão da 003 |
+| PEN-02 | O prebuild regenera `supabase/seed.sql` com quebra de linha diferente | 🧠 | Revisão da 003 |
+| PEN-03 | Ao clicar num produto, um `scrollIntoView` pula a página antes do modal | 🧠 | Teste da trava (003) → conferir na 005 |
+| PEN-04 | `sprint2_checkout` no tema claro não abre a gaveta da referência | 🧠 | `verificar` de 14/10 → na 005 |
+| PEN-06 | Tarefa 001 (README do projeto) nunca foi concluída | 🤖 | Piloto de 12/10 |
+
+### Depois do lançamento (Fase 7)
+
+| ID | Tarefa | Quem |
+|---|---|---|
+| T27 | Gravar o pedido no Supabase | 🧠 |
+| T28 | Pedidos no painel (confirmar, cancelar, balcão) | 🧠 + 🤖 |
+| T29 | Relatórios no painel (sem IA) | 🧠 |
+| T30 | Assistente do dono (chat com IA) | 🧠 |
+
+---
+
+## ✅ Concluído
+
+| ID | Tarefa | Quem | Data | Commit / observação | Gemini |
+|---|---|---|---|---|---|
+| — | Equipe de IAs organizada (`tarefas/`, `AGENTS.md`, `CLAUDE.md`) | 🧠 | 12/10 | 100d24a | não se aplica |
+| 002 | Tokens de cor e os dois temas | 🤖 | 13/10 | d9bf883 · *marcar no todo só após a 005* | não se aplica |
+| — | Correção do teste `preparar-referencia` | 🧠 | 13/10 | ceb0d04 | não se aplica |
+| 003 | Janela do produto da v5 e trava de rolagem | 🤖 | 14/10 | c72fbd0…231d239 · trava testada no Chrome | não se aplica |
+| — | Referência v5 registrada pelo link do Artifact | 🧠 | 14/10 | 28702f1, c91c31e | não se aplica |
+| — | Arrumação da pasta (uma pasta só, na `main`) + backup | 🧠 | 14/10 | backup até 21/10 | não se aplica |
+| — | Ferramentas (`tools`) recuperadas + linha de base do `verificar` (61 itens) | 👤 + 🧠 | 14/10 | tools 1ae334a, 344542d · main 225d6f7 | não se aplica |
+| — | `@supabase/ssr` 0.12.7 declarado no `package.json` | 🧠 | 15/10 | claude/deps-supabase | não se aplica |
+| — | `npm audit` levantado (9 itens, nenhum do Supabase) | 🧠 | 15/10 | 23a614e → tarefa 016 | não se aplica |
+| T1–T3, T16, V1 | Fundação, Supabase criado, referência v5 local | 🧠 | até 12/10 | ver `tasks/todo.md` | não se aplica |
