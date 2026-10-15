@@ -52,7 +52,7 @@ LIMITE_TOTAL = 600_000         # caracteres somando todos os anexos
 
 # Nunca enviar ao Gemini: segredos, chaves e dependências.
 BLOQUEADOS = [
-    ".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "id_rsa*",
+    ".env*", "*.pem", "*.key", "*.p12", "*.pfx", "id_rsa*",
     "*secret*", "*segredo*", "*credentials*", "*service-account*",
 ]
 PASTAS_BLOQUEADAS = {"node_modules", ".git", ".next"}
@@ -80,7 +80,7 @@ def carregar_env() -> None:
         arq = RAIZ / nome
         if not arq.is_file():
             continue
-        for linha in arq.read_text(encoding="utf-8").splitlines():
+        for linha in arq.read_text(encoding="utf-8-sig").splitlines():  # utf-8-sig: tira BOM do Windows
             linha = linha.strip()
             if not linha or linha.startswith("#") or "=" not in linha:
                 continue
@@ -107,7 +107,10 @@ def ler_anexos(caminhos: list[str]) -> list[tuple[str, str]]:
         if c == "-":
             if sys.stdin.isatty():
                 erro("'-' pede conteúdo pela entrada padrão (ex.: git diff | ...), mas nada foi enviado.")
-            conteudo = sys.stdin.read()
+            # bytes em UTF-8: no Windows o stdin padrão é cp1252 e estragaria acentos do diff
+            conteudo = sys.stdin.buffer.read().decode("utf-8", errors="replace")
+            if not conteudo.strip():
+                erro("entrada padrão (stdin) vazia; nada a revisar.")
             rotulo = "entrada padrão (stdin)"
         else:
             p = Path(c).expanduser()
