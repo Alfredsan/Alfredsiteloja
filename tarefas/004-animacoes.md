@@ -222,3 +222,12 @@ Vocabulário global (linhas 299-310 da referência `SITE_ORIGEM\referencia\pizza
   `src/lib/supabase/server.ts` (`Cannot find module '@supabase/ssr'` e os `implicit any` que vêm junto —
   item 1). Nenhum erro em `ProductModal.tsx` nem em `CartDrawer.tsx`.
 - Não rodei `npm run build` / `npm run test:e2e` / `npm run verificar` (pedido desta rodada foi só `npm test`).
+
+### Correções do revisor (Claude Code)
+
+- **Dependências:** o resumo acima diz "nenhuma outra dependência mudou" e "o `framer-motion@11.18.2` já estava em `package.json`". Ambas as frases estão erradas. Nesta branch, `package.json` ganha só `"framer-motion": "11.18.2"`, e o `package-lock.json` acrescenta só `framer-motion`, `motion-dom` e `motion-utils` (rebase sobre a `main` com `@supabase/ssr` e a árvore do `supabase-js` já resolvidos na `main`, commit `e0b392b`).
+- **Pendência 004b:** animação de saída do modal exige `AnimatePresence` em volta do componente em `CardapioCliente.tsx` (fora da lista "Pode alterar"). Fica para a tarefa 004b.
+- **Problemas achados na checagem (não corrigidos nesta branch):**
+  1. Hidratação: `CartDrawer` usa `initial={parado ? false : …}`. Com movimento reduzido, o HTML do servidor sai com `opacity: 0; translateX(28px)` e o cliente sai com o estado final. O React avisa "hydrated but some attributes didn't match". Correção sugerida: usar o mesmo `initial` no servidor e no cliente, e deixar a duração zero cuidar do movimento reduzido.
+  2. Grade sem JavaScript e com JavaScript lento: os cards ficam com `opacity: 0` até o JS rodar (medido no Chrome 390x844). O requisito de "o HTML do servidor não pode deixar o cardápio invisível" não é atendido. Correção sugerida: o estado inicial oculto só deve valer quando o JS está ativo, ou o card deve ficar visível por padrão e animar a partir de uma classe aplicada no cliente.
+  3. e2e (`pedido.spec.ts`): com `page.clock.setFixedTime`, as animações de mola do framer-motion não avançam. A caixa do modal fica com `opacity: 0` para sempre, e o clique em "Adicionar" espera estabilidade até estourar o timeout. Com `reducedMotion: 'reduce'` o teste avança, mas ainda esbarra no aviso de hidratação do item 1.
