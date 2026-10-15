@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useMemo } from 'react';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import type { Loja, Bairro, Cupom } from '@/types/cardapio';
 import type { LinhaCarrinho } from '@/types/cardapio';
 import { useCart } from './CartProvider';
@@ -21,6 +22,21 @@ interface CartDrawerProps {
 
 const STEPS = ['Itens', 'Entrega', 'Pagamento'];
 
+/* Movimento reduzido só vale depois de montar: no HTML do servidor não há como saber
+   a preferência, então o primeiro render do cliente usa o mesmo estado do servidor. */
+function useReducedMovimentoDepoisDeMontar() {
+  const reduzido = useReducedMotion();
+  const [montado, setMontado] = useState(false);
+  useEffect(() => setMontado(true), []);
+  return montado && reduzido === true;
+}
+
+/* Curvas e molas copiadas da v5 (EASE, MOLA, gaveta e cupom). */
+const EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
+const MOLA = { type: 'spring', stiffness: 380, damping: 30 } as const;
+const PAINEL = { type: 'spring', stiffness: 320, damping: 34 } as const;
+const CUPOM = { type: 'spring', stiffness: 400, damping: 20 } as const;
+
 export function CartDrawer({ open, onClose, loja, bairros, cupons }: CartDrawerProps) {
   const { carrinho, alterarQuantidade, remover, cupomPedido, pedirCupom, informarCupom } = useCart();
   const [step, setStep] = useState(0);
@@ -40,6 +56,7 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons }: CartDrawerP
   const [horario, setHorario] = useState('');
   const [copiado, setCopiado] = useState(false);
   const painelRef = useRef<HTMLElement>(null);
+  const parado = useReducedMovimentoDepoisDeMontar();
 
   const bairrosAtivos = bairros.filter((b) => b.ativo !== false);
   const cuponsAtivos = cupons.filter((c) => c.ativo !== false);
@@ -146,19 +163,27 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons }: CartDrawerP
 
   return (
     <>
-      <div onClick={onClose} aria-hidden="true"
-           className={`fixed inset-0 z-40 bg-black/65 transition-opacity ${open ? 'opacity-100' : 'pointer-events-none opacity-0'}`} />
-      <aside ref={painelRef} aria-label="Seu pedido" aria-hidden={!open}
+      <motion.div onClick={onClose} aria-hidden="true"
+           initial={false}
+           animate={{ opacity: open ? 1 : 0 }}
+           transition={parado ? { duration: 0 } : { duration: 0.25 }}
+           className={`fixed inset-0 z-40 bg-black/65 ${open ? '' : 'pointer-events-none'}`} />
+      <motion.aside ref={painelRef} aria-label="Seu pedido" aria-hidden={!open}
              inert={!open}
+             initial={false}
+             animate={{ x: open ? '0%' : '105%' }}
+             transition={parado ? { duration: 0 } : PAINEL}
              style={teclado ? { top: teclado.topo, bottom: 'auto', height: teclado.altura } : undefined}
-             className={`fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-line bg-bg transition-transform duration-300 ${
-               open ? 'translate-x-0' : 'translate-x-full'}`}>
+             className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-line bg-bg">
         <header className="shrink-0 border-b border-line px-5 pb-3"
                 style={{ paddingTop: teclado ? '0.75rem' : 'calc(1.25rem + env(safe-area-inset-top, 0px))' }}>
           <div className="flex items-center justify-between gap-3">
             <h2 className="font-display text-lg uppercase tracking-wide text-ink">Seu pedido</h2>
-            <button type="button" onClick={onClose} aria-label="Fechar carrinho"
-                    className="grid h-9 w-9 place-items-center rounded-pill border border-line text-muted hover:text-ink">✕</button>
+            <motion.button type="button" onClick={onClose} aria-label="Fechar carrinho"
+                    whileHover={parado ? undefined : { rotate: 90 }}
+                    whileTap={parado ? undefined : { scale: 0.9 }}
+                    transition={MOLA}
+                    className="grid h-9 w-9 place-items-center rounded-pill border border-line text-muted hover:text-ink">✕</motion.button>
           </div>
           <ol className="mt-4 flex items-center gap-2">
             {STEPS.map((s, i) => (
@@ -174,6 +199,10 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons }: CartDrawerP
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <motion.div key={`${open ? 'on' : 'off'}-${step}-${enviado}`}
+                      initial={{ opacity: 0, x: 28 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={parado ? { duration: 0 } : { duration: 0.26, ease: EASE }}>
           {step === 0 && (
             carrinho.length === 0 ? (
               <div className="grid place-items-center gap-4 px-6 py-16 text-center">
@@ -279,16 +308,27 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons }: CartDrawerP
               </div>
               <div className="space-y-3">
                 {zap && (
-                  <a href={linkWhatsApp(zap, mensagem)}
+                  <motion.a href={linkWhatsApp(zap, mensagem)}
                      target="_blank" rel="noopener noreferrer"
+                     whileHover={parado ? undefined : { scale: 1.02 }}
+                     whileTap={parado ? undefined : { scale: 0.97 }}
+                     transition={MOLA}
                      className="flex w-full items-center justify-center gap-2 rounded-pill bg-accent py-4 font-display text-base uppercase tracking-[.1em] text-bg transition hover:brightness-110">
                     Enviar no WhatsApp
-                  </a>
+                  </motion.a>
                 )}
                 <button type="button" onClick={copiarMensagem}
                         className={`w-full rounded-pill border py-3.5 font-display text-sm uppercase tracking-[.1em] transition ${
                           copiado ? 'border-ok text-ok' : 'border-accent text-accent hover:bg-accent/10'}`}>
-                  {copiado ? 'Mensagem copiada ✓' : 'Copiar mensagem'}
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.span key={copiado ? 'ok' : 'copiar'} className="inline-block"
+                                 initial={{ opacity: 0, y: 6 }}
+                                 animate={{ opacity: 1, y: 0 }}
+                                 exit={parado ? undefined : { opacity: 0, y: -6 }}
+                                 transition={parado ? { duration: 0 } : { duration: 0.15 }}>
+                      {copiado ? 'Mensagem copiada ✓' : 'Copiar mensagem'}
+                    </motion.span>
+                  </AnimatePresence>
                 </button>
               </div>
               <details className="rounded-[var(--r-sm)] border border-line bg-surface">
@@ -364,21 +404,32 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons }: CartDrawerP
                 </div>
                 {cupomErro && <p className="mt-2 text-xs text-closed">{cupomErro}</p>}
                 {cupom && (
-                  <p className="mt-2 flex items-center gap-2 text-xs text-ok">
+                  <motion.p key={cupom.codigo}
+                            initial={{ opacity: 0, scale: 0.9, rotate: -2 }}
+                            animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                            transition={parado ? { duration: 0 } : CUPOM}
+                            className="mt-2 flex items-center gap-2 text-xs text-ok">
                     <span>✓ {cupom.codigo} — {cupom.rotulo}</span>
                     <button type="button" onClick={() => { setCupom(null); setCupomInput(''); }} className="text-muted underline">remover</button>
-                  </p>
+                  </motion.p>
                 )}
               </div>
 
             </div>
           )}
+          </motion.div>
         </div>
 
         {carrinho.length > 0 && !teclado && !enviado && (
-          <footer className="shrink-0 space-y-3 border-t border-line bg-surface p-5"
+          <motion.footer initial={{ opacity: 0, y: 40 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={parado ? { duration: 0 } : { duration: 0.22, ease: EASE }}
+                  className="shrink-0 space-y-3 border-t border-line bg-surface p-5"
                   style={{ paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom, 0px))' }}>
-            <div className="space-y-1.5">
+            <motion.div className="space-y-1.5"
+                        initial={{ opacity: 0, y: 12 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={parado ? { duration: 0 } : { duration: 0.5, ease: EASE, delay: 0.6 }}>
               <LinhaTotal label="Subtotal" value={brl(subtotal)} />
               {descontoProdutos > 0 && cupom && <LinhaTotal label={`Cupom ${cupom.codigo}`} value={`− ${brl(descontoProdutos)}`} tone="ok" />}
               <LinhaTotal label={modo === 'delivery' ? `Entrega${regiao ? ` · ${regiao.nome}` : ''}` : 'Retirada'}
@@ -386,7 +437,7 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons }: CartDrawerP
                      tone={modo === 'delivery' && regiao && !freteFinal ? 'ok' : undefined} />
               <LinhaTotal label="Taxa de serviço" value={brl(servico)} />
               <div className="border-t border-line pt-2"><LinhaTotal label="Total" value={brl(total)} strong /></div>
-            </div>
+            </motion.div>
 
             {falta > 0 && (
               <p className="rounded-[var(--r-sm)] bg-closed/15 p-3 text-xs text-closed">
@@ -402,20 +453,22 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons }: CartDrawerP
             )}
 
             {step < 2 ? (
-              <button type="button" disabled={!podeAvancar} onClick={() => setStep(step + 1)}
+              <motion.button type="button" disabled={!podeAvancar} onClick={() => setStep(step + 1)}
+                      whileTap={parado ? undefined : { scale: podeAvancar ? 0.97 : 0.98 }}
+                      transition={podeAvancar ? MOLA : { duration: 0.35, ease: EASE }}
                       className={`w-full rounded-pill py-3.5 font-display text-sm uppercase tracking-[.1em] transition ${
                         podeAvancar ? 'bg-accent text-bg hover:brightness-110' : 'bg-surface2 text-muted'}`}>
                 {step === 0 ? 'Continuar' : 'Ir para o pagamento'}
-              </button>
+              </motion.button>
             ) : (
               <button type="button" onClick={() => setEnviado(true)}
                       className="w-full rounded-pill bg-accent py-3.5 font-display text-sm uppercase tracking-[.1em] text-bg transition hover:brightness-110">
                 {agendamento ? 'Fechar pedido agendado' : 'Fechar pedido'}
               </button>
             )}
-          </footer>
+          </motion.footer>
         )}
-      </aside>
+      </motion.aside>
     </>
   );
 }
