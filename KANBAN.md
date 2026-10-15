@@ -4,7 +4,7 @@
 > WhatsApp da pizzaria, painel do dono com login para editar o cardápio, visual idêntico à referência v5,
 > publicado na Vercel.
 >
-> **Última atualização:** 15/10/2026 — por Claude Code (inclusão do Gemini no quadro).
+> **Última atualização:** 15/10/2026 — por Claude Code (cartão BUG-02 criado, após a validação final da 004).
 
 ## Como este quadro funciona
 
@@ -34,6 +34,7 @@
 | ID | Tarefa | Quem | Depende de | Observação |
 |---|---|---|---|---|
 | 🔴 BUG-01 | Investigar o teste de ENTREGA (`pedido.spec.ts`) que já falha na `main` | 🧠 💎 | — | Investigado em 15/10 (sem correção): o ENTREGA passou nas 4 rodadas na `main` e nas 4 na 004; não reproduziu a falha. Nos registros, a falha anterior foi timeout com overlay do dev server, não defeito de pedido. A divergência do link do WhatsApp (nota do commit 6d8d56a) é do teste de pedido **agendado** (loja fechada), ainda não investigado. 💎 revisar, se houver correção. |
+| 🔴 BUG-02 | Divergência do link do WhatsApp no pedido **agendado** (loja fechada) | 🧠 | — | `sprint2_checkout` reprova nos dois temas, celular e desktop: "link do WhatsApp DIFERENTE do esperado (original + linha de agendamento)" (581 caracteres). Já aparece na linha de base de 14/10 e não é regressão da 004. Os links de entrega e retirada conferem. Origem: nota do commit 6d8d56a. Investigar qual dos dois lados está certo antes de mexer no código. |
 | 004b | Animação de saída do modal (`AnimatePresence` em `CardapioCliente.tsx`) | 🤖 | 004 | Arquivo estava fora da lista da 004. |
 | INF-01 | Unificar as duas pastas `tools` (SITE_ORIGEM e repositório) | 🧠 | — | Sem enfraquecer o teste de `preparar-referencia`. |
 | INF-02 | Publicar o repositório `tools` num GitHub privado (`Alfredsiteloja-tools`) | 👤 cria o repo · 🧠 publica | — | Hoje só existe no PC. |
