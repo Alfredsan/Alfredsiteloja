@@ -78,7 +78,21 @@ A v5 usa `framer-motion` 11.18.2 (`window.Motion`). Procure por `motion.` e `Ani
 - `prefers-reduced-motion`: com `useReducedMotion()` ligado, a grade usa variantes de duração zero
   (sem stagger e sem deslocamento) e aparece direto no estado final. O estado inicial continua idêntico
   ao do servidor, então não há aviso de hidratação.
-- Modal e carrinho **não** foram animados nesta rodada (escopo reduzido a pedido); ver "Pendente".
+- Portadas, nesta rodada, as animações de **entrada do modal do produto** (`src/components/product/ProductModal.tsx`)
+  e da **gaveta do carrinho** (`src/components/cart/CartDrawer.tsx`), com os valores da v5:
+  - **Modal:** fundo `opacity 0→1` (0,2 s); caixa `opacity 0, y 60→0, scale 0.97→1` na mola `340/32`;
+    botão fechar `whileHover rotate 90° / whileTap 0.9` (MOLA); selo de fração `scale 0.85→1, rotate −10°→0,
+    opacity 0→1` na mola `180/20` com delay 0,05 s; botão "Adicionar" com `whileTap` (MOLA quando `ok`, 0,35 s
+    quando não).
+  - **Carrinho:** fundo `opacity 0→1` (0,25 s); painel `x 105%→0` na mola `320/34`; botão fechar
+    `whileHover rotate 90° / whileTap 0.9` (MOLA); conteúdo por passo `key`, `opacity 0→1, x 28→0` (0,26 s,
+    EASE); rodapé `opacity 0→1, y 40→0` (0,22 s, EASE) e resumo `opacity 0→1, y 12→0` (0,5 s, EASE, delay 0,6 s);
+    link do WhatsApp `whileHover 1.02 / whileTap 0.97` (MOLA); "Copiado" com `AnimatePresence mode="wait"`
+    (`opacity`+`y`, 0,15 s); cupom aceito `scale 0.9→1, rotate −2°→0, opacity 0→1` na mola `400/20`;
+    botão avançar com `whileTap` (MOLA quando `podeAvancar`, 0,35 s quando não).
+- `prefers-reduced-motion`: `useReducedMotion()` desliga as animações (mola/tween viram duração zero e o
+  `initial` é pulado), então modal e gaveta aparecem direto no estado final, como pede o critério de pronto.
+- Nenhuma outra dependência foi adicionada (o `framer-motion@11.18.2` já estava em `package.json`).
 
 ### Inventário das animações da v5 (elemento · duração · curva)
 
@@ -155,8 +169,16 @@ Vocabulário global (linhas 299-310 da referência `SITE_ORIGEM\referencia\pizza
 
 ### Pendente
 
-- Animações de **entrada do modal** (`ProductModal.tsx`) e do **carrinho** (`CartDrawer.tsx`) **não** foram
-  portadas: o pedido desta rodada foi apenas a grade do cardápio. Continuam para uma próxima tarefa.
+- **Animações de saída** (fundo/caixa do modal, gaveta) não foram portadas: exigem `AnimatePresence` em volta
+  do componente (o modal é desmontado na hora por `CardapioCliente.tsx`), e tanto o pai quanto os arquivos de
+  layout estão fora da lista "Pode alterar". A gaveta já anima abrir **e** fechar, porque recebe `open` e fica
+  montada. O modal só anima a entrada.
+- **Itens da lista sem elemento correspondente no app** (não portáveis sem criar UI nova, fora do escopo): barra
+  de progresso dos obrigatórios (modal) e barra de progresso mínima (carrinho); spinner de envio do carrinho;
+  grade de sugestões do carrinho; toast "desfazer"; alternadores entrega/retirada e de pagamento por `layoutId`;
+  blocos de altura automática (entrega/troco) — hoje feitos por renderização condicional simples.
+- O **estado do rodapé do modal** (`layout`, `scale 0.7→1`) e a `MotionConfig reducedMotion="user"` global não
+  foram portados: o rodapé atual é sempre visível e a config global moraria fora destes arquivos.
 
 ### Problemas encontrados (para o Claude Code / Alfredo)
 
@@ -176,10 +198,27 @@ Vocabulário global (linhas 299-310 da referência `SITE_ORIGEM\referencia\pizza
    `Destaques`, então a animação de item acontece envolvendo `<ProductCard>` num `<motion.div
    variants={subir}>` dentro do `CardapioGrid` (um `div` extra por card, sem classe). Se o revisor preferir
    o `motion.button` direto como na v5, aí o arquivo do `ProductCard` precisa entrar no escopo.
+4. **Captura visual do modal/gaveta (mesmo caso do item 2).** `tools/sprint2_modal.mjs` e
+   `tools/sprint2_carrinho.mjs` esperam 800 ms / 900 ms e tiram `screenshot({ animations: 'disabled' })`.
+   Isso encerra animações **CSS**, mas não as do **framer-motion** (são JS). Pelo tempo das entradas portadas
+   o estado já está assentado nesse intervalo (a mais longa é o resumo do carrinho, `0,6 s` de delay + `0,5 s`,
+   que toca **ao montar** — no carregamento, antes de abrir a gaveta). Ainda assim, se o `npm run verificar`
+   reprovar em algum caso, o caminho certo é a ferramenta emular `prefers-reduced-motion: reduce` no lado
+   "novo" (com redução ligada o app já mostra o estado final). Ajuste em `tools/**` (área proibida para mim).
 
 ### Verificação
 
-- `npm test` → **137 pass / 0 fail** (13,1 s na 1ª rodada, 23,8 s na 2ª após a edição).
-- `npm run typecheck` → falha **apenas** nos erros pré-existentes de `@supabase/ssr` (item 1); nenhum erro
-  em `src/components/menu/CardapioGrid.tsx`.
-- Não rodei `npm run build` / `test:e2e` / `verificar` (pedido desta rodada foi só `npm test`).
+- `npm test` → **137 pass / 0 fail** (26,3 s).
+
+  ```
+  ℹ tests 137
+  ℹ suites 9
+  ℹ pass 137
+  ℹ fail 0
+  ℹ duration_ms 26268.63
+  ```
+
+- `npx tsc --noEmit` → **12 erros, todos pré-existentes** em `src/lib/supabase/middleware.ts` e
+  `src/lib/supabase/server.ts` (`Cannot find module '@supabase/ssr'` e os `implicit any` que vêm junto —
+  item 1). Nenhum erro em `ProductModal.tsx` nem em `CartDrawer.tsx`.
+- Não rodei `npm run build` / `npm run test:e2e` / `npm run verificar` (pedido desta rodada foi só `npm test`).
