@@ -4,7 +4,7 @@
 > WhatsApp da pizzaria, painel do dono com login para editar o cardápio, visual idêntico à referência v5,
 > publicado na Vercel.
 >
-> **Última atualização:** 15/10/2026 — por Claude Code (PEN-05 em andamento na `claude/pen-05`, aguardando teste com chave e OK do merge).
+> **Última atualização:** 15/10/2026 — por Claude Code (PEN-05 concluída no merge `7067729`; BUG-02 segue parado até OK).
 
 ## Como este quadro funciona
 
@@ -21,9 +21,7 @@
 
 ## 🟡 Em Andamento
 
-| ID | Tarefa | Quem | Início | Branch | Situação |
-|---|---|---|---|---|---|
-| PEN-05 | Recriar a ponte do Gemini (`ai/gemini_bridge.py`), perdida na limpeza | 🧠 | 15/10 | `claude/pen-05` | Código recuperado de `Desktop\skill\ai` (13/10; não está no histórico do git) e ajustado: lê só o `.env.local`, Gemini por padrão, recusa `.env*` com aviso. Atalhos `/gemini-perguntar`, `/gemini-revisar`, `/gemini-validar`. Falta: teste com resposta real (aguarda `GEMINI_API_KEY` no `.env.local`) e OK do Alfredo para o merge. |
+Nenhuma no momento.
 
 ---
 
@@ -86,6 +84,7 @@
 
 | ID | Tarefa | Quem | Data | Commit / observação | Gemini |
 |---|---|---|---|---|---|
+| PEN-05 | Ponte do Gemini recuperada (`ai/gemini_bridge.py`) + atalhos `/gemini-*` | 🧠 | 15/10 | merge `7067729` (branch `claude/pen-05`, correções `e8a4df8`, `4d8334c`) · teste real "responda só OK" OK · `npm test` 137/137, typecheck e build OK na `main` | 💎 revisou o diff: aceitos stdin em UTF-8, `.env*` completo, stdin vazio, BOM, bloqueio por pasta; rejeitado: dúvida sobre pricing do Router (opcional, fora do caminho do Gemini) |
 | — | Equipe de IAs organizada (`tarefas/`, `AGENTS.md`, `CLAUDE.md`) | 🧠 | 12/10 | 100d24a | não se aplica |
 | 002 | Tokens de cor e os dois temas | 🤖 | 13/10 | d9bf883 · *marcar no todo só após a 005* | não se aplica |
 | — | Correção do teste `preparar-referencia` | 🧠 | 13/10 | ceb0d04 | não se aplica |

@@ -13,6 +13,7 @@ public/fotos/
 
 # logs das consultas ao Gemini (guardam o que foi enviado; ficam só no PC)
 ai/logs/
+ai/__pycache__/
 
 # saídas do teste ponta a ponta (npm run test:e2e)
 test-results/
