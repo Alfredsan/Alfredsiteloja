@@ -7,8 +7,12 @@ next-env.d.ts
 # fotos são copiadas de ../assets pelo script (npm run fotos)
 public/fotos/
 
-# variáveis com chaves: nunca vão para o GitHub
-.env
+# variáveis com chaves: nunca vão para o GitHub (.env, .env.local, .env.production...)
+.env*
+!.env.example
+
+# logs das consultas ao Gemini (guardam o que foi enviado; ficam só no PC)
+ai/logs/
 
 # saídas do teste ponta a ponta (npm run test:e2e)
 test-results/
