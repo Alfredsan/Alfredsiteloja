@@ -33,7 +33,7 @@
 
 | ID | Tarefa | Quem | Depende de | Observação |
 |---|---|---|---|---|
-| 🔴 BUG-01 | Investigar o teste de ENTREGA (`pedido.spec.ts`) que já falha na `main` | 🧠 💎 | — | Suspeita: link do WhatsApp do pedido agendado diverge (nota do commit 6d8d56a). É o coração do site. 💎 revisar, se houver correção. |
+| 🔴 BUG-01 | Investigar o teste de ENTREGA (`pedido.spec.ts`) que já falha na `main` | 🧠 💎 | — | Investigado em 15/10 (sem correção): o ENTREGA passou nas 4 rodadas na `main` e nas 4 na 004; não reproduziu a falha. Nos registros, a falha anterior foi timeout com overlay do dev server, não defeito de pedido. A divergência do link do WhatsApp (nota do commit 6d8d56a) é do teste de pedido **agendado** (loja fechada), ainda não investigado. 💎 revisar, se houver correção. |
 | 004b | Animação de saída do modal (`AnimatePresence` em `CardapioCliente.tsx`) | 🤖 | 004 | Arquivo estava fora da lista da 004. |
 | INF-01 | Unificar as duas pastas `tools` (SITE_ORIGEM e repositório) | 🧠 | — | Sem enfraquecer o teste de `preparar-referencia`. |
 | INF-02 | Publicar o repositório `tools` num GitHub privado (`Alfredsiteloja-tools`) | 👤 cria o repo · 🧠 publica | — | Hoje só existe no PC. |
@@ -70,6 +70,7 @@
 | PEN-03 | Ao clicar num produto, um `scrollIntoView` pula a página antes do modal | 🧠 | Teste da trava (003) → conferir na 005 |
 | PEN-04 | `sprint2_checkout` no tema claro não abre a gaveta da referência | 🧠 | `verificar` de 14/10 → na 005 |
 | PEN-06 | Tarefa 001 (README do projeto) nunca foi concluída | 🤖 | Piloto de 12/10 |
+| PEN-07 | Modal, COMBO 1: "Falta escolher: sabores da pizza 0/2" aparece na linha de base (nos dois temas), não é regressão da 004 | 🧠 | Linha de base de 14/10 → conferir na 005 |
 
 ### Depois do lançamento (Fase 7)
 
