@@ -68,4 +68,118 @@ A v5 usa `framer-motion` 11.18.2 (`window.Motion`). Procure por `motion.` e `Ani
 
 ## Resumo do executor
 
-_(preencher ao terminar)_
+### Feito
+
+- Instalado **apenas** `framer-motion@11.18.2` (`--save-exact`); nenhuma outra dependência mudou
+  (conferir `git diff package.json`: só a linha `"framer-motion": "11.18.2"`).
+- Portada **somente a animação de entrada da grade do cardápio** em `src/components/menu/CardapioGrid.tsx`,
+  com os valores da v5: container `grade` (stagger 0.06 s, delay 0.04 s, `whileInView` uma vez,
+  `amount 0.05`) e item `subir` (opacity 0→1, y 26→0, scale 0.97→1; duração 0.55 s, ease `[0.16, 1, 0.3, 1]`).
+- `prefers-reduced-motion`: com `useReducedMotion()` ligado, a grade usa variantes de duração zero
+  (sem stagger e sem deslocamento) e aparece direto no estado final. O estado inicial continua idêntico
+  ao do servidor, então não há aviso de hidratação.
+- Modal e carrinho **não** foram animados nesta rodada (escopo reduzido a pedido); ver "Pendente".
+
+### Inventário das animações da v5 (elemento · duração · curva)
+
+Vocabulário global (linhas 299-310 da referência `SITE_ORIGEM\referencia\pizzaria-referencia.html`):
+
+- `EASE = [0.16, 1, 0.3, 1]` (cubic-bezier).
+- `MOLA = { type: 'spring', stiffness: 380, damping: 30 }`.
+- `MOLA_MACIA = { type: 'spring', stiffness: 220, damping: 28 }`.
+- `grade` (container): `staggerChildren: 0.06`, `delayChildren: 0.04`.
+- `subir` (item): `hidden {opacity 0, y 26, scale 0.97}` → `show` em **0.55 s**, ease `EASE`.
+- `MotionConfig reducedMotion="user"` envolvendo o app inteiro (respeita *prefers-reduced-motion*).
+
+| Seção / elemento | Duração | Curva |
+|---|---|---|
+| Barra de progresso do topo (`scaleX`, `useSpring`) | contínua (segue o scroll) | spring `140 / 30`, `restDelta 0.001` |
+| Header inteiro (`motion.header` y −24→0, opacity 0→1) | 0.6 s | EASE |
+| Logo no header (`whileHover` rotate −4°, scale 1.05) | — | MOLA |
+| Pílula do menu (`layoutId="nav-pilula"`) | — | MOLA |
+| Botão do carrinho (`whileHover` 1.06 / `whileTap` 0.92) | — | MOLA |
+| Contador do carrinho (`motion.span key=count`, scale 0.3→1, opacity 0→1) | spring | spring `500 / 16` |
+| Palavras do título do Hero (`y` 110%→0) | 0.8 s | EASE, delay `base + i×0.08` |
+| Fita/marquee do Hero (`x` 0%→−50%) | 28 s | linear, repeat ∞ (para com reduced motion) |
+| Textos/CTA do Hero (helper `entra`: opacity 0→1, y 18→0) | 0.7 s | EASE, delay 0.05 / 0.55 / 0.65 |
+| Botão "Ver o cardápio" (`whileHover` 1.04 / `whileTap` 0.96) | — | MOLA |
+| Estatísticas do Hero (`dl`): container `delayChildren 0.8`, `staggerChildren 0.07`; item `subir` | itens 0.55 s | EASE |
+| Foto da pizza do Hero (opacity 0→1, scale 0.85→1, rotate −8°→0) | 1.1 s | EASE, delay 0.2 (mais paralaxe de `y` no scroll) |
+| Selos flutuantes do Hero (2×; opacity 0→1, x ∓20→0, `y` [0,∓8,0]) | x 0.6 s (delay 1 / 1.2); y 4 s / 4.6 s | easeInOut, repeat ∞ |
+| Anel tracejado da montagem da pizza (rotate 360°) | 60 s | linear, repeat ∞ — **MontagemPizza: fora do escopo** |
+| Grade "Como funciona" (`ul variants grade`, `whileInView` once 0.3) + item `subir`/hover `y −4` | item 0.55 s | EASE (hover MOLA) |
+| ItemCard — entrada `subir`; hover `y −6`; tap 0.985 (destaque) / 0.97 (normal) | 0.55 s | EASE |
+| Modal — fundo (opacity 0→1; saída →0) | saída 0.2 s | padrão |
+| Modal — caixa (y 60→0, opacity 0→1, scale 0.97→1; saída y 40, scale 0.98, opacity 0) | spring; saída 0.18 s | spring `340 / 32` |
+| Modal — botão fechar (hover rotate 90° / tap 0.9) | — | MOLA |
+| Modal — barra de progresso dos obrigatórios (`scaleX`) | — | MOLA_MACIA |
+| Modal — selo de fração (scale 0.85→1, rotate −10°→0, opacity 0→1) | spring, delay 0.05 | spring `180 / 20` |
+| Modal — estado do rodapé (`layout`, scale 0.7→1, opacity 0→1) / check / selo fracionário | — | MOLA |
+| Modal — botão adicionar (`ok ? MOLA : 0.35 s`) | — / 0.35 s | MOLA |
+| Checkout — barra de progresso (`scaleX`) | — | MOLA_MACIA |
+| Checkout — pílula do passo atual (scale 1.12) / ícone (`mode="wait"`, scale 0.4→1, opacity 0→1) | ícone 0.16 s | MOLA |
+| Checkout — linha do carrinho (`layout="position"`; entrada opacity 0→1, y −12→0, scale 0.98→1; saída x −80, height 0) | saída 0.22 s | entrada MOLA_MACIA; arrastar para remover |
+| Checkout — sucesso (scale 0.6→1, opacity 0→1) | spring | spring `260 / 18` |
+| Checkout — pulso verde (scale 0.8→1.6, opacity 0.9→0) | 1.4 s | easeOut, repeat 2 |
+| Checkout — círculo do check (`pathLength` 0→1) | 0.6 s | EASE |
+| Checkout — traço do check (`pathLength` 0→1) | 0.45 s, delay 0.5 | EASE |
+| Erro de campo (`motion.p`+`AnimatePresence`: opacity 0→1, y −4→0, height 0→auto) | 0.18 s | padrão |
+| Carrinho — fundo (opacity `open?1:0`) | 0.25 s | padrão |
+| Carrinho — painel (`x` `open?0:'105%'`) | spring | spring `320 / 34` |
+| Carrinho — botão fechar (hover rotate 90° / tap 0.9) | — | MOLA |
+| Carrinho — conteúdo (`key`, opacity 0→1, x 28→0) | 0.26 s | EASE |
+| Carrinho — spinner de envio (rotate 360°) | 24 s | linear, repeat ∞ |
+| Carrinho — barra de progresso mínima (`scaleX`) | — | MOLA_MACIA |
+| Carrinho — sugestões (`grade`: itens `subir`; hover `y −3`, tap 0.95) | item 0.55 s | EASE (hover MOLA) |
+| Carrinho — alternador entrega/retirada e de pagamento (`layoutId`) | — | MOLA |
+| Carrinho — bloco entrega (`AnimatePresence`, height auto) | 0.25 s | EASE |
+| Carrinho — região selecionada (opacity 0→1, y −6→0) | — | padrão |
+| Carrinho — bloco troco (height auto) | 0.22 s | padrão |
+| Carrinho — cupom (`mode="wait"`; scale 0.9→1, rotate −2°→0, opacity 0→1) / campo | spring | spring `400 / 20` |
+| Carrinho — resumo (opacity 0→1, y 12→0) | delay 0.6, 0.5 s | EASE |
+| Carrinho — link WhatsApp (hover 1.02 / tap 0.97) | — | MOLA |
+| Carrinho — "Copiado" (`mode="wait"`; opacity 0→1, y 6→0) | 0.15 s | padrão |
+| Carrinho — toast "desfazer" (y 20→0, opacity 0→1) | — | MOLA_MACIA |
+| Carrinho — rodapé (y 40→0, opacity 0→1) / resumo (height) | 0.22 s | EASE |
+| Carrinho — botão avançar (`podeAvancar ? MOLA : 0.35 s`) | — / 0.35 s | MOLA |
+| Título de seção (`whileInView` once 0.6; opacity 0→1, y 22→0) | 0.7 s | EASE |
+| Título de categoria do cardápio (`whileInView` once 0.8; opacity 0→1, x −20→0) | 0.6 s | EASE |
+| Grade da Loja / grade de contato (`grade`, `whileInView`; itens `subir`) | item 0.55 s | EASE |
+| **Grade do cardápio (`grade` + `subir`, `whileInView` once 0.05)** | **item 0.55 s** | **EASE — portado nesta tarefa** |
+| Pílula da categoria (`layoutId="cat-pilula"`) | — | MOLA |
+| Botão "Montar do zero" (hover 1.04 / tap 0.96) | — | MOLA |
+| Card flutuante da pizza (y [0,−10,0], rotate [0,−3,0]) | 5 s | easeInOut, repeat ∞ |
+| Botão copiar do rodapé (hover rotate −2°, scale 1.04; tap 0.95) / "Copiado" | texto 0.18 s | MOLA |
+| Links do rodapé (hover `y −4`, tap 0.97) | — | MOLA |
+| Botão flutuante do carrinho (`AnimatePresence`: y 90→0, opacity 0→1; tap 0.97) | — | MOLA_MACIA |
+
+### Pendente
+
+- Animações de **entrada do modal** (`ProductModal.tsx`) e do **carrinho** (`CartDrawer.tsx`) **não** foram
+  portadas: o pedido desta rodada foi apenas a grade do cardápio. Continuam para uma próxima tarefa.
+
+### Problemas encontrados (para o Claude Code / Alfredo)
+
+1. **`npm run typecheck` já falhava antes desta tarefa.** Erros em `src/lib/supabase/middleware.ts` e
+   `src/lib/supabase/server.ts` (`Cannot find module '@supabase/ssr'`). `@supabase/ssr` nunca esteve em
+   `package.json` nem no `package-lock.json` (conferido em `git show HEAD:package-lock.json`), então **não**
+   foi a instalação do `framer-motion` que removeu nada. São arquivos de sessão/autenticação (área proibida
+   para mim) — deixados para o Claude Code.
+2. **Ferramenta de verificação visual x framer-motion.** `tools/sprint1_visual.mjs` renderiza o
+   `CardapioGrid` com `renderToString` em HTML **estático, sem JavaScript**, e tira o print. O framer-motion
+   em SSR emite o estado inicial inline (`style="opacity:0;…"`), então com a animação de entrada a captura
+   estática mostraria a grade vazia e o `npm run verificar` (visual) reprovaria. A v5 escapa disso porque a
+   ferramenta bloqueia o CDN do framer-motion nela. Como `tools/**` é proibido para mim, fica registrado:
+   a captura do lado "novo" precisa hidratar ou emular `prefers-reduced-motion` (com redução ligada o app
+   já mostra o estado final) — ajuste do Claude Code. O `npm run build` do app não é afetado.
+3. **Wrapper a mais na grade.** `ProductCard.tsx` não está na lista "Pode alterar" e é compartilhado com
+   `Destaques`, então a animação de item acontece envolvendo `<ProductCard>` num `<motion.div
+   variants={subir}>` dentro do `CardapioGrid` (um `div` extra por card, sem classe). Se o revisor preferir
+   o `motion.button` direto como na v5, aí o arquivo do `ProductCard` precisa entrar no escopo.
+
+### Verificação
+
+- `npm test` → **137 pass / 0 fail** (13,1 s na 1ª rodada, 23,8 s na 2ª após a edição).
+- `npm run typecheck` → falha **apenas** nos erros pré-existentes de `@supabase/ssr` (item 1); nenhum erro
+  em `src/components/menu/CardapioGrid.tsx`.
+- Não rodei `npm run build` / `test:e2e` / `verificar` (pedido desta rodada foi só `npm test`).
