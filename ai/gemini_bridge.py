@@ -96,8 +96,8 @@ def arquivo_bloqueado(caminho: Path) -> bool:
         return False
     if any(parte in PASTAS_BLOQUEADAS for parte in caminho.parts):
         return True
-    nome = caminho.name.lower()
-    return any(fnmatch.fnmatch(nome, padrao) for padrao in BLOQUEADOS)
+    # confere cada parte do caminho: pega também pastas tipo secrets/ ou credenciais/
+    return any(fnmatch.fnmatch(parte.lower(), padrao) for parte in caminho.parts for padrao in BLOQUEADOS)
 
 
 def ler_anexos(caminhos: list[str]) -> list[tuple[str, str]]:
