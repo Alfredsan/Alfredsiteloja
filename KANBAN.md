@@ -4,7 +4,7 @@
 > WhatsApp da pizzaria, painel do dono com login para editar o cardápio, visual idêntico à referência v5,
 > publicado na Vercel.
 >
-> **Última atualização:** 15/10/2026 — por Claude Code (merge da 004 na `main` em `547f830`; BUG-01 fechado; BUG-02 confirmado).
+> **Última atualização:** 15/10/2026 — por Claude Code (PEN-05 em andamento na `claude/pen-05`, aguardando teste com chave e OK do merge).
 
 ## Como este quadro funciona
 
@@ -21,7 +21,9 @@
 
 ## 🟡 Em Andamento
 
-Nenhuma no momento.
+| ID | Tarefa | Quem | Início | Branch | Situação |
+|---|---|---|---|---|---|
+| PEN-05 | Recriar a ponte do Gemini (`ai/gemini_bridge.py`), perdida na limpeza | 🧠 | 15/10 | `claude/pen-05` | Código recuperado de `Desktop\skill\ai` (13/10; não está no histórico do git) e ajustado: lê só o `.env.local`, Gemini por padrão, recusa `.env*` com aviso. Atalhos `/gemini-perguntar`, `/gemini-revisar`, `/gemini-validar`. Falta: teste com resposta real (aguarda `GEMINI_API_KEY` no `.env.local`) e OK do Alfredo para o merge. |
 
 ---
 
@@ -35,7 +37,6 @@ Nenhuma no momento.
 | 004b | Animação de saída do modal (`AnimatePresence` em `CardapioCliente.tsx`) | 🤖 | 004 | Arquivo estava fora da lista da 004. |
 | INF-01 | Unificar as duas pastas `tools` (SITE_ORIGEM e repositório) | 🧠 | — | Sem enfraquecer o teste de `preparar-referencia`. |
 | INF-02 | Publicar o repositório `tools` num GitHub privado (`Alfredsiteloja-tools`) | 👤 cria o repo · 🧠 publica | — | Hoje só existe no PC. |
-| PEN-05 | Recriar a ponte do Gemini (`ai/gemini_bridge.py`), perdida na limpeza | 🧠 | — | Bloqueia a 006: sem a ponte não há revisão do Gemini. Numa branch própria. |
 
 ### Fila principal (ordem de `tarefas/README.md`)
 
