@@ -4,7 +4,7 @@
 > WhatsApp da pizzaria, painel do dono com login para editar o cardápio, visual idêntico à referência v5,
 > publicado na Vercel.
 >
-> **Última atualização:** 16/10/2026 — por Claude Code (BUG-02 corrigido na `claude/bug-02`, aguardando OK do merge).
+> **Última atualização:** 16/10/2026 — por Claude Code (merge do BUG-02 em `61de613`; PEN-08 criada; 005 não iniciada).
 
 ## Como este quadro funciona
 
@@ -21,9 +21,7 @@
 
 ## 🟡 Em Andamento
 
-| ID | Tarefa | Quem | Início | Branch | Situação |
-|---|---|---|---|---|---|
-| 🔴 BUG-02 | Link do WhatsApp do pedido agendado com a loja fechada | 🧠 | 15/10 | `claude/bug-02` | **16/10: Alfredo escolheu o formato da v5** (linha de agendamento antes do título, sem entrega/retirada). Feito: `montarMensagem` em `checkout.ts`; testes `agendamento.test.ts` e `pedido.spec.ts` ajustados só no texto esperado; `bug02-agendado-horarios.test.ts` passa. Causa: divergência de formato, não de horário (fuso e virada de dia verificados). `sprint2_checkout`: WhatsApp da loja fechada agora idêntico nos dois temas. Falta: OK do Alfredo para o merge. |
+Nenhuma no momento.
 
 ---
 
@@ -69,6 +67,7 @@
 | PEN-04 | `sprint2_checkout` no tema claro não abre a gaveta da referência | 🧠 | `verificar` de 14/10 → na 005 · **na 004 a gaveta do tema claro já abre; confirmar e fechar na 005** |
 | PEN-06 | Tarefa 001 (README do projeto) nunca foi concluída | 🤖 | Piloto de 12/10 |
 | PEN-07 | Modal, COMBO 1: "Falta escolher: sabores da pizza 0/2" aparece na linha de base (nos dois temas), não é regressão da 004 | 🧠 | Linha de base de 14/10 → conferir na 005 |
+| PEN-08 | `sprint2_checkout` no tema claro às vezes não abre a gaveta do lado original (1ª rodada de 16/10). Investigar antes ou no começo da 005, junto com a PEN-04 | 🧠 | Rodada de 16/10 (2ª rodada passou) |
 
 ### Depois do lançamento (Fase 7)
 
@@ -85,6 +84,7 @@
 
 | ID | Tarefa | Quem | Data | Commit / observação | Gemini |
 |---|---|---|---|---|---|
+| 🔴 BUG-02 | Link do WhatsApp do pedido agendado com a loja fechada | 🧠 | 16/10 | merge `61de613` (branch `claude/bug-02`) · 16/10: formato da v5 (agendamento antes do título); 6 links do WhatsApp passam nos dois temas | — |
 | PEN-05 | Ponte do Gemini recuperada (`ai/gemini_bridge.py`) + atalhos `/gemini-*` | 🧠 | 15/10 | merge `7067729` (branch `claude/pen-05`, correções `e8a4df8`, `4d8334c`) · teste real "responda só OK" OK · `npm test` 137/137, typecheck e build OK na `main` | 💎 revisou o diff: aceitos stdin em UTF-8, `.env*` completo, stdin vazio, BOM, bloqueio por pasta; rejeitado: dúvida sobre pricing do Router (opcional, fora do caminho do Gemini) |
 | — | Equipe de IAs organizada (`tarefas/`, `AGENTS.md`, `CLAUDE.md`) | 🧠 | 12/10 | 100d24a | não se aplica |
 | 002 | Tokens de cor e os dois temas | 🤖 | 13/10 | d9bf883 · *marcar no todo só após a 005* | não se aplica |
