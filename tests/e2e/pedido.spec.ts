@@ -49,8 +49,9 @@ test('loja FECHADA: aviso antes do pagamento e pedido sai como agendado', async 
 
   const msg = await fecharPedido(page, { modo: 'retirada', nome: 'Agenda Teste', pagamento: 'pix', horario: '19:30' });
   const linhas = semNbsp(msg).split('\n');
-  expect(linhas[1]).toBe('*PEDIDO AGENDADO: retirada hoje às 19h30*');
-  expect(linhas[2]).toBe('(enviado com a loja fechada)');
+  expect(linhas[0]).toBe('*PEDIDO AGENDADO para hoje às 19h30* (enviado com a loja fechada)');
+  expect(linhas[1]).toBe('');
+  expect(linhas[2]).toBe('*Pedido — Pizzaria Chefe Paulista*');
   await expect(page.getByText('Agendado · retirada hoje às 19h30')).toBeVisible();
 });
 

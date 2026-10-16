@@ -49,14 +49,14 @@ test('rótulo do agendamento', () => {
   assert.equal(rotuloAgendamento({ quando: 'amanhã', horario: '19:30' }, 'retirada'), 'retirada amanhã às 19h30');
 });
 
-test('mensagem do pedido agendado traz a marcação logo depois do título', () => {
+test('mensagem do pedido agendado traz a marcação antes do título (formato da v5)', () => {
   const totais = calcularTotais({ lines: linhas, modo: 'retirada', cfg: D.loja });
   const base = { lines: linhas, totais, modo: 'retirada' as const, regiao: null, nome: 'Ana', endereco: '', pagamento: 'pix', troco: '', cfg: D.loja };
   const msg = montarMensagem({ ...base, agendamento: { quando: 'hoje', horario: '18:30' } });
   const L = msg.split('\n');
-  assert.equal(L[0], `*Pedido — ${D.loja.nome}*`);
-  assert.equal(L[1], '*PEDIDO AGENDADO: retirada hoje às 18h30*');
-  assert.equal(L[2], '(enviado com a loja fechada)');
+  assert.equal(L[0], '*PEDIDO AGENDADO para hoje às 18h30* (enviado com a loja fechada)');
+  assert.equal(L[1], '');
+  assert.equal(L[2], `*Pedido — ${D.loja.nome}*`);
   // sem agendamento a mensagem é exatamente a de antes
   assert.equal(montarMensagem({ ...base, agendamento: null }), montarMensagem(base));
   assert.equal(montarMensagem(base).split('\n')[1], '');

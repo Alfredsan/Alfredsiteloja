@@ -55,9 +55,10 @@ export function statusLoja(cfg: Pick<Loja, 'semana' | 'fuso'> | null | undefined
   return { aberta: false, texto: 'Fechada' };
 }
 
-/* ── Pedido agendado (não existe no original) ────────────────────────────────
+/* ── Pedido agendado (não existe no site original em HTML; existe na v5, que é o modelo) ──
    Decisão de 03/10/2026: com a loja fechada o pedido é aceito e marcado como
-   agendado para a próxima abertura; o cliente escolhe o horário dentro dela. */
+   agendado para a próxima abertura; o cliente escolhe o horário dentro dela.
+   Formato da mensagem: o da v5 (decisão de 16/10), montado em checkout.ts. */
 
 /** Próxima faixa de funcionamento. `quando` = 'hoje', 'amanhã' ou o nome do dia. */
 export interface Abertura { quando: string; inicio: string; fim: string }

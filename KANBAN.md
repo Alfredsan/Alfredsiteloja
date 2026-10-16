@@ -4,7 +4,7 @@
 > WhatsApp da pizzaria, painel do dono com login para editar o cardápio, visual idêntico à referência v5,
 > publicado na Vercel.
 >
-> **Última atualização:** 15/10/2026 — por Claude Code (PEN-05 concluída no merge `7067729`; BUG-02 segue parado até OK).
+> **Última atualização:** 16/10/2026 — por Claude Code (BUG-02 corrigido na `claude/bug-02`, aguardando OK do merge).
 
 ## Como este quadro funciona
 
@@ -21,7 +21,9 @@
 
 ## 🟡 Em Andamento
 
-Nenhuma no momento.
+| ID | Tarefa | Quem | Início | Branch | Situação |
+|---|---|---|---|---|---|
+| 🔴 BUG-02 | Link do WhatsApp do pedido agendado com a loja fechada | 🧠 | 15/10 | `claude/bug-02` | **16/10: Alfredo escolheu o formato da v5** (linha de agendamento antes do título, sem entrega/retirada). Feito: `montarMensagem` em `checkout.ts`; testes `agendamento.test.ts` e `pedido.spec.ts` ajustados só no texto esperado; `bug02-agendado-horarios.test.ts` passa. Causa: divergência de formato, não de horário (fuso e virada de dia verificados). `sprint2_checkout`: WhatsApp da loja fechada agora idêntico nos dois temas. Falta: OK do Alfredo para o merge. |
 
 ---
 
@@ -31,7 +33,6 @@ Nenhuma no momento.
 
 | ID | Tarefa | Quem | Depende de | Observação |
 |---|---|---|---|---|
-| 🔴 BUG-02 | Divergência do link do WhatsApp no pedido **agendado** (loja fechada) | 🧠 | — | `sprint2_checkout` reprova nos dois temas, celular e desktop: "link do WhatsApp DIFERENTE do esperado (original + linha de agendamento)" (581 caracteres). Já aparece na linha de base de 14/10 e não é regressão da 004. Os links de entrega e retirada conferem. Origem: nota do commit 6d8d56a. Investigar qual dos dois lados está certo antes de mexer no código. **Confirmado pelo `verificar` (sprint2_checkout): WhatsApp de loja fechada diferente do original, já na linha de base.** Só investigar, sem correção, sem OK do Alfredo. |
 | 004b | Animação de saída do modal (`AnimatePresence` em `CardapioCliente.tsx`) | 🤖 | 004 | Arquivo estava fora da lista da 004. |
 | INF-01 | Unificar as duas pastas `tools` (SITE_ORIGEM e repositório) | 🧠 | — | Sem enfraquecer o teste de `preparar-referencia`. |
 | INF-02 | Publicar o repositório `tools` num GitHub privado (`Alfredsiteloja-tools`) | 👤 cria o repo · 🧠 publica | — | Hoje só existe no PC. |
