@@ -4,7 +4,7 @@
 > WhatsApp da pizzaria, painel do dono com login para editar o cardápio, visual idêntico à referência v5,
 > publicado na Vercel.
 >
-> **Última atualização:** 16/10/2026 — por Claude Code (005a criada, não começada; 005 com C8, C9 e C10; CLAUDE.md com a hierarquia das referências).
+> **Última atualização:** 16/10/2026 — por Claude Code (005: cabeçalho diagnosticado; 005a com as regras decididas; linha de base de 16/10 descartada, aguarda restart).
 
 ## Como este quadro funciona
 
@@ -24,7 +24,7 @@
 
 | ID | Tarefa | Quem | Início | Branch | Situação |
 |---|---|---|---|---|---|
-| 005 | Comparações visuais contra a v5 nos dois temas (zerar a linha de base de 61 itens) | 🧠 | 16/10 | `claude/005` | Fichas feitas (`tools/fichas-005.html`). C4 (logo) corrigido no gerador, com teste novo. Hierarquia das referências no CLAUDE.md. **Pendentes na 005:** C8 (aviso dos combos), C9 (altura do modal bebida/sabor) e C10 (grade) — classe A. C3 (texto do agendamento) é decisão D do Alfredo. C1, C2, C3 (visual), C5, C6 e C7 foram para a **005a**. Linha de base de 16/10 **incompleta** (memória baixa); a oficial continua a de 14/10. |
+| 005 | Comparações visuais contra a v5 nos dois temas (zerar a linha de base de 61 itens) | 🧠 | 16/10 | `claude/005` | Fichas feitas (`tools/fichas-005.html`). C4 (logo) corrigido no gerador, com teste. Hierarquia das referências no CLAUDE.md. **Cabeçalho (12 itens):** o logo não se sobrepõe ao título na v5 real; a sobreposição vem da captura, que mostra a gaveta (`aside`, fora da tela) ao lado do cabeçalho. Proposta, não aplicada: esconder a gaveta só na captura do cabeçalho (teste na cópia de rascunho: cabeçalho limpo). **Pendentes na 005:** C8, C9, C10 (classe A) e o cabeçalho (captura). C3 (texto do agendamento) está na 005a, seção 6. Linha de base de 16/10 **descartada** (memória baixa e sistema instável); repetir depois do restart. |
 
 ---
 
@@ -43,7 +43,7 @@
 | ID | Tarefa | Quem | Depende de |
 |---|---|---|---|
 | ARQ-02 | Migração multi-loja (lojas, `loja_id`, uuid + slug, `membros_loja` com RLS, Storage por loja) com testes de RLS: visitante, atendente, dono de outra loja | 🧠 💎 ⏸ | 005 · antes da 006 |
-| 005a | Portar a gaveta do carrinho e o checkout da v5 (porte literal; causas C1, C2, C3 visual, C5, C6, C7). Regras de negócio (pedido mínimo, sugestão de bebida, arrastar para remover) só com OK do Alfredo | 🧠 💎 ⏸ | 005 · tarefa em `tarefas/005a-portar-gaveta-carrinho-checkout.md` |
+| 005a | Portar a gaveta do carrinho e o checkout da v5 (porte literal; causas C1, C2, C3 visual, C5, C6, C7). Regras decididas em 16/10: pedido mínimo R$ 15 com botão bloqueado e aviso da v5; sugestão de bebida só sem bebida no carrinho; arrastar para remover mantendo a lixeira. Texto do agendamento: o do nosso site, com a v5 atualizada por PODE ATUALIZAR | 🧠 💎 | 005 · tarefa em `tarefas/005a-portar-gaveta-carrinho-checkout.md` |
 | 006 | Aplicar a migração da loja + conferir T17–T19 no PC + corrigir as 2 falhas do `admin.spec.ts` | 🧠 💎 ⏸ OK do Supabase | 005 · **hoje: 1 falha (senha errada, dois `role=alert`) + 1 pulado (faltam `E2E_ADMIN_EMAIL`/`E2E_ADMIN_SENHA`)** · **a `salvar_loja` de loja única não será aplicada; vem pela ARQ-02** |
 | 007 | Tema salvo no banco (servidor) | 🧠 💎 ⏸ | 002, 006 |
 | 008 | Aba Cores no painel (tela) | 🤖 | 007 |
