@@ -35,6 +35,7 @@ Nenhuma no momento.
 | 004b | Animação de saída do modal (`AnimatePresence` em `CardapioCliente.tsx`) | 🤖 | 004 | Arquivo estava fora da lista da 004. |
 | INF-01 | Unificar as duas pastas `tools` (SITE_ORIGEM e repositório) | 🧠 | — | Sem enfraquecer o teste de `preparar-referencia`. |
 | INF-02 | Publicar o repositório `tools` num GitHub privado (`Alfredsiteloja-tools`) | 👤 cria o repo · 🧠 publica | — | Hoje só existe no PC. |
+| ARQ-01 | Decidir o esquema multi-loja antes da 006 (ADR em `docs/adr/001-multi-loja.md`, sem migração) | 🧠 💎 ⏸ | — | Proposta escrita; aguarda OK do Alfredo. Impacta 006, 007, 009, 012 e 014. |
 
 ### Fila principal (ordem de `tarefas/README.md`)
 
@@ -78,6 +79,7 @@ Nenhuma no momento.
 | T28 | Pedidos no painel (confirmar, cancelar, balcão) | 🧠 + 🤖 |
 | T29 | Relatórios no painel (sem IA) | 🧠 |
 | T30 | Assistente do dono (chat com IA) | 🧠 |
+| PES-01 | Pesquisa de modelagem para pedidos, carrinho e chatbot: API pública do iFood para lojistas, sistemas de delivery open source e o comportamento público do Anota Aí e do Deeliv (só como cliente comum, sem decompilar apps, sem contornar login, sem coletar dados de terceiros) | 🧠 💎 |
 
 ---
 
