@@ -2,7 +2,7 @@
    original. As fórmulas e os textos são os mesmos, só saíram do componente. */
 import type { Bairro, Cupom, LinhaCarrinho, Loja, Modo } from '@/types/cardapio';
 import { brl } from './format';
-import { rotuloAgendamento, type Agendamento } from './hours';
+import { hhmm, type Agendamento } from './hours';
 
 export const PAGAMENTOS = [
   { id: 'pix',      nome: 'PIX',               nota: 'Chave enviada no WhatsApp' },
@@ -65,11 +65,12 @@ export function montarMensagem(args: {
   const { lines, totais, cupom, modo, regiao, nome, endereco, pagamento, troco, cfg, agendamento } = args;
   const { subtotal, descontoProdutos, freteFinal, servico, total } = totais;
   const L: string[] = [];
-  L.push(`*Pedido — ${cfg.nome}*`);
+  // formato da v5 (decisão de 16/10): a linha de agendamento vem antes do título e sem entrega/retirada
   if (agendamento) {
-    L.push(`*PEDIDO AGENDADO: ${rotuloAgendamento(agendamento, modo)}*`);
-    L.push('(enviado com a loja fechada)');
+    L.push(`*PEDIDO AGENDADO para ${agendamento.quando} às ${hhmm(agendamento.horario)}* (enviado com a loja fechada)`);
+    L.push('');
   }
+  L.push(`*Pedido — ${cfg.nome}*`);
   L.push('');
   lines.forEach((l) => {
     L.push(`${l.qty}x ${l.title} — ${brl(l.unitPrice * l.qty)}`);
