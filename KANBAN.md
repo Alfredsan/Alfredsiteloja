@@ -4,7 +4,7 @@
 > WhatsApp da pizzaria, painel do dono com login para editar o cardápio, visual idêntico à referência v5,
 > publicado na Vercel.
 >
-> **Última atualização:** 16/10/2026 — por Claude Code (merge do BUG-02 em `61de613`; PEN-08 criada; 005 não iniciada).
+> **Última atualização:** 16/10/2026 — por Claude Code (ARQ-01 concluída no merge `25efa94`; ARQ-02 criada, antes da 006).
 
 ## Como este quadro funciona
 
@@ -35,7 +35,6 @@ Nenhuma no momento.
 | 004b | Animação de saída do modal (`AnimatePresence` em `CardapioCliente.tsx`) | 🤖 | 004 | Arquivo estava fora da lista da 004. |
 | INF-01 | Unificar as duas pastas `tools` (SITE_ORIGEM e repositório) | 🧠 | — | Sem enfraquecer o teste de `preparar-referencia`. |
 | INF-02 | Publicar o repositório `tools` num GitHub privado (`Alfredsiteloja-tools`) | 👤 cria o repo · 🧠 publica | — | Hoje só existe no PC. |
-| ARQ-01 | Decidir o esquema multi-loja antes da 006 (ADR em `docs/adr/001-multi-loja.md`, sem migração) | 🧠 💎 ⏸ | — | Proposta escrita; aguarda OK do Alfredo. Impacta 006, 007, 009, 012 e 014. |
 
 ### Fila principal (ordem de `tarefas/README.md`)
 
@@ -88,6 +87,7 @@ Nenhuma no momento.
 
 | ID | Tarefa | Quem | Data | Commit / observação | Gemini |
 |---|---|---|---|---|---|
+| ARQ-01 | Decidir o esquema multi-loja antes da 006 (ADR 001) | 🧠 | 16/10 | merge `25efa94` (branch `claude/arq-01`) · ADR aceito pelo Alfredo (papéis dono e atendente; regra de preço por grupo; cupons fora da leitura pública; URL decidida antes da 021) · nenhuma migração | 💎 revisou o ADR: aceitos leitura de pedidos restrita, uuid + slug e Storage por loja; rejeitado manter ids globais com sufixo |
 | 🔴 BUG-02 | Link do WhatsApp do pedido agendado com a loja fechada | 🧠 | 16/10 | merge `61de613` (branch `claude/bug-02`) · 16/10: formato da v5 (agendamento antes do título); 6 links do WhatsApp passam nos dois temas | — |
 | PEN-05 | Ponte do Gemini recuperada (`ai/gemini_bridge.py`) + atalhos `/gemini-*` | 🧠 | 15/10 | merge `7067729` (branch `claude/pen-05`, correções `e8a4df8`, `4d8334c`) · teste real "responda só OK" OK · `npm test` 137/137, typecheck e build OK na `main` | 💎 revisou o diff: aceitos stdin em UTF-8, `.env*` completo, stdin vazio, BOM, bloqueio por pasta; rejeitado: dúvida sobre pricing do Router (opcional, fora do caminho do Gemini) |
 | — | Equipe de IAs organizada (`tarefas/`, `AGENTS.md`, `CLAUDE.md`) | 🧠 | 12/10 | 100d24a | não se aplica |
