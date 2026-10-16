@@ -4,7 +4,7 @@
 > WhatsApp da pizzaria, painel do dono com login para editar o cardápio, visual idêntico à referência v5,
 > publicado na Vercel.
 >
-> **Última atualização:** 16/10/2026 — por Claude Code (ARQ-01 concluída no merge `25efa94`; ARQ-02 criada, antes da 006).
+> **Última atualização:** 16/10/2026 — por Claude Code (005 em andamento: mapa das falhas pronto, aguardando OK para corrigir).
 
 ## Como este quadro funciona
 
@@ -22,7 +22,9 @@
 
 ## 🟡 Em Andamento
 
-Nenhuma no momento.
+| ID | Tarefa | Quem | Início | Branch | Situação |
+|---|---|---|---|---|---|
+| 005 | Comparações visuais contra a v5 nos dois temas (zerar a linha de base de 61 itens) | 🧠 | 16/10 | `claude/005` | Etapa 1 feita: mapa das falhas pronto (76 itens agora; linha de base 61), aguarda OK para corrigir. Nada corrigido no site. |
 
 ---
 
@@ -40,7 +42,6 @@ Nenhuma no momento.
 
 | ID | Tarefa | Quem | Depende de |
 |---|---|---|---|
-| 005 | Comparações visuais contra a v5 nos dois temas (zerar a linha de base de 61 itens) | 🧠 | 004 |
 | ARQ-02 | Migração multi-loja (lojas, `loja_id`, uuid + slug, `membros_loja` com RLS, Storage por loja) com testes de RLS: visitante, atendente, dono de outra loja | 🧠 💎 ⏸ | 005 · antes da 006 |
 | 006 | Aplicar a migração da loja + conferir T17–T19 no PC + corrigir as 2 falhas do `admin.spec.ts` | 🧠 💎 ⏸ OK do Supabase | 005 · **hoje: 1 falha (senha errada, dois `role=alert`) + 1 pulado (faltam `E2E_ADMIN_EMAIL`/`E2E_ADMIN_SENHA`)** · **a `salvar_loja` de loja única não será aplicada; vem pela ARQ-02** |
 | 007 | Tema salvo no banco (servidor) | 🧠 💎 ⏸ | 002, 006 |
@@ -66,10 +67,10 @@ Nenhuma no momento.
 | PEN-01 | `src/lib/modal.ts` sem uso no código (o teste ainda usa) | 🧠 | Revisão da 003 |
 | PEN-02 | O prebuild regenera `supabase/seed.sql` com quebra de linha diferente | 🧠 | Revisão da 003 |
 | PEN-03 | Ao clicar num produto, um `scrollIntoView` pula a página antes do modal | 🧠 | Teste da trava (003) → conferir na 005 |
-| PEN-04 | `sprint2_checkout` no tema claro não abre a gaveta da referência | 🧠 | `verificar` de 14/10 → na 005 · **na 004 a gaveta do tema claro já abre; confirmar e fechar na 005** |
+| PEN-04 | `sprint2_checkout` no tema claro não abre a gaveta da referência | 🧠 | `verificar` de 14/10 → na 005 · **na 004 a gaveta do tema claro já abre; confirmar e fechar na 005** · **16/10: 5 rodadas no claro, gaveta abriu sempre; ver PEN-08** |
 | PEN-06 | Tarefa 001 (README do projeto) nunca foi concluída | 🤖 | Piloto de 12/10 |
 | PEN-07 | Modal, COMBO 1: "Falta escolher: sabores da pizza 0/2" aparece na linha de base (nos dois temas), não é regressão da 004 | 🧠 | Linha de base de 14/10 → conferir na 005 |
-| PEN-08 | `sprint2_checkout` no tema claro às vezes não abre a gaveta do lado original (1ª rodada de 16/10). Investigar antes ou no começo da 005, junto com a PEN-04 | 🧠 | Rodada de 16/10 (2ª rodada passou) |
+| PEN-08 | `sprint2_checkout` no tema claro às vezes não abre a gaveta do lado original (1ª rodada de 16/10). Investigar antes ou no começo da 005, junto com a PEN-04 | 🧠 | Rodada de 16/10 (2ª rodada passou) · **16/10: 5 rodadas seguidas no tema claro, 0 gavetas não abertas; causa provável: espera da ferramenta (ver o mapa)** |
 
 ### Depois do lançamento (Fase 7)
 
