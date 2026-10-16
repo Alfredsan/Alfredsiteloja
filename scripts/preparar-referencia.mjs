@@ -138,7 +138,8 @@ export async function gerarReferencia({
 
   // 3) Dados: blocos de exemplo trocados pelo cardápio real (mesmas chaves que a v5 espera).
   const trocas = [
-    { abertura: 'const LOJA_PADRAO = {', fechamento: '};', nome: 'LOJA_PADRAO', valor: cardapio.loja },
+    // O logoId do cardapio.json ("logo") não existe no mapa de fotos da v5: a marca é o LOGOTIPO da v5.
+    { abertura: 'const LOJA_PADRAO = {', fechamento: '};', nome: 'LOJA_PADRAO', valor: { ...cardapio.loja, logoId: logo } },
     { abertura: 'const BAIRROS_PADRAO = [', fechamento: '];', nome: 'BAIRROS_PADRAO', valor: cardapio.bairros },
     { abertura: 'const CUPONS_PADRAO = [', fechamento: '];', nome: 'CUPONS_PADRAO', valor: cardapio.cupons },
     { abertura: 'const MENU_PADRAO = [', fechamento: '];', nome: 'MENU_PADRAO', valor: cardapio.menu },

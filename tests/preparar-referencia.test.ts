@@ -173,3 +173,18 @@ test('para com mensagem clara quando uma âncora falta na v5, sem gravar nada', 
   );
   assert.equal(fs.existsSync(f.destino), false);
 });
+
+test('o logoId da loja vira o LOGOTIPO da v5 (o cardápio usa um nome que a v5 não conhece)', async () => {
+  const f = montarFixture({
+    cardapio: {
+      menu: [{ id: 'c1', title: 'Pizzas', blurb: '', order: 0, products: [{ id: 'p1', imageId: 'calabresa' }] }],
+      loja: { nome: 'Pizzaria', logoId: 'logo' },
+      bairros: [{ id: 'r1', cidade: 'Cariacica', nome: 'Centro', taxa: 3, ativo: true }],
+      cupons: [{ codigo: 'EX', tipo: 'valor', valor: 1, rotulo: 'R$ 1', ativo: true }],
+    },
+  });
+  const { destino } = await gerarReferencia({ appDir: f.app, siteOrigem: f.site, cardapioPath: f.cardapioPath });
+  const texto = fs.readFileSync(destino, 'utf8');
+  assert.ok(texto.includes(`"logoId": "${LOGO}"`), 'LOJA_PADRAO com o LOGOTIPO da v5');
+  assert.ok(!texto.includes('"logoId": "logo"'), 'sem o id "logo" que não existe no mapa');
+});
