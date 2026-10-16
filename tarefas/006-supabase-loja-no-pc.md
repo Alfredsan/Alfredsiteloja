@@ -60,3 +60,7 @@ OK explícito para aplicar a migração no Supabase de produção.
 ## Resumo do executor
 
 _(preencher ao terminar)_
+
+## Nota (16/10, ADR 001 aceito)
+
+A `salvar_loja` de loja única **não será aplicada**. Ela vem pela ARQ-02 (migração multi-loja), já com `loja_id`.
