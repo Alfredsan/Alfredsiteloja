@@ -6,6 +6,7 @@
   "scripts": {
     "fotos": "node scripts/copiar-fotos.mjs",
     "referencia": "node scripts/preparar-referencia.mjs",
+    "kanban": "node scripts/gerar-painel-kanban.mjs",
     "predev": "node scripts/copiar-fotos.mjs && node scripts/gerar-seed.mjs",
     "dev": "next dev",
     "prebuild": "node scripts/copiar-fotos.mjs && node scripts/gerar-seed.mjs",

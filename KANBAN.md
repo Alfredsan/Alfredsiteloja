@@ -13,6 +13,7 @@
   - Ao **terminar** (merge na `main` feito pelo Alfredo): mover para "Concluído" com a data e o commit.
   - Ao descobrir algo novo: criar um cartão em "A Fazer" com a origem.
   - Sempre atualizar a linha **Última atualização** acima.
+  - Depois de atualizar este quadro, rode `npm run kanban` para refazer o `painel-kanban.html`.
 - Quando uma tarefa marcada com 💎 terminar, o Claude Code registra no cartão o que o Gemini apontou, o que foi aceito e o que foi rejeitado.
 - **Detalhes de cada tarefa:** em `tarefas/NNN-*.md`. O plano completo continua em `tasks/plan.md` e `tasks/todo.md`.
 - **Legenda:** 🤖 DeepSeek · 🧠 Claude Code · 👤 Alfredo · 💎 Gemini (revisor, chamado pelo Claude Code) · 🔴 prioridade alta · ⏸ aguardando decisão/OK

@@ -15,6 +15,9 @@ public/fotos/
 ai/logs/
 ai/__pycache__/
 
+# painel do KANBAN: é gerado a partir do KANBAN.md (o oficial), não se edita à mão
+painel-kanban.html
+
 # saídas do teste ponta a ponta (npm run test:e2e)
 test-results/
 playwright-report/
