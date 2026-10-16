@@ -72,6 +72,7 @@
 | PEN-06 | Tarefa 001 (README do projeto) nunca foi concluída | 🤖 | Piloto de 12/10 |
 | PEN-07 | Modal, COMBO 1: "Falta escolher: sabores da pizza 0/2" aparece na linha de base (nos dois temas), não é regressão da 004 | 🧠 | Linha de base de 14/10 → conferir na 005 |
 | PEN-08 | `sprint2_checkout` no tema claro às vezes não abre a gaveta do lado original (1ª rodada de 16/10). Investigar antes ou no começo da 005, junto com a PEN-04 | 🧠 | Rodada de 16/10 (2ª rodada passou) · **16/10: 5 rodadas seguidas no tema claro, 0 gavetas não abertas; causa provável: espera da ferramenta (ver o mapa)** |
+| PEN-09 | Atualizar tailwindcss 3.4.17→3.4.19, autoprefixer e postcss numa tarefa própria, com `verificar` antes e depois (não misturar com a 005) | 🧠 | Pedido do Alfredo em 16/10, após instalação indevida que foi desfeita |
 
 ### Depois do lançamento (Fase 7)
 
