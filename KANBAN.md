@@ -4,7 +4,7 @@
 > WhatsApp da pizzaria, painel do dono com login para editar o cardápio, visual idêntico à referência v5,
 > publicado na Vercel.
 >
-> **Última atualização:** 16/10/2026 — por Claude Code (005: cabeçalho diagnosticado; 005a com as regras decididas; linha de base de 16/10 descartada, aguarda restart).
+> **Última atualização:** 16/10/2026 — por Claude Code (005: cabeçalho corrigido na captura; fontes diagnosticadas: capturas sem Anton/Barlow nos dois lados).
 
 ## Como este quadro funciona
 
@@ -24,7 +24,7 @@
 
 | ID | Tarefa | Quem | Início | Branch | Situação |
 |---|---|---|---|---|---|
-| 005 | Comparações visuais contra a v5 nos dois temas (zerar a linha de base de 61 itens) | 🧠 | 16/10 | `claude/005` | Fichas feitas (`tools/fichas-005.html`). C4 (logo) corrigido no gerador, com teste. Hierarquia das referências no CLAUDE.md. **Cabeçalho (12 itens):** o logo não se sobrepõe ao título na v5 real; a sobreposição vem da captura, que mostra a gaveta (`aside`, fora da tela) ao lado do cabeçalho. Proposta, não aplicada: esconder a gaveta só na captura do cabeçalho (teste na cópia de rascunho: cabeçalho limpo). **Pendentes na 005:** C8, C9, C10 (classe A) e o cabeçalho (captura). C3 (texto do agendamento) está na 005a, seção 6. Linha de base de 16/10 **descartada** (memória baixa e sistema instável); repetir depois do restart. |
+| 005 | Comparações visuais contra a v5 nos dois temas (zerar a linha de base de 61 itens) | 🧠 | 16/10 | `claude/005` | Fichas feitas (`tools/fichas-005.html`). C4 (logo) corrigido no gerador, com teste. Hierarquia das referências no CLAUDE.md. **Cabeçalho:** a captura mostrava a gaveta fora da tela; corrigida na ferramenta (esconde a gaveta só na captura, nos dois lados; aplicada). **Fontes (novo):** as capturas renderizam **sem Anton e Barlow nos dois lados** (a ferramenta bloqueia o Google Fonts e a `/novo/` não carrega fontes), então nenhuma comparação enxerga fonte. Na v5 real, o preço da gaveta é Barlow 600 (não Anton); no nosso site, o TOTAL é Barlow 700 (a v5 é Anton). Proposta, não aplicada: (a) referência com as mesmas fontes do site, servidas localmente; (b) checagem no `verificar` que falha se Anton, Barlow ou Barlow Condensed não carregarem. **Pendentes na 005:** C8, C9, C10 (classe A), a fonte e a referência. C3 (texto do agendamento) está na 005a, seção 6. Linha de base de 14/10 e fichas de 16/10 medidas sem fontes (avisos nos arquivos). Linha de base de 16/10 descartada. |
 
 ---
 
