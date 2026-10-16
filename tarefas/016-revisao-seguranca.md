@@ -51,3 +51,10 @@ Usar a skill `security-and-hardening` e pedir `/gemini-revisar` no diff das tare
 ## Resumo do executor
 
 _(preencher ao terminar)_
+
+## Nota (16/10, ADR 001 aceito)
+
+Incluir na revisão:
+- cupons não são lidos pelo visitante (leitura pública removida; validação pelo servidor);
+- o atendente não grava cardápio nem preços (só pedidos);
+- pedidos e dados de clientes sem leitura pública; RLS checa `loja_id` contra `membros_loja`.

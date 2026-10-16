@@ -58,3 +58,9 @@ OK para aplicar a migração.
 ## Resumo do executor
 
 _(preencher ao terminar)_
+
+## Nota (16/10, ADR 001 aceito)
+
+- Bairros e cupons ganham `loja_id`; código de cupom é único por loja.
+- **Cupons saem da leitura pública.** O cliente envia o código e o servidor responde se vale (`valido`, `desconto` ou `frete`, com motivo quando não vale). A lista de cupons não vai mais para o navegador. Hoje `CONSULTAS.cupons` carrega todos eles e `validarCupom` roda no navegador: isso muda aqui.
+- Papel de gravação: só o **dono** (o atendente não edita bairros nem cupons).

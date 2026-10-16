@@ -42,7 +42,8 @@ Nenhuma no momento.
 | ID | Tarefa | Quem | Depende de |
 |---|---|---|---|
 | 005 | Comparações visuais contra a v5 nos dois temas (zerar a linha de base de 61 itens) | 🧠 | 004 |
-| 006 | Aplicar a migração da loja + conferir T17–T19 no PC + corrigir as 2 falhas do `admin.spec.ts` | 🧠 💎 ⏸ OK do Supabase | 005 · **hoje: 1 falha (senha errada, dois `role=alert`) + 1 pulado (faltam `E2E_ADMIN_EMAIL`/`E2E_ADMIN_SENHA`)** |
+| ARQ-02 | Migração multi-loja (lojas, `loja_id`, uuid + slug, `membros_loja` com RLS, Storage por loja) com testes de RLS: visitante, atendente, dono de outra loja | 🧠 💎 ⏸ | 005 · antes da 006 |
+| 006 | Aplicar a migração da loja + conferir T17–T19 no PC + corrigir as 2 falhas do `admin.spec.ts` | 🧠 💎 ⏸ OK do Supabase | 005 · **hoje: 1 falha (senha errada, dois `role=alert`) + 1 pulado (faltam `E2E_ADMIN_EMAIL`/`E2E_ADMIN_SENHA`)** · **a `salvar_loja` de loja única não será aplicada; vem pela ARQ-02** |
 | 007 | Tema salvo no banco (servidor) | 🧠 💎 ⏸ | 002, 006 |
 | 008 | Aba Cores no painel (tela) | 🤖 | 007 |
 | 009 | Gravar categorias, produtos e grupos (servidor) | 🧠 💎 ⏸ | 006 |
@@ -50,9 +51,9 @@ Nenhuma no momento.
 | 011 | Editor de grupos de opções (tela) | 🤖 | 010 |
 | 012 | Armazenamento das fotos (Supabase Storage) | 🧠 💎 ⏸ | 009 |
 | 013 | Envio de foto no painel (tela) | 🤖 | 012 |
-| 014 | Gravar bairros e cupons (servidor) | 🧠 💎 ⏸ | 006 · 💎 perguntar sobre o esquema do Supabase e validar bairros e cupons |
+| 014 | Gravar bairros e cupons (servidor) | 🧠 💎 ⏸ | 006 · 💎 perguntar sobre o esquema do Supabase e validar bairros e cupons · **cupons saem da leitura pública (validação pelo servidor, ADR 001)** |
 | 015 | Painel de bairros e cupons (tela) | 🤖 | 014 |
-| 016 | Revisão de segurança do painel (+ as 9 vulnerabilidades do `npm audit`) | 🧠 💎 | 008, 011, 013, 015 · 💎 segunda opinião de segurança |
+| 016 | Revisão de segurança do painel (+ as 9 vulnerabilidades do `npm audit`) | 🧠 💎 | 008, 011, 013, 015 · 💎 segunda opinião de segurança · **revisar: cupons sem leitura pública; atendente sem gravar cardápio (ADR 001)** |
 | 017 | Fotos com `next/image` | 🤖 | 016 |
 | 018 | Desempenho: folha de sprites, tela "Acendendo o forno", +38 kB do framer-motion | 🤖 | 017 |
 | 019 | Pedido na mesa pelo QR code (`?mesa=N`) | 🧠 💎 | 005 · 💎 revisar, mexe em checkout |
