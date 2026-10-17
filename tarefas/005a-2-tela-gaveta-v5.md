@@ -63,6 +63,7 @@ estrutura e layout da v5. **Porte literal:** copie o JSX e as classes Tailwind d
 - TOTAL em Anton e preço em Barlow 600, medidos como na tabela da seção 2.
 - Nenhuma diferença **nova** frente à linha de base de 16/10.
 - O link do WhatsApp é idêntico.
+- O teste do link do WhatsApp passa sem nenhuma alteração.
 - `npm test`, `npm run typecheck` e `npm run build` passam (com a saída no relatório).
 - Nenhum teste existente removido ou enfraquecido. Só o texto esperado de `pedido.spec.ts` pode mudar.
 - Nenhuma cor fora do tema (bg, surface, surface2, line, ink, muted, accent, hot, hot2, ok, closed).

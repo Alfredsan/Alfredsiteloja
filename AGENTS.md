@@ -30,7 +30,7 @@ Este arquivo define como o DeepSeek trabalha neste projeto. Leia tudo antes de c
 Você **nunca** lê para alterar, edita, cria ou apaga arquivos destas áreas:
 
 - **Autenticação** (login, sessões, tokens, permissões)
-- **Pagamentos** (checkout, integrações de pagamento, webhooks de cobrança)
+- **Pagamentos e checkout.** Continua proibido: qualquer arquivo em `src/lib/` (preço, checkout, mensagem do WhatsApp) e qualquer integração de pagamento (webhooks de cobrança incluídos). Permitido só quando a tarefa disser explicitamente: componentes de tela em `src/components/cart/`, em porte literal da v5.
 - **Banco de dados** (schemas, migrations, queries de escrita, configuração de conexão)
 - **Arquivos `.env`** e qualquer arquivo com chaves, senhas ou segredos
 
