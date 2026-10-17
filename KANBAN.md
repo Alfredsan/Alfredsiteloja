@@ -4,7 +4,7 @@
 > WhatsApp da pizzaria, painel do dono com login para editar o cardápio, visual idêntico à referência v5,
 > publicado na Vercel.
 >
-> **Última atualização:** 16/10/2026 — por Claude Code (005: cabeçalho corrigido na captura; fontes diagnosticadas: capturas sem Anton/Barlow nos dois lados).
+> **Última atualização:** 16/10/2026 — por Claude Code (PEN-10 fechada: arquivos de configuração movidos por engano para Downloads, conteúdo conferido com o git).
 
 ## Como este quadro funciona
 
@@ -90,6 +90,7 @@
 
 | ID | Tarefa | Quem | Data | Commit / observação | Gemini |
 |---|---|---|---|---|---|
+| PEN-10 | Arquivos de configuração (`tailwind.config.ts`, `postcss.config.mjs`, `tsconfig.json`) sumidos da pasta do projeto | 🧠 | 16/10 | Causa: movidos por engano para a pasta Downloads do Alfredo. Conteúdo conferido com o git (idêntico, sem diferença de conteúdo; só fim de linha). Restaurados na raiz; `npm test` 144/144, typecheck e build OK. | — |
 | ARQ-01 | Decidir o esquema multi-loja antes da 006 (ADR 001) | 🧠 | 16/10 | merge `25efa94` (branch `claude/arq-01`) · ADR aceito pelo Alfredo (papéis dono e atendente; regra de preço por grupo; cupons fora da leitura pública; URL decidida antes da 021) · nenhuma migração | 💎 revisou o ADR: aceitos leitura de pedidos restrita, uuid + slug e Storage por loja; rejeitado manter ids globais com sufixo |
 | 🔴 BUG-02 | Link do WhatsApp do pedido agendado com a loja fechada | 🧠 | 16/10 | merge `61de613` (branch `claude/bug-02`) · 16/10: formato da v5 (agendamento antes do título); 6 links do WhatsApp passam nos dois temas | — |
 | PEN-05 | Ponte do Gemini recuperada (`ai/gemini_bridge.py`) + atalhos `/gemini-*` | 🧠 | 15/10 | merge `7067729` (branch `claude/pen-05`, correções `e8a4df8`, `4d8334c`) · teste real "responda só OK" OK · `npm test` 137/137, typecheck e build OK na `main` | 💎 revisou o diff: aceitos stdin em UTF-8, `.env*` completo, stdin vazio, BOM, bloqueio por pasta; rejeitado: dúvida sobre pricing do Router (opcional, fora do caminho do Gemini) |
