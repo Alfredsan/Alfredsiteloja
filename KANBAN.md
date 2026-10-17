@@ -4,7 +4,7 @@
 > WhatsApp da pizzaria, painel do dono com login para editar o cardápio, visual idêntico à referência v5,
 > publicado na Vercel.
 >
-> **Última atualização:** 16/10/2026 — por Claude Code (ARQ-01 concluída no merge `25efa94`; ARQ-02 criada, antes da 006).
+> **Última atualização:** 16/10/2026 — por Claude Code (régua com as fontes do site, linha de base OFICIAL de 16/10 em `tools/linha-base/2026-10-16`, INF-02 fechada: repositório `tools` publicado).
 
 ## Como este quadro funciona
 
@@ -22,7 +22,9 @@
 
 ## 🟡 Em Andamento
 
-Nenhuma no momento.
+| ID | Tarefa | Quem | Início | Branch | Situação |
+|---|---|---|---|---|---|
+| 005 | Comparações visuais contra a v5 nos dois temas (zerar a linha de base de 61 itens) | 🧠 | 16/10 | `claude/005` | Fichas feitas (`tools/fichas-005.html`). C4 (logo) corrigido no gerador, com teste. Hierarquia das referências no CLAUDE.md. **Cabeçalho:** a captura mostrava a gaveta fora da tela; corrigida na ferramenta (esconde a gaveta só na captura, nos dois lados; aplicada). **Fontes (feito em 16/10):** a régua usa as mesmas fontes do site, servidas localmente (`preparar-fontes.mjs` gera `referenciaontesontes.css`; a `/novo/` usa o mesmo CSS), e o `verificar` falha se Anton, Barlow ou Barlow Condensed não carregarem. **Linha de base OFICIAL de 16/10** (`tools/linha-base/2026-10-16`): equivalência APROVADA; grade, modal, cabeçalho, gaveta e checkout REPROVADOS pelas pendências C1–C10 (grade: C10, causa é o número e filete da seção, não fonte). Pendente na 005: C8, C9, C10 (classe A), o cabeçalho (PEN-11) e as diferenças de fonte da 005a (TOTAL e preço). Linha de base de 14/10 é histórica (sem fontes). Linha de base de 16/10 anterior foi descartada. |
 
 ---
 
@@ -34,14 +36,13 @@ Nenhuma no momento.
 |---|---|---|---|---|
 | 004b | Animação de saída do modal (`AnimatePresence` em `CardapioCliente.tsx`) | 🤖 | 004 | Arquivo estava fora da lista da 004. |
 | INF-01 | Unificar as duas pastas `tools` (SITE_ORIGEM e repositório) | 🧠 | — | Sem enfraquecer o teste de `preparar-referencia`. |
-| INF-02 | Publicar o repositório `tools` num GitHub privado (`Alfredsiteloja-tools`) | 👤 cria o repo · 🧠 publica | — | Hoje só existe no PC. |
 
 ### Fila principal (ordem de `tarefas/README.md`)
 
 | ID | Tarefa | Quem | Depende de |
 |---|---|---|---|
-| 005 | Comparações visuais contra a v5 nos dois temas (zerar a linha de base de 61 itens) | 🧠 | 004 |
 | ARQ-02 | Migração multi-loja (lojas, `loja_id`, uuid + slug, `membros_loja` com RLS, Storage por loja) com testes de RLS: visitante, atendente, dono de outra loja | 🧠 💎 ⏸ | 005 · antes da 006 |
+| 005a | Portar a gaveta do carrinho e o checkout da v5 (porte literal; causas C1, C2, C3 visual, C5, C6, C7). Regras decididas em 16/10: pedido mínimo R$ 15 com botão bloqueado e aviso da v5; sugestão de bebida só sem bebida no carrinho; arrastar para remover mantendo a lixeira. Texto do agendamento: o do nosso site, com a v5 atualizada por PODE ATUALIZAR | 🧠 💎 | 005 · tarefa em `tarefas/005a-portar-gaveta-carrinho-checkout.md` |
 | 006 | Aplicar a migração da loja + conferir T17–T19 no PC + corrigir as 2 falhas do `admin.spec.ts` | 🧠 💎 ⏸ OK do Supabase | 005 · **hoje: 1 falha (senha errada, dois `role=alert`) + 1 pulado (faltam `E2E_ADMIN_EMAIL`/`E2E_ADMIN_SENHA`)** · **a `salvar_loja` de loja única não será aplicada; vem pela ARQ-02** |
 | 007 | Tema salvo no banco (servidor) | 🧠 💎 ⏸ | 002, 006 |
 | 008 | Aba Cores no painel (tela) | 🤖 | 007 |
@@ -66,10 +67,12 @@ Nenhuma no momento.
 | PEN-01 | `src/lib/modal.ts` sem uso no código (o teste ainda usa) | 🧠 | Revisão da 003 |
 | PEN-02 | O prebuild regenera `supabase/seed.sql` com quebra de linha diferente | 🧠 | Revisão da 003 |
 | PEN-03 | Ao clicar num produto, um `scrollIntoView` pula a página antes do modal | 🧠 | Teste da trava (003) → conferir na 005 |
-| PEN-04 | `sprint2_checkout` no tema claro não abre a gaveta da referência | 🧠 | `verificar` de 14/10 → na 005 · **na 004 a gaveta do tema claro já abre; confirmar e fechar na 005** |
+| PEN-04 | `sprint2_checkout` no tema claro não abre a gaveta da referência | 🧠 | `verificar` de 14/10 → na 005 · **na 004 a gaveta do tema claro já abre; confirmar e fechar na 005** · **16/10: 5 rodadas no claro, gaveta abriu sempre; ver PEN-08** |
 | PEN-06 | Tarefa 001 (README do projeto) nunca foi concluída | 🤖 | Piloto de 12/10 |
 | PEN-07 | Modal, COMBO 1: "Falta escolher: sabores da pizza 0/2" aparece na linha de base (nos dois temas), não é regressão da 004 | 🧠 | Linha de base de 14/10 → conferir na 005 |
-| PEN-08 | `sprint2_checkout` no tema claro às vezes não abre a gaveta do lado original (1ª rodada de 16/10). Investigar antes ou no começo da 005, junto com a PEN-04 | 🧠 | Rodada de 16/10 (2ª rodada passou) |
+| PEN-08 | `sprint2_checkout` no tema claro às vezes não abre a gaveta do lado original (1ª rodada de 16/10). Investigar antes ou no começo da 005, junto com a PEN-04 | 🧠 | Rodada de 16/10 (2ª rodada passou) · **16/10: 5 rodadas seguidas no tema claro, 0 gavetas não abertas; causa provável: espera da ferramenta (ver o mapa)**  · **16/10 (tarde, pouca memória):** nas rodadas do `carrinho` do dia, 2 não abriram a gaveta (`Não consegui abrir a gaveta`), 1 caiu com OOM do Node e 1 deu timeout no `page.goto`. Todas foram repetidas e passaram. Sintoma de ambiente, não de regra. |
+| PEN-09 | Atualizar tailwindcss 3.4.17→3.4.19, autoprefixer e postcss numa tarefa própria, com `verificar` antes e depois (não misturar com a 005) | 🧠 | Pedido do Alfredo em 16/10, após instalação indevida que foi desfeita |
+| PEN-11 | Cabeçalho: pílula de navegação, "ABERTA" e carrinho 2–4 px fora de posição (texto igual, pixel diferente). Não é fonte: as fontes já batem nos dois lados | 🧠 | 16/10 | Achado na linha de base oficial de 16/10 (`sprint2_cabecalho`) → cabeçalho da 005 |
 
 ### Depois do lançamento (Fase 7)
 
@@ -87,6 +90,8 @@ Nenhuma no momento.
 
 | ID | Tarefa | Quem | Data | Commit / observação | Gemini |
 |---|---|---|---|---|---|
+| INF-02 | Repositório `tools` publicado num GitHub privado (`Alfredsiteloja-tools`) | 👤 cria · 🧠 publica | 16/10 | `dbb0f95` em `main` (tools) · remote `origin` novo; o antigo `pizzaria-ferramentas` ficou como remote extra · `.env` deixou de ser rastreado (só tinha `PROJECT_ROOT`) · conferência de segredos sem achados |
+| PEN-10 | Arquivos de configuração (`tailwind.config.ts`, `postcss.config.mjs`, `tsconfig.json`) sumidos da pasta do projeto | 🧠 | 16/10 | Causa: movidos por engano para a pasta Downloads do Alfredo. Conteúdo conferido com o git (idêntico, sem diferença de conteúdo; só fim de linha). Restaurados na raiz; `npm test` 144/144, typecheck e build OK. | — |
 | ARQ-01 | Decidir o esquema multi-loja antes da 006 (ADR 001) | 🧠 | 16/10 | merge `25efa94` (branch `claude/arq-01`) · ADR aceito pelo Alfredo (papéis dono e atendente; regra de preço por grupo; cupons fora da leitura pública; URL decidida antes da 021) · nenhuma migração | 💎 revisou o ADR: aceitos leitura de pedidos restrita, uuid + slug e Storage por loja; rejeitado manter ids globais com sufixo |
 | 🔴 BUG-02 | Link do WhatsApp do pedido agendado com a loja fechada | 🧠 | 16/10 | merge `61de613` (branch `claude/bug-02`) · 16/10: formato da v5 (agendamento antes do título); 6 links do WhatsApp passam nos dois temas | — |
 | PEN-05 | Ponte do Gemini recuperada (`ai/gemini_bridge.py`) + atalhos `/gemini-*` | 🧠 | 15/10 | merge `7067729` (branch `claude/pen-05`, correções `e8a4df8`, `4d8334c`) · teste real "responda só OK" OK · `npm test` 137/137, typecheck e build OK na `main` | 💎 revisou o diff: aceitos stdin em UTF-8, `.env*` completo, stdin vazio, BOM, bloqueio por pasta; rejeitado: dúvida sobre pricing do Router (opcional, fora do caminho do Gemini) |

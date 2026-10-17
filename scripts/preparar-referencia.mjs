@@ -6,6 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { lerSiteOrigem } from './site-origem.mjs';
+import { gerarFontesLocais, FalhaFontes } from './preparar-fontes.mjs';
 import postcss from 'postcss';
 import tailwindcss from 'tailwindcss';
 
@@ -138,7 +139,8 @@ export async function gerarReferencia({
 
   // 3) Dados: blocos de exemplo trocados pelo cardápio real (mesmas chaves que a v5 espera).
   const trocas = [
-    { abertura: 'const LOJA_PADRAO = {', fechamento: '};', nome: 'LOJA_PADRAO', valor: cardapio.loja },
+    // O logoId do cardapio.json ("logo") não existe no mapa de fotos da v5: a marca é o LOGOTIPO da v5.
+    { abertura: 'const LOJA_PADRAO = {', fechamento: '};', nome: 'LOJA_PADRAO', valor: { ...cardapio.loja, logoId: logo } },
     { abertura: 'const BAIRROS_PADRAO = [', fechamento: '];', nome: 'BAIRROS_PADRAO', valor: cardapio.bairros },
     { abertura: 'const CUPONS_PADRAO = [', fechamento: '];', nome: 'CUPONS_PADRAO', valor: cardapio.cupons },
     { abertura: 'const MENU_PADRAO = [', fechamento: '];', nome: 'MENU_PADRAO', valor: cardapio.menu },
@@ -174,6 +176,11 @@ export async function gerarReferencia({
     if (n !== 1) throw falha(`"${nome}": deveria aparecer 1 vez, apareceu ${n}.`);
     texto = texto.replace(antes, () => depois);
   };
+  // Fontes: o Google Fonts da v5 vira o CSS local (fontes/fontes.css). Os arquivos são gerados em principal(), antes.
+  trocaTexto('<link rel="preconnect" href="https://fonts.googleapis.com">\n'
+    + '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
+    + '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Barlow+Condensed:wght@500;600;700&display=swap">',
+  '<link rel="stylesheet" href="fontes/fontes.css">', 'Google Fonts');
   trocaTexto('<script src="https://cdn.tailwindcss.com"></script>',
     `<script>window.tailwind = {};</script>\n<style id="tailwind-gerado">\n${cssTailwind}</style>`, 'CDN Tailwind');
   trocaTexto('<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>',
@@ -197,7 +204,11 @@ export async function gerarReferencia({
 // Execução direta: npm run referencia
 async function principal() {
   try {
-    const { destino, sha256 } = await gerarReferencia();
+    // Fontes antes do HTML: se faltar o build (.next), nada é gravado na referência.
+    const siteOrigem = lerSiteOrigemOuFalhar();
+    try { gerarFontesLocais({ appDir: APP, destino: path.join(siteOrigem, 'referencia', 'fontes') }); }
+    catch (e) { if (e instanceof FalhaFontes) throw falha(e.message); throw e; }
+    const { destino, sha256 } = await gerarReferencia({ siteOrigem });
     console.log(`Gerado: ${destino}\nsha256 da v5 de origem: ${sha256}`);
   } catch (e) {
     if (e instanceof FalhaPreparacao) { console.error(`\n✗ ${e.message}\n`); process.exit(1); }

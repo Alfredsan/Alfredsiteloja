@@ -11,6 +11,9 @@ const LOGO = '3e2b8507876e47e3567ed6fb504ed274';
 const FOLHA = 'a8310cf2cf2a19781037de2724ba38b0';
 
 const V5 = `<!doctype html><html><head><meta charset=utf8>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Barlow+Condensed:wght@500;600;700&display=swap">
 <script src="https://cdn.tailwindcss.com"></script>
 <script>
 tailwind.config = {
@@ -172,4 +175,27 @@ test('para com mensagem clara quando uma âncora falta na v5, sem gravar nada', 
     (e: unknown) => e instanceof FalhaPreparacao && /CUPONS_PADRAO/.test((e as Error).message),
   );
   assert.equal(fs.existsSync(f.destino), false);
+});
+
+test('o Google Fonts da v5 vira fontes/fontes.css local (o HTML gerado não pede nada ao Google)', async () => {
+  const f = montarFixture();
+  const { destino } = await gerarReferencia({ appDir: f.app, siteOrigem: f.site, cardapioPath: f.cardapioPath });
+  const texto = fs.readFileSync(destino, 'utf8');
+  assert.ok(texto.includes('<link rel="stylesheet" href="fontes/fontes.css">'), 'aponta para o CSS local');
+  assert.ok(!texto.includes('fonts.googleapis.com') && !texto.includes('fonts.gstatic.com'), 'nenhum pedido ao Google Fonts');
+});
+
+test('o logoId da loja vira o LOGOTIPO da v5 (o cardápio usa um nome que a v5 não conhece)', async () => {
+  const f = montarFixture({
+    cardapio: {
+      menu: [{ id: 'c1', title: 'Pizzas', blurb: '', order: 0, products: [{ id: 'p1', imageId: 'calabresa' }] }],
+      loja: { nome: 'Pizzaria', logoId: 'logo' },
+      bairros: [{ id: 'r1', cidade: 'Cariacica', nome: 'Centro', taxa: 3, ativo: true }],
+      cupons: [{ codigo: 'EX', tipo: 'valor', valor: 1, rotulo: 'R$ 1', ativo: true }],
+    },
+  });
+  const { destino } = await gerarReferencia({ appDir: f.app, siteOrigem: f.site, cardapioPath: f.cardapioPath });
+  const texto = fs.readFileSync(destino, 'utf8');
+  assert.ok(texto.includes(`"logoId": "${LOGO}"`), 'LOJA_PADRAO com o LOGOTIPO da v5');
+  assert.ok(!texto.includes('"logoId": "logo"'), 'sem o id "logo" que não existe no mapa');
 });
