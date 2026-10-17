@@ -92,22 +92,15 @@ Gaveta com um item, tema claro. Família calculada de cada elemento:
 | CONTINUAR | Anton | Anton | Anton |
 
 - Nos três lados, Anton, Barlow e Barlow Condensed carregam (`document.fonts` em `loaded`).
-- **Diferenças reais do nosso site para a v5:** TOTAL (Barlow 700, a v5 usa Anton) e peso do preço (400, a v5 usa 600).
-  Entram na porta desta tarefa, junto com C1–C7.
-- **Problema das capturas (ferramenta):** as ferramentas respondem ao Google Fonts com CSS vazio e a `/novo/`
-  não carrega fontes. Resultado: nas capturas os dois lados saem sem Anton nem Barlow, e nenhuma comparação
-  enxerga diferença de fonte. Ver as propostas (a) e (b).
+- **Diferenças reais do nosso site para a v5 (ficam nesta tarefa):** TOTAL (Barlow 700 no nosso site, Anton na v5)
+  e peso do preço (Barlow 400 no nosso site, Barlow 600 na v5). Entram na porta desta tarefa, junto com C1–C7.
 
-**Proposta (a), não aplicada:** a referência local passa a usar as mesmas fontes do site, servidas localmente.
-Os arquivos saem do build do Next (`.next/static/media`), com as mesmas famílias e pesos do Google Fonts
-(Anton 400; Barlow 400/500/600/700 e itálico 400; Barlow Condensed 500/600/700). O gerador
-(`scripts/preparar-referencia.mjs`) troca o `<link>` do Google por `@font-face` locais, e as ferramentas servem
-esses arquivos nos dois lados (sem o CSS vazio e com a `/novo/` carregando as mesmas fontes).
-
-**Proposta (b), não aplicada:** o `verificar` checa `document.fonts` antes de comparar e falha se Anton, Barlow
-ou Barlow Condensed não estiverem `loaded` em qualquer lado. Assim a falta de fonte deixa de passar em silêncio.
-
-Ordem: (a) e (b) são pré-requisito para a 005a comparar tipografia de verdade. Nenhuma das duas foi aplicada.
+**Feito na 005 (16/10), as duas propostas da fonte:**
+- **(a) Mesmas fontes do site, servidas localmente.** `scripts/preparar-fontes.mjs` (no app) copia os `.woff2` do build
+  (`.next/static/media`) para `referencia\fontes\` e grava `fontes.css`. O `npm run referencia` troca o `<link>` do
+  Google pelo CSS local, e a página `/novo/` das ferramentas usa o mesmo CSS. Nenhum pedido ao Google Fonts sobra.
+- **(b) Checagem no `verificar`.** Antes de cada comparação, `document.fonts` tem que mostrar Anton, Barlow e
+  Barlow Condensed em `loaded`, nos dois lados; senão a etapa falha (`exigirFontes` em `tools/comum.mjs`).
 
 ## 7. Não faz parte desta tarefa
 
