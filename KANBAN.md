@@ -35,7 +35,7 @@
 | ID | Tarefa | Quem | Depende de | Observação |
 |---|---|---|---|---|
 | 004b | Animação de saída do modal (`AnimatePresence` em `CardapioCliente.tsx`) | 🤖 | 004 | Arquivo estava fora da lista da 004. |
-| INF-01 | Unificar as duas pastas `tools` (SITE_ORIGEM e repositório) | 🧠 | — | Sem enfraquecer o teste de `preparar-referencia`. |
+| INF-01 | Unificar as duas pastas `tools` (SITE_ORIGEM e repositório) | 🧠 | — | Sem enfraquecer o teste de `preparar-referencia`. Critério: versionar a pasta `referencia` (`pizzaria-referencia.html`, `README.md`, `CHANGELOG.md`) no repositório de ferramentas, com `pizzaria-referencia-local.html` e `fontes\` no `.gitignore`; ajustar `REFERENCIA_V5` e `preparar-referencia.mjs` ao novo caminho, com teste. |
 | INF-03 | Rodar o `verificar` no GitHub Actions (o PC tem 3,8 GB de RAM) | 🧠 | — | Sem data. Motivo: rodadas do `verificar` no PC caem por falta de memória (ver PEN-08). |
 
 ### Fila principal (ordem de `tarefas/README.md`)
