@@ -79,6 +79,36 @@ Essas três regras entram no porte com teste próprio. Quando a 005a começar, a
   `esperadoAgendado` em `tools/sprint2_checkout.mjs`, que hoje reescrevem o texto da v5 para o formato de agendamento.
   Assim a ferramenta compara direto com a v5. Isso mexe na ferramenta: precisa de OK.
 
+## 6b. Diferenças de fonte (medidas em 16/10, navegador com internet)
+
+Gaveta com um item, tema claro. Família calculada de cada elemento:
+
+| Elemento | v5 (cópia do artifact) | Referência local | Nosso site |
+|---|---|---|---|
+| SEU PEDIDO | Anton | Anton | Anton |
+| Nome do produto | Anton | Anton | Anton |
+| Preço | Barlow 600 | Barlow 600 | Barlow 400 |
+| TOTAL | Anton | Anton | **Barlow 700** |
+| CONTINUAR | Anton | Anton | Anton |
+
+- Nos três lados, Anton, Barlow e Barlow Condensed carregam (`document.fonts` em `loaded`).
+- **Diferenças reais do nosso site para a v5:** TOTAL (Barlow 700, a v5 usa Anton) e peso do preço (400, a v5 usa 600).
+  Entram na porta desta tarefa, junto com C1–C7.
+- **Problema das capturas (ferramenta):** as ferramentas respondem ao Google Fonts com CSS vazio e a `/novo/`
+  não carrega fontes. Resultado: nas capturas os dois lados saem sem Anton nem Barlow, e nenhuma comparação
+  enxerga diferença de fonte. Ver as propostas (a) e (b).
+
+**Proposta (a), não aplicada:** a referência local passa a usar as mesmas fontes do site, servidas localmente.
+Os arquivos saem do build do Next (`.next/static/media`), com as mesmas famílias e pesos do Google Fonts
+(Anton 400; Barlow 400/500/600/700 e itálico 400; Barlow Condensed 500/600/700). O gerador
+(`scripts/preparar-referencia.mjs`) troca o `<link>` do Google por `@font-face` locais, e as ferramentas servem
+esses arquivos nos dois lados (sem o CSS vazio e com a `/novo/` carregando as mesmas fontes).
+
+**Proposta (b), não aplicada:** o `verificar` checa `document.fonts` antes de comparar e falha se Anton, Barlow
+ou Barlow Condensed não estiverem `loaded` em qualquer lado. Assim a falta de fonte deixa de passar em silêncio.
+
+Ordem: (a) e (b) são pré-requisito para a 005a comparar tipografia de verdade. Nenhuma das duas foi aplicada.
+
 ## 7. Não faz parte desta tarefa
 
 - Mudar a referência, o gerador ou o `verificar` (a correção do cabeçalho da captura é outra proposta, na 005).
