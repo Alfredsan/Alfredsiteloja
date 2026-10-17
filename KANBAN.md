@@ -4,7 +4,7 @@
 > WhatsApp da pizzaria, painel do dono com login para editar o cardápio, visual idêntico à referência v5,
 > publicado na Vercel.
 >
-> **Última atualização:** 16/10/2026 — por Claude Code (régua com as fontes do site, linha de base OFICIAL de 16/10 em `tools/linha-base/2026-10-16`, INF-02 fechada: repositório `tools` publicado).
+> **Última atualização:** 16/10/2026 — por Claude Code (005 com merge na `main` em `28f42e7`; 005a dividida em 005a-1 e 005a-2; INF-03 criada).
 
 ## Como este quadro funciona
 
@@ -24,7 +24,7 @@
 
 | ID | Tarefa | Quem | Início | Branch | Situação |
 |---|---|---|---|---|---|
-| 005 | Comparações visuais contra a v5 nos dois temas (zerar a linha de base de 61 itens) | 🧠 | 16/10 | `claude/005` | Fichas feitas (`tools/fichas-005.html`). C4 (logo) corrigido no gerador, com teste. Hierarquia das referências no CLAUDE.md. **Cabeçalho:** a captura mostrava a gaveta fora da tela; corrigida na ferramenta (esconde a gaveta só na captura, nos dois lados; aplicada). **Fontes (feito em 16/10):** a régua usa as mesmas fontes do site, servidas localmente (`preparar-fontes.mjs` gera `referenciaontesontes.css`; a `/novo/` usa o mesmo CSS), e o `verificar` falha se Anton, Barlow ou Barlow Condensed não carregarem. **Linha de base OFICIAL de 16/10** (`tools/linha-base/2026-10-16`): equivalência APROVADA; grade, modal, cabeçalho, gaveta e checkout REPROVADOS pelas pendências C1–C10 (grade: C10, causa é o número e filete da seção, não fonte). Pendente na 005: C8, C9, C10 (classe A), o cabeçalho (PEN-11) e as diferenças de fonte da 005a (TOTAL e preço). Linha de base de 14/10 é histórica (sem fontes). Linha de base de 16/10 anterior foi descartada. |
+| 005 | Comparações visuais contra a v5 nos dois temas (zerar a linha de base de 61 itens) | 🧠 | 16/10 | `claude/005` · **merge na `main` em `28f42e7` (16/10)**, só régua, documentos e scripts; visual do site não mudou · continua aberta: C8, C9, C10, PEN-11 | Fichas feitas (`tools/fichas-005.html`). C4 (logo) corrigido no gerador, com teste. Hierarquia das referências no CLAUDE.md. **Cabeçalho:** a captura mostrava a gaveta fora da tela; corrigida na ferramenta (esconde a gaveta só na captura, nos dois lados; aplicada). **Fontes (feito em 16/10):** a régua usa as mesmas fontes do site, servidas localmente (`preparar-fontes.mjs` gera `referenciaontesontes.css`; a `/novo/` usa o mesmo CSS), e o `verificar` falha se Anton, Barlow ou Barlow Condensed não carregarem. **Linha de base OFICIAL de 16/10** (`tools/linha-base/2026-10-16`): equivalência APROVADA; grade, modal, cabeçalho, gaveta e checkout REPROVADOS pelas pendências C1–C10 (grade: C10, causa é o número e filete da seção, não fonte). Pendente na 005: C8, C9, C10 (classe A), o cabeçalho (PEN-11) e as diferenças de fonte da 005a (TOTAL e preço). Linha de base de 14/10 é histórica (sem fontes). Linha de base de 16/10 anterior foi descartada. |
 
 ---
 
@@ -35,14 +35,16 @@
 | ID | Tarefa | Quem | Depende de | Observação |
 |---|---|---|---|---|
 | 004b | Animação de saída do modal (`AnimatePresence` em `CardapioCliente.tsx`) | 🤖 | 004 | Arquivo estava fora da lista da 004. |
-| INF-01 | Unificar as duas pastas `tools` (SITE_ORIGEM e repositório) | 🧠 | — | Sem enfraquecer o teste de `preparar-referencia`. |
+| INF-01 | Unificar as duas pastas `tools` (SITE_ORIGEM e repositório) | 🧠 | — | Sem enfraquecer o teste de `preparar-referencia`. Critério: versionar a pasta `referencia` (`pizzaria-referencia.html`, `README.md`, `CHANGELOG.md`) no repositório de ferramentas, com `pizzaria-referencia-local.html` e `fontes\` no `.gitignore`; ajustar `REFERENCIA_V5` e `preparar-referencia.mjs` ao novo caminho, com teste. |
+| INF-03 | Rodar o `verificar` no GitHub Actions (o PC tem 3,8 GB de RAM) | 🧠 | — | Sem data. Motivo: rodadas do `verificar` no PC caem por falta de memória (ver PEN-08). |
 
 ### Fila principal (ordem de `tarefas/README.md`)
 
 | ID | Tarefa | Quem | Depende de |
 |---|---|---|---|
 | ARQ-02 | Migração multi-loja (lojas, `loja_id`, uuid + slug, `membros_loja` com RLS, Storage por loja) com testes de RLS: visitante, atendente, dono de outra loja | 🧠 💎 ⏸ | 005 · antes da 006 |
-| 005a | Portar a gaveta do carrinho e o checkout da v5 (porte literal; causas C1, C2, C3 visual, C5, C6, C7). Regras decididas em 16/10: pedido mínimo R$ 15 com botão bloqueado e aviso da v5; sugestão de bebida só sem bebida no carrinho; arrastar para remover mantendo a lixeira. Texto do agendamento: o do nosso site, com a v5 atualizada por PODE ATUALIZAR | 🧠 💎 | 005 · tarefa em `tarefas/005a-portar-gaveta-carrinho-checkout.md` |
+| 005a-1 | Regras da gaveta: pedido mínimo R$ 15 com botão bloqueado; sugestão de bebida só sem bebida no carrinho; arrastar para remover mantendo a lixeira. Testes primeiro | 🧠 💎 | 005 · tarefa em `tarefas/005a-1-regras-da-gaveta.md` |
+| 005a-2 | Tela da gaveta da v5 (porte literal; causas C1, C2, C3 visual, C5, C6, C7; TOTAL em Anton, preço em Barlow 600). Revisão do 🧠. Texto do agendamento fica para depois da atualização da v5 por PODE ATUALIZAR | 🤖 + 🧠 | 005a-1 com merge · tarefa em `tarefas/005a-2-tela-gaveta-v5.md` |
 | 006 | Aplicar a migração da loja + conferir T17–T19 no PC + corrigir as 2 falhas do `admin.spec.ts` | 🧠 💎 ⏸ OK do Supabase | 005 · **hoje: 1 falha (senha errada, dois `role=alert`) + 1 pulado (faltam `E2E_ADMIN_EMAIL`/`E2E_ADMIN_SENHA`)** · **a `salvar_loja` de loja única não será aplicada; vem pela ARQ-02** |
 | 007 | Tema salvo no banco (servidor) | 🧠 💎 ⏸ | 002, 006 |
 | 008 | Aba Cores no painel (tela) | 🤖 | 007 |

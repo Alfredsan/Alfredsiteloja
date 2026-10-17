@@ -18,6 +18,8 @@ Sequência de trabalho do que falta no projeto, na ordem do `tasks/plan.md`. A t
 | [003](003-trava-rolagem-modal.md) | Janela do produto da v5 e trava de rolagem | DeepSeek | 002 |
 | [004](004-animacoes.md) | Animações da v5 no app (framer-motion) | DeepSeek | 003 |
 | [005](005-comparacao-v5.md) | Comparações visuais contra a v5 nos dois temas | Claude Code | 002, 003, 004 |
+| [005a-1](005a-1-regras-da-gaveta.md) | Regras da gaveta (pedido mínimo, sugestão de bebida, arrastar para remover) | Claude Code | 005 |
+| [005a-2](005a-2-tela-gaveta-v5.md) | Tela da gaveta da v5 (porte literal; TOTAL em Anton, preço em Barlow 600) | DeepSeek | 005a-1 |
 | [006](006-supabase-loja-no-pc.md) | Aplicar a migração da loja e conferir T17–T19 no PC | Claude Code | 005 |
 | [007](007-tema-banco-servidor.md) | Tema salvo no banco (parte do servidor) | Claude Code | 002, 006 |
 | [008](008-tema-painel-cores.md) | Aba Cores no painel (tela) | DeepSeek | 007 |
