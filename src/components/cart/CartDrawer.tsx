@@ -45,13 +45,16 @@ function LinhaDoCarrinho({ linha: l, onAlterar, onRemover }: LinhaDoCarrinhoProp
   const parado = useReducedMovimentoDepoisDeMontar();
   const x = useMotionValue(0);
   const fundo = useTransform(x, [-LIMITE_ARRASTE_PX, 0], [1, 0]);
+  const rotuloEscala = useTransform(x, [-LIMITE_ARRASTE_PX, 0], [1.08, 0.92]);
+  const rotuloOpacidade = useTransform(x, [-LIMITE_ARRASTE_PX, 0], [1, 0.4]);
   return (
     <div className="relative overflow-hidden">
       <motion.div aria-hidden="true" style={{ opacity: fundo }}
                   className="absolute inset-0 flex items-center justify-end bg-closed px-5 font-cond text-[11px] uppercase tracking-widest text-bg">
-        Remover
+        <motion.span style={{ scale: parado ? 1 : rotuloEscala, opacity: parado ? 1 : rotuloOpacidade }}>Remover</motion.span>
       </motion.div>
       <motion.div drag="x" style={{ x }} dragConstraints={{ left: 0, right: 0 }} dragElastic={{ left: 0.7, right: 0 }}
+                  dragSnapToOrigin
                   dragDirectionLock
                   onDragEnd={(_e, info) => { if (deveRemoverNoArraste(info.offset.x, info.velocity.x)) onRemover(); }}
                   className="relative flex touch-pan-y gap-3 bg-bg p-5">
