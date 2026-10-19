@@ -85,6 +85,8 @@ function LinhaDoCarrinho({ linha: l, onAlterar, onRemover }: LinhaDoCarrinhoProp
 export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartDrawerProps) {
   const { carrinho, adicionar, alterarQuantidade, remover, cupomPedido, pedirCupom, informarCupom } = useCart();
   const [step, setStep] = useState(0);
+  const [direcao, setDirecao] = useState<1 | -1>(1);
+  const irPara = (novo: number) => { setDirecao(novo > step ? 1 : -1); setStep(novo); };
   const [modo, setModo] = useState<'delivery' | 'retirada'>('delivery');
   const [bairro, setBairro] = useState('');
   const [nome, setNome] = useState('');
@@ -236,7 +238,7 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
           <ol className="mt-4 flex items-center gap-2">
             {STEPS.map((s, i) => (
               <li key={s} className="flex flex-1 items-center gap-2">
-                <button type="button" onClick={() => { if (i < step) { setStep(i); setEnviado(false); } }}
+                <button type="button" onClick={() => { if (i < step) { irPara(i); setEnviado(false); } }}
                         className={`flex-1 rounded-pill px-2 py-1.5 font-cond text-[11px] uppercase tracking-widest transition ${
                           i === step ? 'bg-accent text-bg' : i < step ? 'bg-surface2 text-ink' : 'text-muted'}`}>
                   {i + 1}. {s}
@@ -248,7 +250,7 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           <motion.div key={`${open ? 'on' : 'off'}-${step}-${enviado}`}
-                      initial={{ opacity: 0, x: 28 }}
+                      initial={{ opacity: 0, x: 28 * direcao }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={parado ? { duration: 0 } : { duration: 0.26, ease: EASE }}>
           {step === 0 && (
@@ -527,7 +529,7 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
             )}
 
             {step < 2 ? (
-              <motion.button type="button" disabled={!podeAvancar} onClick={() => setStep(step + 1)}
+              <motion.button type="button" disabled={!podeAvancar} onClick={() => irPara(step + 1)}
                       whileTap={parado ? undefined : { scale: podeAvancar ? 0.97 : 0.98 }}
                       transition={podeAvancar ? MOLA : { duration: 0.35, ease: EASE }}
                       className={`w-full rounded-pill py-3.5 font-display text-sm uppercase tracking-[.1em] transition ${
