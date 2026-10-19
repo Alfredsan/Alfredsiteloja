@@ -215,8 +215,13 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
             ) : (
               <>
               <ul className="divide-y divide-line">
-                {carrinho.map((l) => l.uid && (
-                  <li key={l.uid}>
+                <AnimatePresence initial={false}>
+                {carrinho.filter((l) => l.uid).map((l) => (
+                  <motion.li key={l.uid} layout="position"
+                             initial={parado ? false : { opacity: 0, y: -8 }}
+                             animate={{ opacity: 1, y: 0 }}
+                             exit={parado ? { opacity: 0 } : { opacity: 0, x: -24 }}
+                             transition={parado ? { duration: 0 } : { duration: 0.2, ease: EASE }}>
                     <motion.div drag="x" dragConstraints={{ left: 0, right: 0 }} dragElastic={{ left: 0.7, right: 0 }}
                                 dragDirectionLock
                                 onDragEnd={(_e, info) => { if (deveRemoverNoArraste(info.offset.x, info.velocity.x)) remover(l.uid!); }}
@@ -240,8 +245,9 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
                       </div>
                       <span className="shrink-0 text-sm text-ink tabular-nums">{brl(l.unitPrice * l.qty)}</span>
                     </motion.div>
-                  </li>
+                  </motion.li>
                 ))}
+                </AnimatePresence>
               </ul>
 
               {sugestoes.length > 0 && (
