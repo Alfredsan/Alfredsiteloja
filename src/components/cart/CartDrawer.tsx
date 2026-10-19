@@ -274,8 +274,14 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
                 </AnimatePresence>
               </ul>
 
+              <AnimatePresence initial={false}>
               {sugestoes.length > 0 && (
-                <section className="space-y-3 border-t border-line p-5" aria-label="Sugestões de bebida">
+                <motion.section key="sugestoes"
+                                initial={parado ? false : { opacity: 0, y: 8 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={parado ? { opacity: 0 } : { opacity: 0, y: 8 }}
+                                transition={parado ? { duration: 0 } : { duration: 0.2, ease: EASE }}
+                                className="space-y-3 border-t border-line p-5" aria-label="Sugestões de bebida">
                   <p className="font-display text-sm uppercase tracking-wider text-ink">Que tal uma bebida?</p>
                   <ul className="space-y-2">
                     {sugestoes.map((p) => (
@@ -289,8 +295,9 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
                       </li>
                     ))}
                   </ul>
-                </section>
+                </motion.section>
               )}
+              </AnimatePresence>
               </>
             )
           )}
