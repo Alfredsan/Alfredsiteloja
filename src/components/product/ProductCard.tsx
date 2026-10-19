@@ -16,10 +16,10 @@ export function ProductCard({ entrada, onOpen }: { entrada: Entrada; onOpen: AoA
     <button
       type="button" disabled={entrada.soldOut}
       onClick={() => onOpen(entrada.product, entrada.inicial)}
-      className="group flex h-full flex-col overflow-hidden rounded-[var(--r-md)] border border-line bg-surface text-left transition hover:-translate-y-1 hover:border-accent/60 disabled:translate-y-0 disabled:opacity-40"
+      className="group flex h-full flex-col overflow-hidden rounded-[var(--r-md)] border border-line bg-surface text-left transition active:scale-[0.98] [@media(hover:hover)]:hover:-translate-y-1 [@media(hover:hover)]:hover:border-accent/60 disabled:translate-y-0 disabled:opacity-40"
     >
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-surface2">
-        <div className="h-full transition-transform duration-300 group-hover:scale-105">
+        <div className="h-full transition-transform duration-300 [@media(hover:hover)]:group-hover:scale-105">
           <Foto item={entrada} size={110} />
         </div>
         {num && (
@@ -51,7 +51,7 @@ export function ProductCard({ entrada, onOpen }: { entrada: Entrada; onOpen: AoA
             )}
             {brl(entrada.price)}
           </span>
-          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-pill bg-accent text-base leading-none text-bg transition group-hover:brightness-110">+</span>
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-pill bg-accent text-base leading-none text-bg transition active:scale-90 [@media(hover:hover)]:group-hover:brightness-110">+</span>
         </div>
       </div>
     </button>
