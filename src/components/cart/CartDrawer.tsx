@@ -42,6 +42,7 @@ interface LinhaDoCarrinhoProps {
 /* Arrastar para a esquerda remove a linha (005a-1, 3.3). Enquanto a linha é puxada, o fundo
    "Remover" aparece atrás dela, com opacidade ligada ao deslocamento (sem re-render por quadro). */
 function LinhaDoCarrinho({ linha: l, onAlterar, onRemover }: LinhaDoCarrinhoProps) {
+  const parado = useReducedMovimentoDepoisDeMontar();
   const x = useMotionValue(0);
   const fundo = useTransform(x, [-LIMITE_ARRASTE_PX, 0], [1, 0]);
   return (
@@ -67,8 +68,9 @@ function LinhaDoCarrinho({ linha: l, onAlterar, onRemover }: LinhaDoCarrinhoProp
           {l.note && <p className="mt-1 text-xs italic text-muted">"{l.note}"</p>}
           <div className="mt-2.5 flex items-center gap-3">
             <Stepper qty={l.qty} onChange={onAlterar} small />
-            <button type="button" onClick={onRemover}
-                    className="font-cond text-[11px] uppercase tracking-widest text-closed transition-transform hover:underline motion-safe:active:scale-[0.97]">Remover</button>
+            <motion.button type="button" onClick={onRemover}
+                           whileTap={parado ? undefined : { scale: 0.97 }}
+                           className="font-cond text-[11px] uppercase tracking-widest text-closed hover:underline">Remover</motion.button>
           </div>
         </div>
         <span className="shrink-0 text-sm text-ink tabular-nums">{brl(l.unitPrice * l.qty)}</span>
@@ -288,10 +290,11 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
                       <li key={p.id} className="flex items-center gap-3">
                         <span className="min-w-0 flex-1 truncate text-sm text-ink">{p.title}</span>
                         <span className="shrink-0 text-xs text-muted tabular-nums">{brl(p.basePrice)}</span>
-                        <button type="button" onClick={() => adicionar(montarLinha(p, {}, 1, ''))}
-                                className="shrink-0 rounded-pill border border-accent px-3 py-1 font-cond text-[11px] uppercase tracking-widest text-accent transition-transform hover:bg-accent/10 motion-safe:active:scale-[0.97]">
+                        <motion.button type="button" onClick={() => adicionar(montarLinha(p, {}, 1, ''))}
+                                       whileTap={parado ? undefined : { scale: 0.97 }}
+                                       className="shrink-0 rounded-pill border border-accent px-3 py-1 font-cond text-[11px] uppercase tracking-widest text-accent hover:bg-accent/10">
                           Adicionar
-                        </button>
+                        </motion.button>
                       </li>
                     ))}
                   </ul>
