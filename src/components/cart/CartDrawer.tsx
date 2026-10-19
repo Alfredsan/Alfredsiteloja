@@ -500,11 +500,18 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
               <div className="border-t border-line pt-2"><LinhaTotal label="Total" value={brl(total)} strong /></div>
             </motion.div>
 
-            {falta > 0 && (
-              <p className="rounded-[var(--r-sm)] bg-closed/15 p-3 text-xs text-closed">
-                Faltam <strong className="tabular-nums">{brl(falta)}</strong> para o pedido mínimo de {brl(loja.pedidoMinimo)}.
-              </p>
-            )}
+            <AnimatePresence initial={false}>
+              {falta > 0 && (
+                <motion.p key="minimo"
+                          initial={parado ? false : { opacity: 0, y: -4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={parado ? { opacity: 0 } : { opacity: 0, y: -4 }}
+                          transition={parado ? { duration: 0 } : { duration: 0.2, ease: EASE }}
+                          className="rounded-[var(--r-sm)] bg-closed/15 p-3 text-xs text-closed">
+                  Faltam <strong className="tabular-nums">{brl(falta)}</strong> para o pedido mínimo de {brl(loja.pedidoMinimo)}.
+                </motion.p>
+              )}
+            </AnimatePresence>
 
             {status && !status.aberta && !(step === 2 && abertura) && (
               <p className="rounded-[var(--r-sm)] border border-closed/40 bg-closed/10 p-3 text-xs text-ink">
