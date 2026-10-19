@@ -15,7 +15,7 @@ export default async function Home() {
   return (
     <div className="min-h-full">
       <Carregando logoId={cardapio.loja.logoId} />
-      <PageClient loja={cardapio.loja} bairros={cardapio.bairros} cupons={cardapio.cupons} />
+      <PageClient loja={cardapio.loja} bairros={cardapio.bairros} cupons={cardapio.cupons} menu={ordenarCategorias(cardapio.menu)} />
       <main>
         <Hero cfg={cardapio.loja} bairros={cardapio.bairros} />
         <CardapioCliente menu={ordenarCategorias(cardapio.menu)} loja={cardapio.loja} cupons={cardapio.cupons} />
