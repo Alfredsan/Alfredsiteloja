@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion';
 import type { Loja, Bairro, Cupom, Category } from '@/types/cardapio';
 import type { LinhaCarrinho } from '@/types/cardapio';
 import { useCart } from './CartProvider';
@@ -9,7 +9,7 @@ import { statusLoja, proximaAbertura, horariosAgendamento, rotuloAgendamento, hh
 import { calcularTotais, validarCupom, montarMensagem, linkWhatsApp, numeroWhatsApp, PAGAMENTOS } from '@/lib/checkout';
 import { montarLinha } from '@/lib/pricing';
 import { sugerirBebidas } from '@/lib/sugestoes';
-import { deveRemoverNoArraste } from '@/lib/arraste';
+import { deveRemoverNoArraste, LIMITE_ARRASTE_PX } from '@/lib/arraste';
 import { brl } from '@/lib/format';
 import { travarRolagem } from '@/lib/rolagem';
 import { Stepper } from '@/components/ui/Stepper';
@@ -32,6 +32,50 @@ const EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 const MOLA = { type: 'spring', stiffness: 380, damping: 30 } as const;
 const PAINEL = { type: 'spring', stiffness: 320, damping: 34 } as const;
 const CUPOM = { type: 'spring', stiffness: 400, damping: 20 } as const;
+
+interface LinhaDoCarrinhoProps {
+  linha: LinhaCarrinho;
+  onAlterar: (quantidade: number) => void;
+  onRemover: () => void;
+}
+
+/* Arrastar para a esquerda remove a linha (005a-1, 3.3). Enquanto a linha é puxada, o fundo
+   "Remover" aparece atrás dela, com opacidade ligada ao deslocamento (sem re-render por quadro). */
+function LinhaDoCarrinho({ linha: l, onAlterar, onRemover }: LinhaDoCarrinhoProps) {
+  const x = useMotionValue(0);
+  const fundo = useTransform(x, [-LIMITE_ARRASTE_PX, 0], [1, 0]);
+  return (
+    <div className="relative overflow-hidden">
+      <motion.div aria-hidden="true" style={{ opacity: fundo }}
+                  className="absolute inset-0 flex items-center justify-end bg-closed px-5 font-cond text-[11px] uppercase tracking-widest text-bg">
+        Remover
+      </motion.div>
+      <motion.div drag="x" style={{ x }} dragConstraints={{ left: 0, right: 0 }} dragElastic={{ left: 0.7, right: 0 }}
+                  dragDirectionLock
+                  onDragEnd={(_e, info) => { if (deveRemoverNoArraste(info.offset.x, info.velocity.x)) onRemover(); }}
+                  className="relative flex touch-pan-y gap-3 bg-bg p-5">
+        <div className="h-14 w-14 shrink-0 overflow-hidden rounded-[var(--r-sm)] bg-surface2">
+          <Foto item={l} size={44} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="font-display text-sm uppercase leading-tight tracking-wide text-ink">{l.title}</p>
+          {l.choices.length > 0 && (
+            <p className="mt-1 text-xs leading-relaxed text-muted">
+              {l.choices.map((c) => c.fraction || c.title).join(' · ')}
+            </p>
+          )}
+          {l.note && <p className="mt-1 text-xs italic text-muted">"{l.note}"</p>}
+          <div className="mt-2.5 flex items-center gap-3">
+            <Stepper qty={l.qty} onChange={onAlterar} small />
+            <button type="button" onClick={onRemover}
+                    className="font-cond text-[11px] uppercase tracking-widest text-closed transition-transform hover:underline motion-safe:active:scale-[0.97]">Remover</button>
+          </div>
+        </div>
+        <span className="shrink-0 text-sm text-ink tabular-nums">{brl(l.unitPrice * l.qty)}</span>
+      </motion.div>
+    </div>
+  );
+}
 
 export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartDrawerProps) {
   const { carrinho, adicionar, alterarQuantidade, remover, cupomPedido, pedirCupom, informarCupom } = useCart();
@@ -222,29 +266,9 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
                              animate={{ opacity: 1, y: 0 }}
                              exit={parado ? { opacity: 0 } : { opacity: 0, x: -24 }}
                              transition={parado ? { duration: 0 } : { duration: 0.2, ease: EASE }}>
-                    <motion.div drag="x" dragConstraints={{ left: 0, right: 0 }} dragElastic={{ left: 0.7, right: 0 }}
-                                dragDirectionLock
-                                onDragEnd={(_e, info) => { if (deveRemoverNoArraste(info.offset.x, info.velocity.x)) remover(l.uid!); }}
-                                className="flex touch-pan-y gap-3 bg-bg p-5">
-                      <div className="h-14 w-14 shrink-0 overflow-hidden rounded-[var(--r-sm)] bg-surface2">
-                        <Foto item={l} size={44} />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="font-display text-sm uppercase leading-tight tracking-wide text-ink">{l.title}</p>
-                        {l.choices.length > 0 && (
-                          <p className="mt-1 text-xs leading-relaxed text-muted">
-                            {l.choices.map((c) => c.fraction || c.title).join(' · ')}
-                          </p>
-                        )}
-                        {l.note && <p className="mt-1 text-xs italic text-muted">"{l.note}"</p>}
-                        <div className="mt-2.5 flex items-center gap-3">
-                          <Stepper qty={l.qty} onChange={(q) => alterarQuantidade(l.uid!, q)} small />
-                          <button type="button" onClick={() => remover(l.uid!)}
-                                  className="font-cond text-[11px] uppercase tracking-widest text-closed transition-transform hover:underline motion-safe:active:scale-[0.97]">Remover</button>
-                        </div>
-                      </div>
-                      <span className="shrink-0 text-sm text-ink tabular-nums">{brl(l.unitPrice * l.qty)}</span>
-                    </motion.div>
+                    <LinhaDoCarrinho linha={l}
+                                     onAlterar={(q) => alterarQuantidade(l.uid!, q)}
+                                     onRemover={() => remover(l.uid!)} />
                   </motion.li>
                 ))}
                 </AnimatePresence>
