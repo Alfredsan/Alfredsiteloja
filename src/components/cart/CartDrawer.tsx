@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useMemo } from 'react';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import type { Loja, Bairro, Cupom, Category } from '@/types/cardapio';
 import type { LinhaCarrinho } from '@/types/cardapio';
 import { useCart } from './CartProvider';
@@ -14,6 +14,7 @@ import { brl } from '@/lib/format';
 import { travarRolagem } from '@/lib/rolagem';
 import { Stepper } from '@/components/ui/Stepper';
 import { Foto } from '@/components/product/Foto';
+import { useReducedMovimentoDepoisDeMontar } from '@/components/useReducedMovimento';
 
 interface CartDrawerProps {
   open: boolean;
@@ -25,15 +26,6 @@ interface CartDrawerProps {
 }
 
 const STEPS = ['Itens', 'Entrega', 'Pagamento'];
-
-/* Movimento reduzido só vale depois de montar: no HTML do servidor não há como saber
-   a preferência, então o primeiro render do cliente usa o mesmo estado do servidor. */
-function useReducedMovimentoDepoisDeMontar() {
-  const reduzido = useReducedMotion();
-  const [montado, setMontado] = useState(false);
-  useEffect(() => setMontado(true), []);
-  return montado && reduzido === true;
-}
 
 /* Curvas e molas copiadas da v5 (EASE, MOLA, gaveta e cupom). */
 const EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
@@ -243,7 +235,7 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
                         <div className="mt-2.5 flex items-center gap-3">
                           <Stepper qty={l.qty} onChange={(q) => alterarQuantidade(l.uid!, q)} small />
                           <button type="button" onClick={() => remover(l.uid!)}
-                                  className="font-cond text-[11px] uppercase tracking-widest text-closed hover:underline">Remover</button>
+                                  className="font-cond text-[11px] uppercase tracking-widest text-closed transition-transform hover:underline motion-safe:active:scale-[0.97]">Remover</button>
                         </div>
                       </div>
                       <span className="shrink-0 text-sm text-ink tabular-nums">{brl(l.unitPrice * l.qty)}</span>
@@ -261,7 +253,7 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
                         <span className="min-w-0 flex-1 truncate text-sm text-ink">{p.title}</span>
                         <span className="shrink-0 text-xs text-muted tabular-nums">{brl(p.basePrice)}</span>
                         <button type="button" onClick={() => adicionar(montarLinha(p, {}, 1, ''))}
-                                className="shrink-0 rounded-pill border border-accent px-3 py-1 font-cond text-[11px] uppercase tracking-widest text-accent hover:bg-accent/10">
+                                className="shrink-0 rounded-pill border border-accent px-3 py-1 font-cond text-[11px] uppercase tracking-widest text-accent transition-transform hover:bg-accent/10 motion-safe:active:scale-[0.97]">
                           Adicionar
                         </button>
                       </li>
