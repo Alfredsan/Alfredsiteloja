@@ -4,7 +4,7 @@
 > WhatsApp da pizzaria, painel do dono com login para editar o cardápio, visual idêntico à referência v5,
 > publicado na Vercel.
 >
-> **Última atualização:** 24/10/2026 — por Claude Code (PEN-12 criada: migração para Next 16 + React 19.3, patch em `_backup`).
+> **Última atualização:** 24/10/2026 — por Claude Code (INF-03 parte A feita, parte B depende da INF-01; 006: falha do `admin.spec` resolvida em `056d431`; PEN-12 criada: migração para Next 16 + React 19.3, patch em `_backup`).
 
 ## Como este quadro funciona
 
@@ -36,7 +36,7 @@
 |---|---|---|---|---|
 | 004b | Animação de saída do modal (`AnimatePresence` em `CardapioCliente.tsx`) | 🤖 | 004 | Arquivo estava fora da lista da 004. |
 | INF-01 | Unificar as duas pastas `tools` (SITE_ORIGEM e repositório) | 🧠 | — | Sem enfraquecer o teste de `preparar-referencia`. Critério: versionar a pasta `referencia` (`pizzaria-referencia.html`, `README.md`, `CHANGELOG.md`) no repositório de ferramentas, com `pizzaria-referencia-local.html` e `fontes\` no `.gitignore`; ajustar `REFERENCIA_V5` e `preparar-referencia.mjs` ao novo caminho, com teste. |
-| INF-03 | Rodar o `verificar` no GitHub Actions (o PC tem 3,8 GB de RAM) | 🧠 | — | Sem data. Motivo: rodadas do `verificar` no PC caem por falta de memória (ver PEN-08). |
+| INF-03 | Rodar o `verificar` no GitHub Actions (o PC tem 3,8 GB de RAM) | 🧠 | Parte B: INF-01 | **Parte A feita (typecheck, testes, build, e2e)** em `claude/inf-03-ci` (`.github/workflows/ci.yml`, CI verde). **Parte B (verificar) depende da INF-01.** Motivo: rodadas do `verificar` no PC caem por falta de memória (ver PEN-08). |
 
 ### Fila principal (ordem de `tarefas/README.md`)
 
@@ -45,7 +45,7 @@
 | ARQ-02 | Migração multi-loja (lojas, `loja_id`, uuid + slug, `membros_loja` com RLS, Storage por loja) com testes de RLS: visitante, atendente, dono de outra loja | 🧠 💎 ⏸ | 005 · antes da 006 |
 | 005a-1 | Regras da gaveta: pedido mínimo R$ 15 com botão bloqueado; sugestão de bebida só sem bebida no carrinho; arrastar para remover mantendo a lixeira. Testes primeiro | 🧠 💎 | 005 · tarefa em `tarefas/005a-1-regras-da-gaveta.md` |
 | 005a-2 | Tela da gaveta da v5 (porte literal; causas C1, C2, C3 visual, C5, C6, C7; TOTAL em Anton, preço em Barlow 600). Revisão do 🧠. Texto do agendamento fica para depois da atualização da v5 por PODE ATUALIZAR | 🤖 + 🧠 | 005a-1 com merge · tarefa em `tarefas/005a-2-tela-gaveta-v5.md` |
-| 006 | Aplicar a migração da loja + conferir T17–T19 no PC + corrigir as 2 falhas do `admin.spec.ts` | 🧠 💎 ⏸ OK do Supabase | 005 · **hoje: 1 falha (senha errada, dois `role=alert`) + 1 pulado (faltam `E2E_ADMIN_EMAIL`/`E2E_ADMIN_SENHA`)** · **a `salvar_loja` de loja única não será aplicada; vem pela ARQ-02** |
+| 006 | Aplicar a migração da loja + conferir T17–T19 no PC + corrigir as 2 falhas do `admin.spec.ts` | 🧠 💎 ⏸ OK do Supabase | 005 · **falha da senha errada (dois `role=alert`) resolvida em `056d431`; continua 1 pulado (faltam `E2E_ADMIN_EMAIL`/`E2E_ADMIN_SENHA`)** · **a `salvar_loja` de loja única não será aplicada; vem pela ARQ-02** |
 | 007 | Tema salvo no banco (servidor) | 🧠 💎 ⏸ | 002, 006 |
 | 008 | Aba Cores no painel (tela) | 🤖 | 007 |
 | 009 | Gravar categorias, produtos e grupos (servidor) | 🧠 💎 ⏸ | 006 |
