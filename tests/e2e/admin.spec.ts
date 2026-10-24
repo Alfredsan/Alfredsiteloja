@@ -15,7 +15,9 @@ test('senha errada: avisa e não entra', async ({ page }) => {
   await page.locator('#email').fill('ninguem@exemplo.com');
   await page.locator('#senha').fill('senha-errada-123');
   await page.getByRole('button', { name: 'Entrar' }).click();
-  await expect(page.getByRole('alert')).toHaveText(/E-mail ou senha incorretos|Muitas tentativas/);
+  // o Next também tem um role="alert" (o anunciador de rotas); fica de fora
+  const aviso = page.getByRole('alert').and(page.locator(':not(#__next-route-announcer__)'));
+  await expect(aviso).toHaveText(/E-mail ou senha incorretos|Muitas tentativas/);
   await expect(page).toHaveURL(/\/admin\/login$/);
 });
 
