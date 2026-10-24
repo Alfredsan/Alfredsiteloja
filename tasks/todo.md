@@ -618,7 +618,7 @@ clique só mostra a prévia, "Aplicar no site" grava e chama `revalidateTag('car
 **Verification:**
 - [ ] Manual check: abrir no celular pela rede móvel (fora do Wi-Fi)
 
-> **Decisão pendente (11/10/2026):** `public/fotos` está no `.gitignore`; antes do deploy, versionar as fotos (~3,5 MB) ou servir do Supabase Storage, senão o build falha pela regra nova do `copiar-fotos` (ele para com erro quando nenhuma foto fica disponível).
+> **Decidido (24/10/2026, pendência de 11/10):** as 39 fotos de `public/fotos` (3,3 MB, bytes exatos da Fase 3, sem reencodar) foram versionadas e saíram do `.gitignore` (commit "build: versiona as fotos do cardápio"). O `copiar-fotos` continua igual e responde "já em dia" no CI e na Vercel, sem `SITE_ORIGEM`. Quando as tarefas 012/017 levarem as fotos de produto para o Supabase Storage, as versionadas ficam como padrão.
 
 **Dependencies:** Checkpoint 2 (prévia) ou Checkpoint 5 (versão final)
 **Files likely touched:** configuração na Vercel; `README.md`
