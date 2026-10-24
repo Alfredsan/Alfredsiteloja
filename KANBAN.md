@@ -4,7 +4,7 @@
 > WhatsApp da pizzaria, painel do dono com login para editar o cardápio, visual idêntico à referência v5,
 > publicado na Vercel.
 >
-> **Última atualização:** 16/10/2026 — por Claude Code (005 com merge na `main` em `28f42e7`; 005a dividida em 005a-1 e 005a-2; INF-03 criada).
+> **Última atualização:** 24/10/2026 — por Claude Code (PEN-12 criada: migração para Next 16 + React 19.3, patch em `_backup`).
 
 ## Como este quadro funciona
 
@@ -75,6 +75,7 @@
 | PEN-08 | `sprint2_checkout` no tema claro às vezes não abre a gaveta do lado original (1ª rodada de 16/10). Investigar antes ou no começo da 005, junto com a PEN-04 | 🧠 | Rodada de 16/10 (2ª rodada passou) · **16/10: 5 rodadas seguidas no tema claro, 0 gavetas não abertas; causa provável: espera da ferramenta (ver o mapa)**  · **16/10 (tarde, pouca memória):** nas rodadas do `carrinho` do dia, 2 não abriram a gaveta (`Não consegui abrir a gaveta`), 1 caiu com OOM do Node e 1 deu timeout no `page.goto`. Todas foram repetidas e passaram. Sintoma de ambiente, não de regra. |
 | PEN-09 | Atualizar tailwindcss 3.4.17→3.4.19, autoprefixer e postcss numa tarefa própria, com `verificar` antes e depois (não misturar com a 005) | 🧠 | Pedido do Alfredo em 16/10, após instalação indevida que foi desfeita |
 | PEN-11 | Cabeçalho: pílula de navegação, "ABERTA" e carrinho 2–4 px fora de posição (texto igual, pixel diferente). Não é fonte: as fontes já batem nos dois lados | 🧠 | 16/10 | Achado na linha de base oficial de 16/10 (`sprint2_cabecalho`) → cabeçalho da 005 |
+| PEN-12 | **Migrar para Next 16 + React 19.3** (`next` ^16.4.3, `react`/`react-dom` ^19.3.1), em tarefa e branch próprias. Patch do Alfredo com `package.json` e `package-lock.json`: `C:\Projetos.Sites\_backup\deps-next16-alfredo.patch`. **Risco (versão major):** build com Turbopack, `middleware` → `proxy`, paridade visual com a v5. **Critério:** CI verde, `verificar` aprovado e revisão do 💎 | 🧠 💎 | Atualização feita pelo Alfredo em 24/10 por segurança; adiada para tarefa própria (agora fica o 15.5.x) |
 
 ### Depois do lançamento (Fase 7)
 
