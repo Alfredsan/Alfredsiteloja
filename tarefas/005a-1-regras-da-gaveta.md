@@ -85,3 +85,8 @@ Não há mudança visual de layout nesta tarefa além do necessário para cada r
 - `verificar` não piorou frente à linha de base de 16/10; link do WhatsApp idêntico.
 - Gemini revisou `src/lib/` e a revisão está registrada no KANBAN.
 - Merge só com OK do Alfredo.
+
+## 8. Registro (25/10)
+
+- O `disabled={falta > 0}` do Fechar pedido é proteção de reserva para um estado que a tela não alcança; não tem e2e; o cálculo do `falta` é coberto por `tests/minimo.test.ts`.
+- Motivo: o botão "Diminuir quantidade" só existe na etapa de itens, e o mínimo já bloqueia o avanço das etapas de itens e de entrega. O e2e confere o bloqueio do Continuar ao diminuir abaixo do mínimo e o desbloqueio ao aumentar de novo (`tests/e2e/gaveta.spec.ts`).
