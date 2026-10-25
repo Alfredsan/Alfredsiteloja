@@ -4,8 +4,6 @@ out/
 *.tsbuildinfo
 next-env.d.ts
 .env*.local
-# fotos são copiadas de ../assets pelo script (npm run fotos)
-public/fotos/
 
 # variáveis com chaves: nunca vão para o GitHub (.env, .env.local, .env.production...)
 .env*
