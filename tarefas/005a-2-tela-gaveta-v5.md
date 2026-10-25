@@ -67,6 +67,7 @@ estrutura e layout da v5. **Porte literal:** copie o JSX e as classes Tailwind d
 - `npm test`, `npm run typecheck` e `npm run build` passam (com a saída no relatório).
 - Nenhum teste existente removido ou enfraquecido. Só o texto esperado de `pedido.spec.ts` pode mudar.
 - Nenhuma cor fora do tema (bg, surface, surface2, line, ink, muted, accent, hot, hot2, ok, closed).
+- **Seleção de bairro portada literalmente da referência, mas isolada em um componente** (dentro de `src/components/cart/`). **O valor da entrega vem de uma única função de `src/lib`**, para trocar a regra depois sem mexer na tela (prepara a EPI-01, taxa por CEP). Hoje essa conta está em `calcularTotais` (`src/lib/checkout.ts`, `freteBase`); a tela não calcula a taxa por conta própria. Se for preciso extrair uma função nova em `src/lib`, quem faz é o 🧠 (área proibida do DeepSeek), com teste e sem mudar o resultado. *(Critério incluído em 25/10.)*
 
 ## 6. Não faz parte desta tarefa
 

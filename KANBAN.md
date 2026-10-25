@@ -4,7 +4,7 @@
 > WhatsApp da pizzaria, painel do dono com login para editar o cardápio, visual idêntico à referência v5,
 > publicado na Vercel.
 >
-> **Última atualização:** 25/10/2026 — por Claude Code (referência v5 trocada por PODE ATUALIZAR em 25/10: carrinho e checkout redesenhados, `verificar` vermelho até o porte; linha de base `tools/saida/linha-base-25-10.log`; PEN-13 a PEN-16 criadas).
+> **Última atualização:** 25/10/2026 — por Claude Code (referência v5 trocada por PODE ATUALIZAR em 25/10: carrinho e checkout redesenhados, `verificar` vermelho até o porte; linha de base `tools/saida/linha-base-25-10.log`; PEN-13 a PEN-16 criadas; épicos EPI-01 (taxa de entrega por CEP) e EPI-02 (mapa da entrega) registrados, sem implementar; critério do bairro isolado na 005a-2).
 
 ## Como este quadro funciona
 
@@ -44,7 +44,7 @@
 |---|---|---|---|
 | ARQ-02 | Migração multi-loja (lojas, `loja_id`, uuid + slug, `membros_loja` com RLS, Storage por loja) com testes de RLS: visitante, atendente, dono de outra loja | 🧠 💎 ⏸ | 005 · antes da 006 |
 | 005a-1 | Regras da gaveta: pedido mínimo R$ 15 com botão bloqueado; sugestão de bebida só sem bebida no carrinho; arrastar para remover mantendo a lixeira. Testes primeiro | 🧠 💎 | 005 · tarefa em `tarefas/005a-1-regras-da-gaveta.md` |
-| 005a-2 | Tela da gaveta da v5 (porte literal; causas C1, C2, C3 visual, C5, C6, C7; TOTAL em Anton, preço em Barlow 600). Revisão do 🧠. Texto do agendamento fica para depois da atualização da v5 por PODE ATUALIZAR | 🤖 + 🧠 | 005a-1 com merge · tarefa em `tarefas/005a-2-tela-gaveta-v5.md` |
+| 005a-2 | Tela da gaveta da v5 (porte literal; causas C1, C2, C3 visual, C5, C6, C7; TOTAL em Anton, preço em Barlow 600). Revisão do 🧠. Texto do agendamento fica para depois da atualização da v5 por PODE ATUALIZAR. **Critério (25/10):** seleção de bairro portada literalmente da referência, mas isolada em um componente; o valor da entrega vem de uma única função de `src/lib`, para trocar a regra depois sem mexer na tela (prepara a EPI-01) | 🤖 + 🧠 | 005a-1 com merge · tarefa em `tarefas/005a-2-tela-gaveta-v5.md` |
 | 006 | Aplicar a migração da loja + conferir T17–T19 no PC + corrigir as 2 falhas do `admin.spec.ts` | 🧠 💎 ⏸ OK do Supabase | 005 · **falha da senha errada (dois `role=alert`) resolvida em `056d431`; continua 1 pulado (faltam `E2E_ADMIN_EMAIL`/`E2E_ADMIN_SENHA`)** · **a `salvar_loja` de loja única não será aplicada; vem pela ARQ-02** |
 | 007 | Tema salvo no banco (servidor) | 🧠 💎 ⏸ | 002, 006 |
 | 008 | Aba Cores no painel (tela) | 🤖 | 007 |
@@ -80,6 +80,13 @@
 | PEN-14 | Na referência nova (25/10), a gaveta do carrinho fica sempre montada e só sai da tela pelo `transform` do Framer Motion. Com o Framer bloqueado (padrão das ferramentas), a gaveta vazia cobre o modal na captura da referência; hoje o modal só compara de verdade com `npm run modal -- --com-animacoes`. Decidir: esconder a gaveta fechada na captura (mexe na ferramenta, com OK do Alfredo) ou passar o modal a rodar com animações no `verificar` | 🧠 ⏸ | Diagnóstico de 25/10 (`aside` em `x=0` sem Framer; `translateX(409.5px)` com Framer) |
 | PEN-15 | Normalizar `SITE_ORIGEM` nas ferramentas: `path.resolve` no valor lido e erro claro se a pasta ou `referencia\` não existir. Com barras `/` no `.env.local`, `arquivoDaRaiz` (`tools/comum.mjs`) devolvia `null` e o servidor respondia 404 sem erro na página. Fazer junto com a INF-01, com teste | 🧠 | 25/10: `verificar` reprovou tudo com "não mostrou o cardápio"; contornado trocando o `.env.local` para barras invertidas · liga com INF-01 |
 | PEN-16 | Vulnerabilidades restantes do `npm audit` depois do next 15.5.28: `postcss` interno do `next` (alta; só sai no next 16) e `postcss-selector-parser`/`postcss-nested` via `tailwindcss` 3 (moderadas; só saem no tailwind 4). **Aceitas** até a PEN-12 (next 16) e a PEN-09 (tailwind/postcss) | 🧠 | merge `d71dbd8` (25/10): a crítica do `next` saiu; 5 itens → 1 alta e 4 moderadas |
+
+### Épicos (planejados, sem implementar)
+
+| ID | Épico | Quem | Depende de | Escopo e critérios |
+|---|---|---|---|---|
+| EPI-01 | **Taxa de entrega automática por bairro.** O cliente digita o CEP → endereço (ViaCEP ou equivalente) → bairro → valor cadastrado no Supabase. A escolha manual do bairro continua como alternativa (CEP não encontrado, bairro sem cadastro ou serviço fora do ar) | 🧠 💎 ⏸ | 005a-2 (bairro isolado em componente, taxa numa função de `src/lib`) · 014 (bairros gravados no Supabase) | **Abrir antes:** escolher o serviço de CEP (ViaCEP x equivalente: limite de uso, disponibilidade, chamada pelo navegador ou pelo servidor) e como casar o nome do bairro do CEP com o bairro cadastrado (grafia, acento, bairro com nome diferente). **Mensagem do WhatsApp:** mostrar o impacto (CEP e bairro no texto?) e só mudar o formato com OK do Alfredo; o teste do link continua valendo. **Obrigatório:** `/gemini-validar` nos dados de bairros; testes primeiro em `src/lib` (CEP → bairro → taxa, bairro não cadastrado, falha do serviço, escolha manual). Nenhuma chave em `NEXT_PUBLIC_*` |
+| EPI-02 | **Mapa de acompanhamento da entrega.** App web simples do entregador enviando a localização (Supabase Realtime) e mapa para o cliente acompanhar | 🧠 💎 ⏸ | **Depois do Sprint 4** · T27 (pedido gravado no Supabase) | **Avaliar antes:** Leaflet + OpenStreetMap x Google Maps, com custo estimado por mês (cota grátis, preço por carregamento do mapa, regras de uso dos tiles do OSM). **LGPD:** consentimento do entregador antes de enviar a localização; aviso ao cliente sobre o rastreio; apagar o histórico de localização depois da entrega. Acesso por RLS: o cliente vê só a entrega do próprio pedido, enquanto ela estiver em andamento. Esquema do banco com OK do Alfredo antes de aplicar no Supabase |
 
 ### Depois do lançamento (Fase 7)
 
