@@ -90,3 +90,5 @@ Não há mudança visual de layout nesta tarefa além do necessário para cada r
 
 - O `disabled={falta > 0}` do Fechar pedido é proteção de reserva para um estado que a tela não alcança; não tem e2e; o cálculo do `falta` é coberto por `tests/minimo.test.ts`.
 - Motivo: o botão "Diminuir quantidade" só existe na etapa de itens, e o mínimo já bloqueia o avanço das etapas de itens e de entrega. O e2e confere o bloqueio do Continuar ao diminuir abaixo do mínimo e o desbloqueio ao aumentar de novo (`tests/e2e/gaveta.spec.ts`).
+- Revisão do Gemini no PC antigo: aceito `touch-pan-y` na linha arrastável; rejeitados desduplicar bebidas por id (b1–b12 são únicos), casar pelo título e a preocupação com bebidas em grupo obrigatório.
+- Revisão do Gemini em 25/10 (`/gemini-revisar` no diff de `src/lib/arraste.ts` e `src/lib/sugestoes.ts`, log `ai\logs\20261025-190206-revisar.md`): APROVADO, sem problemas. Dúvida: o `filter` de `sugestoes.ts:22` é redundante depois do `if` da linha 21. Conferido no código: é redundante, não muda o resultado. Mantido: inofensivo e deixa explícita a regra "nunca repete uma bebida já no pedido".
