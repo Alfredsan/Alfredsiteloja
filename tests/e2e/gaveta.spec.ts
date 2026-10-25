@@ -27,38 +27,60 @@ async function arrastar(page: Page, gaveta: Locator, linha: Locator, dx: number)
   await page.mouse.up();
 }
 
-test('abaixo de R$ 15,00 o botão Continuar fica bloqueado', async ({ page }) => {
+/* O botão de avançar (005a-2a) diz "Faltam R$ X" abaixo do mínimo e "Continuar" acima.
+   Bloqueado, ele usa aria-disabled (para poder vibrar no toque): o clique chega ao onClick,
+   então o teste clica de verdade ({ force: true }) e prova que a gaveta não sai de Itens. */
+const botaoAvancar = (gaveta: Locator) => gaveta.getByRole('button', { name: /^(Continuar|Faltam R\$)/ });
+const etapa = (gaveta: Locator, nome: 'Itens' | 'Entrega') =>
+  gaveta.getByRole('button', { name: new RegExp(`^\\d\\. ${nome}`) });
+
+test('abaixo de R$ 15,00 o botão fica bloqueado e clicar não avança', async ({ page }) => {
   await abrirSite(page);
   await abrirCard(page, 'c-lata', 'Coca-Cola 350 ml');   // R$ 7,00
   await montarNoModal(page, []);
   await page.getByRole('button', { name: /^Abrir carrinho/ }).click();
   const gaveta = gavetaDoPedido(page);
-  await expect(gaveta.getByRole('button', { name: 'Continuar' })).toBeDisabled();
-  await expect(gaveta.getByText(/Faltam/)).toBeVisible();
+  const avancar = botaoAvancar(gaveta);
+  await expect(avancar).toHaveText(/^Faltam R\$\s8,00/);
+  await expect(avancar).toHaveAttribute('aria-disabled', 'true');
+  await expect(gaveta.getByText(/para o pedido mínimo/)).toBeVisible();
+  await avancar.click({ force: true });
+  await expect(etapa(gaveta, 'Itens')).toHaveAttribute('aria-current', 'step');
+  await expect(gaveta.getByRole('button', { name: 'Diminuir quantidade' })).toBeVisible();
 });
 
-test('a partir de R$ 15,00 o botão Continuar libera', async ({ page }) => {
+test('a partir de R$ 15,00 o botão Continuar libera e avança para Entrega', async ({ page }) => {
   await abrirSite(page);
   await abrirCard(page, 'c-15', 'Coca-Cola 1,5 L');     // R$ 13,00 cada, 2 = R$ 26,00
   await montarNoModal(page, [], 2);
   await page.getByRole('button', { name: /^Abrir carrinho/ }).click();
-  await expect(gavetaDoPedido(page).getByRole('button', { name: 'Continuar' })).toBeEnabled();
+  const gaveta = gavetaDoPedido(page);
+  const avancar = botaoAvancar(gaveta);
+  await expect(avancar).toHaveText(/^Continuar/);
+  await expect(avancar).toHaveAttribute('aria-disabled', 'false');
+  await avancar.click();
+  await expect(etapa(gaveta, 'Entrega')).toHaveAttribute('aria-current', 'step');
 });
 
 /* O "−" só existe na etapa de itens, e a tela não deixa chegar ao pagamento abaixo do mínimo;
    por isso o bloqueio é conferido onde o carrinho muda de valor. */
-test('diminuir abaixo do mínimo bloqueia o Continuar e aumentar de novo libera', async ({ page }) => {
+test('diminuir abaixo do mínimo bloqueia o avanço e aumentar de novo libera', async ({ page }) => {
   await abrirSite(page);
   await abrirCard(page, 'c-15', 'Coca-Cola 1,5 L');
   await montarNoModal(page, [], 2);                     // R$ 26,00
   await page.getByRole('button', { name: /^Abrir carrinho/ }).click();
   const gaveta = gavetaDoPedido(page);
-  const continuar = gaveta.getByRole('button', { name: 'Continuar' });
-  await expect(continuar).toBeEnabled();
+  const avancar = botaoAvancar(gaveta);
+  await expect(avancar).toHaveAttribute('aria-disabled', 'false');
   await gaveta.getByRole('button', { name: 'Diminuir quantidade' }).click();   // R$ 13,00
-  await expect(continuar).toBeDisabled();
+  await expect(avancar).toHaveText(/^Faltam R\$\s2,00/);
+  await expect(avancar).toHaveAttribute('aria-disabled', 'true');
+  await avancar.click({ force: true });
+  await expect(etapa(gaveta, 'Itens')).toHaveAttribute('aria-current', 'step');
   await gaveta.getByRole('button', { name: 'Aumentar quantidade' }).click();   // R$ 26,00
-  await expect(continuar).toBeEnabled();
+  await expect(avancar).toHaveAttribute('aria-disabled', 'false');
+  await avancar.click();
+  await expect(etapa(gaveta, 'Entrega')).toHaveAttribute('aria-current', 'step');
 });
 
 test('arrastar a linha além do limiar remove o item', async ({ page }) => {
