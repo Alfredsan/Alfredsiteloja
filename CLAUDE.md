@@ -92,7 +92,7 @@ rejeitou e por quê.
 ## Hierarquia das referências (decidida em 16/10)
 
 - **A v5 é a referência visual.** O site deve reproduzir o layout, os textos e os estados que ela mostra. A referência local (`referencia\pizzaria-referencia-local.html`, gerada por `npm run referencia`) é a cópia da v5 com os dados atuais do cardápio, e é ela que o `verificar` usa.
-- **O HTML original (`backup\` e `migration\`) é a referência das regras de negócio** em `src/lib/` (preço, cupom, horário, mensagem do WhatsApp). Não é referência visual.
+- **O HTML original (`backup\fase-3\original\`) é a referência das regras de negócio** em `src/lib/` (preço, cupom, horário, mensagem do WhatsApp). Não é referência visual.
 - **Mudar a v5 é decisão do Alfredo.** Só pelo PODE ATUALIZAR, e cada mudança fica registrada com o motivo.
 
 ## Revisão de design (Gemini): só ideias
