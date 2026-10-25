@@ -4,7 +4,7 @@
 > WhatsApp da pizzaria, painel do dono com login para editar o cardápio, visual idêntico à referência v5,
 > publicado na Vercel.
 >
-> **Última atualização:** 24/10/2026 — por Claude Code (INF-03 parte A feita, parte B depende da INF-01; 006: falha do `admin.spec` resolvida em `056d431`; PEN-12 criada: migração para Next 16 + React 19.3, patch em `_backup`).
+> **Última atualização:** 25/10/2026 — por Claude Code (referência v5 trocada por PODE ATUALIZAR em 25/10: carrinho e checkout redesenhados, `verificar` vermelho até o porte; linha de base `tools/saida/linha-base-25-10.log`; PEN-13 a PEN-16 criadas).
 
 ## Como este quadro funciona
 
@@ -76,6 +76,10 @@
 | PEN-09 | Atualizar tailwindcss 3.4.17→3.4.19, autoprefixer e postcss numa tarefa própria, com `verificar` antes e depois (não misturar com a 005) | 🧠 | Pedido do Alfredo em 16/10, após instalação indevida que foi desfeita |
 | PEN-11 | Cabeçalho: pílula de navegação, "ABERTA" e carrinho 2–4 px fora de posição (texto igual, pixel diferente). Não é fonte: as fontes já batem nos dois lados | 🧠 | 16/10 | Achado na linha de base oficial de 16/10 (`sprint2_cabecalho`) → cabeçalho da 005 |
 | PEN-12 | **Migrar para Next 16 + React 19.3** (`next` ^16.4.3, `react`/`react-dom` ^19.3.1), em tarefa e branch próprias. Patch do Alfredo com `package.json` e `package-lock.json`: `C:\Projetos.Sites\_backup\deps-next16-alfredo.patch`. **Risco (versão major):** build com Turbopack, `middleware` → `proxy`, paridade visual com a v5. **Critério:** CI verde, `verificar` aprovado e revisão do 💎 | 🧠 💎 | Atualização feita pelo Alfredo em 24/10 por segurança; adiada para tarefa própria (agora fica o 15.5.x) |
+| PEN-13 | `sprint2_checkout` no tema noturno instável: o número de pixels de alguns casos alterna entre duas leituras a cada execução, sem mudar o código (ex.: `entrega-mobile-pagamento` 722685 ↔ 796535 px, `entrega-desktop-pagamento` 117549 ↔ 144070 px). Investigar a causa (espera, animação, foco) sem afrouxar `--limite`. Até lá vale a regra do Alfredo de 25/10: caso que alterna precisa reproduzir os números da linha de base em ao menos uma rodada | 🧠 | `verificar` da `claude/deps-next-15-5-28` em 25/10, repetido 2× na mesma branch |
+| PEN-14 | Na referência nova (25/10), a gaveta do carrinho fica sempre montada e só sai da tela pelo `transform` do Framer Motion. Com o Framer bloqueado (padrão das ferramentas), a gaveta vazia cobre o modal na captura da referência; hoje o modal só compara de verdade com `npm run modal -- --com-animacoes`. Decidir: esconder a gaveta fechada na captura (mexe na ferramenta, com OK do Alfredo) ou passar o modal a rodar com animações no `verificar` | 🧠 ⏸ | Diagnóstico de 25/10 (`aside` em `x=0` sem Framer; `translateX(409.5px)` com Framer) |
+| PEN-15 | Normalizar `SITE_ORIGEM` nas ferramentas: `path.resolve` no valor lido e erro claro se a pasta ou `referencia\` não existir. Com barras `/` no `.env.local`, `arquivoDaRaiz` (`tools/comum.mjs`) devolvia `null` e o servidor respondia 404 sem erro na página. Fazer junto com a INF-01, com teste | 🧠 | 25/10: `verificar` reprovou tudo com "não mostrou o cardápio"; contornado trocando o `.env.local` para barras invertidas · liga com INF-01 |
+| PEN-16 | Vulnerabilidades restantes do `npm audit` depois do next 15.5.28: `postcss` interno do `next` (alta; só sai no next 16) e `postcss-selector-parser`/`postcss-nested` via `tailwindcss` 3 (moderadas; só saem no tailwind 4). **Aceitas** até a PEN-12 (next 16) e a PEN-09 (tailwind/postcss) | 🧠 | merge `d71dbd8` (25/10): a crítica do `next` saiu; 5 itens → 1 alta e 4 moderadas |
 
 ### Depois do lançamento (Fase 7)
 
