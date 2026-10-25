@@ -4,7 +4,7 @@
 > WhatsApp da pizzaria, painel do dono com login para editar o cardápio, visual idêntico à referência v5,
 > publicado na Vercel.
 >
-> **Última atualização:** 25/10/2026 — por Claude Code (referência v5 trocada por PODE ATUALIZAR em 25/10: carrinho e checkout redesenhados, `verificar` vermelho até o porte; linha de base `tools/saida/linha-base-25-10.log`; PEN-13 a PEN-16 criadas; épicos EPI-01 (taxa de entrega por CEP) e EPI-02 (mapa da entrega) registrados, sem implementar; critério do bairro isolado na 005a-2; 005a-2 dividida em 2a, 2b, 2c e 2d pela auditoria da `claude/ui-polimento`; PEN-17 e PEN-18 criadas; PEN-13 com a alternância no tema claro).
+> **Última atualização:** 25/10/2026 — por Claude Code (referência v5 trocada por PODE ATUALIZAR em 25/10: carrinho e checkout redesenhados, `verificar` vermelho até o porte; linha de base `tools/saida/linha-base-25-10.log`; PEN-13 a PEN-16 criadas; épicos EPI-01 (taxa de entrega por CEP) e EPI-02 (mapa da entrega) registrados, sem implementar; critério do bairro isolado na 005a-2; 005a-2 dividida em 2a, 2b, 2c e 2d pela auditoria da `claude/ui-polimento`; PEN-17 e PEN-18 criadas; PEN-13 com a alternância no tema claro; 005a-1 concluída, merge `9f99253`).
 
 ## Como este quadro funciona
 
@@ -43,7 +43,6 @@
 | ID | Tarefa | Quem | Depende de |
 |---|---|---|---|
 | ARQ-02 | Migração multi-loja (lojas, `loja_id`, uuid + slug, `membros_loja` com RLS, Storage por loja) com testes de RLS: visitante, atendente, dono de outra loja | 🧠 💎 ⏸ | 005 · antes da 006 |
-| 005a-1 | Regras da gaveta: pedido mínimo R$ 15 com botão bloqueado; sugestão de bebida só sem bebida no carrinho; arrastar para remover mantendo a lixeira. Testes primeiro | 🧠 💎 | 005 · tarefa em `tarefas/005a-1-regras-da-gaveta.md` |
 | 005a-2a | Gaveta do carrinho da referência nova (cabeçalho "SEU PEDIDO · N ITENS", etapas com ícones, barra do mínimo, lixeira, dica de arrastar, bebidas em grade, "TOTAL ▾", "FALTAM R$ X"). Só tela, com as regras da 005a-1. **Trava:** etapa carrinho APROVADA | 🤖 + revisão 🧠 | 005a-1 com merge · `tarefas/005a-2a-gaveta.md` |
 | 005a-2b | Checkout da referência nova (frase do pagamento, "PEDIDO PRONTO!" com selo, resumo, "VER A MENSAGEM ▾", WhatsApp com ícone, "← VOLTAR E EDITAR"). **Trava:** etapa checkout APROVADA; teste do link do WhatsApp sem alteração; taxa de `calcularTotais` | 🧠 | 005a-2a com merge · `tarefas/005a-2b-checkout.md` |
 | 005a-2c | Modal do combo da referência nova ("Falta escolher: sabores da pizza 0/2", sabores em cards com borda, botão que mostra o que falta). **Trava:** etapa modal APROVADA; `isValid` não muda | 🧠 ⏸ | PEN-14 decidida · `tarefas/005a-2c-modal-combo.md` |
@@ -109,6 +108,7 @@
 
 | ID | Tarefa | Quem | Data | Commit / observação | Gemini |
 |---|---|---|---|---|---|
+| 005a-1 | Regras da gaveta: pedido mínimo R$ 15 com botão bloqueado; sugestão de bebida só sem bebida no carrinho; arrastar para remover mantendo a lixeira | 🧠 | 25/10 | merge `9f99253` (branch `claude/005a-1-regras`, testes `abf48fd`) · CI verde · `verificar`: cabeçalho, grade e modal iguais à linha de base de 25/10; link do WhatsApp idêntico (12/12) · **verificar de carrinho e checkout com diferença esperada (referência redesenhada em 25/10); porte na 005a-2a e 005a-2b** | revisão do 💎 não registrada |
 | INF-02 | Repositório `tools` publicado num GitHub privado (`Alfredsiteloja-tools`) | 👤 cria · 🧠 publica | 16/10 | `dbb0f95` em `main` (tools) · remote `origin` novo; o antigo `pizzaria-ferramentas` ficou como remote extra · `.env` deixou de ser rastreado (só tinha `PROJECT_ROOT`) · conferência de segredos sem achados |
 | PEN-10 | Arquivos de configuração (`tailwind.config.ts`, `postcss.config.mjs`, `tsconfig.json`) sumidos da pasta do projeto | 🧠 | 16/10 | Causa: movidos por engano para a pasta Downloads do Alfredo. Conteúdo conferido com o git (idêntico, sem diferença de conteúdo; só fim de linha). Restaurados na raiz; `npm test` 144/144, typecheck e build OK. | — |
 | ARQ-01 | Decidir o esquema multi-loja antes da 006 (ADR 001) | 🧠 | 16/10 | merge `25efa94` (branch `claude/arq-01`) · ADR aceito pelo Alfredo (papéis dono e atendente; regra de preço por grupo; cupons fora da leitura pública; URL decidida antes da 021) · nenhuma migração | 💎 revisou o ADR: aceitos leitura de pedidos restrita, uuid + slug e Storage por loja; rejeitado manter ids globais com sufixo |
