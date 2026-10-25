@@ -5,8 +5,19 @@ import { abrirSite, abrirCard, montarNoModal, montarDoZero } from './passos';
 
 const gavetaDoPedido = (page: Page) => page.getByRole('complementary', { name: 'Seu pedido' });
 
-/* Arrasta a linha pela direita (longe do botão de remover) no eixo horizontal. */
-async function arrastar(page: Page, linha: Locator, dx: number) {
+/* Linhas do carrinho: os itens de lista que têm o botão "Remover". */
+const linhasDoCarrinho = (gaveta: Locator) =>
+  gaveta.getByRole('listitem').filter({ has: gaveta.page().getByRole('button', { name: 'Remover' }) });
+
+/* Arrasta a linha pela direita (longe do botão de remover) no eixo horizontal.
+   Espera a gaveta terminar de entrar (animação do x): medida no meio da animação,
+   a linha ainda está fora da tela, o mouse não pega nela e o arraste não começa. */
+async function arrastar(page: Page, gaveta: Locator, linha: Locator, dx: number) {
+  const largura = page.viewportSize()!.width;
+  await expect.poll(async () => {
+    const g = await gaveta.boundingBox();
+    return g ? Math.round(g.x + g.width) : -1;
+  }).toBe(largura);
   const box = (await linha.boundingBox())!;
   const x = box.x + box.width - 16;
   const y = box.y + box.height / 2;
@@ -34,18 +45,20 @@ test('a partir de R$ 15,00 o botão Continuar libera', async ({ page }) => {
   await expect(gavetaDoPedido(page).getByRole('button', { name: 'Continuar' })).toBeEnabled();
 });
 
-test('se o carrinho cair abaixo do mínimo, Fechar pedido também bloqueia', async ({ page }) => {
+/* O "−" só existe na etapa de itens, e a tela não deixa chegar ao pagamento abaixo do mínimo;
+   por isso o bloqueio é conferido onde o carrinho muda de valor. */
+test('diminuir abaixo do mínimo bloqueia o Continuar e aumentar de novo libera', async ({ page }) => {
   await abrirSite(page);
   await abrirCard(page, 'c-15', 'Coca-Cola 1,5 L');
   await montarNoModal(page, [], 2);                     // R$ 26,00
   await page.getByRole('button', { name: /^Abrir carrinho/ }).click();
   const gaveta = gavetaDoPedido(page);
-  await gaveta.getByRole('button', { name: 'Continuar' }).click();
-  await gaveta.locator('#nome').fill('Ana');
-  await gaveta.getByText('Retirada', { exact: true }).click();
-  await gaveta.getByRole('button', { name: 'Ir para o pagamento' }).click();
+  const continuar = gaveta.getByRole('button', { name: 'Continuar' });
+  await expect(continuar).toBeEnabled();
   await gaveta.getByRole('button', { name: 'Diminuir quantidade' }).click();   // R$ 13,00
-  await expect(gaveta.getByRole('button', { name: /^Fechar pedido/ })).toBeDisabled();
+  await expect(continuar).toBeDisabled();
+  await gaveta.getByRole('button', { name: 'Aumentar quantidade' }).click();   // R$ 26,00
+  await expect(continuar).toBeEnabled();
 });
 
 test('arrastar a linha além do limiar remove o item', async ({ page }) => {
@@ -56,9 +69,9 @@ test('arrastar a linha além do limiar remove o item', async ({ page }) => {
   await montarNoModal(page, []);
   await page.getByRole('button', { name: /^Abrir carrinho/ }).click();
   const gaveta = gavetaDoPedido(page);
-  const linhas = gaveta.locator('ul > li');
+  const linhas = linhasDoCarrinho(gaveta);
   await expect(linhas).toHaveCount(2);
-  await arrastar(page, linhas.first(), -220);
+  await arrastar(page, gaveta, linhas.first(), -220);
   await expect(linhas).toHaveCount(1);
 });
 
@@ -67,8 +80,10 @@ test('arrastar pouco mantém o item no carrinho', async ({ page }) => {
   await abrirCard(page, 'c-lata', 'Coca-Cola 350 ml');
   await montarNoModal(page, []);
   await page.getByRole('button', { name: /^Abrir carrinho/ }).click();
-  const linhas = gavetaDoPedido(page).locator('ul > li');
-  await arrastar(page, linhas.first(), -40);
+  const gaveta = gavetaDoPedido(page);
+  const linhas = linhasDoCarrinho(gaveta);
+  await expect(linhas).toHaveCount(1);
+  await arrastar(page, gaveta, linhas.first(), -40);
   await expect(linhas).toHaveCount(1);
 });
 
