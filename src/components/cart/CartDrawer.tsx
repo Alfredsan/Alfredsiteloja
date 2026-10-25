@@ -2,11 +2,14 @@
 
 import { useEffect, useRef, useState, useMemo } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import type { Loja, Bairro, Cupom } from '@/types/cardapio';
+import type { Loja, Bairro, Cupom, Category } from '@/types/cardapio';
 import type { LinhaCarrinho } from '@/types/cardapio';
 import { useCart } from './CartProvider';
 import { statusLoja, proximaAbertura, horariosAgendamento, rotuloAgendamento, hhmm, type Abertura } from '@/lib/hours';
 import { calcularTotais, validarCupom, montarMensagem, linkWhatsApp, numeroWhatsApp, PAGAMENTOS } from '@/lib/checkout';
+import { montarLinha } from '@/lib/pricing';
+import { sugerirBebidas } from '@/lib/sugestoes';
+import { deveRemoverNoArraste } from '@/lib/arraste';
 import { brl } from '@/lib/format';
 import { travarRolagem } from '@/lib/rolagem';
 import { Stepper } from '@/components/ui/Stepper';
@@ -18,6 +21,7 @@ interface CartDrawerProps {
   loja: Loja;
   bairros: Bairro[];
   cupons: Cupom[];
+  menu: Category[];
 }
 
 const STEPS = ['Itens', 'Entrega', 'Pagamento'];
@@ -37,8 +41,8 @@ const MOLA = { type: 'spring', stiffness: 380, damping: 30 } as const;
 const PAINEL = { type: 'spring', stiffness: 320, damping: 34 } as const;
 const CUPOM = { type: 'spring', stiffness: 400, damping: 20 } as const;
 
-export function CartDrawer({ open, onClose, loja, bairros, cupons }: CartDrawerProps) {
-  const { carrinho, alterarQuantidade, remover, cupomPedido, pedirCupom, informarCupom } = useCart();
+export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartDrawerProps) {
+  const { carrinho, adicionar, alterarQuantidade, remover, cupomPedido, pedirCupom, informarCupom } = useCart();
   const [step, setStep] = useState(0);
   const [modo, setModo] = useState<'delivery' | 'retirada'>('delivery');
   const [bairro, setBairro] = useState('');
@@ -120,9 +124,12 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons }: CartDrawerP
     [carrinho, modo, regiao, cupom, loja]);
   const { subtotal, descontoProdutos, freteFinal, servico, falta, total } = totais;
 
-  const podeAvancar = step === 0 ? carrinho.length > 0
+  /* Mínimo (005a-1): abaixo de R$ 15,00 o botão de avançar não libera, em nenhum passo. */
+  const sugestoes = useMemo(() => sugerirBebidas(menu, carrinho), [menu, carrinho]);
+
+  const podeAvancar = step === 0 ? carrinho.length > 0 && falta <= 0
     : step === 1 ? nome && (modo === 'retirada' || (bairro && endereco)) && falta <= 0
-    : true;
+    : falta <= 0;
 
   /* Loja fechada: o pedido sai como agendado, no horário escolhido (padrão: a abertura). */
   const horarios = useMemo(() => (abertura ? horariosAgendamento(abertura) : []), [abertura]);
@@ -214,30 +221,55 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons }: CartDrawerP
                 </button>
               </div>
             ) : (
+              <>
               <ul className="divide-y divide-line">
                 {carrinho.map((l) => l.uid && (
-                  <li key={l.uid} className="flex gap-3 p-5">
-                    <div className="h-14 w-14 shrink-0 overflow-hidden rounded-[var(--r-sm)] bg-surface2">
-                      <Foto item={l} size={44} />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="font-display text-sm uppercase leading-tight tracking-wide text-ink">{l.title}</p>
-                      {l.choices.length > 0 && (
-                        <p className="mt-1 text-xs leading-relaxed text-muted">
-                          {l.choices.map((c) => c.fraction || c.title).join(' · ')}
-                        </p>
-                      )}
-                      {l.note && <p className="mt-1 text-xs italic text-muted">"{l.note}"</p>}
-                      <div className="mt-2.5 flex items-center gap-3">
-                        <Stepper qty={l.qty} onChange={(q) => alterarQuantidade(l.uid!, q)} small />
-                        <button type="button" onClick={() => remover(l.uid!)}
-                                className="font-cond text-[11px] uppercase tracking-widest text-closed hover:underline">Remover</button>
+                  <li key={l.uid}>
+                    <motion.div drag="x" dragConstraints={{ left: 0, right: 0 }} dragElastic={{ left: 0.7, right: 0 }}
+                                dragDirectionLock
+                                onDragEnd={(_e, info) => { if (deveRemoverNoArraste(info.offset.x, info.velocity.x)) remover(l.uid!); }}
+                                className="flex touch-pan-y gap-3 bg-bg p-5">
+                      <div className="h-14 w-14 shrink-0 overflow-hidden rounded-[var(--r-sm)] bg-surface2">
+                        <Foto item={l} size={44} />
                       </div>
-                    </div>
-                    <span className="shrink-0 text-sm text-ink tabular-nums">{brl(l.unitPrice * l.qty)}</span>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-display text-sm uppercase leading-tight tracking-wide text-ink">{l.title}</p>
+                        {l.choices.length > 0 && (
+                          <p className="mt-1 text-xs leading-relaxed text-muted">
+                            {l.choices.map((c) => c.fraction || c.title).join(' · ')}
+                          </p>
+                        )}
+                        {l.note && <p className="mt-1 text-xs italic text-muted">"{l.note}"</p>}
+                        <div className="mt-2.5 flex items-center gap-3">
+                          <Stepper qty={l.qty} onChange={(q) => alterarQuantidade(l.uid!, q)} small />
+                          <button type="button" onClick={() => remover(l.uid!)}
+                                  className="font-cond text-[11px] uppercase tracking-widest text-closed hover:underline">Remover</button>
+                        </div>
+                      </div>
+                      <span className="shrink-0 text-sm text-ink tabular-nums">{brl(l.unitPrice * l.qty)}</span>
+                    </motion.div>
                   </li>
                 ))}
               </ul>
+
+              {sugestoes.length > 0 && (
+                <section className="space-y-3 border-t border-line p-5" aria-label="Sugestões de bebida">
+                  <p className="font-display text-sm uppercase tracking-wider text-ink">Que tal uma bebida?</p>
+                  <ul className="space-y-2">
+                    {sugestoes.map((p) => (
+                      <li key={p.id} className="flex items-center gap-3">
+                        <span className="min-w-0 flex-1 truncate text-sm text-ink">{p.title}</span>
+                        <span className="shrink-0 text-xs text-muted tabular-nums">{brl(p.basePrice)}</span>
+                        <button type="button" onClick={() => adicionar(montarLinha(p, {}, 1, ''))}
+                                className="shrink-0 rounded-pill border border-accent px-3 py-1 font-cond text-[11px] uppercase tracking-widest text-accent hover:bg-accent/10">
+                          Adicionar
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+              </>
             )
           )}
 
@@ -461,8 +493,9 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons }: CartDrawerP
                 {step === 0 ? 'Continuar' : 'Ir para o pagamento'}
               </motion.button>
             ) : (
-              <button type="button" onClick={() => setEnviado(true)}
-                      className="w-full rounded-pill bg-accent py-3.5 font-display text-sm uppercase tracking-[.1em] text-bg transition hover:brightness-110">
+              <button type="button" disabled={falta > 0} onClick={() => setEnviado(true)}
+                      className={`w-full rounded-pill py-3.5 font-display text-sm uppercase tracking-[.1em] transition ${
+                        falta > 0 ? 'bg-surface2 text-muted' : 'bg-accent text-bg hover:brightness-110'}`}>
                 {agendamento ? 'Fechar pedido agendado' : 'Fechar pedido'}
               </button>
             )}

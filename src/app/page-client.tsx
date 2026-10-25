@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { Loja, Bairro, Cupom } from '@/types/cardapio';
+import type { Loja, Bairro, Cupom, Category } from '@/types/cardapio';
 import { Header } from '@/components/layout/Header';
 import { CartDrawer } from '@/components/cart/CartDrawer';
 import { useCart } from '@/components/cart/CartProvider';
@@ -11,9 +11,10 @@ interface PageClientProps {
   loja: Loja;
   bairros: Bairro[];
   cupons: Cupom[];
+  menu: Category[];
 }
 
-export function PageClient({ loja, bairros, cupons }: PageClientProps) {
+export function PageClient({ loja, bairros, cupons, menu }: PageClientProps) {
   const [cartOpen, setCartOpen] = useState(false);
   const { carrinho } = useCart();
   const count = carrinho.reduce((s, l) => s + l.qty, 0);
@@ -30,7 +31,7 @@ export function PageClient({ loja, bairros, cupons }: PageClientProps) {
           <span className="tabular-nums">{brl(carrinho.reduce((s, l) => s + l.unitPrice * l.qty, 0))}</span>
         </button>
       )}
-      <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} loja={loja} bairros={bairros} cupons={cupons} />
+      <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} loja={loja} bairros={bairros} cupons={cupons} menu={menu} />
     </>
   );
 }
