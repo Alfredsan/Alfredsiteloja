@@ -332,6 +332,7 @@ As exceções do `CLAUDE.md` (agendamento, mesa, barra de categorias) são confe
 - [ ] Todas as comparações APROVADAS nos dois temas, com o mesmo `--limite` de antes
 - [ ] Mensagem do WhatsApp idêntica à dos testes e2e da T10
 - [ ] Critérios pendentes das T11, T12 e T13 marcados
+- [x] 005a-1, regras da gaveta (pedido mínimo, sugestão de bebida, arrastar para remover): merge `9f99253` em 25/10. Verificar de carrinho e checkout com diferença esperada (referência redesenhada em 25/10); porte na 005a-2a e 005a-2b
 
 **Verification:**
 - [ ] Tests pass: `npm test`, `npm run typecheck`, `npm run build`, `cd tools && npm run verificar`, `npm run test:e2e`

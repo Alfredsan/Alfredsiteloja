@@ -19,7 +19,11 @@ Sequência de trabalho do que falta no projeto, na ordem do `tasks/plan.md`. A t
 | [004](004-animacoes.md) | Animações da v5 no app (framer-motion) | DeepSeek | 003 |
 | [005](005-comparacao-v5.md) | Comparações visuais contra a v5 nos dois temas | Claude Code | 002, 003, 004 |
 | [005a-1](005a-1-regras-da-gaveta.md) | Regras da gaveta (pedido mínimo, sugestão de bebida, arrastar para remover) | Claude Code | 005 |
-| [005a-2](005a-2-tela-gaveta-v5.md) | Tela da gaveta da v5 (porte literal; TOTAL em Anton, preço em Barlow 600) | DeepSeek | 005a-1 |
+| [005a-2](005a-2-tela-gaveta-v5.md) | Telas da referência nova (índice das quatro abaixo) | — | — |
+| [005a-2a](005a-2a-gaveta.md) | Gaveta do carrinho (etapa itens) | DeepSeek | 005a-1 |
+| [005a-2b](005a-2b-checkout.md) | Etapas entrega, pagamento e pronto | Claude Code | 005a-2a |
+| [005a-2c](005a-2c-modal-combo.md) | Modal do combo | Claude Code | PEN-14 decidida |
+| [005a-2d](005a-2d-cabecalho-grade.md) | Cabeçalho e grade | DeepSeek | — |
 | [006](006-supabase-loja-no-pc.md) | Aplicar a migração da loja e conferir T17–T19 no PC | Claude Code | 005 |
 | [007](007-tema-banco-servidor.md) | Tema salvo no banco (parte do servidor) | Claude Code | 002, 006 |
 | [008](008-tema-painel-cores.md) | Aba Cores no painel (tela) | DeepSeek | 007 |
