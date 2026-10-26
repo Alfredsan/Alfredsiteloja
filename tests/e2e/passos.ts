@@ -1,7 +1,8 @@
 /* Passos do cliente no navegador, usados pelo teste ponta a ponta (pedido.spec.ts).
    Cada função faz o que uma pessoa faria na tela: tocar no card, marcar opções,
    preencher o checkout. Nada aqui chama as funções de src/lib diretamente. */
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import dados from '../../src/data/cardapio.json';
 
 /** Espera a tela "Acendendo o forno" sair da frente. */
 export async function abrirSite(page: Page) {
@@ -40,7 +41,7 @@ export interface DadosCheckout {
   horario?: string;    // 'HH:MM' — só existe com a loja fechada
 }
 
-/** Do carrinho até o "Pedido montado". Devolve a mensagem que vai no link do WhatsApp. */
+/** Do carrinho até o "Pedido pronto!". Devolve a mensagem que vai no link do WhatsApp. */
 export async function fecharPedido(page: Page, d: DadosCheckout): Promise<string> {
   await page.getByRole('button', { name: /^Abrir carrinho/ }).click();
   const gaveta = page.getByRole('complementary', { name: 'Seu pedido' });
@@ -49,13 +50,18 @@ export async function fecharPedido(page: Page, d: DadosCheckout): Promise<string
   if (d.modo === 'retirada') await gaveta.getByText('Retirada', { exact: true }).click();
   await gaveta.locator('#nome').fill(d.nome);
   if (d.modo === 'delivery') {
-    await gaveta.locator('#bairro').selectOption(d.bairro!);
+    // Lista de bairros da v5 (005a-2b): abre e toca no bairro pelo nome, como a pessoa faz.
+    const nomeBairro = dados.bairros.find((b) => b.id === d.bairro)!.nome;
+    await gaveta.locator('#bairro').click();
+    await gaveta.getByRole('option', { name: new RegExp(`^${nomeBairro}`) }).click();
     await gaveta.locator('#end').fill(d.endereco!);
   }
   await gaveta.getByRole('button', { name: 'Ir para o pagamento' }).click();
 
   if (d.horario) await gaveta.locator('#horario').selectOption(d.horario);
-  await gaveta.locator(`#pg-${d.pagamento}`).check();
+  // Formas de pagamento em cards (005a-2b): o rádio fica escondido e a pessoa toca no card.
+  await gaveta.locator(`label:has(#pg-${d.pagamento})`).click();
+  await expect(gaveta.locator(`#pg-${d.pagamento}`)).toBeChecked();
   if (d.troco) await gaveta.locator('#troco').fill(d.troco);
   if (d.cupom) {
     await gaveta.locator('#cupom').fill(d.cupom);

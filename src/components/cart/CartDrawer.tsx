@@ -1,11 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState, useMemo, type ReactNode } from 'react';
-import { motion, AnimatePresence, useReducedMotion, type Variants } from 'framer-motion';
+import { motion, AnimatePresence, LayoutGroup, useReducedMotion, type Variants } from 'framer-motion';
 import type { Loja, Bairro, Cupom, Category } from '@/types/cardapio';
 import type { LinhaCarrinho } from '@/types/cardapio';
 import { useCart } from './CartProvider';
-import { statusLoja, proximaAbertura, horariosAgendamento, rotuloAgendamento, hhmm, type Abertura } from '@/lib/hours';
+import { statusLoja, proximaAbertura, horariosAgendamento, rotuloAgendamento, quandoAgendado, hhmm, type Abertura } from '@/lib/hours';
 import { calcularTotais, validarCupom, montarMensagem, linkWhatsApp, numeroWhatsApp, PAGAMENTOS } from '@/lib/checkout';
 import { montarLinha } from '@/lib/pricing';
 import { sugerirBebidas } from '@/lib/sugestoes';
@@ -17,6 +17,8 @@ import { Icone } from './Icone';
 import { ValorAnimado } from './ValorAnimado';
 import { PassosCheckout } from './PassosCheckout';
 import { ItemCarrinho } from './ItemCarrinho';
+import { SeletorBairro } from './SeletorBairro';
+import { CheckDesenhado } from './CheckDesenhado';
 
 interface CartDrawerProps {
   open: boolean;
@@ -28,6 +30,7 @@ interface CartDrawerProps {
 }
 
 const PASSOS: [string, string][] = [['Itens', 'sacola'], ['Entrega', 'pino'], ['Pagamento', 'cartao']];
+const ICONE_PG: Record<string, string> = { pix: 'pix', dinheiro: 'dinheiro', credito: 'cartao', debito: 'cartao', picpay: 'celular' };
 
 /* Movimento reduzido só vale depois de montar: no HTML do servidor não há como saber
    a preferência, então o primeiro render do cliente usa o mesmo estado do servidor. */
@@ -71,6 +74,14 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
   const [abertura, setAbertura] = useState<Abertura | null | undefined>(null);
   const [horario, setHorario] = useState('');
   const [copiado, setCopiado] = useState(false);
+  const [verMensagem, setVerMensagem] = useState(false);
+  /* Lista de bairros aberta: o rodapé sai, senão cobriria a parte de baixo da lista (v5). */
+  const [listaAberta, setListaAberta] = useState(false);
+  /* Campos que a pessoa já visitou: o erro só aparece depois de sair dele,
+     ou quando ela tenta avançar sem preencher (v5). */
+  const [tocados, setTocados] = useState<Record<string, boolean>>({});
+  const [tentou, setTentou] = useState(false);
+  const tocar = (k: string) => setTocados((t) => (t[k] ? t : { ...t, [k]: true }));
   const painelRef = useRef<HTMLElement>(null);
   const parado = useReducedMovimentoDepoisDeMontar();
   /* Resumo do total: aberto no computador, recolhido no celular (como na v5).
@@ -128,6 +139,7 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
       setStep(0);
       setEnviado(false);
       setCopiado(false);
+      setVerMensagem(false);
       setTroco('');
       setCupomInput('');
       setCupomErro('');
@@ -148,6 +160,43 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
   const podeAvancar = step === 0 ? carrinho.length > 0 && falta <= 0
     : step === 1 ? nome && (modo === 'retirada' || (bairro && endereco)) && falta <= 0
     : falta <= 0;
+
+  /* Erros de cada campo do passo de entrega (textos da v5). */
+  const erros = {
+    nome: !nome.trim() ? 'Diga como devemos chamar você.' : '',
+    bairro: modo === 'delivery' && !bairro ? 'Escolha o bairro da entrega.' : '',
+    endereco: modo === 'delivery' && !endereco.trim() ? 'Informe rua, número e complemento.' : '',
+  };
+  const mostraErro = (k: keyof typeof erros) => ((tentou || tocados[k]) && erros[k]) || '';
+  useEffect(() => { setTentou(false); }, [step]);
+
+  const avancar = () => {
+    if (!podeAvancar) {
+      setTentou(true);
+      /* Leva o foco ao primeiro campo com problema. */
+      if (step === 1) {
+        const primeiro = ['nome', 'bairro', 'end'].find((id) =>
+          (id === 'nome' && erros.nome) || (id === 'bairro' && erros.bairro) || (id === 'end' && erros.endereco));
+        const el = primeiro && document.getElementById(primeiro);
+        if (el) el.focus();
+      }
+      return;
+    }
+    if (step < 2) setStep(step + 1); else setEnviado(true);
+  };
+
+  const campoCls = (erro: string | boolean) =>
+    `mt-2 w-full rounded-[12px] border bg-surface p-3.5 text-sm text-ink placeholder:text-muted/70 transition-colors focus:outline-none ${
+      erro ? 'border-closed focus:border-closed' : 'border-[rgb(var(--c-field))] focus:border-accent focus:ring-2 focus:ring-accent/30'}`;
+  const erro = (id: string, texto: string) => (
+    <AnimatePresence initial={false}>
+      {texto && (
+        <motion.p key={id} id={id} role="alert" initial={{ opacity: 0, y: -4, height: 0 }} animate={{ opacity: 1, y: 0, height: 'auto' }}
+                  exit={{ opacity: 0, y: -4, height: 0 }} transition={parado ? { duration: 0 } : { duration: 0.18 }}
+                  className="mt-1.5 overflow-hidden text-xs text-closed">{texto}</motion.p>
+      )}
+    </AnimatePresence>
+  );
   const progressoMinimo = Number(loja.pedidoMinimo) > 0 ? Math.min(1, subtotal / Number(loja.pedidoMinimo)) : 1;
   const itens = carrinho.reduce((s, l) => s + l.qty, 0);
 
@@ -301,109 +350,156 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
             )
           )}
 
+          {/* text-sm leading-normal nas raízes de Entrega, Pagamento e Pronto: na v5 o que não tem tamanho
+              herda o font: 14px do invólucro do Artifact, que também zera o line-height (PEN-21). */}
           {step === 1 && (
-            <div className="space-y-6 p-5">
+            <div className="space-y-6 p-5 text-sm leading-normal">
               <fieldset>
                 <legend className="font-display text-sm uppercase tracking-wider text-ink">Como você quer receber</legend>
-                <div className="mt-3 grid grid-cols-2 gap-2">
-                  {[['delivery', 'Entrega', `${loja.entregaMin || 30}–${loja.entregaMax || 60} min`],
-                    ['retirada', 'Retirada', `até ${loja.retiradaMax || 30} min`]].map(([id, t, s]) => (
-                    <label key={id as 'delivery' | 'retirada'} className={`cursor-pointer rounded-[var(--r-sm)] border p-3 transition ${
-                      modo === id ? 'border-accent bg-accent/10' : 'border-line bg-surface hover:border-muted/40'}`}>
-                      <input type="radio" name="modo" id={`modo-${id}`} value={id}
-                             checked={modo === id} onChange={() => { setModo(id as typeof modo); setBairro(''); }}
-                             className="sr-only" />
-                      <span className="block font-display text-sm uppercase text-ink">{t}</span>
-                      <span className="mt-0.5 block text-xs text-muted">{s}</span>
-                    </label>
-                  ))}
-                </div>
+                <LayoutGroup id="modo">
+                  <div className="mt-3 grid grid-cols-2 gap-2.5">
+                    {([['delivery', 'Entrega', `${loja.entregaMin || 30}–${loja.entregaMax || 60} min`, 'moto'],
+                      ['retirada', 'Retirada', `até ${loja.retiradaMax || 30} min`, 'loja']] as const).map(([id, t, s, ic]) => (
+                      <label key={id} className={`relative cursor-pointer rounded-[var(--r-md)] border p-4 transition-colors ${
+                        modo === id ? 'border-accent' : 'border-[rgb(var(--c-field))] bg-surface hover:border-muted/60'}`}>
+                        {modo === id && (
+                          <motion.span layoutId="modo-fundo" aria-hidden="true" transition={parado ? { duration: 0 } : MOLA}
+                                       className="absolute inset-0 rounded-[var(--r-md)] bg-accent/10" />
+                        )}
+                        <input type="radio" name="modo" id={`modo-${id}`} value={id}
+                               checked={modo === id} onChange={() => { setModo(id); setBairro(''); }} className="sr-only" />
+                        <span className="relative flex items-center justify-between">
+                          <span className={`grid h-10 w-10 place-items-center rounded-[12px] ${modo === id ? 'bg-accent text-bg' : 'bg-surface2 text-accent'}`}>
+                            <Icone nome={ic} />
+                          </span>
+                          <span className={`grid h-5 w-5 place-items-center rounded-pill border-2 ${modo === id ? 'border-accent bg-accent text-bg' : 'border-line'}`}>
+                            {modo === id && <Icone nome="check" size={12} />}
+                          </span>
+                        </span>
+                        <span className="relative mt-3 block font-display text-base uppercase text-ink">{t}</span>
+                        <span className="relative mt-0.5 block text-xs text-muted">{s}</span>
+                      </label>
+                    ))}
+                  </div>
+                </LayoutGroup>
               </fieldset>
 
               <div>
                 <label htmlFor="nome" className="font-display text-sm uppercase tracking-wider text-ink">Seu nome</label>
-                <input id="nome" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Como devemos chamar você"
-                       className="mt-2 w-full rounded-[var(--r-sm)] border border-line bg-surface p-3 text-sm text-ink placeholder:text-muted/50 focus:border-accent focus:outline-none" />
+                <input id="nome" value={nome} onChange={(e) => setNome(e.target.value)} onBlur={() => tocar('nome')}
+                       autoComplete="name" placeholder="Como devemos chamar você"
+                       aria-invalid={Boolean(mostraErro('nome'))} aria-describedby="erro-nome"
+                       className={campoCls(mostraErro('nome'))} />
+                {erro('erro-nome', mostraErro('nome'))}
               </div>
 
-              {modo === 'delivery' && (
-                <>
-                  <div>
-                    <label htmlFor="bairro" className="font-display text-sm uppercase tracking-wider text-ink">Bairro</label>
-                    <p className="mt-0.5 text-xs text-muted">A taxa é por bairro cadastrado, não por distância.</p>
-                    <select id="bairro" value={bairro} onChange={(e) => setBairro(e.target.value)}
-                            className="mt-2 w-full rounded-[var(--r-sm)] border border-line bg-pop p-3 text-sm text-popink focus:border-accent focus:outline-none">
-                      <option value="">Selecione o bairro</option>
-                      {porCidade.map(([cidade, lista]) => (
-                        <optgroup key={cidade} label={cidade}>
-                          {lista.map((b) => <option key={b.id} value={b.id}>{b.nome} — {brl(b.taxa)}</option>)}
-                        </optgroup>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label htmlFor="end" className="font-display text-sm uppercase tracking-wider text-ink">Endereço</label>
-                    <input id="end" value={endereco} onChange={(e) => setEndereco(e.target.value)} placeholder="Rua, número e complemento"
-                           className="mt-2 w-full rounded-[var(--r-sm)] border border-line bg-surface p-3 text-sm text-ink placeholder:text-muted/50 focus:border-accent focus:outline-none" />
-                  </div>
-                </>
-              )}
+              <AnimatePresence initial={false}>
+                {modo === 'delivery' && (
+                  <motion.div key="entrega" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}
+                              exit={{ opacity: 0, height: 0 }} transition={parado ? { duration: 0 } : { duration: 0.25, ease: EASE }}
+                              className="space-y-6">
+                    <div onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) tocar('bairro'); }}>
+                      <label htmlFor="bairro" className="font-display text-sm uppercase tracking-wider text-ink">Bairro</label>
+                      <p className="mt-0.5 text-xs text-muted">A taxa é por bairro cadastrado, não por distância.</p>
+                      <SeletorBairro id="bairro" value={bairro} onChange={setBairro} grupos={porCidade} onAberto={setListaAberta} parado={parado} />
+                      {erro('erro-bairro', mostraErro('bairro'))}
+                      <AnimatePresence>
+                        {regiao && (
+                          <motion.p key={regiao.id} initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+                                    transition={parado ? { duration: 0 } : undefined}
+                                    className="mt-2 inline-flex items-center gap-2 rounded-pill bg-accent/10 px-3 py-1.5 text-xs text-accent">
+                            <Icone nome="moto" size={14} /> Entrega em {regiao.nome}: <strong className="tabular-nums">{brl(regiao.taxa)}</strong>
+                          </motion.p>
+                        )}
+                      </AnimatePresence>
+                    </div>
+                    <div>
+                      <label htmlFor="end" className="font-display text-sm uppercase tracking-wider text-ink">Endereço</label>
+                      <input id="end" value={endereco} onChange={(e) => setEndereco(e.target.value)} onBlur={() => tocar('endereco')}
+                             autoComplete="street-address" placeholder="Rua, número e complemento"
+                             aria-invalid={Boolean(mostraErro('endereco'))} aria-describedby="erro-end"
+                             className={campoCls(mostraErro('endereco'))} />
+                      {erro('erro-end', mostraErro('endereco'))}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           )}
 
-          {step === 2 && enviado && (
-            <div className="space-y-5 p-5">
-              <div className="text-center">
-                <p className="font-display text-xl uppercase tracking-wider text-accent">Pedido montado</p>
-                <p className="mx-auto mt-1.5 max-w-xs text-sm text-muted">
-                  {zap
-                    ? 'Toque em “Enviar no WhatsApp”: a mensagem já vai preenchida, é só enviar.'
-                    : 'Copie a mensagem e mande para a loja.'}
+          {/* ── PEDIDO PRONTO (porte da v5; agendado: título e selo da exceção do agendamento) ── */}
+          {carrinho.length > 0 && enviado && (
+            <div className="px-5 py-8 text-center text-sm leading-normal">
+              <CheckDesenhado parado={parado} />
+              <motion.div initial={parado ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: 0.6, duration: 0.5, ease: EASE }}>
+                <h3 className="mt-5 font-display text-2xl uppercase tracking-wide text-ink">
+                  {agendamento ? `Pedido agendado para ${quandoAgendado(agendamento)}!` : 'Pedido pronto!'}
+                </h3>
+                <p className="mx-auto mt-2 max-w-xs text-sm text-muted">
+                  {zap ? 'Abra no WhatsApp com o texto já preenchido e toque em enviar.' : 'Copie o texto e mande para a loja.'}
                 </p>
                 {agendamento && (
                   <p className="mt-3 inline-block rounded-pill border border-closed/50 bg-closed/15 px-4 py-1.5 font-cond text-xs uppercase tracking-widest text-closed">
                     Agendado · {rotuloAgendamento(agendamento, modo)}
                   </p>
                 )}
-              </div>
-              <div className="space-y-3">
-                {zap && (
-                  <motion.a href={linkWhatsApp(zap, mensagem)}
-                     target="_blank" rel="noopener noreferrer"
-                     whileHover={parado ? undefined : { scale: 1.02 }}
-                     whileTap={parado ? undefined : { scale: 0.97 }}
-                     transition={MOLA}
-                     className="flex w-full items-center justify-center gap-2 rounded-pill bg-accent py-4 font-display text-base uppercase tracking-[.1em] text-bg transition hover:brightness-110">
-                    Enviar no WhatsApp
-                  </motion.a>
+                {status && !status.aberta && (
+                  <p className="mx-auto mt-3 max-w-xs rounded-[var(--r-sm)] border border-line bg-surface2 p-3 text-xs text-muted">
+                    A loja está fechada. {status.texto} — dá para enviar agora e ser atendido na abertura.
+                  </p>
                 )}
-                <button type="button" onClick={copiarMensagem}
-                        className={`w-full rounded-pill border py-3.5 font-display text-sm uppercase tracking-[.1em] transition ${
-                          copiado ? 'border-ok text-ok' : 'border-accent text-accent hover:bg-accent/10'}`}>
-                  <AnimatePresence mode="wait" initial={false}>
-                    <motion.span key={copiado ? 'ok' : 'copiar'} className="inline-block"
-                                 initial={{ opacity: 0, y: 6 }}
-                                 animate={{ opacity: 1, y: 0 }}
-                                 exit={parado ? undefined : { opacity: 0, y: -6 }}
-                                 transition={parado ? { duration: 0 } : { duration: 0.15 }}>
-                      {copiado ? 'Mensagem copiada ✓' : 'Copiar mensagem'}
-                    </motion.span>
+
+                <div className="mx-auto mt-6 max-w-sm rounded-[var(--r-md)] border border-line bg-surface p-4 text-left">
+                  <div className="flex items-baseline justify-between">
+                    <span className="font-cond text-[11px] uppercase tracking-widest text-muted">{itens} {itens === 1 ? 'item' : 'itens'} · {modo === 'delivery' ? 'Entrega' : 'Retirada'}</span>
+                    <span className="font-display text-xl text-accent tabular-nums">{brl(total)}</span>
+                  </div>
+                  <button type="button" onClick={() => setVerMensagem((v) => !v)} aria-expanded={verMensagem}
+                          className="mt-3 flex w-full items-center justify-between font-cond text-xs uppercase tracking-widest text-muted hover:text-ink">
+                    Ver a mensagem
+                    <span aria-hidden="true" className={`transition-transform ${verMensagem ? 'rotate-180' : ''}`}>▾</span>
+                  </button>
+                  <AnimatePresence initial={false}>
+                    {verMensagem && (
+                      <motion.pre initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}
+                                  transition={parado ? { duration: 0 } : undefined}
+                                  className="mt-3 max-h-56 overflow-auto whitespace-pre-wrap rounded-[var(--r-sm)] bg-bg p-3 text-[11px] leading-relaxed text-ink">
+                        {mensagem}
+                      </motion.pre>
+                    )}
                   </AnimatePresence>
-                </button>
-              </div>
-              <details className="rounded-[var(--r-sm)] border border-line bg-surface">
-                <summary className="cursor-pointer px-4 py-3 font-cond text-xs uppercase tracking-widest text-muted">Ver a mensagem</summary>
-                <pre className="max-h-56 overflow-auto whitespace-pre-wrap border-t border-line p-3 text-[11px] leading-relaxed text-ink">{mensagem}</pre>
-              </details>
-              <button type="button" onClick={() => setEnviado(false)}
-                      className="mx-auto block font-cond text-xs uppercase tracking-widest text-muted underline hover:text-ink">
-                Voltar e editar o pedido
-              </button>
+                </div>
+
+                <div className="mx-auto mt-5 max-w-sm space-y-2.5">
+                  {zap && (
+                    <motion.a href={linkWhatsApp(zap, mensagem)}
+                              target="_blank" rel="noopener noreferrer"
+                              whileHover={parado ? undefined : { scale: 1.02 }} whileTap={parado ? undefined : { scale: 0.97 }} transition={MOLA}
+                              className="brilho-botao relative flex w-full items-center justify-center gap-2.5 overflow-hidden rounded-pill bg-ok py-4 font-display text-sm uppercase tracking-[.1em] text-bg">
+                      <Icone nome="zap" size={20} /> Enviar no WhatsApp
+                    </motion.a>
+                  )}
+                  <button type="button" onClick={copiarMensagem}
+                          className="w-full rounded-pill border border-accent py-3 font-cond text-sm uppercase tracking-widest text-accent hover:bg-accent/10">
+                    <AnimatePresence mode="wait" initial={false}>
+                      <motion.span key={copiado ? 's' : 'n'} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}
+                                   transition={parado ? { duration: 0 } : { duration: 0.15 }} className="inline-block">
+                        {copiado ? 'Copiado ✓' : 'Copiar mensagem'}
+                      </motion.span>
+                    </AnimatePresence>
+                  </button>
+                  <button type="button" onClick={() => setEnviado(false)}
+                          className="w-full py-2 font-cond text-xs uppercase tracking-widest text-muted hover:text-ink">
+                    ← Voltar e editar
+                  </button>
+                </div>
+              </motion.div>
             </div>
           )}
 
           {step === 2 && !enviado && (
-            <div className="space-y-6 p-5">
+            <div className="space-y-6 p-5 text-sm leading-normal">
               {abertura && status && (
                 <section role="status" className="rounded-[var(--r-sm)] border-2 border-closed bg-closed/15 p-4">
                   <p className="flex items-center gap-2 font-display text-base uppercase tracking-wider text-closed">
@@ -426,53 +522,79 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
 
               <fieldset>
                 <legend className="font-display text-sm uppercase tracking-wider text-ink">Forma de pagamento</legend>
-                <div className="mt-3 space-y-2">
-                  {PAGAMENTOS.map((p) => (
-                    <label key={p.id} className={`flex cursor-pointer items-center gap-3 rounded-[var(--r-sm)] border p-3 transition ${
-                      pagamento === p.id ? 'border-accent bg-accent/10' : 'border-line bg-surface hover:border-muted/40'}`}>
-                      <input type="radio" name="pgto" id={`pg-${p.id}`} value={p.id}
-                             checked={pagamento === p.id} onChange={() => setPagamento(p.id)}
-                             className="h-[18px] w-[18px] accent-[rgb(var(--c-accent))]" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm text-ink">{p.nome}</span>
-                        <span className="block text-xs text-muted">{p.nota}</span>
-                      </span>
-                    </label>
-                  ))}
-                </div>
+                <p className="mt-0.5 text-xs text-muted">O pagamento é feito na entrega ou pelo WhatsApp.</p>
+                <LayoutGroup id="pgto">
+                  <div className="mt-3 grid grid-cols-2 gap-2.5">
+                    {PAGAMENTOS.map((p, i) => (
+                      <label key={p.id} className={`relative cursor-pointer rounded-[var(--r-md)] border p-3.5 transition-colors ${
+                        i === PAGAMENTOS.length - 1 && PAGAMENTOS.length % 2 ? 'col-span-2' : ''} ${
+                        pagamento === p.id ? 'border-accent' : 'border-[rgb(var(--c-field))] bg-surface hover:border-muted/60'}`}>
+                        {pagamento === p.id && (
+                          <motion.span layoutId="pgto-fundo" aria-hidden="true" transition={parado ? { duration: 0 } : MOLA}
+                                       className="absolute inset-0 rounded-[var(--r-md)] bg-accent/10" />
+                        )}
+                        <input type="radio" name="pgto" id={`pg-${p.id}`} value={p.id}
+                               checked={pagamento === p.id} onChange={() => setPagamento(p.id)} className="sr-only" />
+                        <span className="relative flex items-start gap-3">
+                          <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-[10px] ${pagamento === p.id ? 'bg-accent text-bg' : 'bg-surface2 text-accent'}`}>
+                            <Icone nome={ICONE_PG[p.id] || 'cartao'} size={18} />
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block text-sm font-semibold text-ink">{p.nome}</span>
+                            <span className="block text-[11px] leading-snug text-muted">{p.nota}</span>
+                          </span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </LayoutGroup>
               </fieldset>
 
-              {pagamento === 'dinheiro' && (
-                <div>
-                  <label htmlFor="troco" className="font-display text-sm uppercase tracking-wider text-ink">Troco para</label>
-                  <input id="troco" value={troco} onChange={(e) => setTroco(e.target.value)} inputMode="decimal" placeholder="R$ 100,00"
-                         className="mt-2 w-full rounded-[var(--r-sm)] border border-line bg-surface p-3 text-sm text-ink placeholder:text-muted/50 focus:border-accent focus:outline-none" />
-                </div>
-              )}
+              <AnimatePresence initial={false}>
+                {pagamento === 'dinheiro' && (
+                  <motion.div key="troco" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}
+                              exit={{ opacity: 0, height: 0 }} transition={parado ? { duration: 0 } : { duration: 0.22 }} className="overflow-hidden">
+                    <label htmlFor="troco" className="font-display text-sm uppercase tracking-wider text-ink">Troco para</label>
+                    <input id="troco" value={troco} onChange={(e) => setTroco(e.target.value)} inputMode="decimal" placeholder="R$ 100,00"
+                           className={campoCls(false)} />
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
               <div>
                 <label htmlFor="cupom" className="font-display text-sm uppercase tracking-wider text-ink">Cupom</label>
-                <div className="mt-2 flex gap-2">
-                  <input id="cupom" value={cupomInput}
-                         onChange={(e) => { setCupomInput(e.target.value); setCupomErro(''); }}
-                         placeholder={cuponsAtivos[0]?.codigo || 'CUPOM'}
-                         className="min-w-0 flex-1 rounded-[var(--r-sm)] border border-line bg-surface p-3 text-sm uppercase text-ink placeholder:text-muted/50 focus:border-accent focus:outline-none" />
-                  <button type="button" onClick={aplicarCupom}
-                          className="shrink-0 rounded-[var(--r-sm)] border border-accent px-4 font-cond text-sm uppercase tracking-widest text-accent hover:bg-accent/10">
-                    Aplicar
-                  </button>
-                </div>
-                {cupomErro && <p className="mt-2 text-xs text-closed">{cupomErro}</p>}
-                {cupom && (
-                  <motion.p key={cupom.codigo}
-                            initial={{ opacity: 0, scale: 0.9, rotate: -2 }}
-                            animate={{ opacity: 1, scale: 1, rotate: 0 }}
-                            transition={parado ? { duration: 0 } : CUPOM}
-                            className="mt-2 flex items-center gap-2 text-xs text-ok">
-                    <span>✓ {cupom.codigo} — {cupom.rotulo}</span>
-                    <button type="button" onClick={() => { setCupom(null); setCupomInput(''); }} className="text-muted underline">remover</button>
-                  </motion.p>
-                )}
+                <AnimatePresence mode="wait" initial={false}>
+                  {cupom ? (
+                    <motion.div key="aplicado" initial={{ opacity: 0, scale: 0.9, rotate: -2 }} animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                                exit={{ opacity: 0, scale: 0.9 }} transition={parado ? { duration: 0 } : CUPOM}
+                                className="ticket mt-2 flex items-center justify-between gap-3 bg-ok px-6 py-3.5 text-bg">
+                      <span>
+                        <span className="block font-display text-lg uppercase tracking-widest">{cupom.codigo}</span>
+                        <span className="block text-xs">{cupom.rotulo}</span>
+                      </span>
+                      <button type="button" onClick={() => { setCupom(null); setCupomInput(''); }}
+                              className="rounded-pill border border-bg/40 px-3 py-1.5 font-cond text-[11px] uppercase tracking-widest hover:bg-bg/10">
+                        Remover
+                      </button>
+                    </motion.div>
+                  ) : (
+                    <motion.div key="campo" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                                transition={parado ? { duration: 0 } : undefined}
+                                className="mt-2 flex gap-2">
+                      <input id="cupom" value={cupomInput}
+                             onChange={(e) => { setCupomInput(e.target.value); setCupomErro(''); }}
+                             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); aplicarCupom(); } }}
+                             placeholder={cuponsAtivos[0]?.codigo || 'CUPOM'}
+                             aria-invalid={Boolean(cupomErro)} aria-describedby="erro-cupom"
+                             className={`${campoCls(cupomErro)} mt-0 min-w-0 flex-1 uppercase`} />
+                      <motion.button type="button" onClick={aplicarCupom} whileTap={parado ? undefined : { scale: 0.95 }} transition={MOLA}
+                              className="shrink-0 rounded-[12px] border border-accent px-4 font-cond text-sm uppercase tracking-widest text-accent hover:bg-accent/10">
+                        Aplicar
+                      </motion.button>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+                {erro('erro-cupom', cupomErro)}
               </div>
 
             </div>
@@ -480,9 +602,10 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
           </motion.div>
         </div>
 
-        {carrinho.length > 0 && !teclado && !enviado && (
-          <motion.footer initial={{ opacity: 0, y: 40 }}
-                  animate={{ opacity: 1, y: 0 }}
+        <AnimatePresence initial={false}>
+        {carrinho.length > 0 && !teclado && !listaAberta && !enviado && (
+          <motion.footer key="rodape" initial={{ opacity: 0, y: 40 }}
+                  animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 40 }}
                   transition={parado ? { duration: 0 } : { duration: 0.22, ease: EASE }}
                   className="shrink-0 border-t border-line bg-surface px-5 pt-4"
                   style={{ paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom, 0px))' }}>
@@ -511,37 +634,34 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
               )}
             </AnimatePresence>
 
-            {/* Aviso de loja fechada só depois dos itens, como na v5 (o texto é da 005a-2b). */}
+            {/* Aviso de loja fechada depois dos itens (v5). Agendável: texto da mudança combinada do
+                agendamento; o horário vem de proximaAbertura. No pagamento o aviso fica no bloco do horário. */}
             {status && !status.aberta && step > 0 && !(step === 2 && abertura) && (
-              <p className="mt-3 rounded-[var(--r-sm)] border border-closed/40 bg-closed/10 p-3 text-xs text-ink">
-                <strong className="text-closed">Loja fechada.</strong> {status.texto}
-                {abertura ? ' — dá para fazer o pedido agora como agendado.' : '.'}
+              <p className="mt-3 rounded-[var(--r-sm)] border border-line bg-surface2 p-2.5 text-[11px] text-muted">
+                {abertura
+                  ? `A loja está fechada agora. Seu pedido será agendado para ${quandoAgendado({ quando: abertura.quando, horario: abertura.inicio })}, quando a loja abre.`
+                  : `A loja está fechada. ${status.texto} — dá para montar o pedido agora e enviar na abertura.`}
               </p>
             )}
 
-            {step < 2 ? (
-              <motion.button type="button" onClick={() => { if (podeAvancar) setStep(step + 1); }}
-                      aria-disabled={!podeAvancar}
-                      whileTap={parado ? undefined : (podeAvancar ? { scale: 0.97 } : { x: [0, -6, 6, -4, 4, 0] })}
-                      transition={podeAvancar ? MOLA : { duration: 0.35 }}
-                      className={`relative mt-4 flex w-full items-center justify-center gap-2 overflow-hidden rounded-pill py-4 font-display text-sm uppercase tracking-[.1em] transition-colors ${
-                        podeAvancar ? 'brilho-botao bg-accent text-bg' : 'bg-surface2 text-muted'}`}>
-                {step === 0 ? (falta > 0 ? `Faltam ${brl(falta)}` : 'Continuar') : 'Ir para o pagamento'}
-                {podeAvancar && (
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
-                    <path d="M5 12h14M13 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                )}
-              </motion.button>
-            ) : (
-              <button type="button" disabled={falta > 0} onClick={() => setEnviado(true)}
-                      className={`w-full rounded-pill py-3.5 font-display text-sm uppercase tracking-[.1em] transition ${
-                        falta > 0 ? 'bg-surface2 text-muted' : 'bg-accent text-bg hover:brightness-110'}`}>
-                {agendamento ? 'Fechar pedido agendado' : 'Fechar pedido'}
-              </button>
-            )}
+            <motion.button type="button" onClick={avancar}
+                    aria-disabled={!podeAvancar}
+                    whileTap={parado ? undefined : (podeAvancar ? { scale: 0.97 } : { x: [0, -6, 6, -4, 4, 0] })}
+                    transition={podeAvancar ? MOLA : { duration: 0.35 }}
+                    className={`relative mt-4 flex w-full items-center justify-center gap-2 overflow-hidden rounded-pill py-4 font-display text-sm uppercase tracking-[.1em] transition-colors ${
+                      podeAvancar ? 'brilho-botao bg-accent text-bg' : 'bg-surface2 text-muted'}`}>
+              {step === 0 ? (falta > 0 ? `Faltam ${brl(falta)}` : 'Continuar')
+                : step === 1 ? 'Ir para o pagamento'
+                : (agendamento ? 'Fechar pedido agendado' : 'Fechar pedido')}
+              {podeAvancar && (
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+                  <path d="M5 12h14M13 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              )}
+            </motion.button>
           </motion.footer>
         )}
+        </AnimatePresence>
       </motion.aside>
     </>
   );
