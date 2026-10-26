@@ -1,5 +1,5 @@
-/* Sugestão de bebida no carrinho (005a-1, 3.2). "É bebida" = o critério da v5:
-   produto com arte de lata/garrafa, ou categoria com refrigerante/bebida/suco no título. */
+/* Sugestão de bebida no carrinho (005a-1, 3.2; regra trocada pela da v5 em 26/10). "É bebida" = o critério
+   da v5: produto com arte de lata/garrafa, ou categoria com refrigerante/bebida/suco no título. */
 import type { Category, LinhaCarrinho, Product } from '@/types/cardapio';
 
 export const LIMITE_SUGESTOES = 6;
@@ -14,10 +14,11 @@ export function bebidasDoCardapio(menu: Category[]): Product[] {
   return menu.flatMap((c) => (c.products || []).filter((p) => ehBebida(c, p)));
 }
 
-/* Só sugere quando o pedido não tem nenhuma bebida; nunca repete uma bebida já no pedido. */
+/* Regra da referência v5: entra a bebida que dá para adicionar com um toque (não esgotada, sem opções
+   para escolher, com preço); sempre sugere as que não estão no pedido, na ordem do cardápio, até 6. */
+const sugerivel = (p: Product): boolean => !p.soldOut && !(p.groups || []).length && Number(p.basePrice) > 0;
+
 export function sugerirBebidas(menu: Category[], carrinho: LinhaCarrinho[]): Product[] {
-  const bebidas = bebidasDoCardapio(menu);
   const noPedido = new Set(carrinho.map((l) => l.productId));
-  if (bebidas.some((b) => noPedido.has(b.id))) return [];
-  return bebidas.filter((b) => !noPedido.has(b.id)).slice(0, LIMITE_SUGESTOES);
+  return bebidasDoCardapio(menu).filter((b) => sugerivel(b) && !noPedido.has(b.id)).slice(0, LIMITE_SUGESTOES);
 }

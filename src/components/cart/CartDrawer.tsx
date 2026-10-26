@@ -272,7 +272,7 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
                 </ul>
                 <p className="mt-1 text-center text-[11px] text-muted/70 md:hidden">Arraste um item para a esquerda para remover</p>
 
-                {/* Sugestões de bebida (regra da 005a-1: só sem bebida no pedido) */}
+                {/* Sugestões de bebida (regra da v5: as que não estão no pedido) */}
                 {sugestoes.length > 0 && (
                   <div className="mt-6">
                     <p className="font-display text-sm uppercase tracking-wider text-ink">Que tal uma bebida?</p>
