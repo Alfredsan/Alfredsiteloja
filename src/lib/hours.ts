@@ -99,6 +99,9 @@ export function horariosAgendamento(ab: Pick<Abertura, 'inicio' | 'fim'>, passo 
 
 export interface Agendamento { quando: string; horario: string }
 
+/** Ex.: "hoje às 18h", "amanhã às 19h30". */
+export const quandoAgendado = (ag: Agendamento): string => `${ag.quando} às ${hhmm(ag.horario)}`;
+
 /** Ex.: "entrega hoje às 18h", "retirada amanhã às 19h30". */
 export const rotuloAgendamento = (ag: Agendamento, modo: 'delivery' | 'retirada'): string =>
-  `${modo === 'delivery' ? 'entrega' : 'retirada'} ${ag.quando} às ${hhmm(ag.horario)}`;
+  `${modo === 'delivery' ? 'entrega' : 'retirada'} ${quandoAgendado(ag)}`;

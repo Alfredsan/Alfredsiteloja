@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import dados from '../src/data/cardapio.json';
 import type { Cardapio, Loja } from '../src/types/cardapio';
-import { proximaAbertura, horariosAgendamento, rotuloAgendamento } from '../src/lib/hours';
+import { proximaAbertura, horariosAgendamento, rotuloAgendamento, quandoAgendado } from '../src/lib/hours';
 import { calcularTotais, montarMensagem } from '../src/lib/checkout';
 
 const D = dados as unknown as Cardapio;
@@ -47,6 +47,18 @@ test('loja sem nenhum horário cadastrado: sem agendamento possível', () => {
 test('rótulo do agendamento', () => {
   assert.equal(rotuloAgendamento({ quando: 'hoje', horario: '18:00' }, 'delivery'), 'entrega hoje às 18h');
   assert.equal(rotuloAgendamento({ quando: 'amanhã', horario: '19:30' }, 'retirada'), 'retirada amanhã às 19h30');
+});
+
+test('quando do agendamento, sem o modo (aviso da loja fechada na gaveta, 005a-2b)', () => {
+  assert.equal(quandoAgendado({ quando: 'hoje', horario: '18:00' }), 'hoje às 18h');
+  assert.equal(quandoAgendado({ quando: 'amanhã', horario: '19:30' }), 'amanhã às 19h30');
+});
+
+test('quando do agendamento é o mesmo trecho da marcação na mensagem', () => {
+  const totais = calcularTotais({ lines: linhas, modo: 'retirada', cfg: D.loja });
+  const ag = { quando: 'sexta', horario: '20:30' };
+  const msg = montarMensagem({ lines: linhas, totais, modo: 'retirada', regiao: null, nome: 'Ana', endereco: '', pagamento: 'pix', troco: '', cfg: D.loja, agendamento: ag });
+  assert.equal(msg.split('\n')[0], `*PEDIDO AGENDADO para ${quandoAgendado(ag)}* (enviado com a loja fechada)`);
 });
 
 test('mensagem do pedido agendado traz a marcação antes do título (formato da v5)', () => {
