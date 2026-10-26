@@ -548,9 +548,9 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
 
 function LinhaTotal({ label, value, tone, strong }: { label: string; value: ReactNode; tone?: 'ok'; strong?: boolean }) {
   return (
-    <div className={`flex items-center justify-between text-sm ${strong ? 'font-bold' : ''} ${tone === 'ok' ? 'text-ok' : 'text-ink'}`}>
+    <div className={`flex items-baseline justify-between gap-4 ${strong ? 'font-display text-base uppercase text-ink' : 'text-sm text-muted'}`}>
       <span>{label}</span>
-      <span className="tabular-nums">{value}</span>
+      <span className={`tabular-nums ${tone === 'ok' ? 'text-ok' : ''}`}>{value}</span>
     </div>
   );
 }
