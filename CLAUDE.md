@@ -24,7 +24,7 @@ Migração do site original em HTML para Next.js 15 + TypeScript + Tailwind, **s
 1. **Porte literal.** Ao portar um componente, copie o JSX e as classes Tailwind do original; troque só
   o que já existe no projeto (funções de `src/lib`, `Foto`, `brl`, `useCart`). Não reinvente layout.
 2. **Só cores do tema:** bg, surface, surface2, line, ink, muted, accent, hot, hot2, ok, closed.
-  Proibido `white`, `gray-*`, `orange-*` ou qualquer cor fora do tema.
+  Proibido `white`, `gray-*`, `orange-*` ou qualquer cor fora do tema. Exceção: `--c-brilho`, só para reflexos.
 3. **Nunca apague ou enfraqueça testes existentes** sem avisar o Alfredo e explicar por quê.
 4. **Só marque uma tarefa como feita no `todo.md` depois que `npm test`, `npm run typecheck`,
    `npm run build` e (em `tools\`) `npm run verificar` passarem.** Mostre a saída desses comandos.
@@ -56,6 +56,8 @@ Relate e espere.
 
 - **CategoryRail:** no original chama `scrollIntoView` ao montar e rola a página inteira até o cardápio.
 No porte, role só a barra (com `scrollLeft`) e deixe a página no lugar.
+- **Gaveta em movimento reduzido:** com carrinho salvo, a v5 deixa os itens fora da tela (`translate3d`).
+O app mostra os itens; garantido por `tests/e2e/reduzido.spec.ts`.
 
 ## Parceria com o Gemini (segunda opinião)
 
