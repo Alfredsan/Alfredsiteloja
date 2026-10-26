@@ -160,8 +160,25 @@ body {
 .sheet-in { animation: sheet .28s cubic-bezier(.16,1,.3,1) both; }
 @keyframes sheet { from { transform: translateY(18px); opacity: .4; } }
 
+/* Borda que acende no hover dos cards — um anel, sem animar sombra. */
+.anel { position: relative; }
+.anel::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: inset 0 0 0 1px rgb(var(--c-accent) / 0); transition: box-shadow .25s;
+}
+.anel:hover::after, .anel:focus-visible::after { box-shadow: inset 0 0 0 1px rgb(var(--c-accent) / .55); }
+
+/* Brilho que atravessa o botão principal de tempos em tempos. Na v5 o reflexo é branco;
+   aqui usa o --c-brilho do tema (o mesmo reflexo que corre no nome). */
+.brilho-botao::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(110deg, transparent 35%, rgb(var(--c-brilho) / .35) 50%, transparent 65%);
+  transform: translateX(-120%); animation: brilho-passa 3.2s ease-in-out infinite;
+}
+@keyframes brilho-passa { 0%, 55% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+
 @media (prefers-reduced-motion: reduce) {
-  .rise, .sheet-in { animation: none !important; }
+  .rise, .sheet-in, .brilho-botao::after { animation: none !important; }
   /* A montagem da pizza continua rodando mesmo aqui, por pedido do dono do
      cardápio: ela é o conteúdo do topo, não um enfeite. Quem não quiser vê-la
      para com um toque na pizza, e ela descansa no último quadro.          */

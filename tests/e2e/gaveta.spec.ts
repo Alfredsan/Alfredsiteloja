@@ -118,3 +118,34 @@ test('a lixeira (Remover) continua removendo o item', async ({ page }) => {
   await gaveta.getByRole('button', { name: 'Remover Coca-Cola 350 ml', exact: true }).click();   // o nome diz qual item sai
   await expect(gaveta.getByText('Carrinho vazio')).toBeVisible();
 });
+
+/* Classes da referência v5 no CSS do app (005a-2a): o brilho corre no botão de avançar liberado
+   e para no movimento reduzido; o anel dos cards de bebida existe (borda que acende no hover). */
+const estiloDepois = (alvo: Locator, prop: 'animationName' | 'boxShadow' | 'content') =>
+  alvo.evaluate((el, p) => getComputedStyle(el, '::after')[p], prop);
+
+test('brilho-botao corre no botão liberado e o anel existe nos cards de bebida', async ({ page }) => {
+  await abrirSite(page);
+  await abrirCard(page, 'c-15', 'Coca-Cola 1,5 L');
+  await montarNoModal(page, [], 2);                     // R$ 26,00: libera o avanço
+  await page.getByRole('button', { name: /^Abrir carrinho/ }).click();
+  const gaveta = gavetaDoPedido(page);
+  const avancar = botaoAvancar(gaveta);
+  await expect(avancar).toHaveAttribute('aria-disabled', 'false');
+  expect(await estiloDepois(avancar, 'animationName')).toBe('brilho-passa');
+  const bebida = gaveta.getByRole('button', { name: /^Adicionar .+ por R\$/ }).first();
+  expect(await estiloDepois(bebida, 'content')).toBe('""');
+  expect(await estiloDepois(bebida, 'boxShadow')).toMatch(/inset/);
+});
+
+test('no movimento reduzido o brilho do botão fica parado', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await abrirSite(page);
+  await abrirCard(page, 'c-15', 'Coca-Cola 1,5 L');
+  await montarNoModal(page, [], 2);
+  await page.getByRole('button', { name: /^Abrir carrinho/ }).click();
+  const avancar = botaoAvancar(gavetaDoPedido(page));
+  await expect(avancar).toHaveAttribute('aria-disabled', 'false');
+  expect(await estiloDepois(avancar, 'content')).toBe('""');          // o reflexo existe…
+  expect(await estiloDepois(avancar, 'animationName')).toBe('none');  // …mas não anda
+});
