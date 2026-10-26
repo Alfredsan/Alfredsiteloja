@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState, useMemo } from 'react';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { useEffect, useRef, useState, useMemo, type ReactNode } from 'react';
+import { motion, AnimatePresence, useReducedMotion, type Variants } from 'framer-motion';
 import type { Loja, Bairro, Cupom, Category } from '@/types/cardapio';
 import type { LinhaCarrinho } from '@/types/cardapio';
 import { useCart } from './CartProvider';
@@ -9,11 +9,14 @@ import { statusLoja, proximaAbertura, horariosAgendamento, rotuloAgendamento, hh
 import { calcularTotais, validarCupom, montarMensagem, linkWhatsApp, numeroWhatsApp, PAGAMENTOS } from '@/lib/checkout';
 import { montarLinha } from '@/lib/pricing';
 import { sugerirBebidas } from '@/lib/sugestoes';
-import { deveRemoverNoArraste } from '@/lib/arraste';
 import { brl } from '@/lib/format';
 import { travarRolagem } from '@/lib/rolagem';
-import { Stepper } from '@/components/ui/Stepper';
 import { Foto } from '@/components/product/Foto';
+import { Pizza } from '@/components/ui/Arte';
+import { Icone } from './Icone';
+import { ValorAnimado } from './ValorAnimado';
+import { PassosCheckout } from './PassosCheckout';
+import { ItemCarrinho } from './ItemCarrinho';
 
 interface CartDrawerProps {
   open: boolean;
@@ -24,7 +27,7 @@ interface CartDrawerProps {
   menu: Category[];
 }
 
-const STEPS = ['Itens', 'Entrega', 'Pagamento'];
+const PASSOS: [string, string][] = [['Itens', 'sacola'], ['Entrega', 'pino'], ['Pagamento', 'cartao']];
 
 /* Movimento reduzido só vale depois de montar: no HTML do servidor não há como saber
    a preferência, então o primeiro render do cliente usa o mesmo estado do servidor. */
@@ -35,9 +38,18 @@ function useReducedMovimentoDepoisDeMontar() {
   return montado && reduzido === true;
 }
 
-/* Curvas e molas copiadas da v5 (EASE, MOLA, gaveta e cupom). */
+/* Curvas, molas e variantes copiadas da v5 (EASE, MOLA, MOLA_MACIA, grade, subir, gaveta e cupom). */
 const EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 const MOLA = { type: 'spring', stiffness: 380, damping: 30 } as const;
+const MOLA_MACIA = { type: 'spring', stiffness: 220, damping: 28 } as const;
+const grade: Variants = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.06, delayChildren: 0.04 } },
+};
+const subir: Variants = {
+  hidden: { opacity: 0, y: 26, scale: 0.97 },
+  show: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.55, ease: EASE } },
+};
 const PAINEL = { type: 'spring', stiffness: 320, damping: 34 } as const;
 const CUPOM = { type: 'spring', stiffness: 400, damping: 20 } as const;
 
@@ -61,6 +73,12 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
   const [copiado, setCopiado] = useState(false);
   const painelRef = useRef<HTMLElement>(null);
   const parado = useReducedMovimentoDepoisDeMontar();
+  /* Resumo do total: aberto no computador, recolhido no celular (como na v5).
+     Decidido depois de montar, para o HTML do servidor bater com o primeiro render. */
+  const [resumoAberto, setResumoAberto] = useState(true);
+  useEffect(() => {
+    if (window.matchMedia && window.matchMedia('(max-width: 767px)').matches) setResumoAberto(false);
+  }, []);
 
   const bairrosAtivos = bairros.filter((b) => b.ativo !== false);
   const cuponsAtivos = cupons.filter((c) => c.ativo !== false);
@@ -130,6 +148,8 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
   const podeAvancar = step === 0 ? carrinho.length > 0 && falta <= 0
     : step === 1 ? nome && (modo === 'retirada' || (bairro && endereco)) && falta <= 0
     : falta <= 0;
+  const progressoMinimo = Number(loja.pedidoMinimo) > 0 ? Math.min(1, subtotal / Number(loja.pedidoMinimo)) : 1;
+  const itens = carrinho.reduce((s, l) => s + l.qty, 0);
 
   /* Loja fechada: o pedido sai como agendado, no horário escolhido (padrão: a abertura). */
   const horarios = useMemo(() => (abertura ? horariosAgendamento(abertura) : []), [abertura]);
@@ -174,38 +194,40 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
            initial={false}
            animate={{ opacity: open ? 1 : 0 }}
            transition={parado ? { duration: 0 } : { duration: 0.25 }}
-           className={`fixed inset-0 z-40 bg-black/65 ${open ? '' : 'pointer-events-none'}`} />
+           className={`fixed inset-0 z-40 bg-black/65 backdrop-blur-[2px] ${open ? '' : 'pointer-events-none'}`} />
       <motion.aside ref={painelRef} aria-label="Seu pedido" aria-hidden={!open}
              inert={!open}
              initial={false}
              animate={{ x: open ? '0%' : '105%' }}
              transition={parado ? { duration: 0 } : PAINEL}
              style={teclado ? { top: teclado.topo, bottom: 'auto', height: teclado.altura } : undefined}
-             className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-line bg-bg">
-        <header className="shrink-0 border-b border-line px-5 pb-3"
+             className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-line bg-bg shadow-card">
+        <header className="relative shrink-0 overflow-hidden border-b border-line px-5 pb-4"
                 style={{ paddingTop: teclado ? '0.75rem' : 'calc(1.25rem + env(safe-area-inset-top, 0px))' }}>
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="font-display text-lg uppercase tracking-wide text-ink">Seu pedido</h2>
+          <div aria-hidden="true" className="ember-field pointer-events-none absolute inset-0 opacity-60" />
+          <div className="relative flex items-center justify-between gap-3">
+            <div>
+              <p className="font-cond text-[11px] uppercase tracking-[.22em] text-accent">{loja.nome}</p>
+              <h2 className="font-display text-xl uppercase tracking-wide text-ink">
+                Seu pedido
+                {itens > 0 && <span className="ml-2 align-middle font-cond text-xs tracking-widest text-muted">{itens} {itens === 1 ? 'item' : 'itens'}</span>}
+              </h2>
+            </div>
+            {/* text-sm leading-normal: na v5 o ✕ herda o font: 14px do invólucro do Artifact, que também zera o line-height (PEN-21). */}
             <motion.button type="button" onClick={onClose} aria-label="Fechar carrinho"
                     whileHover={parado ? undefined : { rotate: 90 }}
                     whileTap={parado ? undefined : { scale: 0.9 }}
                     transition={MOLA}
-                    className="grid h-9 w-9 place-items-center rounded-pill border border-line text-muted hover:text-ink">✕</motion.button>
+                    className="grid h-10 w-10 place-items-center rounded-pill border border-line bg-bg/60 text-sm leading-normal text-muted hover:text-ink">✕</motion.button>
           </div>
-          <ol className="mt-4 flex items-center gap-2">
-            {STEPS.map((s, i) => (
-              <li key={s} className="flex flex-1 items-center gap-2">
-                <button type="button" onClick={() => { if (i < step) { setStep(i); setEnviado(false); } }}
-                        className={`flex-1 rounded-pill px-2 py-1.5 font-cond text-[11px] uppercase tracking-widest transition ${
-                          i === step ? 'bg-accent text-bg' : i < step ? 'bg-surface2 text-ink' : 'text-muted'}`}>
-                  {i + 1}. {s}
-                </button>
-              </li>
-            ))}
-          </ol>
+          {!enviado && carrinho.length > 0 && (
+            <div className="relative">
+              <PassosCheckout step={step} setStep={(i) => { setStep(i); setEnviado(false); }} passos={PASSOS} parado={parado} />
+            </div>
+          )}
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div className="sem-barra min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
           <motion.div key={`${open ? 'on' : 'off'}-${step}-${enviado}`}
                       initial={{ opacity: 0, x: 28 }}
                       animate={{ opacity: 1, x: 0 }}
@@ -213,63 +235,69 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
           {step === 0 && (
             carrinho.length === 0 ? (
               <div className="grid place-items-center gap-4 px-6 py-16 text-center">
-                <p className="font-display text-base uppercase text-ink">Carrinho vazio</p>
+                <motion.div animate={parado ? undefined : { rotate: 360 }} transition={{ duration: 24, ease: 'linear', repeat: Infinity }}>
+                  <Pizza variant="pizza-classic" size={120} />
+                </motion.div>
+                <p className="font-display text-lg uppercase text-ink">Carrinho vazio</p>
                 <p className="max-w-xs text-sm text-muted">Escolha uma pizza e monte com até dois sabores.</p>
-                <button type="button" onClick={onClose}
-                        className="rounded-pill border border-accent px-5 py-2.5 font-cond text-sm uppercase tracking-widest text-accent">
+                <motion.button type="button" onClick={onClose}
+                        whileHover={parado ? undefined : { scale: 1.04 }} whileTap={parado ? undefined : { scale: 0.96 }} transition={MOLA}
+                        className="rounded-pill bg-accent px-6 py-3 font-display text-sm uppercase tracking-[.1em] text-bg">
                   Ver o cardápio
-                </button>
+                </motion.button>
               </div>
             ) : (
-              <>
-              <ul className="divide-y divide-line">
-                {carrinho.map((l) => l.uid && (
-                  <li key={l.uid}>
-                    <motion.div drag="x" dragConstraints={{ left: 0, right: 0 }} dragElastic={{ left: 0.7, right: 0 }}
-                                dragDirectionLock
-                                onDragEnd={(_e, info) => { if (deveRemoverNoArraste(info.offset.x, info.velocity.x)) remover(l.uid!); }}
-                                className="flex touch-pan-y gap-3 bg-bg p-5">
-                      <div className="h-14 w-14 shrink-0 overflow-hidden rounded-[var(--r-sm)] bg-surface2">
-                        <Foto item={l} size={44} />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="font-display text-sm uppercase leading-tight tracking-wide text-ink">{l.title}</p>
-                        {l.choices.length > 0 && (
-                          <p className="mt-1 text-xs leading-relaxed text-muted">
-                            {l.choices.map((c) => c.fraction || c.title).join(' · ')}
-                          </p>
-                        )}
-                        {l.note && <p className="mt-1 text-xs italic text-muted">"{l.note}"</p>}
-                        <div className="mt-2.5 flex items-center gap-3">
-                          <Stepper qty={l.qty} onChange={(q) => alterarQuantidade(l.uid!, q)} small />
-                          <button type="button" onClick={() => remover(l.uid!)}
-                                  className="font-cond text-[11px] uppercase tracking-widest text-closed hover:underline">Remover</button>
-                        </div>
-                      </div>
-                      <span className="shrink-0 text-sm text-ink tabular-nums">{brl(l.unitPrice * l.qty)}</span>
-                    </motion.div>
-                  </li>
-                ))}
-              </ul>
+              <div className="p-4">
+                {/* Barra do pedido mínimo */}
+                <div className="mb-4 rounded-[var(--r-md)] border border-line bg-surface p-3.5">
+                  <div className="flex items-center justify-between gap-3 text-xs">
+                    <span className={falta > 0 ? 'text-muted' : 'text-ok'}>
+                      {falta > 0
+                        ? <>Faltam <strong className="tabular-nums text-ink">{brl(falta)}</strong> para o pedido mínimo</>
+                        : <span className="inline-flex items-center gap-1.5"><Icone nome="check" size={14} /> Pedido mínimo atingido</span>}
+                    </span>
+                    <span className="tabular-nums text-muted">{brl(loja.pedidoMinimo)}</span>
+                  </div>
+                  <div className="mt-2.5 h-1.5 overflow-hidden rounded-pill bg-surface2">
+                    <motion.div initial={false} animate={{ scaleX: progressoMinimo }} transition={parado ? { duration: 0 } : MOLA_MACIA}
+                                className={`h-full origin-left rounded-pill ${falta > 0 ? 'bg-gradient-to-r from-hot2 to-accent' : 'bg-ok'}`} />
+                  </div>
+                </div>
 
-              {sugestoes.length > 0 && (
-                <section className="space-y-3 border-t border-line p-5" aria-label="Sugestões de bebida">
-                  <p className="font-display text-sm uppercase tracking-wider text-ink">Que tal uma bebida?</p>
-                  <ul className="space-y-2">
-                    {sugestoes.map((p) => (
-                      <li key={p.id} className="flex items-center gap-3">
-                        <span className="min-w-0 flex-1 truncate text-sm text-ink">{p.title}</span>
-                        <span className="shrink-0 text-xs text-muted tabular-nums">{brl(p.basePrice)}</span>
-                        <button type="button" onClick={() => adicionar(montarLinha(p, {}, 1, ''))}
-                                className="shrink-0 rounded-pill border border-accent px-3 py-1 font-cond text-[11px] uppercase tracking-widest text-accent hover:bg-accent/10">
-                          Adicionar
-                        </button>
-                      </li>
+                <ul>
+                  <AnimatePresence initial={false}>
+                    {carrinho.map((l) => l.uid && (
+                      <ItemCarrinho key={l.uid} l={l} onQty={alterarQuantidade} onRemover={() => remover(l.uid!)} parado={parado} />
                     ))}
-                  </ul>
-                </section>
-              )}
-              </>
+                  </AnimatePresence>
+                </ul>
+                <p className="mt-1 text-center text-[11px] text-muted/70 md:hidden">Arraste um item para a esquerda para remover</p>
+
+                {/* Sugestões de bebida (regra da v5: as que não estão no pedido) */}
+                {sugestoes.length > 0 && (
+                  <div className="mt-6">
+                    <p className="font-display text-sm uppercase tracking-wider text-ink">Que tal uma bebida?</p>
+                    <motion.ul variants={parado ? undefined : grade} initial="hidden" animate="show"
+                               className="rail -mx-4 mt-3 flex gap-2.5 overflow-x-auto px-4 pb-1">
+                      {sugestoes.map((p) => (
+                        <motion.li key={p.id} variants={parado ? undefined : subir} className="w-32 shrink-0">
+                          <motion.button type="button" onClick={() => adicionar(montarLinha(p, {}, 1, ''))}
+                                         whileHover={parado ? undefined : { y: -3 }} whileTap={parado ? undefined : { scale: 0.95 }} transition={MOLA}
+                                         aria-label={`Adicionar ${p.title} por ${brl(p.basePrice)}`}
+                                         className="anel group flex h-full w-full flex-col rounded-[var(--r-md)] border border-line bg-surface p-2 text-left">
+                            <div className="h-20 overflow-hidden rounded-[10px] bg-surface2"><Foto item={p} size={64} /></div>
+                            <span className="mt-2 line-clamp-2 text-xs leading-snug text-ink">{p.title}</span>
+                            <span className="mt-auto flex items-center justify-between pt-2">
+                              <span className="text-xs font-semibold tabular-nums text-accent">{brl(p.basePrice)}</span>
+                              <span aria-hidden="true" className="grid h-6 w-6 place-items-center rounded-pill bg-accent text-sm leading-none text-bg transition-transform group-hover:rotate-90">+</span>
+                            </span>
+                          </motion.button>
+                        </motion.li>
+                      ))}
+                    </motion.ul>
+                  </div>
+                )}
+              </div>
             )
           )}
 
@@ -456,41 +484,54 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
           <motion.footer initial={{ opacity: 0, y: 40 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={parado ? { duration: 0 } : { duration: 0.22, ease: EASE }}
-                  className="shrink-0 space-y-3 border-t border-line bg-surface p-5"
+                  className="shrink-0 border-t border-line bg-surface px-5 pt-4"
                   style={{ paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom, 0px))' }}>
-            <motion.div className="space-y-1.5"
-                        initial={{ opacity: 0, y: 12 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={parado ? { duration: 0 } : { duration: 0.5, ease: EASE, delay: 0.6 }}>
-              <LinhaTotal label="Subtotal" value={brl(subtotal)} />
-              {descontoProdutos > 0 && cupom && <LinhaTotal label={`Cupom ${cupom.codigo}`} value={`− ${brl(descontoProdutos)}`} tone="ok" />}
-              <LinhaTotal label={modo === 'delivery' ? `Entrega${regiao ? ` · ${regiao.nome}` : ''}` : 'Retirada'}
-                     value={modo === 'retirada' ? '—' : (regiao ? (freteFinal ? brl(freteFinal) : 'Grátis') : 'a calcular')}
-                     tone={modo === 'delivery' && regiao && !freteFinal ? 'ok' : undefined} />
-              <LinhaTotal label="Taxa de serviço" value={brl(servico)} />
-              <div className="border-t border-line pt-2"><LinhaTotal label="Total" value={brl(total)} strong /></div>
-            </motion.div>
+            <button type="button" onClick={() => setResumoAberto((v) => !v)} aria-expanded={resumoAberto}
+                    className="flex w-full items-center justify-between gap-3">
+              <span className="flex items-center gap-2 font-display text-base uppercase text-ink">
+                Total
+                <span aria-hidden="true" className={`text-xs text-muted transition-transform ${resumoAberto ? 'rotate-180' : ''}`}>▾</span>
+              </span>
+              <ValorAnimado valor={total} className="font-display text-xl text-accent" />
+            </button>
+            <AnimatePresence initial={false}>
+              {resumoAberto && (
+                <motion.div key="resumo" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}
+                            exit={{ opacity: 0, height: 0 }} transition={parado ? { duration: 0 } : { duration: 0.22, ease: EASE }}
+                            className="overflow-hidden">
+                  <div className="space-y-1.5 pt-3">
+                    <LinhaTotal label="Subtotal" value={<ValorAnimado valor={subtotal} />} />
+                    {descontoProdutos > 0 && cupom && <LinhaTotal label={`Cupom ${cupom.codigo}`} value={<>− <ValorAnimado valor={descontoProdutos} /></>} tone="ok" />}
+                    <LinhaTotal label={modo === 'delivery' ? `Entrega${regiao ? ` · ${regiao.nome}` : ''}` : 'Retirada'}
+                           value={modo === 'retirada' ? '—' : (regiao ? (freteFinal ? <ValorAnimado valor={freteFinal} /> : 'Grátis') : 'a calcular')}
+                           tone={modo === 'delivery' && regiao && !freteFinal ? 'ok' : undefined} />
+                    <LinhaTotal label="Taxa de serviço" value={brl(servico)} />
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
-            {falta > 0 && (
-              <p className="rounded-[var(--r-sm)] bg-closed/15 p-3 text-xs text-closed">
-                Faltam <strong className="tabular-nums">{brl(falta)}</strong> para o pedido mínimo de {brl(loja.pedidoMinimo)}.
-              </p>
-            )}
-
-            {status && !status.aberta && !(step === 2 && abertura) && (
-              <p className="rounded-[var(--r-sm)] border border-closed/40 bg-closed/10 p-3 text-xs text-ink">
+            {/* Aviso de loja fechada só depois dos itens, como na v5 (o texto é da 005a-2b). */}
+            {status && !status.aberta && step > 0 && !(step === 2 && abertura) && (
+              <p className="mt-3 rounded-[var(--r-sm)] border border-closed/40 bg-closed/10 p-3 text-xs text-ink">
                 <strong className="text-closed">Loja fechada.</strong> {status.texto}
                 {abertura ? ' — dá para fazer o pedido agora como agendado.' : '.'}
               </p>
             )}
 
             {step < 2 ? (
-              <motion.button type="button" disabled={!podeAvancar} onClick={() => setStep(step + 1)}
-                      whileTap={parado ? undefined : { scale: podeAvancar ? 0.97 : 0.98 }}
-                      transition={podeAvancar ? MOLA : { duration: 0.35, ease: EASE }}
-                      className={`w-full rounded-pill py-3.5 font-display text-sm uppercase tracking-[.1em] transition ${
-                        podeAvancar ? 'bg-accent text-bg hover:brightness-110' : 'bg-surface2 text-muted'}`}>
-                {step === 0 ? 'Continuar' : 'Ir para o pagamento'}
+              <motion.button type="button" onClick={() => { if (podeAvancar) setStep(step + 1); }}
+                      aria-disabled={!podeAvancar}
+                      whileTap={parado ? undefined : (podeAvancar ? { scale: 0.97 } : { x: [0, -6, 6, -4, 4, 0] })}
+                      transition={podeAvancar ? MOLA : { duration: 0.35 }}
+                      className={`relative mt-4 flex w-full items-center justify-center gap-2 overflow-hidden rounded-pill py-4 font-display text-sm uppercase tracking-[.1em] transition-colors ${
+                        podeAvancar ? 'brilho-botao bg-accent text-bg' : 'bg-surface2 text-muted'}`}>
+                {step === 0 ? (falta > 0 ? `Faltam ${brl(falta)}` : 'Continuar') : 'Ir para o pagamento'}
+                {podeAvancar && (
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+                    <path d="M5 12h14M13 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                )}
               </motion.button>
             ) : (
               <button type="button" disabled={falta > 0} onClick={() => setEnviado(true)}
@@ -506,11 +547,11 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
   );
 }
 
-function LinhaTotal({ label, value, tone, strong }: { label: string; value: string; tone?: 'ok'; strong?: boolean }) {
+function LinhaTotal({ label, value, tone, strong }: { label: string; value: ReactNode; tone?: 'ok'; strong?: boolean }) {
   return (
-    <div className={`flex items-center justify-between text-sm ${strong ? 'font-bold' : ''} ${tone === 'ok' ? 'text-ok' : 'text-ink'}`}>
+    <div className={`flex items-baseline justify-between gap-4 ${strong ? 'font-display text-base uppercase text-ink' : 'text-sm text-muted'}`}>
       <span>{label}</span>
-      <span className="tabular-nums">{value}</span>
+      <span className={`tabular-nums ${tone === 'ok' ? 'text-ok' : ''}`}>{value}</span>
     </div>
   );
 }

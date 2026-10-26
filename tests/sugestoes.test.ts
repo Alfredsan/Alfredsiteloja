@@ -38,8 +38,37 @@ test('carrinho vazio também mostra até 6 bebidas', () => {
   assert.equal(sugerirBebidas(D.menu, []).length, 6);
 });
 
-test('carrinho com bebida: a lista fica vazia', () => {
-  assert.deepEqual(sugerirBebidas(D.menu, [linhaDe('trad-g'), linhaDe('b1')]), []);
+/* Regra da referência v5 (decisão do Alfredo, 26/10): sempre sugere as bebidas que não estão no
+   carrinho, mesmo com bebida no pedido. Antes este teste exigia lista vazia (regra da 005a-1). */
+test('carrinho com bebida: continua sugerindo as outras, sem a que já está no pedido', () => {
+  const ids = sugerirBebidas(D.menu, [linhaDe('trad-g'), linhaDe('b1')]).map((p) => p.id);
+  assert.deepEqual(ids, ['b2', 'b3', 'b4', 'b5', 'b6', 'b7']);
+});
+
+test('ordem do cardápio, cortada em 6', () => {
+  assert.deepEqual(sugerirBebidas(D.menu, []).map((p) => p.id), ['b1', 'b2', 'b3', 'b4', 'b5', 'b6']);
+});
+
+test('todas as bebidas no carrinho: a lista fica vazia', () => {
+  const todas = bebidasDoCardapio(D.menu).map((p) => linhaDe(p.id));
+  assert.deepEqual(sugerirBebidas(D.menu, todas), []);
+});
+
+/* Cardápio com uma categoria de bebida feita para o teste, a partir de uma bebida real. */
+const comBebidas = (mudancas: Record<string, object>) => {
+  const base = D.menu.find((c) => c.id === 'c-lata')!;
+  return [{ ...base, products: base.products.map((p) => ({ ...p, ...(mudancas[p.id] || {}) })) }];
+};
+
+test('bebida esgotada não é sugerida', () => {
+  const ids = sugerirBebidas(comBebidas({ b1: { soldOut: true } }), []).map((p) => p.id);
+  assert.deepEqual(ids, ['b2', 'b3']);
+});
+
+test('bebida com opções para escolher ou sem preço não é sugerida', () => {
+  const grupo = { id: 'g', title: 'Sabor', min: 1, max: 1, options: [] };
+  const ids = sugerirBebidas(comBebidas({ b1: { groups: [grupo] }, b2: { basePrice: 0 } }), []).map((p) => p.id);
+  assert.deepEqual(ids, ['b3']);
 });
 
 test('cardápio sem bebidas: a lista fica vazia', () => {
