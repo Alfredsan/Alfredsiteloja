@@ -87,7 +87,7 @@ rejeitou e por quê.
 
 - A sequência de trabalho fica em `tarefas/` (ver `tarefas/README.md`). DeepSeek (OpenCode) faz as tarefas marcadas para ele; você faz as marcadas como Claude Code e revisa o diff das do DeepSeek.
 - Banco, autenticação e pagamentos: só nas tarefas marcadas como Claude Code, com OK do Alfredo antes de aplicar qualquer coisa no Supabase. `.env` e segredos: nunca.
-- Merges na `main` só com OK do Alfredo.
+- Merges na `main` só com OK do Alfredo (ver regra 10).
 
 ## Referência v5 (Artifact)
 
