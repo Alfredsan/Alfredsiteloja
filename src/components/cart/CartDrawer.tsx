@@ -213,11 +213,12 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
                 {itens > 0 && <span className="ml-2 align-middle font-cond text-xs tracking-widest text-muted">{itens} {itens === 1 ? 'item' : 'itens'}</span>}
               </h2>
             </div>
+            {/* text-sm: na v5 o ✕ herda 14px do body do invólucro do Artifact (decisão do Alfredo). */}
             <motion.button type="button" onClick={onClose} aria-label="Fechar carrinho"
                     whileHover={parado ? undefined : { rotate: 90 }}
                     whileTap={parado ? undefined : { scale: 0.9 }}
                     transition={MOLA}
-                    className="grid h-10 w-10 place-items-center rounded-pill border border-line bg-bg/60 text-muted hover:text-ink">✕</motion.button>
+                    className="grid h-10 w-10 place-items-center rounded-pill border border-line bg-bg/60 text-sm text-muted hover:text-ink">✕</motion.button>
           </div>
           {!enviado && carrinho.length > 0 && (
             <div className="relative">
