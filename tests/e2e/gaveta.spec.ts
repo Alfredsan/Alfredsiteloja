@@ -5,9 +5,9 @@ import { abrirSite, abrirCard, montarNoModal, montarDoZero } from './passos';
 
 const gavetaDoPedido = (page: Page) => page.getByRole('complementary', { name: 'Seu pedido' });
 
-/* Linhas do carrinho: os itens de lista que têm o botão "Remover". */
+/* Linhas do carrinho: os itens de lista que têm o botão "Remover <produto>". */
 const linhasDoCarrinho = (gaveta: Locator) =>
-  gaveta.getByRole('listitem').filter({ has: gaveta.page().getByRole('button', { name: 'Remover' }) });
+  gaveta.getByRole('listitem').filter({ has: gaveta.page().getByRole('button', { name: /^Remover/ }) });
 
 /* Arrasta a linha pela direita (longe do botão de remover) no eixo horizontal.
    Espera a gaveta terminar de entrar (animação do x): medida no meio da animação,
@@ -115,6 +115,6 @@ test('a lixeira (Remover) continua removendo o item', async ({ page }) => {
   await montarNoModal(page, []);
   await page.getByRole('button', { name: /^Abrir carrinho/ }).click();
   const gaveta = gavetaDoPedido(page);
-  await gaveta.getByRole('button', { name: 'Remover' }).click();
+  await gaveta.getByRole('button', { name: 'Remover Coca-Cola 350 ml', exact: true }).click();   // o nome diz qual item sai
   await expect(gaveta.getByText('Carrinho vazio')).toBeVisible();
 });

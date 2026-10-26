@@ -53,7 +53,7 @@ export function ItemCarrinho({ l, onQty, onRemover, parado }: {
           {l.note && <p className="mt-1.5 text-xs italic text-muted">“{l.note}”</p>}
           <div className="mt-2.5 flex items-center justify-between gap-3">
             <Stepper qty={l.qty} onChange={(q) => onQty(l.uid!, q)} small />
-            <button type="button" onClick={onRemover} aria-label="Remover"
+            <button type="button" onClick={onRemover} aria-label={`Remover ${l.title}`}
                     className="grid h-9 w-9 place-items-center rounded-pill text-muted transition-colors hover:bg-closed/15 hover:text-closed">
               <Icone nome="lixo" size={17} />
             </button>
