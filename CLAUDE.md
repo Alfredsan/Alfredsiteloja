@@ -17,7 +17,7 @@ Migração do site original em HTML para Next.js 15 + TypeScript + Tailwind, **s
 ## Comandos
 
 - `npm test` · `npm run typecheck` · `npm run build` · `npm run dev` ([http://localhost:3000](http://localhost:3000))
-- Em `tools\`: `npm run verificar` = regras de negócio + grade + modal comparados com o original.
+- Em `tools\`: `npm run verificar` = regras de negócio comparadas com o original + grade, cabeçalho, modal, carrinho e checkout comparados com a referência v5.
 
 ## Regras (obrigatórias)
 
@@ -29,11 +29,21 @@ Migração do site original em HTML para Next.js 15 + TypeScript + Tailwind, **s
 4. **Só marque uma tarefa como feita no `todo.md` depois que `npm test`, `npm run typecheck`,
    `npm run build` e (em `tools\`) `npm run verificar` passarem.** Mostre a saída desses comandos.
 5. Toda tela nova precisa de comparação visual em `tools\` antes de ser dada como pronta.
-6. Não mexa no HTML original, em `SITE_ORIGEM\backup` nem em `SITE_ORIGEM\migration`: são a referência.
+6. Não mexa em `SITE_ORIGEM\backup` nem em `SITE_ORIGEM\referencia\pizzaria-referencia.html`: são a referência.
+   A referência visual só muda por PODE ATUALIZAR.
 7. Nunca coloque chave secreta em variável `NEXT_PUBLIC_*`.
 8. Git: um commit por tarefa, mensagem em português dizendo o que mudou, depois `git push`.
 9. **Se uma comparação do `tools\` reprovar,** investigue (veja os `*-diferenca.png`) e avise.
    Nunca afrouxe `--limite` nem mexa nas ferramentas para fazer passar.
+10. **Merge na `main` só com OK explícito do Alfredo na mensagem.** "Sem merge" no prompt é proibição.
+11. **Provisória, até o fim da 005a-2:** branch sem mudança de tela: o `verificar` deve dar o mesmo resultado
+    da linha de base mais recente em `tools\saida\` (casos que alternam: ao menos uma rodada reproduz a base).
+    Fatia de porte: a etapa correspondente do `verificar` deve ser APROVADA.
+
+## Retomada após reinício
+
+Antes de agir, rode só leitura: branch atual, `git status`, `git stash list`, merge em andamento e diff de `src/`.
+Relate e espere.
 
 ## Comportamentos do original que já pegaram gente
 
@@ -83,10 +93,10 @@ rejeitou e por quê.
 
 - Fonte da referência v5: Artifact https://claude.ai/artifact/B5hJp79LJeNEVpKx2aNPvd. Identifique sempre pelo link, nunca pelo nome (o nome pode mudar).
 - O Artifact é **somente leitura**: nunca publicar, editar ou comentar nele sem OK explícito do Alfredo.
-- Quando o Alfredo disser **PODE ATUALIZAR**: ler o Artifact pelo link, salvar em `SITE_ORIGEM\referencia\pizzaria-referencia.html`, mostrar o que mudou antes de sobrescrever e rodar `npm run referencia`.
+- Quando o Alfredo disser **PODE ATUALIZAR**: ler o Artifact pelo link, salvar em `SITE_ORIGEM\referencia\pizzaria-referencia.html`, mostrar o que mudou antes de sobrescrever, registrar o sha256 no `CHANGELOG.md` da `referencia` e rodar `npm run referencia`.
 - `SITE_ORIGEM` é a variável do `.env.local` (lida por `scripts/site-origem.mjs`); hoje aponta para a pasta `SITE (2) INOVAÇÃO`. No `.env.local`, use barras invertidas (`\`); as ferramentas não aceitam `/`.
 - Os dois arquivos da referência:
-  - `pizzaria-referencia.html` = cópia exata do Artifact `B5hJp79LJeNEVpKx2aNPvd` (só leitura).
+  - `pizzaria-referencia.html` = página baixada do Artifact em 25/10, mantida byte a byte (inclui invólucro na linha 1).
   - `pizzaria-referencia-local.html` = gerado por `npm run referencia` a partir dele; é o que o `verificar` usa. Nunca editar à mão.
 
 ## Hierarquia das referências (decidida em 16/10)
@@ -94,11 +104,12 @@ rejeitou e por quê.
 - **A v5 é a referência visual.** O site deve reproduzir o layout, os textos e os estados que ela mostra. A referência local (`referencia\pizzaria-referencia-local.html`, gerada por `npm run referencia`) é a cópia da v5 com os dados atuais do cardápio, e é ela que o `verificar` usa.
 - **O HTML original (`backup\fase-3\original\`) é a referência das regras de negócio** em `src/lib/` (preço, cupom, horário, mensagem do WhatsApp). Não é referência visual.
 - **Mudar a v5 é decisão do Alfredo.** Só pelo PODE ATUALIZAR, e cada mudança fica registrada com o motivo.
+- 25/10: v5 trocada por PODE ATUALIZAR (defeitos no carrinho da anterior).
 
 ## Revisão de design (Gemini): só ideias
 
 - **Quando:** ao fim de cada tarefa que altere tela (src/components, src/app) e quando o Alfredo pedir. Nunca em tarefas de infra, CI, dados ou src/lib.
-- **Como:** Claude lê a pasta Designr (somente leitura), resume o que for relevante e consulta o Gemini com `python ai/gemini_bridge.py perguntar`, pedindo ideias de estética e animação para a tela em questão.
+- **Como:** Claude lê `C:\Projetos.Sites\Designr` (somente leitura), resume o que for relevante e consulta o Gemini com `python ai/gemini_bridge.py perguntar`, pedindo ideias de estética e animação para a tela em questão.
 - **Resultado:** só ideias. Cada ideia vira um card no Kanban (`npm run kanban`), etiqueta `design`, com: o que muda, onde, esforço, risco e referência na Designr. Nada é implementado nem commitado sem aprovação.
 - **Aprovação:** o Alfredo responde "OK <id do card>". O card vira tarefa normal, em branch própria, um commit por tarefa, depois de typecheck, test, build e `verificar`.
 - **As regras acima continuam valendo:** porte literal da v5, só cores do tema, movimento reduzido respeitado, sem dependência nova sem aviso. Ideia que exija mudar a v5 depende de "PODE ATUALIZAR" com motivo registrado.
