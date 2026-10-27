@@ -43,6 +43,14 @@ troque só `brl`, `useCart` e as funções de `src/lib`. Sem mudar `src/lib/chec
 - Nenhum teste existente removido ou enfraquecido.
 - **A seleção de bairro continua isolada num componente** em `src/components/cart/`.
 
+## 4a. Divergência aceita da v5 (decisão do Alfredo em 27/10)
+
+**Agendamento com loja fechada:** o app mantém a escolha de horário; a v5 agenda só para a abertura. Não igualar
+(registrado no CLAUDE.md, seção "Divergências aceitas da v5"). Os e2e de 03/10 e os 12 links do WhatsApp não mudam.
+Na etapa checkout do `verificar`, essas diferenças nos casos `loja-fechada-*` (seletor de horário, "Agendar pedido",
+selo "Agendado ·") serão marcadas como DIVERGÊNCIA ACEITA por uma lista explícita no tools; o resto continua comparado.
+Proposta pendente de OK; até lá, o `verificar` segue igual.
+
 ## 5. Não faz parte desta tarefa
 
 - Etapa itens da gaveta (005a-2a).
