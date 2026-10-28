@@ -4,7 +4,7 @@
 > WhatsApp da pizzaria, painel do dono com login para editar o cardápio, visual idêntico à referência v5,
 > publicado na Vercel.
 >
-> **Última atualização:** 28/10/2026 — por Claude Code (28/10: tela de carregamento sai do DOM mesmo sem transitionend, PR #4 com merge em `e3e9ccb`; 005a-2b com checkout APROVADO 48/48 e PR #3 pronto para revisão; ideias de design DES-06 a DES-08 registradas. 27/10: PEN-22 criada, máscara do botão "Remover" do ticket do cupom na etapa checkout do tools; divergência aceita do agendamento com a loja fechada no CLAUDE.md, merge `f3aff6d`. 26/10: 005a-2a concluída, PR #2 com merge em `e48d30c`, carrinho APROVADO 16/16 com o ✕ em `text-sm leading-normal`; PEN-19 com merge no tools; PEN-20 com a correção das variáveis da Vercel; PEN-21 e ideias de design DES-01 a DES-05 registradas. 25/10: referência v5 trocada por PODE ATUALIZAR em 25/10: carrinho e checkout redesenhados, `verificar` vermelho até o porte; linha de base `tools/saida/linha-base-25-10.log`; PEN-13 a PEN-16 criadas; épicos EPI-01 (taxa de entrega por CEP) e EPI-02 (mapa da entrega) registrados, sem implementar; critério do bairro isolado na 005a-2; 005a-2 dividida em 2a, 2b, 2c e 2d pela auditoria da `claude/ui-polimento`; PEN-17 e PEN-18 criadas; PEN-13 com a alternância no tema claro; 005a-1 concluída, merge `9f99253`).
+> **Última atualização:** 28/10/2026 — por Claude Code (28/10: INF-04 criada, piloto do Plandex (painel Kanban automático); tela de carregamento sai do DOM mesmo sem transitionend, PR #4 com merge em `e3e9ccb`; 005a-2b com checkout APROVADO 48/48 e PR #3 pronto para revisão; ideias de design DES-06 a DES-08 registradas. 27/10: PEN-22 criada, máscara do botão "Remover" do ticket do cupom na etapa checkout do tools; divergência aceita do agendamento com a loja fechada no CLAUDE.md, merge `f3aff6d`. 26/10: 005a-2a concluída, PR #2 com merge em `e48d30c`, carrinho APROVADO 16/16 com o ✕ em `text-sm leading-normal`; PEN-19 com merge no tools; PEN-20 com a correção das variáveis da Vercel; PEN-21 e ideias de design DES-01 a DES-05 registradas. 25/10: referência v5 trocada por PODE ATUALIZAR em 25/10: carrinho e checkout redesenhados, `verificar` vermelho até o porte; linha de base `tools/saida/linha-base-25-10.log`; PEN-13 a PEN-16 criadas; épicos EPI-01 (taxa de entrega por CEP) e EPI-02 (mapa da entrega) registrados, sem implementar; critério do bairro isolado na 005a-2; 005a-2 dividida em 2a, 2b, 2c e 2d pela auditoria da `claude/ui-polimento`; PEN-17 e PEN-18 criadas; PEN-13 com a alternância no tema claro; 005a-1 concluída, merge `9f99253`).
 
 ## Como este quadro funciona
 
@@ -16,7 +16,7 @@
   - Depois de atualizar este quadro, rode `npm run kanban` para refazer o `painel-kanban.html`.
 - Quando uma tarefa marcada com 💎 terminar, o Claude Code registra no cartão o que o Gemini apontou, o que foi aceito e o que foi rejeitado.
 - **Detalhes de cada tarefa:** em `tarefas/NNN-*.md`. O plano completo continua em `tasks/plan.md` e `tasks/todo.md`.
-- **Legenda:** 🤖 DeepSeek · 🧠 Claude Code · 👤 Alfredo · 💎 Gemini (revisor, chamado pelo Claude Code) · 🔴 prioridade alta · ⏸ aguardando decisão/OK
+- **Legenda:** 🤖 DeepSeek · 🧠 Claude Code · 🛠 Plandex (piloto) · 👤 Alfredo · 💎 Gemini (revisor, chamado pelo Claude Code) · 🔴 prioridade alta · ⏸ aguardando decisão/OK
 
 ---
 
@@ -37,6 +37,7 @@
 | 004b | Animação de saída do modal (`AnimatePresence` em `CardapioCliente.tsx`) | 🤖 | 004 | Arquivo estava fora da lista da 004. |
 | INF-01 | Unificar as duas pastas `tools` (SITE_ORIGEM e repositório) | 🧠 | — | Sem enfraquecer o teste de `preparar-referencia`. Critério: versionar a pasta `referencia` (`pizzaria-referencia.html`, `README.md`, `CHANGELOG.md`) no repositório de ferramentas, com `pizzaria-referencia-local.html` e `fontes\` no `.gitignore`; ajustar `REFERENCIA_V5` e `preparar-referencia.mjs` ao novo caminho, com teste. |
 | INF-03 | Rodar o `verificar` no GitHub Actions (o PC tem 3,8 GB de RAM) | 🧠 | Parte B: INF-01 | **Parte A feita (typecheck, testes, build, e2e)** em `claude/inf-03-ci` (`.github/workflows/ci.yml`, CI verde). **Parte B (verificar) depende da INF-01.** Motivo: rodadas do `verificar` no PC caem por falta de memória (ver PEN-08). |
+| INF-04 | Painel Kanban automático — piloto do Plandex (`kanban:watch` com `node --watch-path`, ganchos `post-checkout`/`post-merge` em `.githooks/`, ativação por `npm run hooks:instalar`; sem dependência nova) | 🛠 + revisão 🧠 | — | **Executor:** Plandex (piloto). **Revisor:** Claude Code. **Merge:** só o Alfredo, pelo GitHub. Branch `plandex/inf-04-kanban-auto`, PR com CI. Detalhes e critérios: `tarefas/INF-04-kanban-automatico.md`. Métricas do piloto (o Claude Code anota aqui): tempo total · idas e voltas · correções do Claude Code · CI verde na 1ª tentativa · modelo(s) |
 
 ### Fila principal (ordem de `tarefas/README.md`)
 
