@@ -26,3 +26,8 @@ tools/
 # arquivos temporários de upload (Drive etc.): nunca vão para o GitHub
 .tmp.driveupload/
 .tmp*
+
+# chaves e certificados soltos e dados do Vercel: nunca vão para o GitHub
+*.pem
+*.key
+.vercel/
