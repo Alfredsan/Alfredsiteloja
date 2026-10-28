@@ -160,6 +160,14 @@ body {
 .sheet-in { animation: sheet .28s cubic-bezier(.16,1,.3,1) both; }
 @keyframes sheet { from { transform: translateY(18px); opacity: .4; } }
 
+/* Ticket do cupom: recortes laterais feitos com máscara (copiado da v5; o #000 é só a máscara, não cor). */
+.ticket {
+  -webkit-mask: radial-gradient(circle 12px at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat,
+                radial-gradient(circle 12px at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat;
+          mask: radial-gradient(circle 12px at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat,
+                radial-gradient(circle 12px at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat;
+}
+
 /* Borda que acende no hover dos cards — um anel, sem animar sombra. */
 .anel { position: relative; }
 .anel::after {
