@@ -47,6 +47,12 @@ Se uma tarefa exigir mexer nessas áreas, **pare** e escreva na tarefa que ela p
 5. **Ao terminar**, escreva no fim do arquivo da tarefa um resumo curto: o que foi feito, o que ficou pendente e qualquer problema encontrado.
 6. O **Claude Code revisa o `git diff`** da sua branch. O **Alfredo** faz o merge.
 
+## Plandex (piloto)
+
+O Plandex executa só tarefas marcadas para ele em `tarefas/` (a primeira é a `INF-04`), com revisão do Claude Code.
+
+Sempre numa branch plandex/*; sempre por PR com CI; revisão do Claude Code antes do OK do Alfredo; nunca main, src/lib, checkout, tools nem referencia; nunca .env*.
+
 ## Em caso de dúvida
 
 Não adivinhe. Pare, registre a dúvida na tarefa e deixe para o Claude Code ou o Alfredo decidir.

@@ -14,6 +14,7 @@ const DESTINO = resolve(raiz, 'painel-kanban.html');
 const PESSOAS = [
   { emoji: '🧠', nome: 'Claude Code' },
   { emoji: '🤖', nome: 'DeepSeek' },
+  { emoji: '🛠', nome: 'Plandex' },
   { emoji: '👤', nome: 'Alfredo' },
   { emoji: '💎', nome: 'Gemini (revisões)' },
 ];
@@ -253,7 +254,7 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: .85em; backgro
   <h1>🍕 KANBAN — Pizzaria Chefe Paulista</h1>
   ${objetivo ? `<p><strong>Objetivo final:</strong> ${md(objetivo)}</p>` : ''}
   ${atualizacao ? `<p><strong>Última atualização:</strong> ${md(atualizacao)}</p>` : ''}
-  <div class="legenda"><span>🧠 Claude Code</span><span>🤖 DeepSeek</span><span>👤 Alfredo</span><span>💎 Gemini (revisor)</span><span>🔴 prioridade alta</span><span>⏸ aguardando OK</span></div>
+  <div class="legenda"><span>🧠 Claude Code</span><span>🤖 DeepSeek</span><span>🛠 Plandex</span><span>👤 Alfredo</span><span>💎 Gemini (revisor)</span><span>🔴 prioridade alta</span><span>⏸ aguardando OK</span></div>
 </header>
 
 <div class="dash">
