@@ -121,3 +121,4 @@ rejeitou e por quê.
 - **Aprovação:** o Alfredo responde "OK <id do card>". O card vira tarefa normal, em branch própria, um commit por tarefa, depois de typecheck, test, build e `verificar`.
 - **As regras acima continuam valendo:** porte literal da v5, só cores do tema, movimento reduzido respeitado, sem dependência nova sem aviso. Ideia que exija mudar a v5 depende de "PODE ATUALIZAR" com motivo registrado.
 - **Nunca enviar ao Gemini:** dados de clientes ou pedidos, `.env*`, chaves.
+- **Spell UI (MCP `shadcn`, registro `@spell` no `components.json`):** Componentes do Spell UI só entram por card DES aprovado; ficam em `src/components/spell`; imports de `motion` trocados por `framer-motion` (não instalar o pacote `motion`); cores adaptadas ao tema; dependência nova só com aviso.
