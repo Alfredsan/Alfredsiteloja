@@ -334,6 +334,7 @@ As exceções do `CLAUDE.md` (agendamento, mesa, barra de categorias) são confe
 - [ ] Critérios pendentes das T11, T12 e T13 marcados
 - [x] 005a-1, regras da gaveta (pedido mínimo, sugestão de bebida, arrastar para remover): merge `9f99253` em 25/10. Verificar de carrinho e checkout com diferença esperada (referência redesenhada em 25/10); porte na 005a-2a e 005a-2b
 - [x] 005a-2a, gaveta do carrinho da referência nova (etapa Itens): PR #2, merge `e48d30c` em 26/10. Carrinho APROVADO 16/16 em 26/10; ✕ com text-sm leading-normal pelo invólucro do Artifact (PEN-21); testado pelo Alfredo no computador e no celular
+- [x] 005a-2b, checkout da referência nova (Entrega, Pagamento e Pronto): PR #3, merge `9ef12ba` em 28/10. Checkout APROVADO 48/48 em 28/10; loja fechada como divergência aceita (AGEND-*); PEN-22 alterna em até 1 caso. Correção da tela de carregamento no PR #4 (`e3e9ccb`)
 
 **Verification:**
 - [ ] Tests pass: `npm test`, `npm run typecheck`, `npm run build`, `cd tools && npm run verificar`, `npm run test:e2e`
