@@ -20,10 +20,20 @@ export function Carregando({ logoId }: { logoId?: string }) {
     return () => { clearTimeout(maximo); feito = true; };
   }, []);
 
+  /* Segurança: se o transitionend não chegar (transições desligadas), sai mesmo assim.
+     Se ele chegar antes, a fase muda e este timer é limpo. */
+  useEffect(() => {
+    if (fase !== 'saindo') return;
+    const seguranca = setTimeout(terminar, 600);
+    return () => clearTimeout(seguranca);
+  }, [fase]);
+
+  function terminar() { setFase((f) => (f === 'saindo' ? 'fora' : f)); }
+
   if (fase === 'fora') return null;
   return (
     <div role="status" aria-live="polite" aria-hidden={fase === 'saindo'}
-         onTransitionEnd={() => fase === 'saindo' && setFase('fora')}
+         onTransitionEnd={terminar}
          className={`carregando fixed inset-0 z-[60] grid place-items-center bg-bg px-4 transition-opacity duration-500 ${
            fase === 'saindo' ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
       <div className="text-center">
