@@ -62,6 +62,7 @@ O app mostra os itens; garantido por `tests/e2e/reduzido.spec.ts`.
 ## Divergências aceitas da v5
 
 - **Agendamento com loja fechada:** o app mantém a escolha de horário (decisão do Alfredo em 27/10); a v5 agenda só para a abertura. Não igualar.
+- **Selo do Pedido pronto com movimento reduzido:** o app mostra o selo pronto, sem pulso; a v5 ainda pulsa a opacidade (decisão do Alfredo em 27/10).
 
 ## Parceria com o Gemini (segunda opinião)
 
