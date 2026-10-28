@@ -36,6 +36,7 @@ Migração do site original em HTML para Next.js 15 + TypeScript + Tailwind, **s
 9. **Se uma comparação do `tools\` reprovar,** investigue (veja os `*-diferenca.png`) e avise.
    Nunca afrouxe `--limite` nem mexa nas ferramentas para fazer passar.
 10. **Merge na `main` só com OK explícito do Alfredo na mensagem.** "Sem merge" no prompt é proibição.
+    Fluxo: o Claude Code abre um PR; o merge é sempre feito pelo Alfredo no GitHub.
 11. **Provisória, até o fim da 005a-2:** branch sem mudança de tela: o `verificar` deve dar o mesmo resultado
     da linha de base mais recente em `tools\saida\` (casos que alternam: ao menos uma rodada reproduz a base).
     Fatia de porte: a etapa correspondente do `verificar` deve ser APROVADA.
