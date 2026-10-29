@@ -1,6 +1,7 @@
 'use client';
 
 /* Card de produto — portado do ItemCard do HTML original, com as mesmas classes. */
+import { motion, useReducedMotion } from 'framer-motion';
 import type { Product, Selecao } from '@/types/cardapio';
 import type { Entrada } from '@/lib/menu';
 import { partirTitulo } from '@/lib/menu';
@@ -12,23 +13,27 @@ export type AoAbrirProduto = (product: Product, inicial: Selecao | null) => void
 
 export function ProductCard({ entrada, onOpen }: { entrada: Entrada; onOpen: AoAbrirProduto }) {
   const { num, nome } = partirTitulo(entrada.title);
+  const parado = useReducedMotion() === true;
   return (
-    <button
-      type="button" disabled={entrada.soldOut}
+    <motion.button
+      type="button" disabled={entrada.soldOut} tabIndex={0}
+      whileHover={entrada.soldOut || parado ? undefined : { y: -6 }}
+      whileTap={entrada.soldOut || parado ? undefined : { scale: 0.97 }}
       onClick={() => onOpen(entrada.product, entrada.inicial)}
-      className="group flex h-full flex-col overflow-hidden rounded-[var(--r-md)] border border-line bg-surface text-left transition hover:-translate-y-1 hover:border-accent/60 disabled:translate-y-0 disabled:opacity-40"
+      className="anel group flex h-full flex-col overflow-hidden rounded-[var(--r-lg)] border border-line bg-surface p-2 text-left disabled:opacity-40"
     >
-      <div className="relative aspect-[4/3] w-full overflow-hidden bg-surface2">
-        <div className="h-full transition-transform duration-300 group-hover:scale-105">
+      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[calc(var(--r-lg)-6px)] bg-surface2">
+        <div className="h-full transition-transform duration-500 ease-out group-hover:scale-110 group-hover:rotate-[4deg]">
           <Foto item={entrada} size={110} />
         </div>
+        <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-bg/60 to-transparent" />
         {num && (
-          <span className="absolute left-2.5 top-2.5 rounded-pill bg-bg/80 px-2 py-0.5 font-cond text-[11px] tracking-widest text-accent backdrop-blur">
+          <span className="absolute left-2 top-2 rounded-pill bg-bg/80 px-2 py-0.5 font-cond text-[11px] tracking-widest text-accent backdrop-blur">
             {num}
           </span>
         )}
         {entrada.tag && (
-          <span className="absolute right-2.5 top-2.5">
+          <span className="absolute right-2 top-2 text-[14px] leading-[1.5]">
             <Badge tone={entrada.tag === 'Combo' ? 'hot' : 'accent'}>{entrada.tag}</Badge>
           </span>
         )}
@@ -39,7 +44,7 @@ export function ProductCard({ entrada, onOpen }: { entrada: Entrada; onOpen: AoA
         )}
       </div>
 
-      <div className="flex flex-1 flex-col p-3.5">
+      <div className="flex flex-1 flex-col px-1.5 pb-1 pt-3">
         <h3 className="font-display text-sm uppercase leading-tight tracking-wide text-ink">{nome}</h3>
         {entrada.description && (
           <p className="clamp2 mt-1.5 text-xs leading-relaxed text-muted">{entrada.description}</p>
@@ -51,9 +56,12 @@ export function ProductCard({ entrada, onOpen }: { entrada: Entrada; onOpen: AoA
             )}
             {brl(entrada.price)}
           </span>
-          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-pill bg-accent text-base leading-none text-bg transition group-hover:brightness-110">+</span>
+          <span aria-hidden="true"
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-pill bg-accent text-lg leading-none text-bg transition-transform duration-300 group-hover:rotate-90 group-hover:scale-110">
+            +
+          </span>
         </div>
       </div>
-    </button>
+    </motion.button>
   );
 }
