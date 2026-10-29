@@ -26,3 +26,9 @@ tools/
 # arquivos temporários de upload (Drive etc.): nunca vão para o GitHub
 .tmp.driveupload/
 .tmp*
+
+# Plandex: id local do projeto, não vai para o git
+.plandex-v2/
+
+# Claude Code: permissões locais de cada máquina, não vão para o git
+.claude/settings.local.json

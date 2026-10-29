@@ -1,0 +1,4 @@
+#!/bin/sh
+# Regenera o painel Kanban após git pull ou git merge. Nunca trava o merge.
+node scripts/gerar-painel-kanban.mjs 2>/dev/null || echo "[kanban] não consegui regenerar o painel: código $?"
+exit 0

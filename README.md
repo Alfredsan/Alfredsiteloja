@@ -54,3 +54,15 @@ Clicar num card só registra no console do navegador por enquanto.
 - Sprint 4: Supabase (banco, login do admin).
 
 O HTML original continua intacto em `../pizzaria-chefe-paulista.V,5.html` e a versão otimizada em `../migration/fase-3/`.
+
+## Painel Kanban automático
+
+O `painel-kanban.html` é gerado a partir do `KANBAN.md` (`npm run kanban`). Para não depender de lembrar:
+
+- **Ao salvar o `KANBAN.md`:** `npm run kanban:watch` regenera o painel a cada salvamento. Ctrl+C encerra.
+- **Ao trocar de branch, dar `git pull` ou `git merge`:** ligue os ganchos uma vez por clone com `npm run hooks:instalar`.
+  Se o repositório já tiver `core.hooksPath` ou ganchos em `.git/hooks`, o instalador só avisa e não muda nada.
+- **Desligar os ganchos:** `git config --unset core.hooksPath`.
+
+Os ganchos ficam em `.githooks/` e nunca travam o git: se o painel não puder ser gerado, mostram só uma linha de aviso.
+**No WSL**, o gancho precisa de Node instalado no próprio WSL; sem ele, aparece só o aviso e o painel não é regenerado.

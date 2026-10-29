@@ -7,6 +7,8 @@
     "fotos": "node scripts/copiar-fotos.mjs",
     "referencia": "node scripts/preparar-referencia.mjs",
     "kanban": "node scripts/gerar-painel-kanban.mjs",
+    "kanban:watch": "node --watch-path=./KANBAN.md scripts/gerar-painel-kanban.mjs",
+    "hooks:instalar": "node .githooks/instalar.mjs",
     "predev": "node scripts/copiar-fotos.mjs && node scripts/gerar-seed.mjs",
     "dev": "next dev",
     "prebuild": "node scripts/copiar-fotos.mjs && node scripts/gerar-seed.mjs",

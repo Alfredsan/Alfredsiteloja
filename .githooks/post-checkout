@@ -1,0 +1,6 @@
+#!/bin/sh
+# Regenera o painel Kanban só na troca de branch (3º argumento = 1). Nunca trava o checkout.
+if [ "$3" = "1" ]; then
+  node scripts/gerar-painel-kanban.mjs 2>/dev/null || echo "[kanban] não consegui regenerar o painel: código $?"
+fi
+exit 0
