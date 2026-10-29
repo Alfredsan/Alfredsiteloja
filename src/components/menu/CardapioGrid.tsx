@@ -37,12 +37,11 @@ function useMontado() {
   return montado;
 }
 
-function CategoryRail({ cats, active, onPick, parado, fixa }: {
+function CategoryRail({ cats, active, onPick, parado }: {
   cats: Category[];
   active: string;
   onPick: (id: string) => void;
   parado: boolean;
-  fixa: boolean;
 }) {
   const railRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -56,8 +55,8 @@ function CategoryRail({ cats, active, onPick, parado, fixa }: {
   }, [active]);
 
   return (
-    <div className={`${fixa ? 'sticky' : 'relative'} z-20 border-y border-line bg-bg/80 backdrop-blur-xl`}
-         style={fixa ? { top: 'calc(env(safe-area-inset-top, 0px) + 68px)' } : undefined}>
+    <div className="sticky z-20 border-y border-line bg-bg/80 backdrop-blur-xl"
+         style={{ top: 'calc(env(safe-area-inset-top, 0px) + 68px)' }}>
       <LayoutGroup id="trilho">
         <div ref={railRef} className="rail relative mx-auto flex max-w-6xl gap-1.5 overflow-x-auto px-4 py-3">
           {cats.map((c) => (
@@ -107,7 +106,7 @@ export function CardapioGrid({ menu, onOpen }: { menu: Category[]; onOpen: AoAbr
 
   return (
     <section id="cardapio">
-      <CategoryRail cats={menu} active={active} onPick={pick} parado={parado} fixa={montado} />
+      <CategoryRail cats={menu} active={active} onPick={pick} parado={parado} />
       <div className="mx-auto max-w-6xl px-4 py-12 md:py-16">
         {menu.map((cat, ci) => {
           const entradas = entradasDaCategoria(cat);
@@ -125,9 +124,9 @@ export function CardapioGrid({ menu, onOpen }: { menu: Category[]; onOpen: AoAbr
                 </div>
               </div>
               {expandiu && unico && (
-                <motion.button type="button" onClick={() => onOpen(unico, null)} tabIndex={0}
-                               whileHover={parado ? undefined : { scale: 1.04 }}
-                               whileTap={parado ? undefined : { scale: 0.96 }}
+                <motion.button type="button" onClick={() => onOpen(unico, null)}
+                               whileHover={animar ? { scale: 1.04 } : undefined}
+                               whileTap={animar ? { scale: 0.96 } : undefined}
                                transition={MOLA}
                                className="rounded-pill border border-line px-4 py-2 font-cond text-xs uppercase tracking-widest text-muted transition-colors hover:border-accent hover:text-accent">
                   Montar do zero
