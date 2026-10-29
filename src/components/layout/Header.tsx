@@ -28,7 +28,6 @@ export function Header({ loja, onCart }: HeaderProps) {
   const [solid, setSolid] = useState(false);
   const [status, setStatus] = useState<{ aberta: boolean; texto: string } | null>(null);
   const [montado, setMontado] = useState(false);
-  const [primeiroBadge, setPrimeiroBadge] = useState(true);
   const travaRef = useRef(0);
   const reduzido = useReducedMotion();
   const animar = montado && !reduzido;
@@ -38,10 +37,6 @@ export function Header({ loja, onCart }: HeaderProps) {
   const count = carrinho.reduce((s, l) => s + l.qty, 0);
 
   useLayoutEffect(() => setMontado(true), []);
-
-  useEffect(() => {
-    if (count > 0) setPrimeiroBadge(false);
-  }, [count]);
 
   useEffect(() => {
     const atualizar = () => setStatus(statusLoja(loja, new Date()));
@@ -131,7 +126,7 @@ export function Header({ loja, onCart }: HeaderProps) {
             </svg>
             <AnimatePresence>
               {count > 0 && (
-                <motion.span key={count} initial={primeiroBadge ? false : { scale: 0.3, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.3, opacity: 0 }}
+                <motion.span key={count} initial={{ scale: 0.3, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.3, opacity: 0 }}
                              transition={parado ? { duration: 0 } : { type: 'spring', stiffness: 500, damping: 16 }}
                              className="absolute -right-1 -top-1 grid h-5 min-w-[20px] place-items-center rounded-pill bg-accent px-1 text-[11px] font-bold tabular-nums text-bg">
                   {count}
