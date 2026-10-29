@@ -13,11 +13,20 @@ export async function abrirSite(page: Page) {
 /** Marca as opções do modal aberto (ids do cardapio.json), ajusta a quantidade e adiciona. */
 export async function montarNoModal(page: Page, opcoes: string[], qtd = 1, obs = '') {
   const modal = page.getByRole('dialog');
-  for (const id of opcoes) await modal.locator(`#opt-${id}`).check();
+  for (const id of opcoes) await marcarOpcao(page, id);
   for (let i = 1; i < qtd; i++) await modal.getByRole('button', { name: 'Aumentar quantidade' }).click();
   if (obs) await modal.locator('#obs').fill(obs);
   await modal.getByRole('button', { name: /^Adicionar/ }).click();
   await modal.waitFor({ state: 'detached' });
+}
+
+/** Marca uma opção do modal tocando no card dela, como a pessoa faz. Na v5 o input é sr-only
+    e fica sob o indicador próprio (bolinha/quadrado), então o .check() direto no input é
+    interceptado; o card (label) é o alvo real do toque. Confere que ficou marcado. */
+export async function marcarOpcao(page: Page, id: string) {
+  const modal = page.getByRole('dialog');
+  await modal.locator('label', { has: page.locator(`#opt-${id}`) }).click();
+  await expect(modal.locator(`#opt-${id}`)).toBeChecked();
 }
 
 /** Abre um card pelo título dentro de uma seção do cardápio (ex.: 'promocoes', 'Combo 1'). */
