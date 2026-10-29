@@ -1,6 +1,7 @@
 'use client';
 
 /* Card de produto — portado do ItemCard do HTML original, com as mesmas classes. */
+import { useLayoutEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import type { Product, Selecao } from '@/types/cardapio';
 import type { Entrada } from '@/lib/menu';
@@ -13,12 +14,18 @@ export type AoAbrirProduto = (product: Product, inicial: Selecao | null) => void
 
 export function ProductCard({ entrada, onOpen }: { entrada: Entrada; onOpen: AoAbrirProduto }) {
   const { num, nome } = partirTitulo(entrada.title);
-  const parado = useReducedMotion() === true;
+  const [montado, setMontado] = useState(false);
+  const reduzido = useReducedMotion();
+  /* Ligar whileTap direto em useReducedMotion() quebrava a hidratação: no
+     servidor ele é null e no cliente pode ser true. Como no Header, só animar
+     depois de montar no navegador. */
+  const animar = montado && !reduzido;
+  useLayoutEffect(() => setMontado(true), []);
   return (
     <motion.button
-      type="button" disabled={entrada.soldOut} tabIndex={0}
-      whileHover={entrada.soldOut || parado ? undefined : { y: -6 }}
-      whileTap={entrada.soldOut || parado ? undefined : { scale: 0.97 }}
+      type="button" disabled={entrada.soldOut}
+      whileHover={entrada.soldOut || !animar ? undefined : { y: -6 }}
+      whileTap={entrada.soldOut || !animar ? undefined : { scale: 0.97 }}
       onClick={() => onOpen(entrada.product, entrada.inicial)}
       className="anel group flex h-full flex-col overflow-hidden rounded-[var(--r-lg)] border border-line bg-surface p-2 text-left disabled:opacity-40"
     >
