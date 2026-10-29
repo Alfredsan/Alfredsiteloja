@@ -29,3 +29,6 @@ tools/
 
 # Plandex: id local do projeto, não vai para o git
 .plandex-v2/
+
+# Claude Code: permissões locais de cada máquina, não vão para o git
+.claude/settings.local.json
