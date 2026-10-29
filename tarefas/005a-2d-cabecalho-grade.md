@@ -5,7 +5,7 @@
 **Branch:** `deepseek/005a-2d` (a partir da `main`)
 **Origem:** auditoria de 25/10 da `claude/ui-polimento` contra a referência nova (itens NÃO EXISTE e PARCIAL do cabeçalho e da grade); PEN-11; índice em `tarefas/005a-2-tela-gaveta-v5.md`
 **Dependências:** —
-**Status:** criada em 25/10. Fase 1 (medição) feita pelo Claude Code em 29/10; plano aprovado pelo Alfredo. **Porte não começado.**
+**Status:** criada em 25/10. Fase 1 (medição) feita pelo Claude Code em 29/10; plano aprovado pelo Alfredo. Porte feito pelo DeepSeek em 29/10; aguardando revisão do Claude Code (restam dois artefatos finos de rasterização no `cabecalho` e no `visual`).
 
 > Leia o `AGENTS.md` antes de começar. Só tela: `src/components/layout/` e os componentes da grade.
 > **Proibido:** `src/lib/**`, dados do cardápio e as ferramentas.
@@ -76,3 +76,25 @@ Celular: 18878 × 18426 px de imagem (DPR 2) = 226 px CSS. Cards: 55/55; fotos: 
 ## 6. Lista proibida do DeepSeek
 
 A mesma da seção 7 de `tarefas/005a-2-tela-gaveta-v5.md` (e do `AGENTS.md`).
+
+## 7. Resumo do porte (DeepSeek, 29/10)
+
+**Feito (só `src/components/`):**
+
+- `Header.tsx`: carrinho `h-11 w-11`; rolado com `border-line/80 bg-bg/80 backdrop-blur-xl` e `duration-300`; navegação `bg-surface/70 backdrop-blur` com pílula `layoutId="nav-pilula"` (`LayoutGroup`); `animate-ping` no ponto do "ABERTA"; entrada `motion.header`, mola do carrinho e `AnimatePresence` no contador. Padrão `montado`/`animar`: sem JS o header e os títulos aparecem no estado final. Acompanhamento da seção ativa ao rolar (como a v5).
+- `CardapioGrid.tsx`: `py-12 md:py-16`, `pb-14`, `mt-6`; título com número (`01`), `border-b border-line pb-4` e `leading-none`; barra `top` 68 px, `bg-bg/80 backdrop-blur-xl`, `gap-1.5`, pílula `layoutId="cat-pilula"`; rolagem só da barra (defeito do original não copiado). A barra só vira `sticky` depois de montar: sem JS ela não cobre a captura do `visual` (o HTML do servidor continua com todos os títulos e cards visíveis).
+- `ProductCard.tsx`: porte literal do `ItemCard` normal (anel, `p-2`, `rounded-[var(--r-lg)]`, foto com cantos `rounded-[calc(var(--r-lg)-6px)]`, degradê, corpo `px-1.5 pb-1 pt-3`, "+" `h-9 w-9`). O card `destaque` ficou fora.
+- Ajustes de hidratação: `tabIndex={0}` explícito nos `motion.button` com `whileHover`/`whileTap` (o Framer adiciona `tabindex` só no cliente, o que abria o overlay do Next no dev e interceptava cliques). O contador não anima na primeira aparição (vindo do `localStorage`), só nas mudanças seguintes.
+- O embrulho da etiqueta do card recebeu `text-[14px] leading-[1.5]` para reproduzir a métrica herdada do `body` da v5 (o `body` do app é 16 px/1.5); sem isso a etiqueta ficava 2 px mais baixa.
+
+**Comandos (29/10):**
+
+- `npm run typecheck`: OK.
+- `npm test`: 168/168.
+- `npm run build`: OK.
+- `npx playwright test`: 19 passaram, 1 pulado (admin sem credenciais), 0 falhas.
+- Em `tools\`:
+  - `npm run cabecalho`: **claro APROVADO** (6/6 casos, 0–2/255); **noturno REPROVADO** em 3 casos de desktop, 40/255 no canto direito da pílula da navegação (13–16 px). Com `--com-animacoes` dá 0/255 nos 6 casos. Geometria, estilos computados e texto são idênticos; a diferença é de rasterização/composição (o `cabecalho` bloqueia o Framer na referência, mas o app tem Framer na página inteira). **Precisa do Claude Code.**
+  - `npm run visual`: alturas agora **iguais** (7677,5 / 9437,75; cards 55/55 e fotos 36/36). Reprova só por diferenças finas de rasterização: claro 0,32% (celular, 80/255) e 1,16% (desktop, 26/255); noturno 0,34% (celular, 73/255) e 1,11% (desktop, 25/255), nos cantos da pílula do "+" e na arte/tag; não há diferença de estrutura, espaçamento ou título. **Precisa do Claude Code.**
+
+**Pendente:** revisão do Claude Code (especialmente os dois artefatos de rasterização acima). Nada foi mergeado.
