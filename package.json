@@ -8,7 +8,7 @@
     "referencia": "node scripts/preparar-referencia.mjs",
     "kanban": "node scripts/gerar-painel-kanban.mjs",
     "kanban:watch": "node --watch-path=./KANBAN.md scripts/gerar-painel-kanban.mjs",
-    "hooks:instalar": "if [ -n \"$(git config core.hooksPath)\" ] || [ -n \"$(ls -A .git/hooks | grep -v '\\.sample$')\" ]; then echo '[kanban] ganchos já configurados, não sobrescrevendo'; exit 1; fi && git config core.hooksPath .githooks",
+    "hooks:instalar": "node .githooks/instalar.mjs",
     "predev": "node scripts/copiar-fotos.mjs && node scripts/gerar-seed.mjs",
     "dev": "next dev",
     "prebuild": "node scripts/copiar-fotos.mjs && node scripts/gerar-seed.mjs",
