@@ -335,6 +335,7 @@ As exceções do `CLAUDE.md` (agendamento, mesa, barra de categorias) são confe
 - [x] 005a-1, regras da gaveta (pedido mínimo, sugestão de bebida, arrastar para remover): merge `9f99253` em 25/10. Verificar de carrinho e checkout com diferença esperada (referência redesenhada em 25/10); porte na 005a-2a e 005a-2b
 - [x] 005a-2a, gaveta do carrinho da referência nova (etapa Itens): PR #2, merge `e48d30c` em 26/10. Carrinho APROVADO 16/16 em 26/10; ✕ com text-sm leading-normal pelo invólucro do Artifact (PEN-21); testado pelo Alfredo no computador e no celular
 - [x] 005a-2b, checkout da referência nova (Entrega, Pagamento e Pronto): PR #3, merge `9ef12ba` em 28/10. Checkout APROVADO 48/48 em 28/10; loja fechada como divergência aceita (AGEND-*); PEN-22 alterna em até 1 caso. Correção da tela de carregamento no PR #4 (`e3e9ccb`)
+- [x] 005a-2c, modal do combo da referência nova (barra do que falta, sabores em cards, botão do grupo pendente, Stepper da v5): PR #8, merge `63ea028` em 30/10. Modal APROVADO nos dois temas em 30/10; verificar completo aprovado
 - [x] 005a-2d, cabeçalho, barra de categorias e grade de cards da referência nova: PR #11, merge `4d80b36` em 30/10. Cabeçalho APROVADO (6 casos, 0/255) e visual APROVADO (máscara da arte da pizza, decisão do Alfredo em 30/10), nos dois temas; ferramentas novas nos PRs #2 e #3 do tools. `verificar` inteiro APROVADO em 30/10 com a 005a-2c combinada; `npm test` 168/168, `typecheck` e `build` sem erros na `main`
 
 **Verification:**
