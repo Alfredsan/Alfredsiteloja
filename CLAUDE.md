@@ -123,3 +123,11 @@ rejeitou e por quê.
 - **As regras acima continuam valendo:** porte literal da v5, só cores do tema, movimento reduzido respeitado, sem dependência nova sem aviso. Ideia que exija mudar a v5 depende de "PODE ATUALIZAR" com motivo registrado.
 - **Nunca enviar ao Gemini:** dados de clientes ou pedidos, `.env*`, chaves.
 - **Spell UI (MCP `shadcn`, registro `@spell` no `components.json`):** Componentes do Spell UI só entram por card DES aprovado; ficam em `src/components/spell`; imports de `motion` trocados por `framer-motion` (não instalar o pacote `motion`); cores adaptadas ao tema; dependência nova só com aviso.
+
+## Cofre do Obsidian (contexto e porquê)
+- Caminho: C:\Users\alfre\OneDrive\Obsidian Vault\Projeto de Pizza\ (pastas 00 a 90). O repositório é a fonte da verdade do código; o cofre guarda contexto, decisões e histórico. Não copie código para o cofre.
+- 60 Entregas: depois que o Alfredo fizer o merge de um PR, acrescente uma linha em 60 Entregas/AAAA-MM.md: data · PR/commit · o que entrou (uma linha) · tarefa.
+- 30 Decisões: toda decisão do Alfredo que mude regra, escopo, ferramenta ou comportamento do app vira um ADR (ADR-NNN-assunto.md: Contexto, Decisão, Consequências, Data, Status) e uma linha no índice.
+- 80 Espelho do repositório: depois de cada merge que mude CLAUDE.md, AGENTS.md, KANBAN.md ou tarefas/, copie a versão da main para lá, com o cabeçalho "cópia automática de <data>, não editar".
+- 70 Diário: escrito pelo Claude (planejamento); o Claude Code só acrescenta uma seção "Claude Code" quando pedido.
+- Nunca: chaves, senhas, .env ou dados de clientes no cofre (ele sincroniza com o OneDrive). Notas obsoletas não são apagadas: vão para 90 Fontes e Glossário/historico/.
