@@ -5,3 +5,11 @@
 **/.vercel/
 **/tools/saida/
 tools/
+tarefas/
+KANBAN.md
+tasks/
+ai/
+public/
+docs/
+.githooks/
+.claude/
