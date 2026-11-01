@@ -56,3 +56,11 @@ Sempre numa branch plandex/*; sempre por PR com CI; revisão do Claude Code ante
 ## Em caso de dúvida
 
 Não adivinhe. Pare, registre a dúvida na tarefa e deixe para o Claude Code ou o Alfredo decidir.
+
+## Regras do Plandex (executor de tarefas pequenas)
+
+- Trabalhe sempre numa branch `plandex/<tarefa>` a partir da `main`. Abra PR com CI verde e espere a revisão do Claude Code. O merge é só do Alfredo.
+- Nunca altere: `main`, `src/lib/`, o checkout, `tools/`, `referencia/`, `.env*`, chaves, nem `.github/`.
+- Não rode `typecheck`, `test` nem `build`. A verificação é do Claude Code.
+- Só tarefas pequenas, sem passo de verificação próprio, com limite de tempo no prompt.
+- Não use o Plandex em tarefas que dependam de rodar o projeto.
