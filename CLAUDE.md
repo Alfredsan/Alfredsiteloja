@@ -62,8 +62,35 @@ O app mostra os itens; garantido por `tests/e2e/reduzido.spec.ts`.
 
 ## Divergências aceitas da v5
 
-- **Agendamento com loja fechada:** o app mantém a escolha de horário (decisão do Alfredo em 27/10); a v5 agenda só para a abertura. Não igualar.
 - **Selo do Pedido pronto com movimento reduzido:** o app mostra o selo pronto, sem pulso; a v5 ainda pulsa a opacidade (decisão do Alfredo em 27/10).
+
+(O agendamento com loja fechada deixou de ser divergência em 13/11: a referência nova também mantém a escolha de horário.)
+
+## Movimento reduzido: exceção da montagem (ADR-017)
+
+- A montagem da pizza grande continua animada com `prefers-reduced-motion`, por decisão do Alfredo (ADR-017). Otimizar desempenho: pausar fora da tela, `will-change` só durante a animação, sem recriar o componente a cada render.
+- Todas as outras animações seguem a regra de movimento reduzido.
+
+## Feedback: moderação e segurança (ADR-019)
+
+- Pré-moderação obrigatória: nada aparece no site sem aprovação manual no painel.
+- Texto puro: sanitizar antes de salvar e antes de renderizar (anti-XSS); nunca renderizar como HTML.
+- Filtro de palavrões, baixo calão e termos ofensivos.
+- Sem dados pessoais no comentário (LGPD): telefone, CPF, endereço, e-mail etc. são detectados e bloqueados.
+- Rate limit aplicado no servidor (RLS/função), não só na interface.
+- Toda reprovação exige motivo registrado.
+
+## Fidelidade (ADR-018)
+
+- Só pedidos pagos e entregues contam (cancelados, recusados ou não pagos, não).
+- A contagem é feita no servidor, ao marcar o pedido como entregue; nunca pelo cliente.
+- Idempotente: um pedido gera no máximo um selo.
+
+## Entrega (ADR-016)
+
+- Frete calculado por CEP e rota até o endereço do cliente.
+- Retirada: rota a partir da localização do cliente (só com permissão dele) até a pizzaria; se negar ou o provedor falhar, o cliente informa o endereço.
+- A chave do provedor de rota fica só no servidor (nunca em `NEXT_PUBLIC_*`).
 
 ## Parceria com o Gemini (segunda opinião)
 
