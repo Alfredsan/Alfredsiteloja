@@ -37,9 +37,7 @@ Migração do site original em HTML para Next.js 15 + TypeScript + Tailwind, **s
    Nunca afrouxe `--limite` nem mexa nas ferramentas para fazer passar.
 10. **Merge na `main` só com OK explícito do Alfredo na mensagem.** "Sem merge" no prompt é proibição.
     Fluxo: o Claude Code abre um PR; o merge é sempre feito pelo Alfredo no GitHub.
-11. **Encerrada em 30/10/2026, com o fim da 005a-2.** A regra provisória do `verificar` (resultado igual à linha
-    de base) deixou de valer: com a 005a-2c combinada à `main`, as 6 etapas aprovaram nos dois temas. Vale a regra 4:
-    toda tarefa só é dada como feita com o `verificar` inteiro APROVADO.
+11. **Exceção temporária (ADR-020, 13/11/2026):** durante o porte da v5 nova, vale o ADR-020 em vez da regra 4 literal. Acaba quando as 6 etapas do `verificar` aprovarem por inteiro; a partir daí, vale a regra 4 sem ressalva.
 
 ## Retomada após reinício
 
@@ -62,8 +60,35 @@ O app mostra os itens; garantido por `tests/e2e/reduzido.spec.ts`.
 
 ## Divergências aceitas da v5
 
-- **Agendamento com loja fechada:** o app mantém a escolha de horário (decisão do Alfredo em 27/10); a v5 agenda só para a abertura. Não igualar.
 - **Selo do Pedido pronto com movimento reduzido:** o app mostra o selo pronto, sem pulso; a v5 ainda pulsa a opacidade (decisão do Alfredo em 27/10).
+
+(O agendamento com loja fechada deixou de ser divergência em 13/11: a referência nova também mantém a escolha de horário.)
+
+## Movimento reduzido: exceção da montagem (ADR-017)
+
+- A montagem da pizza grande continua animada com `prefers-reduced-motion`, por decisão do Alfredo (ADR-017). Otimizar desempenho: pausar fora da tela, `will-change` só durante a animação, sem recriar o componente a cada render.
+- Todas as outras animações seguem a regra de movimento reduzido.
+
+## Feedback: moderação e segurança (ADR-019)
+
+- Pré-moderação obrigatória: nada aparece no site sem aprovação manual no painel.
+- Texto puro: sanitizar antes de salvar e antes de renderizar (anti-XSS); nunca renderizar como HTML.
+- Filtro de palavrões, baixo calão e termos ofensivos.
+- Sem dados pessoais no comentário (LGPD): telefone, CPF, endereço, e-mail etc. são detectados e bloqueados.
+- Rate limit aplicado no servidor (RLS/função), não só na interface.
+- Toda reprovação exige motivo registrado.
+
+## Fidelidade (ADR-018)
+
+- Só pedidos pagos e entregues contam (cancelados, recusados ou não pagos, não).
+- A contagem é feita no servidor, ao marcar o pedido como entregue; nunca pelo cliente.
+- Idempotente: um pedido gera no máximo um selo.
+
+## Entrega (ADR-016)
+
+- Frete calculado por CEP e rota até o endereço do cliente.
+- Retirada: rota a partir da localização do cliente (só com permissão dele) até a pizzaria; se negar ou o provedor falhar, o cliente informa o endereço.
+- A chave do provedor de rota fica só no servidor (nunca em `NEXT_PUBLIC_*`).
 
 ## Parceria com o Gemini (segunda opinião)
 

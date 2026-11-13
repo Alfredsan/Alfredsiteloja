@@ -8,7 +8,7 @@ import path from 'node:path';
 import { gerarReferencia, FalhaPreparacao } from '../scripts/preparar-referencia.mjs';
 
 const LOGO = '3e2b8507876e47e3567ed6fb504ed274';
-const FOLHA = 'a8310cf2cf2a19781037de2724ba38b0';
+const FOLHA = '4d57b4e3faaff3451f5237985c4c9422';
 
 const V5 = `<!doctype html><html><head><meta charset=utf8>
 <link rel="preconnect" href="https://fonts.googleapis.com">
