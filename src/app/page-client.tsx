@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import type { Loja, Bairro, Cupom, Category } from '@/types/cardapio';
 import { Header } from '@/components/layout/Header';
+import { EmBreveSheet } from '@/components/layout/EmBreveSheet';
 import { CartDrawer } from '@/components/cart/CartDrawer';
 import { useCart } from '@/components/cart/CartProvider';
 import { brl } from '@/lib/format';
@@ -16,12 +17,15 @@ interface PageClientProps {
 
 export function PageClient({ loja, bairros, cupons, menu }: PageClientProps) {
   const [cartOpen, setCartOpen] = useState(false);
+  /* TODO(P4): perfil e favoritos da v5 (ProfileSheet, FavoritosSheet). Até lá, o placeholder "Em breve". */
+  const [perfilOpen, setPerfilOpen] = useState(false);
   const { carrinho } = useCart();
   const count = carrinho.reduce((s, l) => s + l.qty, 0);
 
   return (
     <>
-      <Header loja={loja} onCart={() => setCartOpen(true)} />
+      <Header loja={loja} onCart={() => setCartOpen(true)} onPerfil={() => { setCartOpen(false); setPerfilOpen(true); }} />
+      {perfilOpen && <EmBreveSheet titulo="Meu perfil" onClose={() => setPerfilOpen(false)} />}
       {/* Barra do carrinho no celular — porte literal do App original. */}
       {count > 0 && !cartOpen && (
         <button type="button" onClick={() => setCartOpen(true)}

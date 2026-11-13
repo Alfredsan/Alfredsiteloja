@@ -5,6 +5,7 @@ import { motion, AnimatePresence, LayoutGroup, useReducedMotion } from 'framer-m
 import type { Loja } from '@/types/cardapio';
 import { statusLoja } from '@/lib/hours';
 import { Marca } from '@/components/ui/Marca';
+import { fotoUrl } from '@/lib/fotos';
 import { useCart } from '@/components/cart/CartProvider';
 
 const NAV = [
@@ -21,11 +22,14 @@ const MOLA = { type: 'spring', stiffness: 380, damping: 30 } as const;
 interface HeaderProps {
   loja: Loja;
   onCart: () => void;
+  /** Botão de conta (v5 linha 1277). Até a P4 abre o placeholder "Em breve". */
+  onPerfil: () => void;
 }
 
-export function Header({ loja, onCart }: HeaderProps) {
+/* Porte da v5 nova (linhas 1175–1308): cartão flutuante (.cab-barra) em vez da faixa
+   que ficava sólida ao rolar, e o botão de conta. Movimento reduzido como antes. */
+export function Header({ loja, onCart, onPerfil }: HeaderProps) {
   const [active, setActive] = useState('inicio');
-  const [solid, setSolid] = useState(false);
   const [status, setStatus] = useState<{ aberta: boolean; texto: string } | null>(null);
   const [montado, setMontado] = useState(false);
   const travaRef = useRef(0);
@@ -47,7 +51,6 @@ export function Header({ loja, onCart }: HeaderProps) {
 
   useEffect(() => {
     const onScroll = () => {
-      setSolid(window.scrollY > 24);
       if (Date.now() < travaRef.current) return;
       let atual = 'inicio';
       let melhor = -Infinity;
@@ -70,17 +73,22 @@ export function Header({ loja, onCart }: HeaderProps) {
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  const classe = `sticky z-30 border-b transition-colors duration-300 ${
-    solid ? 'border-line/80 bg-bg/80 backdrop-blur-xl' : 'border-transparent bg-transparent'}`;
+  const classe = 'pointer-events-none sticky z-30 px-4 pt-3';
 
   const conteudo = (
     <>
-      <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3">
+      <div className="cab-barra pointer-events-auto mx-auto flex max-w-6xl items-center gap-4 rounded-[22px] border border-line bg-surface px-4 py-2"
+           style={{ filter: 'drop-shadow(0 10px 16px rgb(var(--c-shadow) / .22)) drop-shadow(0 4px 6px rgb(var(--c-shadow) / .1))' }}>
         <a href="#inicio" onClick={(e) => { e.preventDefault(); go('inicio'); }} className="shrink-0 leading-none">
-          <Marca nome={loja.nome} logoId={loja.logoId} />
+          {loja.logoId ? (
+            <motion.img src={fotoUrl(loja.logoId)} alt={loja.nome} className="h-11 w-auto sm:h-12"
+                        whileHover={animar ? { rotate: -4, scale: 1.05 } : undefined} transition={MOLA} />
+          ) : (
+            <Marca nome={loja.nome} />
+          )}
         </a>
 
-        <nav aria-label="Seções" className="rail mx-auto hidden overflow-x-auto md:block">
+        <nav aria-label="Seções" className="rail mx-auto hidden overflow-x-auto lg:block">
           <LayoutGroup id="nav">
             <ul className="flex items-center gap-1 rounded-pill border border-line bg-surface/70 p-1 backdrop-blur">
               {NAV.map((n) => (
@@ -101,7 +109,7 @@ export function Header({ loja, onCart }: HeaderProps) {
           </LayoutGroup>
         </nav>
 
-        <div className="ml-auto flex items-center gap-2 md:ml-0">
+        <div className="ml-auto flex items-center gap-2 lg:ml-0">
           {status && (
             <span className={`hidden items-center gap-1.5 rounded-pill border px-3 py-1.5 font-cond text-xs uppercase tracking-widest sm:inline-flex ${
               status.aberta ? 'border-ok/40 text-ok' : 'border-closed/40 text-closed'}`}>
@@ -112,6 +120,13 @@ export function Header({ loja, onCart }: HeaderProps) {
               {status.aberta ? 'Aberta' : 'Fechada'}
             </span>
           )}
+
+          <button type="button" onClick={onPerfil} aria-label="Abrir meu perfil"
+                  className="hidden h-11 w-11 place-items-center rounded-pill border border-line bg-surface text-ink hover:border-accent lg:grid">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="8.2" r="3.7" /><path d="M4.8 20c.6-3.6 3.5-5.8 7.2-5.8s6.6 2.2 7.2 5.8" />
+            </svg>
+          </button>
 
           <motion.button type="button" onClick={onCart} tabIndex={0}
                   whileHover={animar ? { scale: 1.06 } : undefined}

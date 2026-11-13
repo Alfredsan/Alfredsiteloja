@@ -93,6 +93,8 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 :root[data-tema="noturno"] body { background-color: #0D0E11; }
+/* v5 linha 174 (ADR-021): no noturno, o cartão do cabeçalho fica neutro e translúcido. */
+:root[data-tema="noturno"] .cab-barra { background: rgb(20 22 26 / .92); border-color: rgb(255 255 255 / .08); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 
 .ember-field {
   background:
