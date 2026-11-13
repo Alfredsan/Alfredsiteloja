@@ -96,6 +96,34 @@ body {
 /* v5 linha 174 (ADR-021): no noturno, o cartão do cabeçalho fica neutro e translúcido. */
 :root[data-tema="noturno"] .cab-barra { background: rgb(20 22 26 / .92); border-color: rgb(255 255 255 / .08); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 
+/* Hero (v5 linhas 122–125, ADR-021): calor concentrado atrás da pizza (amarelo-alaranjado no centro, vermelho forte nas bordas). */
+.hero-chama { background: radial-gradient(ellipse 85% 105% at 74% 50%, #FFE48A 0%, #FFC25A 26%, #F77F2C 54%, #E23A18 80%, #C41A0E 100%); }
+@media (max-width: 1023px) {
+  .hero-chama { background: radial-gradient(ellipse 120% 62% at 50% 76%, #FFE48A 0%, #FFC25A 26%, #F77F2C 54%, #E23A18 80%, #C41A0E 100%); }
+}
+/* Sombras do hero, que a v5 escreve nas classes do JSX (linhas 1416 e 1424); aqui em CSS pela regra 2 (ADR-021). */
+.hero-sombra-texto { text-shadow: 0 1px 6px rgb(80 15 0 / .5); }
+.hero-sombra-botao { box-shadow: 0 12px 30px -10px rgb(80 15 0 / .6); }
+/* Pontilhado do hero some para baixo (v5 linha 1405; #000 é só a máscara, não cor). */
+.hero-pontilhado-mascara { -webkit-mask-image: linear-gradient(to bottom, #000, transparent 85%); mask-image: linear-gradient(to bottom, #000, transparent 85%); }
+
+/* Grade fina de pontos (v5 linhas 145–149): dá textura aos blocos sem pesar como foto. */
+.pontilhado {
+  background-image: radial-gradient(rgb(var(--c-text) / .07) 1px, transparent 1.2px);
+  background-size: 18px 18px;
+}
+
+/* Dourado com brilho correndo, só no nome e no cupom (v5 linhas 151–160). */
+.texto-brilho {
+  background: linear-gradient(100deg, rgb(var(--c-accent)) 20%, rgb(var(--c-brilho)) 40%, rgb(var(--c-accent)) 60%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: brilho 5.5s linear infinite;
+}
+/* No hero (fundo quente) o nome vira dourado luminoso para ler sobre o vermelho (ADR-021). */
+.hero-chama .texto-brilho { background-image: linear-gradient(100deg, #FFD34E 20%, #FFFBE0 40%, #FFD34E 60%); }
+@keyframes brilho { from { background-position: 120% 0; } to { background-position: -100% 0; } }
+
 .ember-field {
   background:
     radial-gradient(60% 50% at 78% 18%, var(--g-ember-1), transparent 68%),
@@ -205,7 +233,7 @@ body {
 @keyframes brilho-passa { 0%, 55% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .rise, .sheet-in, .brilho-botao::after { animation: none !important; }
+  .rise, .sheet-in, .texto-brilho, .brilho-botao::after { animation: none !important; }
   /* A montagem da pizza continua rodando mesmo aqui, por pedido do dono do
      cardápio: ela é o conteúdo do topo, não um enfeite. Quem não quiser vê-la
      para com um toque na pizza, e ela descansa no último quadro.          */
