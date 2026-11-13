@@ -86,14 +86,14 @@ export function Hero({ cfg }: { cfg: Loja; bairros: Bairro[] }) {
                 </svg>
               </span>
             </motion.button>
-            {/* Status só existe no navegador; antes disso o espaço fica reservado, sem texto. */}
+            {/* Status só existe no navegador; antes disso a pílula fica sem texto. */}
             <div className={`flex items-center gap-2.5 rounded-pill border bg-surface/60 px-4 py-3 backdrop-blur ${
               !status ? 'border-line' : status.aberta ? 'border-ok/40' : 'border-closed/40'}`}>
               <span className="relative flex h-2 w-2 shrink-0">
                 {status?.aberta && !reduzido && <span className="absolute inset-0 animate-ping rounded-pill bg-ok opacity-70" />}
                 <span className={`relative h-2 w-2 rounded-pill ${!status ? 'bg-line' : status.aberta ? 'bg-ok' : 'bg-closed'}`} />
               </span>
-              <span className="min-w-[8rem] font-cond text-sm uppercase tracking-wider text-ink">{status ? status.texto : ' '}</span>
+              <span className="font-cond text-sm uppercase tracking-wider text-ink">{status ? status.texto : ' '}</span>
             </div>
           </motion.div>
 

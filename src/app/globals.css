@@ -165,8 +165,10 @@ body {
   background-size: calc(var(--quadro) * 16) calc(var(--quadro) * 12);
   /* Em repouso: 16ª coluna da 12ª linha — a pizza pronta, fumegando. */
   background-position: calc(var(--quadro) * -15) calc(var(--quadro) * -11);
-  -webkit-mask-image: radial-gradient(closest-side, #000 75%, transparent 100%);
-  mask-image: radial-gradient(closest-side, #000 75%, transparent 100%);
+  /* Os quadros já vêm sem fundo: nada de máscara redonda cortando a pizza.
+     Só o topo esmaece, para os ingredientes entrarem caindo do nada. (v5 nova, linhas 251–254) */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 14%);
 }
 
 /* Uma linha inteira leva --duracao ÷ 12 e se repete 12 vezes, enquanto a
