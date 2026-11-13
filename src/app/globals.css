@@ -232,6 +232,15 @@ body {
 }
 @keyframes brilho-passa { 0%, 55% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
 
+/* ── BARRA INFERIOR (v5 linhas 287–296) ─────────────────────────────
+   A colina da barra desliza até a aba ativa; o ícone dessa aba sobe e
+   ganha preenchimento (.f), as outras ficam só no contorno.        */
+.nav-aba { -webkit-tap-highlight-color: transparent; }
+.nav-ic, .nav-lb { transition: transform .45s cubic-bezier(.34,1.45,.5,1), color .3s; }
+.nav-colina { transition: left .45s cubic-bezier(.34,1.3,.5,1); }
+.nav-aba[aria-current="page"] .f { fill: currentColor; }
+.nav-aba[aria-current="page"] .dot { fill: rgb(var(--c-surface)); }
+
 @media (prefers-reduced-motion: reduce) {
   .rise, .sheet-in, .texto-brilho, .brilho-botao::after { animation: none !important; }
   /* A montagem da pizza continua rodando mesmo aqui, por pedido do dono do
