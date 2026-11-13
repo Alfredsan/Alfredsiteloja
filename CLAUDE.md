@@ -37,9 +37,7 @@ Migração do site original em HTML para Next.js 15 + TypeScript + Tailwind, **s
    Nunca afrouxe `--limite` nem mexa nas ferramentas para fazer passar.
 10. **Merge na `main` só com OK explícito do Alfredo na mensagem.** "Sem merge" no prompt é proibição.
     Fluxo: o Claude Code abre um PR; o merge é sempre feito pelo Alfredo no GitHub.
-11. **Encerrada em 30/10/2026, com o fim da 005a-2.** A regra provisória do `verificar` (resultado igual à linha
-    de base) deixou de valer: com a 005a-2c combinada à `main`, as 6 etapas aprovaram nos dois temas. Vale a regra 4:
-    toda tarefa só é dada como feita com o `verificar` inteiro APROVADO.
+11. **Exceção temporária (ADR-020, 13/11/2026):** durante o porte da v5 nova, vale o ADR-020 em vez da regra 4 literal. Acaba quando as 6 etapas do `verificar` aprovarem por inteiro; a partir daí, vale a regra 4 sem ressalva.
 
 ## Retomada após reinício
 
