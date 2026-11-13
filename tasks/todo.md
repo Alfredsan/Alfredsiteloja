@@ -740,6 +740,10 @@ clique só mostra a prévia, "Aplicar no site" grava e chama `revalidateTag('car
 - [ ] Assistente responde só com números do servidor; nenhum dado pessoal vai para a IA
 - [ ] **Revisão sua antes de seguir** para alertas, custos ou multiempresa
 
+## Porte da v5 nova (ADR-020)
+
+- [ ] **P1 (tema, cabeçalho, hero e barra inferior): mergeada, aguardando P2 (1 caso) e comparação do hero.** PR #17 (app) depois do PR #5 (tools). Não marcar como feita até: (a) `barra-rolado-mobile` aprovar no tema claro; hoje dá 7/255 só no fundo da página atrás da barra, porque o `#cardapio` fica 1591 px mais acima no app do que na v5, e o degradê `--g-body` muda de cor nesse trecho; (b) o hero ter comparação no `tools` (regra 5), em PR próprio e com linha de base v3.
+
 ## Pendências registradas (a corrigir depois, sem mexer agora)
 
 - [ ] `src/lib/modal.ts` está sem uso no app; o teste ainda o importa. Remover junto com o teste, sem enfraquecer a cobertura.
