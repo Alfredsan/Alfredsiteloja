@@ -4,7 +4,8 @@
    palavra com o "Chefe Paulista" em .texto-brilho, paralaxe leve, selo de entrega, barra de
    serviços e a fita. As cores escritas à mão da v5 ficam em classes do globals.css (ADR-021).
    Movimento reduzido: sem paralaxe, sem entrada e sem o balanço do selo; a montagem da pizza
-   continua (ADR-017). */
+   continua (ADR-017). Os valores iniciais (initial) são os mesmos no servidor e no navegador:
+   só a transição muda (duração 0), para a hidratação não divergir. */
 import { useState } from 'react';
 import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
 import type { Bairro, Loja } from '@/types/cardapio';
@@ -26,6 +27,8 @@ const subir = {
   hidden: { opacity: 0, y: 26, scale: 0.97 },
   show: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.55, ease: EASE } },
 };
+const subirParado = { hidden: subir.hidden, show: { ...subir.show, transition: { duration: 0 } } };
+const IMEDIATO = { duration: 0 };
 
 export function Hero({ cfg }: { cfg: Loja; bairros: Bairro[] }) {
   const { status } = useStatusLoja(cfg);
@@ -39,13 +42,13 @@ export function Hero({ cfg }: { cfg: Loja; bairros: Bairro[] }) {
 
   /* Paralaxe leve: a pizza desce mais devagar que a página. */
   const { scrollY } = useScroll();
-  const yPizza = useTransform(scrollY, [0, 700], [0, 90]);
-  const yBrilho = useTransform(scrollY, [0, 700], [0, -60]);
+  const yPizza = useTransform(scrollY, [0, 700], reduzido ? [0, 0] : [0, 90]);
+  const yBrilho = useTransform(scrollY, [0, 700], reduzido ? [0, 0] : [0, -60]);
 
-  const entra = (atraso: number) => (reduzido ? {} : {
+  const entra = (atraso: number) => ({
     initial: { opacity: 0, y: 18 },
     animate: { opacity: 1, y: 0 },
-    transition: { duration: 0.7, ease: EASE, delay: atraso },
+    transition: reduzido ? IMEDIATO : { duration: 0.7, ease: EASE, delay: atraso },
   });
 
   const verCardapio = () => {
@@ -55,7 +58,7 @@ export function Hero({ cfg }: { cfg: Loja; bairros: Bairro[] }) {
 
   return (
     <section id="inicio" className="hero-chama relative -mt-[74px] overflow-hidden pt-[74px]">
-      <motion.div aria-hidden="true" style={reduzido ? undefined : { y: yBrilho }} className="ember-field pointer-events-none absolute inset-0" />
+      <motion.div aria-hidden="true" style={{ y: yBrilho }} className="ember-field pointer-events-none absolute inset-0" />
       <div aria-hidden="true" className="pontilhado hero-pontilhado-mascara pointer-events-none absolute inset-0" />
 
       <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 pb-12 pt-8 md:grid-cols-[1.05fr_.95fr] md:pb-16 md:pt-12">
@@ -74,7 +77,7 @@ export function Hero({ cfg }: { cfg: Loja; bairros: Bairro[] }) {
 
           <motion.div {...entra(0.65)} className="mt-7 flex flex-wrap items-center gap-3">
             <motion.button type="button" onClick={verCardapio}
-                    whileHover={reduzido ? undefined : { scale: 1.04 }} whileTap={reduzido ? undefined : { scale: 0.96 }} transition={MOLA}
+                    whileHover={{ scale: reduzido ? 1 : 1.04 }} whileTap={{ scale: reduzido ? 1 : 0.96 }} transition={MOLA}
                     className="hero-sombra-botao group inline-flex items-center gap-3 rounded-pill bg-surface py-3.5 pl-7 pr-3 font-display text-sm uppercase tracking-[.12em] text-hot2">
               Fazer meu pedido
               <span className="grid h-8 w-8 place-items-center rounded-pill bg-accent text-bg transition-transform duration-300 group-hover:translate-x-1">
@@ -96,9 +99,9 @@ export function Hero({ cfg }: { cfg: Loja; bairros: Bairro[] }) {
 
         </div>
 
-        <motion.div style={reduzido ? undefined : { y: yPizza }}
-                    initial={reduzido ? false : { opacity: 0, scale: 0.85, rotate: -8 }} animate={{ opacity: 1, scale: 1, rotate: 0 }}
-                    transition={{ duration: 1.1, ease: EASE, delay: 0.2 }}
+        <motion.div style={{ y: yPizza }}
+                    initial={{ opacity: 0, scale: 0.85, rotate: -8 }} animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                    transition={reduzido ? IMEDIATO : { duration: 1.1, ease: EASE, delay: 0.2 }}
                     className="relative mx-auto flex max-w-sm items-center justify-center md:max-w-none">
           {semFolha ? (
             <div className="relative">
@@ -111,9 +114,9 @@ export function Hero({ cfg }: { cfg: Loja; bairros: Bairro[] }) {
 
           {/* Selo de entrega: o único que fica em volta da pizza */}
           <motion.div aria-hidden="true"
-                      initial={reduzido ? false : { opacity: 0, x: 20 }}
+                      initial={{ opacity: 0, x: 20 }}
                       animate={reduzido ? { opacity: 1, x: 0 } : { opacity: 1, x: 0, y: [0, 8, 0] }}
-                      transition={{ opacity: { delay: 1.2 }, x: { delay: 1.2, duration: 0.6 }, y: { duration: 4.6, repeat: Infinity, ease: 'easeInOut' } }}
+                      transition={reduzido ? IMEDIATO : { opacity: { delay: 1.2 }, x: { delay: 1.2, duration: 0.6 }, y: { duration: 4.6, repeat: Infinity, ease: 'easeInOut' } }}
                       className="absolute bottom-14 right-0 flex items-center gap-2 rounded-pill border border-line bg-bg/85 px-3 py-2 shadow-card backdrop-blur sm:-right-2">
             <span className="grid h-7 w-7 place-items-center rounded-pill bg-accent text-bg"><Icone nome="moto" size={15} /></span>
             <span className="font-cond text-xs uppercase leading-tight tracking-wider text-ink">Na sua porta<br /><span className="text-muted">{cfg.entregaMin}–{cfg.entregaMax} min</span></span>
@@ -124,7 +127,7 @@ export function Hero({ cfg }: { cfg: Loja; bairros: Bairro[] }) {
       {/* Os 4 destaques ficam logo abaixo do topo; a fita fecha a seção. */}
       <div className="relative mx-auto max-w-6xl px-4 pb-10 pt-2 md:pb-14">
         {/* Barra única de serviços: três ícones lado a lado, só o essencial. */}
-        <motion.ul variants={grade} initial={reduzido ? false : 'hidden'} whileInView="show" viewport={{ once: true, amount: 0.3 }}
+        <motion.ul variants={grade} initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.3 }}
                    aria-label="Como pedir"
                    className="grid grid-cols-3 divide-x divide-line overflow-hidden rounded-[var(--r-md)] border border-line bg-surface">
           {[
@@ -132,7 +135,7 @@ export function Hero({ cfg }: { cfg: Loja; bairros: Bairro[] }) {
             ['moto', 'Delivery', 'na sua porta'],
             ['cartao', 'PIX e cartão', 'ou dinheiro'],
           ].map(([ic, t, s]) => (
-            <motion.li key={t} variants={subir}
+            <motion.li key={t} variants={reduzido ? subirParado : subir}
                        className="group flex flex-col items-center justify-center gap-1.5 px-2 py-3.5 text-center sm:flex-row sm:gap-3 sm:px-5 sm:py-4 sm:text-left">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent/10 text-accent transition-transform duration-300 group-hover:scale-110">
                 <Icone nome={ic} size={20} />
