@@ -47,7 +47,7 @@ const COPIAS = {
   "portuguesa-1.webp": "assets/images/optimized/webp/image-033.webp",
   "baiacatu.webp": "assets/images/optimized/webp/image-034.webp",
   "francheddar.webp": "assets/images/optimized/webp/image-035.webp",
-  "montagem-pizza.webp": "assets/images/optimized/webp/image-036.webp",
+  "montagem-pizza.webp": "assets/images/optimized/webp/image-040.webp",
   "combo-1.jpg": "assets/images/original/image-037.jpg",
   "combo-2.webp": "assets/images/optimized/webp/image-038.webp",
   "combo-3.webp": "assets/images/optimized/webp/image-039.webp"

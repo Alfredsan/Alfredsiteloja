@@ -36,7 +36,7 @@ export const FOTOS: Record<string, string> = {
   "portuguesa-1": "/fotos/portuguesa-1.webp",
   "baiacatu": "/fotos/baiacatu.webp",
   "francheddar": "/fotos/francheddar.webp",
-  "a8310cf2cf2a19781037de2724ba38b0": "/fotos/montagem-pizza.webp",
+  "4d57b4e3faaff3451f5237985c4c9422": "/fotos/montagem-pizza.webp",
   "combo-1": "/fotos/combo-1.jpg",
   "combo-2": "/fotos/combo-2.webp",
   "combo-3": "/fotos/combo-3.webp",
@@ -45,7 +45,7 @@ export const FOTOS: Record<string, string> = {
 
 /** Ids fixos que o HTML original usava como constantes. */
 export const LOGOTIPO = '3e2b8507876e47e3567ed6fb504ed274';
-export const FOLHA_MONTAGEM = 'a8310cf2cf2a19781037de2724ba38b0';
+export const FOLHA_MONTAGEM = '4d57b4e3faaff3451f5237985c4c9422';
 
 /** Igual ao fotoUrl do original: mapa primeiro; senão o caminho de blob do artifact. */
 export const fotoUrl = (id: string): string => FOTOS[id] || '/_blob/' + id;
