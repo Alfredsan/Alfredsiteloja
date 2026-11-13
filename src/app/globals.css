@@ -9,73 +9,120 @@
    administração escolhe qual vale para todo mundo (config/tema no banco).
    Cores em canais R G B para o Tailwind aplicar opacidade.
 
-   · "claro" (padrão) — os três pilares do logotipo: vermelho do anel
-     #D7141A, branco do letreiro e verde do lenço #1E8A3C.
-   · "noturno" — a paleta escura original do site, intacta.          */
+   · "claro" (padrão) — identidade do cartão fidelidade da v5 nova:
+     creme, laranja-queimado, vermelho vivo e amarelo-ouro.
+   · "noturno" — grafite com dourado do logotipo (v5 nova).          */
+/* v5 nova (13/11/2026), linhas 51–119 da referência, copiadas sem mudança. */
 :root,
 :root[data-tema="claro"] {
-  --c-bg:        255 250 246; /* #FFFAF6 branco quente (fundo)        */
-  --c-surface:   255 255 255; /* #FFFFFF branco do letreiro (cards)   */
-  --c-surface-2: 253 236 233; /* #FDECE9 vermelho bem clarinho        */
-  --c-line:      242 211 206; /* #F2D3CE borda                        */
-  --c-text:      43 12 13;    /* #2B0C0D quase preto avermelhado      */
-  --c-muted:     110 74 71;   /* #6E4A47 texto apagado (= 7:1)        */
-  --c-accent:    215 20 26;   /* #D7141A vermelho do anel do logotipo */
-  --c-hot:       30 138 60;   /* #1E8A3C verde do lenço               */
-  --c-hot-2:     226 35 42;   /* #E2232A vermelho vivo de texto       */
-  --c-ok:        21 122 51;   /* #157A33 verde (aberto, WhatsApp)     */
-  --c-closed:    168 40 30;   /* #A8281E tijolo (fechada, erros)      */
-  --c-field:     176 146 142; /* #B0928E borda de campo (= 3:1)       */
-  --c-on-hot:    255 255 255; /* texto sobre o verde                  */
-  --c-hot-mark:  255 255 255; /* estrelinhas da fita                  */
-  --c-pop:       255 255 255; /* lista de bairros                     */
-  --c-pop-text:  43 12 13;
-  --c-shadow:    90 14 14;  --a-shadow: .16;
-  --c-extra-fill: 253 236 233; --c-extra-line: 242 211 206;
-  --c-brilho:    255 128 118; /* reflexo que corre no nome            */
-  --g-ember-1:   rgb(215 20 26 / .10);
-  --g-ember-2:   rgb(30 138 60 / .08);
-  --g-ember-3:   rgb(215 20 26 / .06);
+  /* Identidade do cartão fidelidade: laranja-queimado, vermelho vivo, amarelo-ouro e creme. */
+  --c-bg:        255 240 205; /* #FFF0CD creme-manteiga (fundo)        */
+  --c-surface:   255 252 244; /* #FFFCF4 creme claro (cards na frente) */
+  --c-surface-2: 238 224 198; /* #EEE0C6 cinza-areia (painéis ao fundo)*/
+  --c-line:      222 190 140; /* #DEBE8C borda quente                  */
+  --c-text:      59 19 5;     /* #3B1305 marrom-tomate (tinta)         */
+  --c-muted:     110 66 42;   /* #6E422A texto apagado (≥ 6:1)         */
+  --c-accent:    214 38 16;   /* #D62610 vermelho do cartão (ação)     */
+  --c-hot:       184 51 10;   /* #B8330A laranja-queimado (faixas)     */
+  --c-hot-2:     200 32 14;   /* #C8200E vermelho de texto             */
+  --c-ok:        21 122 51;   /* #157A33 verde (aberto, WhatsApp)      */
+  --c-closed:    168 40 30;   /* #A8281E tijolo (fechada, erros)       */
+  --c-field:     168 128 92;  /* #A8805C borda de campo (≥ 3:1)        */
+  --c-on-hot:    255 246 227; /* #FFF6E3 creme sobre laranja           */
+  --c-hot-mark:  255 226 122; /* #FFE27A estrelinhas douradas da fita  */
+  --c-pop:       255 252 244; /* lista de bairros                      */
+  --c-pop-text:  59 19 5;
+  --c-shadow:    120 40 0;  --a-shadow: .20;
+  --c-extra-fill: 255 226 150; --c-extra-line: 224 170 70;
+  --c-brilho:    255 200 60;  /* reflexo dourado que corre no nome     */
+  /* Faixa do cabeçalho e da área da loja */
+  --c-band-1:    255 214 79;  /* #FFD64F amarelo-ouro                  */
+  --c-band-2:    255 176 56;  /* #FFB038 âmbar                         */
+  --g-body: linear-gradient(180deg, #FFE9A8 0%, #FFF0CD 22%, #FFE2B0 62%, #FFD39A 100%);
+  --g-ember-1:   rgb(214 38 16 / .16);
+  --g-ember-2:   rgb(255 214 79 / .10);
+  --g-ember-3:   rgb(224 114 10 / .14);
   --f-picker:    none;
+  /* Cards na mesma tonalidade do hero: creme-ouro no corpo, brilho amarelo-alaranjado atrás da foto */
+  --card-bg:     linear-gradient(180deg, #FFF1C9 0%, #FFE6AE 100%);
+  --card-foto:   radial-gradient(ellipse 80% 75% at 50% 48%, #FFE48A 0%, #FFD070 55%, #FFBE55 100%);
 
-  --r-sm: 8px; --r-md: 14px; --r-lg: 22px;
+  --r-sm: 8px; --r-md: 14px; --r-lg: 22px; --r-card: 22px;
   color-scheme: light;
 }
 
-/* NOTURNO — exatamente as cores escuras de antes. */
 :root[data-tema="noturno"] {
-  --c-bg:        15 10 10;    /* #0F0A0A carvão avermelhado  */
-  --c-surface:   26 17 17;    /* #1A1111 card                */
-  --c-surface-2: 38 24 24;    /* #261818 card elevado        */
-  --c-line:      56 34 34;    /* #382222 borda               */
+  --c-bg:        13 14 17;    /* #0D0E11 grafite quase preto */
+  --c-surface:   20 22 26;    /* #14161A barras, modais, painéis */
+  --c-surface-2: 30 32 40;    /* #1E2028 superfície elevada  */
+  --c-line:      44 48 59;    /* #2C303B borda neutra        */
   --c-text:      240 240 240; /* #F0F0F0 branco do logotipo  */
-  --c-muted:     188 163 158; /* #BCA39E texto apagado       */
+  --c-muted:     160 166 181; /* #A0A6B5 prata, texto apagado */
   --c-accent:    240 192 96;  /* #F0C060 dourado do logotipo */
   --c-hot:       192 0 0;     /* #C00000 vermelho de fundo   */
   --c-hot-2:     240 48 48;   /* #F03030 vermelho de texto   */
   --c-ok:        79 170 90;   /* #4FAA5A verde de bandeira   */
   --c-closed:    198 128 118; /* #C68076 fechada             */
-  --c-field:     120 92 88;   /* #785C58 borda de campo e opção (= 3:1 sobre o fundo) */
+  --c-field:     112 118 134; /* #707686 borda de campo e opção (≥ 3:1 sobre o fundo) */
   --c-on-hot:    240 240 240;
   --c-hot-mark:  240 192 96;
   --c-pop:       0 0 0;
   --c-pop-text:  255 255 255;
   --c-shadow:    0 0 0;  --a-shadow: .5;
-  --c-extra-fill: 42 33 26; --c-extra-line: 74 58 38;
+  --c-extra-fill: 30 32 40; --c-extra-line: 62 66 80;
   --c-brilho:    255 241 201;
-  --g-ember-1:   rgb(216 0 0 / .30);
-  --g-ember-2:   rgb(240 192 96 / .14);
-  --g-ember-3:   rgb(216 0 0 / .12);
+  --c-band-1:    44 48 59;
+  --c-band-2:    20 22 26;
+  --g-body: linear-gradient(180deg, #121316 0%, #0D0E11 40%, #101114 100%);
+  --g-ember-1:   rgb(216 0 0 / .14);
+  --g-ember-2:   rgb(240 192 96 / .08);
+  --g-ember-3:   rgb(216 0 0 / .06);
   --f-picker:    invert(.7);
+  --card-bg:     rgb(26 17 17);      /* cards mantêm o tom temático de antes (ex.: Adicionais) */
+  --card-foto:   rgb(38 24 24);
   color-scheme: dark;
 }
 
+/* v5 linhas 127–134 e 171: fundo com o degradê do tema; no noturno a cor sólida da página é #0D0E11. */
 body {
   background: rgb(var(--c-bg));
+  background-image: var(--g-body);
+  background-repeat: no-repeat;
   color: rgb(var(--c-text));
   font-family: var(--font-barlow), 'Barlow', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
+:root[data-tema="noturno"] body { background-color: #0D0E11; }
+/* v5 linha 174 (ADR-021): no noturno, o cartão do cabeçalho fica neutro e translúcido. */
+:root[data-tema="noturno"] .cab-barra { background: rgb(20 22 26 / .92); border-color: rgb(255 255 255 / .08); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+
+/* Hero (v5 linhas 122–125, ADR-021): calor concentrado atrás da pizza (amarelo-alaranjado no centro, vermelho forte nas bordas). */
+.hero-chama { background: radial-gradient(ellipse 85% 105% at 74% 50%, #FFE48A 0%, #FFC25A 26%, #F77F2C 54%, #E23A18 80%, #C41A0E 100%); }
+@media (max-width: 1023px) {
+  .hero-chama { background: radial-gradient(ellipse 120% 62% at 50% 76%, #FFE48A 0%, #FFC25A 26%, #F77F2C 54%, #E23A18 80%, #C41A0E 100%); }
+}
+/* Sombras do hero, que a v5 escreve nas classes do JSX (linhas 1416 e 1424); aqui em CSS pela regra 2 (ADR-021). */
+.hero-sombra-texto { text-shadow: 0 1px 6px rgb(80 15 0 / .5); }
+.hero-sombra-botao { box-shadow: 0 12px 30px -10px rgb(80 15 0 / .6); }
+/* Pontilhado do hero some para baixo (v5 linha 1405; #000 é só a máscara, não cor). */
+.hero-pontilhado-mascara { -webkit-mask-image: linear-gradient(to bottom, #000, transparent 85%); mask-image: linear-gradient(to bottom, #000, transparent 85%); }
+
+/* Grade fina de pontos (v5 linhas 145–149): dá textura aos blocos sem pesar como foto. */
+.pontilhado {
+  background-image: radial-gradient(rgb(var(--c-text) / .07) 1px, transparent 1.2px);
+  background-size: 18px 18px;
+}
+
+/* Dourado com brilho correndo, só no nome e no cupom (v5 linhas 151–160). */
+.texto-brilho {
+  background: linear-gradient(100deg, rgb(var(--c-accent)) 20%, rgb(var(--c-brilho)) 40%, rgb(var(--c-accent)) 60%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: brilho 5.5s linear infinite;
+}
+/* No hero (fundo quente) o nome vira dourado luminoso para ler sobre o vermelho (ADR-021). */
+.hero-chama .texto-brilho { background-image: linear-gradient(100deg, #FFD34E 20%, #FFFBE0 40%, #FFD34E 60%); }
+@keyframes brilho { from { background-position: 120% 0; } to { background-position: -100% 0; } }
 
 .ember-field {
   background:
@@ -118,8 +165,10 @@ body {
   background-size: calc(var(--quadro) * 16) calc(var(--quadro) * 12);
   /* Em repouso: 16ª coluna da 12ª linha — a pizza pronta, fumegando. */
   background-position: calc(var(--quadro) * -15) calc(var(--quadro) * -11);
-  -webkit-mask-image: radial-gradient(closest-side, #000 75%, transparent 100%);
-  mask-image: radial-gradient(closest-side, #000 75%, transparent 100%);
+  /* Os quadros já vêm sem fundo: nada de máscara redonda cortando a pizza.
+     Só o topo esmaece, para os ingredientes entrarem caindo do nada. (v5 nova, linhas 251–254) */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 14%);
 }
 
 /* Uma linha inteira leva --duracao ÷ 12 e se repete 12 vezes, enquanto a
@@ -185,8 +234,17 @@ body {
 }
 @keyframes brilho-passa { 0%, 55% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
 
+/* ── BARRA INFERIOR (v5 linhas 287–296) ─────────────────────────────
+   A colina da barra desliza até a aba ativa; o ícone dessa aba sobe e
+   ganha preenchimento (.f), as outras ficam só no contorno.        */
+.nav-aba { -webkit-tap-highlight-color: transparent; }
+.nav-ic, .nav-lb { transition: transform .45s cubic-bezier(.34,1.45,.5,1), color .3s; }
+.nav-colina { transition: left .45s cubic-bezier(.34,1.3,.5,1); }
+.nav-aba[aria-current="page"] .f { fill: currentColor; }
+.nav-aba[aria-current="page"] .dot { fill: rgb(var(--c-surface)); }
+
 @media (prefers-reduced-motion: reduce) {
-  .rise, .sheet-in, .brilho-botao::after { animation: none !important; }
+  .rise, .sheet-in, .texto-brilho, .brilho-botao::after { animation: none !important; }
   /* A montagem da pizza continua rodando mesmo aqui, por pedido do dono do
      cardápio: ela é o conteúdo do topo, não um enfeite. Quem não quiser vê-la
      para com um toque na pizza, e ela descansa no último quadro.          */

@@ -4,12 +4,16 @@
    A folha de 192 quadros (16 × 12) é varrida pelas animações .montagem
    de globals.css; aqui só se controla quando ela roda. */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { fotoUrl, FOLHA_MONTAGEM } from '@/lib/fotos';
 import { Pizza } from '@/components/ui/Arte';
 
 export function MontagemPizza({ aoFalhar }: { aoFalhar?: () => void }) {
   const [pronta, setPronta] = useState(false);
   const [rodando, setRodando] = useState(false);
+  /* O anel gira só sem "reduzir movimento" (na v5, pelo MotionConfig reducedMotion="user"). O animate é o
+     mesmo nos dois casos, para a hidratação não divergir; com movimento reduzido a transição tem duração 0. */
+  const reduzido = useReducedMotion() === true;
   /* aoFalhar chega como função nova a cada render do topo; guardar em ref
      impede que o efeito reinicie o download da folha no meio do caminho.   */
   const falhaRef = useRef(aoFalhar);
@@ -61,10 +65,15 @@ export function MontagemPizza({ aoFalhar }: { aoFalhar?: () => void }) {
             aria-label={rodando ? 'Parar a montagem da pizza' : 'Ver a pizza sendo montada'}
             className="group relative grid place-items-center rounded-pill focus-visible:outline-offset-8 disabled:cursor-default">
       <span className="absolute inset-6 -z-10 rounded-pill bg-hot2/25 blur-3xl" aria-hidden="true" />
-      <span aria-hidden="true"
+      <span className="relative block" aria-hidden="true">
+        {/* Anel tracejado girando devagar em volta da pizza (v5 nova, linhas 938–940) */}
+        <motion.span animate={{ rotate: 360 }} transition={reduzido ? { duration: 0 } : { duration: 60, ease: 'linear', repeat: Infinity }}
+                     className="pointer-events-none absolute -inset-5 rounded-pill border border-dashed border-accent/30" />
+        <span
             className={`montagem ${rodando ? 'montagem--rodando' : ''} ${pronta ? 'opacity-100' : 'opacity-0'} transition-opacity duration-500`}
             onAnimationEnd={(e) => { if (e.animationName === 'quadro-linha') setRodando(false); }}
             style={{ backgroundImage: `url("${fotoUrl(FOLHA_MONTAGEM)}")` }} />
+      </span>
       {!pronta && (
         <span className="absolute inset-0 grid place-items-center" aria-hidden="true">
           <Pizza variant="pizza-supreme" size={280} />

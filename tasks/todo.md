@@ -740,6 +740,14 @@ clique só mostra a prévia, "Aplicar no site" grava e chama `revalidateTag('car
 - [ ] Assistente responde só com números do servidor; nenhum dado pessoal vai para a IA
 - [ ] **Revisão sua antes de seguir** para alertas, custos ou multiempresa
 
+## Porte da v5 nova (ADR-020)
+
+- [ ] **P1 (tema, cabeçalho, hero e barra inferior): mergeada, aguardando P1b (1 caso) e comparação do hero.** PR #17 (app) depois do PR #5 (tools). Fecha só depois da P1b. Não marcar como feita até: (a) `barra-rolado-mobile` aprovar no tema claro (ver a P1b); (b) o hero ter comparação no `tools` (regra 5), em PR próprio e com linha de base v3.
+  - Revisão de design da P1 (Gemini) **pendente do modelo principal** (`gemini-3.8-flash`): em 13/11 só respondeu o reserva (`gemini-3.5-flash-lite`), e o principal deu 503 em todas as tentativas. Nenhum card criado a partir do reserva; tentar de novo depois.
+- [ ] **P1b (TituloSecao, Destaques em bento, ComoFunciona, PromoBanner):** porte dos blocos que a v5 tem entre o hero e o cardápio (v5: `<Destaques>`, `<ComoFunciona>`, `<PromoBanner>`, nessa ordem, entre `<Hero>` e `<Cardapio>`). Cobre o `barra-rolado-mobile` no claro (`sprint2_cabecalho`) e parte do `sprint1_visual`.
+  - Causa do caso reprovado: na v5 o `#cardapio` fica em 4446 px e no app em 2855 px, porque faltam esses blocos acima dele. Com isso o recorte da barra cai em outro ponto do degradê `--g-body` (31,2% na v5 e 21,9% no app, dos dois lados da parada de 22%). A diferença prevista no fundo é de 0, 3,2 e 6,5 em R, G e B, e a medida nas capturas é de 0, 4 e 7. Dentro da barra a diferença é 0.
+  - A P2 vem depois da P1b.
+
 ## Pendências registradas (a corrigir depois, sem mexer agora)
 
 - [ ] `src/lib/modal.ts` está sem uso no app; o teste ainda o importa. Remover junto com o teste, sem enfraquecer a cobertura.

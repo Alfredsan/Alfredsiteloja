@@ -13,7 +13,7 @@ import { PageClient } from './page-client';
 export default async function Home() {
   const cardapio = await carregarCardapio();
   return (
-    <div className="min-h-full">
+    <div className="min-h-full pb-24 lg:pb-0">{/* pb-24 até lg: espaço para a barra inferior (v5 linha 6836). */}
       <Carregando logoId={cardapio.loja.logoId} />
       <PageClient loja={cardapio.loja} bairros={cardapio.bairros} cupons={cardapio.cupons} menu={ordenarCategorias(cardapio.menu)} />
       <main>
