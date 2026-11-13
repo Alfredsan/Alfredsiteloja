@@ -66,6 +66,7 @@ O app mostra os itens; garantido por `tests/e2e/reduzido.spec.ts`.
 ## Divergências aceitas da v5
 
 - **Selo do Pedido pronto com movimento reduzido:** o app mostra o selo pronto, sem pulso; a v5 ainda pulsa a opacidade (decisão do Alfredo em 27/10).
+- **Ponto "aberta" do hero com movimento reduzido:** o app não desenha o `animate-ping` da pílula de status; a v5 continua pulsando. A única exceção ao movimento reduzido continua sendo a montagem da pizza (ADR-017). Decisão do Alfredo em 13/11. No `tools`, os casos `hero-mobile` e `hero-desktop` reprovam só nesse ponto, que não é mascarado.
 
 (O agendamento com loja fechada deixou de ser divergência em 13/11: a referência nova também mantém a escolha de horário.)
 
