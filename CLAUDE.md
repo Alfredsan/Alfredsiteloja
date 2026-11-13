@@ -23,8 +23,13 @@ Migração do site original em HTML para Next.js 15 + TypeScript + Tailwind, **s
 
 1. **Porte literal.** Ao portar um componente, copie o JSX e as classes Tailwind do original; troque só
   o que já existe no projeto (funções de `src/lib`, `Foto`, `brl`, `useCart`). Não reinvente layout.
-2. **Só cores do tema:** bg, surface, surface2, line, ink, muted, accent, hot, hot2, ok, closed.
-  Proibido `white`, `gray-*`, `orange-*` ou qualquer cor fora do tema. Exceção: `--c-brilho`, só para reflexos.
+2. **Só cores do tema.** Nas classes Tailwind de cor, só os tokens do tema: bg, surface, surface2, line, ink, muted,
+  accent, hot, hot2, ok, closed, onhot, hotmark, pop, popink. Proibido `white`, `gray-*`, `orange-*` e qualquer outra
+  classe de cor fora do tema, inclusive valores arbitrários (`bg-[#…]`, `text-[#…]`, `border-[#…]`). Exceções (ADR-021):
+  (a) as variáveis do tema copiadas da v5 (`--c-*`, `--a-shadow`, `--g-*`, `--f-picker`, `--card-*`), definidas só em
+  `globals.css`; (b) gradientes e cores (hex/rgb) que a v5 escreve no CSS das próprias classes (`.hero-chama`,
+  `.texto-brilho` do hero, `.cab-barra` e `.pilula-cat*` no noturno, `.cat-*`, `.faixa-*`, `.nav-*`), copiados ao pé
+  da letra para `globals.css`, com a linha da referência em comentário. `--c-brilho` continua só para reflexos.
 3. **Nunca apague ou enfraqueça testes existentes** sem avisar o Alfredo e explicar por quê.
 4. **Só marque uma tarefa como feita no `todo.md` depois que `npm test`, `npm run typecheck`,
    `npm run build` e (em `tools\`) `npm run verificar` passarem.** Mostre a saída desses comandos.
