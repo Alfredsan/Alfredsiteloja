@@ -28,7 +28,7 @@ Migração do site original em HTML para Next.js 15 + TypeScript + Tailwind, **s
   classe de cor fora do tema, inclusive valores arbitrários (`bg-[#…]`, `text-[#…]`, `border-[#…]`). Exceções (ADR-021):
   (a) as variáveis do tema copiadas da v5 (`--c-*`, `--a-shadow`, `--g-*`, `--f-picker`, `--card-*`), definidas só em
   `globals.css`; (b) gradientes e cores (hex/rgb) que a v5 escreve no CSS das próprias classes (`.hero-chama`,
-  `.texto-brilho` do hero, `.cab-barra` e `.pilula-cat*` no noturno, `.cat-*`, `.faixa-*`, `.nav-*`), copiados ao pé
+  `.texto-brilho` do hero, `.cab-barra` e `.pilula-cat*` no noturno, `.cat-*`, `.faixa-*`, `.nav-*`, `.destaque-*`, `.promo-*`), copiados ao pé
   da letra para `globals.css`, com a linha da referência em comentário. `--c-brilho` continua só para reflexos.
 3. **Nunca apague ou enfraqueça testes existentes** sem avisar o Alfredo e explicar por quê.
 4. **Só marque uma tarefa como feita no `todo.md` depois que `npm test`, `npm run typecheck`,
@@ -66,7 +66,7 @@ O app mostra os itens; garantido por `tests/e2e/reduzido.spec.ts`.
 ## Divergências aceitas da v5
 
 - **Selo do Pedido pronto com movimento reduzido:** o app mostra o selo pronto, sem pulso; a v5 ainda pulsa a opacidade (decisão do Alfredo em 27/10).
-- **Ponto "aberta" do hero com movimento reduzido:** o app não desenha o `animate-ping` da pílula de status; a v5 continua pulsando. A única exceção ao movimento reduzido continua sendo a montagem da pizza (ADR-017). Decisão do Alfredo em 13/11. No `tools`, os casos `hero-mobile` e `hero-desktop` reprovam só nesse ponto, que não é mascarado.
+- **Pontos `animate-ping` com movimento reduzido:** o app não desenha (a) o ponto "aberta" da pílula de status do hero nem (b) o ponto do aviso do passo atual em "Como funciona"; a v5 continua pulsando os dois. A única exceção ao movimento reduzido continua sendo a montagem da pizza (ADR-017). Decisão do Alfredo em 13/11. No `tools`, esses pontos não são mascarados: os casos `hero-mobile`, `hero-desktop` e `como-*` reprovam só por eles.
 
 (O agendamento com loja fechada deixou de ser divergência em 13/11: a referência nova também mantém a escolha de horário.)
 
