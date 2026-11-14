@@ -22,7 +22,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "01 · Frango c/ Catupiry",
-                  "imageId": "frango-catupiry"
+                  "imageId": "frango-catupiry-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Presunto, mussarela e tomate fatiado.",
@@ -30,7 +31,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "02 · Bauru",
-                  "imageId": "bauru"
+                  "imageId": "bauru-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, calabresa moída, ovos, cebola e pimenta.",
@@ -38,7 +40,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "03 · Baiana",
-                  "imageId": "baiana"
+                  "imageId": "baiana-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Presunto, ervilha, ovos, cebola e mussarela.",
@@ -46,7 +49,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "04 · Portuguesa 1",
-                  "imageId": "portuguesa-1"
+                  "imageId": "portuguesa-1-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Calabresa moída, cebola e catupiry.",
@@ -54,7 +58,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "05 · Baiacatu",
-                  "imageId": "baiacatu"
+                  "imageId": "baiacatu-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango com cheddar.",
@@ -62,7 +67,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "06 · Francheddar",
-                  "imageId": "francheddar"
+                  "imageId": "francheddar-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, calabresa fatiada e cebola.",
@@ -70,7 +76,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "07 · Calabresa",
-                  "imageId": "calabresa"
+                  "imageId": "calabresa-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Tomate fatiado, parmesão, alho no azeite e mussarela.",
@@ -78,7 +85,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "08 · Alho",
-                  "imageId": "alho"
+                  "imageId": "alho-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, tomate fatiado, manjericão e parmesão.",
@@ -86,7 +94,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "09 · Marguerita",
-                  "imageId": "marguerita"
+                  "imageId": "marguerita-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Milho e mussarela.",
@@ -94,7 +103,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "10 · Milho 1",
-                  "imageId": "milho-1"
+                  "imageId": "milho-1-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Milho, catupiry e tomate fatiado.",
@@ -102,7 +112,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "11 · Milho 2",
-                  "imageId": "milho-2"
+                  "imageId": "milho-2-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela e tomate fatiado.",
@@ -110,7 +121,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "12 · Mussarela",
-                  "imageId": "mussarela"
+                  "imageId": "mussarela-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, tomate fatiado e queijo parmesão ralado.",
@@ -118,7 +130,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "13 · Napolitano",
-                  "imageId": "napolitano"
+                  "imageId": "napolitano-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela e catupiry.",
@@ -126,7 +139,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "14 · Branca de Neve",
-                  "imageId": "branca-de-neve"
+                  "imageId": "branca-de-neve-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Bacon, mussarela ou catupiry.",
@@ -134,7 +148,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "15 · Bacon",
-                  "imageId": "bacon"
+                  "imageId": "bacon-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango e mussarela.",
@@ -142,7 +157,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "16 · Frango com Mussarela",
-                  "imageId": "frango-mussarela"
+                  "imageId": "frango-mussarela-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, atum e cebola.",
@@ -150,7 +166,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "17 · Atum",
-                  "imageId": "atum"
+                  "imageId": "atum-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Atum, palmito, milho e catupiry.",
@@ -158,7 +175,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "18 · Americana",
-                  "imageId": "americana"
+                  "imageId": "americana-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango, milho, catupiry e bacon.",
@@ -166,21 +184,26 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "20 · Caipira",
-                  "imageId": "caipira"
+                  "imageId": "caipira-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango, milho, palmito, ervilha e catupiry.",
                   "id": "carijo",
                   "price": 0,
                   "soldOut": false,
-                  "title": "21 · Carijó"
+                  "title": "21 · Carijó",
+                  "imageId": "carijo-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, catupiry, provolone, cheddar e parmesão.",
                   "id": "cinco-queijos",
                   "price": 0,
                   "soldOut": false,
-                  "title": "22 · Cinco Queijos"
+                  "title": "22 · Cinco Queijos",
+                  "imageId": "cinco-queijos-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango, milho, ovos, cebola, tomate fatiado, catupiry e bacon.",
@@ -188,7 +211,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "23 · Caleto’s",
-                  "imageId": "caletos"
+                  "imageId": "caletos-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Palmito e mussarela.",
@@ -196,7 +220,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "24 · Palmito",
-                  "imageId": "palmito"
+                  "imageId": "palmito-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Presunto, milho, palmito, ervilha, ovos, cebola, mussarela e bacon.",
@@ -204,7 +229,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "25 · Portuguesa 2",
-                  "imageId": "portuguesa-2"
+                  "imageId": "portuguesa-2-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, provolone, catupiry e parmesão.",
@@ -212,7 +238,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "26 · Quatro Queijos",
-                  "imageId": "quatro-queijos"
+                  "imageId": "quatro-queijos-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Atum, palmito, cebola e mussarela.",
@@ -220,7 +247,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "27 · Suprema",
-                  "imageId": "suprema"
+                  "imageId": "suprema-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, calabresa, bacon e parmesão.",
@@ -228,7 +256,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "28 · Toscana",
-                  "imageId": "toscana"
+                  "imageId": "toscana-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Palmito, ervilha, milho, cebola, tomate fatiado e mussarela.",
@@ -236,7 +265,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "29 · Vegetariana",
-                  "imageId": "vegetariana"
+                  "imageId": "vegetariana-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, calabresa fatiada, bacon e alho frito.",
@@ -244,7 +274,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "30 · Maysa",
-                  "imageId": "maysa"
+                  "imageId": "maysa-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, frango desfiado e cream cheese.",
@@ -252,7 +283,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "31 · Frango com Cream Cheese",
-                  "imageId": "frango-cream-cheese"
+                  "imageId": "frango-cream-cheese-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Presunto, milho, palmito, ervilha, ovos, cebola, mussarela, bacon, calabresa e frango.",
@@ -260,7 +292,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "32 · À Moda Chefe Paulista",
-                  "imageId": "a-moda-chefe-paulista"
+                  "imageId": "a-moda-chefe-paulista-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Monte a sua: 4 ou 6 ingredientes à sua escolha. Escreva no campo Observação.",
@@ -276,7 +309,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "34 · Mista",
-                  "imageId": "mista"
+                  "imageId": "mista-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, peperoni e alho frito.",
@@ -284,14 +318,17 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "35 · Peperoni",
-                  "imageId": "peperoni"
+                  "imageId": "peperoni-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango, mussarela, calabresa, bacon e alho frito.",
                   "id": "a-moda-da-patroa",
                   "price": 0,
                   "soldOut": false,
-                  "title": "36 · À Moda da Patroa"
+                  "title": "36 · À Moda da Patroa",
+                  "imageId": "a-moda-da-patroa-sem-fundo",
+                  "semFundo": true
                 }
               ],
               "priceModel": "max",
@@ -346,7 +383,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "01 · Frango c/ Catupiry",
-                  "imageId": "frango-catupiry"
+                  "imageId": "frango-catupiry-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Presunto, mussarela e tomate fatiado.",
@@ -354,7 +392,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "02 · Bauru",
-                  "imageId": "bauru"
+                  "imageId": "bauru-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, calabresa moída, ovos, cebola e pimenta.",
@@ -362,7 +401,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "03 · Baiana",
-                  "imageId": "baiana"
+                  "imageId": "baiana-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Presunto, ervilha, ovos, cebola e mussarela.",
@@ -370,7 +410,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "04 · Portuguesa 1",
-                  "imageId": "portuguesa-1"
+                  "imageId": "portuguesa-1-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Calabresa moída, cebola e catupiry.",
@@ -378,7 +419,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "05 · Baiacatu",
-                  "imageId": "baiacatu"
+                  "imageId": "baiacatu-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango com cheddar.",
@@ -386,7 +428,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "06 · Francheddar",
-                  "imageId": "francheddar"
+                  "imageId": "francheddar-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, calabresa fatiada e cebola.",
@@ -394,7 +437,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "07 · Calabresa",
-                  "imageId": "calabresa"
+                  "imageId": "calabresa-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Tomate fatiado, parmesão, alho no azeite e mussarela.",
@@ -402,7 +446,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "08 · Alho",
-                  "imageId": "alho"
+                  "imageId": "alho-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, tomate fatiado, manjericão e parmesão.",
@@ -410,7 +455,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "09 · Marguerita",
-                  "imageId": "marguerita"
+                  "imageId": "marguerita-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Milho e mussarela.",
@@ -418,7 +464,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "10 · Milho 1",
-                  "imageId": "milho-1"
+                  "imageId": "milho-1-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Milho, catupiry e tomate fatiado.",
@@ -426,7 +473,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "11 · Milho 2",
-                  "imageId": "milho-2"
+                  "imageId": "milho-2-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela e tomate fatiado.",
@@ -434,7 +482,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "12 · Mussarela",
-                  "imageId": "mussarela"
+                  "imageId": "mussarela-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, tomate fatiado e queijo parmesão ralado.",
@@ -442,7 +491,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "13 · Napolitano",
-                  "imageId": "napolitano"
+                  "imageId": "napolitano-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela e catupiry.",
@@ -450,7 +500,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "14 · Branca de Neve",
-                  "imageId": "branca-de-neve"
+                  "imageId": "branca-de-neve-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Bacon, mussarela ou catupiry.",
@@ -458,7 +509,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "15 · Bacon",
-                  "imageId": "bacon"
+                  "imageId": "bacon-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango e mussarela.",
@@ -466,7 +518,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "16 · Frango com Mussarela",
-                  "imageId": "frango-mussarela"
+                  "imageId": "frango-mussarela-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, atum e cebola.",
@@ -474,7 +527,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "17 · Atum",
-                  "imageId": "atum"
+                  "imageId": "atum-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Atum, palmito, milho e catupiry.",
@@ -482,7 +536,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "18 · Americana",
-                  "imageId": "americana"
+                  "imageId": "americana-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango, milho, catupiry e bacon.",
@@ -490,21 +545,26 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "20 · Caipira",
-                  "imageId": "caipira"
+                  "imageId": "caipira-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango, milho, palmito, ervilha e catupiry.",
                   "id": "carijo",
                   "price": 0,
                   "soldOut": false,
-                  "title": "21 · Carijó"
+                  "title": "21 · Carijó",
+                  "imageId": "carijo-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, catupiry, provolone, cheddar e parmesão.",
                   "id": "cinco-queijos",
                   "price": 0,
                   "soldOut": false,
-                  "title": "22 · Cinco Queijos"
+                  "title": "22 · Cinco Queijos",
+                  "imageId": "cinco-queijos-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango, milho, ovos, cebola, tomate fatiado, catupiry e bacon.",
@@ -512,7 +572,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "23 · Caleto’s",
-                  "imageId": "caletos"
+                  "imageId": "caletos-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Palmito e mussarela.",
@@ -520,7 +581,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "24 · Palmito",
-                  "imageId": "palmito"
+                  "imageId": "palmito-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Presunto, milho, palmito, ervilha, ovos, cebola, mussarela e bacon.",
@@ -528,7 +590,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "25 · Portuguesa 2",
-                  "imageId": "portuguesa-2"
+                  "imageId": "portuguesa-2-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, provolone, catupiry e parmesão.",
@@ -536,7 +599,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "26 · Quatro Queijos",
-                  "imageId": "quatro-queijos"
+                  "imageId": "quatro-queijos-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Atum, palmito, cebola e mussarela.",
@@ -544,7 +608,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "27 · Suprema",
-                  "imageId": "suprema"
+                  "imageId": "suprema-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, calabresa, bacon e parmesão.",
@@ -552,7 +617,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "28 · Toscana",
-                  "imageId": "toscana"
+                  "imageId": "toscana-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Palmito, ervilha, milho, cebola, tomate fatiado e mussarela.",
@@ -560,7 +626,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "29 · Vegetariana",
-                  "imageId": "vegetariana"
+                  "imageId": "vegetariana-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, calabresa fatiada, bacon e alho frito.",
@@ -568,7 +635,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "30 · Maysa",
-                  "imageId": "maysa"
+                  "imageId": "maysa-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, frango desfiado e cream cheese.",
@@ -576,7 +644,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "31 · Frango com Cream Cheese",
-                  "imageId": "frango-cream-cheese"
+                  "imageId": "frango-cream-cheese-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Presunto, milho, palmito, ervilha, ovos, cebola, mussarela, bacon, calabresa e frango.",
@@ -584,7 +653,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "32 · À Moda Chefe Paulista",
-                  "imageId": "a-moda-chefe-paulista"
+                  "imageId": "a-moda-chefe-paulista-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Monte a sua: 4 ou 6 ingredientes à sua escolha. Escreva no campo Observação.",
@@ -600,7 +670,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "34 · Mista",
-                  "imageId": "mista"
+                  "imageId": "mista-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, peperoni e alho frito.",
@@ -608,14 +679,17 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "35 · Peperoni",
-                  "imageId": "peperoni"
+                  "imageId": "peperoni-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango, mussarela, calabresa, bacon e alho frito.",
                   "id": "a-moda-da-patroa",
                   "price": 0,
                   "soldOut": false,
-                  "title": "36 · À Moda da Patroa"
+                  "title": "36 · À Moda da Patroa",
+                  "imageId": "a-moda-da-patroa-sem-fundo",
+                  "semFundo": true
                 }
               ],
               "priceModel": "max",
@@ -633,7 +707,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "01 · Frango c/ Catupiry",
-                  "imageId": "frango-catupiry"
+                  "imageId": "frango-catupiry-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Presunto, mussarela e tomate fatiado.",
@@ -641,7 +716,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "02 · Bauru",
-                  "imageId": "bauru"
+                  "imageId": "bauru-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, calabresa moída, ovos, cebola e pimenta.",
@@ -649,7 +725,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "03 · Baiana",
-                  "imageId": "baiana"
+                  "imageId": "baiana-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Presunto, ervilha, ovos, cebola e mussarela.",
@@ -657,7 +734,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "04 · Portuguesa 1",
-                  "imageId": "portuguesa-1"
+                  "imageId": "portuguesa-1-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Calabresa moída, cebola e catupiry.",
@@ -665,7 +743,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "05 · Baiacatu",
-                  "imageId": "baiacatu"
+                  "imageId": "baiacatu-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango com cheddar.",
@@ -673,7 +752,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "06 · Francheddar",
-                  "imageId": "francheddar"
+                  "imageId": "francheddar-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, calabresa fatiada e cebola.",
@@ -681,7 +761,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "07 · Calabresa",
-                  "imageId": "calabresa"
+                  "imageId": "calabresa-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Tomate fatiado, parmesão, alho no azeite e mussarela.",
@@ -689,7 +770,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "08 · Alho",
-                  "imageId": "alho"
+                  "imageId": "alho-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, tomate fatiado, manjericão e parmesão.",
@@ -697,7 +779,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "09 · Marguerita",
-                  "imageId": "marguerita"
+                  "imageId": "marguerita-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Milho e mussarela.",
@@ -705,7 +788,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "10 · Milho 1",
-                  "imageId": "milho-1"
+                  "imageId": "milho-1-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Milho, catupiry e tomate fatiado.",
@@ -713,7 +797,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "11 · Milho 2",
-                  "imageId": "milho-2"
+                  "imageId": "milho-2-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela e tomate fatiado.",
@@ -721,7 +806,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "12 · Mussarela",
-                  "imageId": "mussarela"
+                  "imageId": "mussarela-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, tomate fatiado e queijo parmesão ralado.",
@@ -729,7 +815,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "13 · Napolitano",
-                  "imageId": "napolitano"
+                  "imageId": "napolitano-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela e catupiry.",
@@ -737,7 +824,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "14 · Branca de Neve",
-                  "imageId": "branca-de-neve"
+                  "imageId": "branca-de-neve-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Bacon, mussarela ou catupiry.",
@@ -745,7 +833,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "15 · Bacon",
-                  "imageId": "bacon"
+                  "imageId": "bacon-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango e mussarela.",
@@ -753,7 +842,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "16 · Frango com Mussarela",
-                  "imageId": "frango-mussarela"
+                  "imageId": "frango-mussarela-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, atum e cebola.",
@@ -761,7 +851,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "17 · Atum",
-                  "imageId": "atum"
+                  "imageId": "atum-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Atum, palmito, milho e catupiry.",
@@ -769,7 +860,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "18 · Americana",
-                  "imageId": "americana"
+                  "imageId": "americana-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango, milho, catupiry e bacon.",
@@ -777,21 +869,26 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "20 · Caipira",
-                  "imageId": "caipira"
+                  "imageId": "caipira-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango, milho, palmito, ervilha e catupiry.",
                   "id": "carijo",
                   "price": 0,
                   "soldOut": false,
-                  "title": "21 · Carijó"
+                  "title": "21 · Carijó",
+                  "imageId": "carijo-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, catupiry, provolone, cheddar e parmesão.",
                   "id": "cinco-queijos",
                   "price": 0,
                   "soldOut": false,
-                  "title": "22 · Cinco Queijos"
+                  "title": "22 · Cinco Queijos",
+                  "imageId": "cinco-queijos-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango, milho, ovos, cebola, tomate fatiado, catupiry e bacon.",
@@ -799,7 +896,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "23 · Caleto’s",
-                  "imageId": "caletos"
+                  "imageId": "caletos-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Palmito e mussarela.",
@@ -807,7 +905,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "24 · Palmito",
-                  "imageId": "palmito"
+                  "imageId": "palmito-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Presunto, milho, palmito, ervilha, ovos, cebola, mussarela e bacon.",
@@ -815,7 +914,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "25 · Portuguesa 2",
-                  "imageId": "portuguesa-2"
+                  "imageId": "portuguesa-2-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, provolone, catupiry e parmesão.",
@@ -823,7 +923,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "26 · Quatro Queijos",
-                  "imageId": "quatro-queijos"
+                  "imageId": "quatro-queijos-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Atum, palmito, cebola e mussarela.",
@@ -831,7 +932,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "27 · Suprema",
-                  "imageId": "suprema"
+                  "imageId": "suprema-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, calabresa, bacon e parmesão.",
@@ -839,7 +941,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "28 · Toscana",
-                  "imageId": "toscana"
+                  "imageId": "toscana-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Palmito, ervilha, milho, cebola, tomate fatiado e mussarela.",
@@ -847,7 +950,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "29 · Vegetariana",
-                  "imageId": "vegetariana"
+                  "imageId": "vegetariana-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, calabresa fatiada, bacon e alho frito.",
@@ -855,7 +959,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "30 · Maysa",
-                  "imageId": "maysa"
+                  "imageId": "maysa-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, frango desfiado e cream cheese.",
@@ -863,7 +968,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "31 · Frango com Cream Cheese",
-                  "imageId": "frango-cream-cheese"
+                  "imageId": "frango-cream-cheese-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Presunto, milho, palmito, ervilha, ovos, cebola, mussarela, bacon, calabresa e frango.",
@@ -871,7 +977,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "32 · À Moda Chefe Paulista",
-                  "imageId": "a-moda-chefe-paulista"
+                  "imageId": "a-moda-chefe-paulista-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Monte a sua: 4 ou 6 ingredientes à sua escolha. Escreva no campo Observação.",
@@ -887,7 +994,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "34 · Mista",
-                  "imageId": "mista"
+                  "imageId": "mista-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, peperoni e alho frito.",
@@ -895,14 +1003,17 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "35 · Peperoni",
-                  "imageId": "peperoni"
+                  "imageId": "peperoni-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango, mussarela, calabresa, bacon e alho frito.",
                   "id": "a-moda-da-patroa",
                   "price": 0,
                   "soldOut": false,
-                  "title": "36 · À Moda da Patroa"
+                  "title": "36 · À Moda da Patroa",
+                  "imageId": "a-moda-da-patroa-sem-fundo",
+                  "semFundo": true
                 }
               ],
               "priceModel": "max",
@@ -957,7 +1068,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "01 · Frango c/ Catupiry",
-                  "imageId": "frango-catupiry"
+                  "imageId": "frango-catupiry-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Presunto, mussarela e tomate fatiado.",
@@ -965,7 +1077,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "02 · Bauru",
-                  "imageId": "bauru"
+                  "imageId": "bauru-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, calabresa moída, ovos, cebola e pimenta.",
@@ -973,7 +1086,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "03 · Baiana",
-                  "imageId": "baiana"
+                  "imageId": "baiana-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Presunto, ervilha, ovos, cebola e mussarela.",
@@ -981,7 +1095,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "04 · Portuguesa 1",
-                  "imageId": "portuguesa-1"
+                  "imageId": "portuguesa-1-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Calabresa moída, cebola e catupiry.",
@@ -989,7 +1104,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "05 · Baiacatu",
-                  "imageId": "baiacatu"
+                  "imageId": "baiacatu-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango com cheddar.",
@@ -997,7 +1113,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "06 · Francheddar",
-                  "imageId": "francheddar"
+                  "imageId": "francheddar-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, calabresa fatiada e cebola.",
@@ -1005,7 +1122,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "07 · Calabresa",
-                  "imageId": "calabresa"
+                  "imageId": "calabresa-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Tomate fatiado, parmesão, alho no azeite e mussarela.",
@@ -1013,7 +1131,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "08 · Alho",
-                  "imageId": "alho"
+                  "imageId": "alho-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, tomate fatiado, manjericão e parmesão.",
@@ -1021,7 +1140,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "09 · Marguerita",
-                  "imageId": "marguerita"
+                  "imageId": "marguerita-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Milho e mussarela.",
@@ -1029,7 +1149,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "10 · Milho 1",
-                  "imageId": "milho-1"
+                  "imageId": "milho-1-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Milho, catupiry e tomate fatiado.",
@@ -1037,7 +1158,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "11 · Milho 2",
-                  "imageId": "milho-2"
+                  "imageId": "milho-2-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela e tomate fatiado.",
@@ -1045,7 +1167,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "12 · Mussarela",
-                  "imageId": "mussarela"
+                  "imageId": "mussarela-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, tomate fatiado e queijo parmesão ralado.",
@@ -1053,7 +1176,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "13 · Napolitano",
-                  "imageId": "napolitano"
+                  "imageId": "napolitano-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela e catupiry.",
@@ -1061,7 +1185,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "14 · Branca de Neve",
-                  "imageId": "branca-de-neve"
+                  "imageId": "branca-de-neve-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Bacon, mussarela ou catupiry.",
@@ -1069,7 +1194,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "15 · Bacon",
-                  "imageId": "bacon"
+                  "imageId": "bacon-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango e mussarela.",
@@ -1077,7 +1203,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "16 · Frango com Mussarela",
-                  "imageId": "frango-mussarela"
+                  "imageId": "frango-mussarela-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, atum e cebola.",
@@ -1085,7 +1212,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "17 · Atum",
-                  "imageId": "atum"
+                  "imageId": "atum-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Atum, palmito, milho e catupiry.",
@@ -1093,7 +1221,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "18 · Americana",
-                  "imageId": "americana"
+                  "imageId": "americana-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango, milho, catupiry e bacon.",
@@ -1101,21 +1230,26 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "20 · Caipira",
-                  "imageId": "caipira"
+                  "imageId": "caipira-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango, milho, palmito, ervilha e catupiry.",
                   "id": "carijo",
                   "price": 0,
                   "soldOut": false,
-                  "title": "21 · Carijó"
+                  "title": "21 · Carijó",
+                  "imageId": "carijo-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, catupiry, provolone, cheddar e parmesão.",
                   "id": "cinco-queijos",
                   "price": 0,
                   "soldOut": false,
-                  "title": "22 · Cinco Queijos"
+                  "title": "22 · Cinco Queijos",
+                  "imageId": "cinco-queijos-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango, milho, ovos, cebola, tomate fatiado, catupiry e bacon.",
@@ -1123,7 +1257,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "23 · Caleto’s",
-                  "imageId": "caletos"
+                  "imageId": "caletos-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Palmito e mussarela.",
@@ -1131,7 +1266,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "24 · Palmito",
-                  "imageId": "palmito"
+                  "imageId": "palmito-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Presunto, milho, palmito, ervilha, ovos, cebola, mussarela e bacon.",
@@ -1139,7 +1275,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "25 · Portuguesa 2",
-                  "imageId": "portuguesa-2"
+                  "imageId": "portuguesa-2-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, provolone, catupiry e parmesão.",
@@ -1147,7 +1284,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "26 · Quatro Queijos",
-                  "imageId": "quatro-queijos"
+                  "imageId": "quatro-queijos-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Atum, palmito, cebola e mussarela.",
@@ -1155,7 +1293,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "27 · Suprema",
-                  "imageId": "suprema"
+                  "imageId": "suprema-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, calabresa, bacon e parmesão.",
@@ -1163,7 +1302,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "28 · Toscana",
-                  "imageId": "toscana"
+                  "imageId": "toscana-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Palmito, ervilha, milho, cebola, tomate fatiado e mussarela.",
@@ -1171,7 +1311,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "29 · Vegetariana",
-                  "imageId": "vegetariana"
+                  "imageId": "vegetariana-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, calabresa fatiada, bacon e alho frito.",
@@ -1179,7 +1320,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "30 · Maysa",
-                  "imageId": "maysa"
+                  "imageId": "maysa-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, frango desfiado e cream cheese.",
@@ -1187,7 +1329,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "31 · Frango com Cream Cheese",
-                  "imageId": "frango-cream-cheese"
+                  "imageId": "frango-cream-cheese-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Presunto, milho, palmito, ervilha, ovos, cebola, mussarela, bacon, calabresa e frango.",
@@ -1195,7 +1338,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "32 · À Moda Chefe Paulista",
-                  "imageId": "a-moda-chefe-paulista"
+                  "imageId": "a-moda-chefe-paulista-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Monte a sua: 4 ou 6 ingredientes à sua escolha. Escreva no campo Observação.",
@@ -1211,7 +1355,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "34 · Mista",
-                  "imageId": "mista"
+                  "imageId": "mista-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, peperoni e alho frito.",
@@ -1219,14 +1364,17 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "35 · Peperoni",
-                  "imageId": "peperoni"
+                  "imageId": "peperoni-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango, mussarela, calabresa, bacon e alho frito.",
                   "id": "a-moda-da-patroa",
                   "price": 0,
                   "soldOut": false,
-                  "title": "36 · À Moda da Patroa"
+                  "title": "36 · À Moda da Patroa",
+                  "imageId": "a-moda-da-patroa-sem-fundo",
+                  "semFundo": true
                 }
               ],
               "priceModel": "max",
@@ -1244,7 +1392,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "01 · Frango c/ Catupiry",
-                  "imageId": "frango-catupiry"
+                  "imageId": "frango-catupiry-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Presunto, mussarela e tomate fatiado.",
@@ -1252,7 +1401,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "02 · Bauru",
-                  "imageId": "bauru"
+                  "imageId": "bauru-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, calabresa moída, ovos, cebola e pimenta.",
@@ -1260,7 +1410,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "03 · Baiana",
-                  "imageId": "baiana"
+                  "imageId": "baiana-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Presunto, ervilha, ovos, cebola e mussarela.",
@@ -1268,7 +1419,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "04 · Portuguesa 1",
-                  "imageId": "portuguesa-1"
+                  "imageId": "portuguesa-1-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Calabresa moída, cebola e catupiry.",
@@ -1276,7 +1428,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "05 · Baiacatu",
-                  "imageId": "baiacatu"
+                  "imageId": "baiacatu-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango com cheddar.",
@@ -1284,7 +1437,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "06 · Francheddar",
-                  "imageId": "francheddar"
+                  "imageId": "francheddar-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, calabresa fatiada e cebola.",
@@ -1292,7 +1446,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "07 · Calabresa",
-                  "imageId": "calabresa"
+                  "imageId": "calabresa-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Tomate fatiado, parmesão, alho no azeite e mussarela.",
@@ -1300,7 +1455,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "08 · Alho",
-                  "imageId": "alho"
+                  "imageId": "alho-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, tomate fatiado, manjericão e parmesão.",
@@ -1308,7 +1464,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "09 · Marguerita",
-                  "imageId": "marguerita"
+                  "imageId": "marguerita-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Milho e mussarela.",
@@ -1316,7 +1473,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "10 · Milho 1",
-                  "imageId": "milho-1"
+                  "imageId": "milho-1-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Milho, catupiry e tomate fatiado.",
@@ -1324,7 +1482,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "11 · Milho 2",
-                  "imageId": "milho-2"
+                  "imageId": "milho-2-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela e tomate fatiado.",
@@ -1332,7 +1491,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "12 · Mussarela",
-                  "imageId": "mussarela"
+                  "imageId": "mussarela-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, tomate fatiado e queijo parmesão ralado.",
@@ -1340,7 +1500,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "13 · Napolitano",
-                  "imageId": "napolitano"
+                  "imageId": "napolitano-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela e catupiry.",
@@ -1348,7 +1509,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "14 · Branca de Neve",
-                  "imageId": "branca-de-neve"
+                  "imageId": "branca-de-neve-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Bacon, mussarela ou catupiry.",
@@ -1356,7 +1518,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "15 · Bacon",
-                  "imageId": "bacon"
+                  "imageId": "bacon-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango e mussarela.",
@@ -1364,7 +1527,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "16 · Frango com Mussarela",
-                  "imageId": "frango-mussarela"
+                  "imageId": "frango-mussarela-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, atum e cebola.",
@@ -1372,7 +1536,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "17 · Atum",
-                  "imageId": "atum"
+                  "imageId": "atum-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Atum, palmito, milho e catupiry.",
@@ -1380,7 +1545,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "18 · Americana",
-                  "imageId": "americana"
+                  "imageId": "americana-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango, milho, catupiry e bacon.",
@@ -1388,21 +1554,26 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "20 · Caipira",
-                  "imageId": "caipira"
+                  "imageId": "caipira-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango, milho, palmito, ervilha e catupiry.",
                   "id": "carijo",
                   "price": 0,
                   "soldOut": false,
-                  "title": "21 · Carijó"
+                  "title": "21 · Carijó",
+                  "imageId": "carijo-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, catupiry, provolone, cheddar e parmesão.",
                   "id": "cinco-queijos",
                   "price": 0,
                   "soldOut": false,
-                  "title": "22 · Cinco Queijos"
+                  "title": "22 · Cinco Queijos",
+                  "imageId": "cinco-queijos-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango, milho, ovos, cebola, tomate fatiado, catupiry e bacon.",
@@ -1410,7 +1581,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "23 · Caleto’s",
-                  "imageId": "caletos"
+                  "imageId": "caletos-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Palmito e mussarela.",
@@ -1418,7 +1590,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "24 · Palmito",
-                  "imageId": "palmito"
+                  "imageId": "palmito-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Presunto, milho, palmito, ervilha, ovos, cebola, mussarela e bacon.",
@@ -1426,7 +1599,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "25 · Portuguesa 2",
-                  "imageId": "portuguesa-2"
+                  "imageId": "portuguesa-2-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, provolone, catupiry e parmesão.",
@@ -1434,7 +1608,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "26 · Quatro Queijos",
-                  "imageId": "quatro-queijos"
+                  "imageId": "quatro-queijos-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Atum, palmito, cebola e mussarela.",
@@ -1442,7 +1617,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "27 · Suprema",
-                  "imageId": "suprema"
+                  "imageId": "suprema-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, calabresa, bacon e parmesão.",
@@ -1450,7 +1626,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "28 · Toscana",
-                  "imageId": "toscana"
+                  "imageId": "toscana-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Palmito, ervilha, milho, cebola, tomate fatiado e mussarela.",
@@ -1458,7 +1635,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "29 · Vegetariana",
-                  "imageId": "vegetariana"
+                  "imageId": "vegetariana-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, calabresa fatiada, bacon e alho frito.",
@@ -1466,7 +1644,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "30 · Maysa",
-                  "imageId": "maysa"
+                  "imageId": "maysa-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, frango desfiado e cream cheese.",
@@ -1474,7 +1653,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "31 · Frango com Cream Cheese",
-                  "imageId": "frango-cream-cheese"
+                  "imageId": "frango-cream-cheese-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Presunto, milho, palmito, ervilha, ovos, cebola, mussarela, bacon, calabresa e frango.",
@@ -1482,7 +1662,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "32 · À Moda Chefe Paulista",
-                  "imageId": "a-moda-chefe-paulista"
+                  "imageId": "a-moda-chefe-paulista-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Monte a sua: 4 ou 6 ingredientes à sua escolha. Escreva no campo Observação.",
@@ -1498,7 +1679,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "34 · Mista",
-                  "imageId": "mista"
+                  "imageId": "mista-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, peperoni e alho frito.",
@@ -1506,14 +1688,17 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "35 · Peperoni",
-                  "imageId": "peperoni"
+                  "imageId": "peperoni-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango, mussarela, calabresa, bacon e alho frito.",
                   "id": "a-moda-da-patroa",
                   "price": 0,
                   "soldOut": false,
-                  "title": "36 · À Moda da Patroa"
+                  "title": "36 · À Moda da Patroa",
+                  "imageId": "a-moda-da-patroa-sem-fundo",
+                  "semFundo": true
                 }
               ],
               "priceModel": "max",
@@ -1531,7 +1716,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "01 · Frango c/ Catupiry",
-                  "imageId": "frango-catupiry"
+                  "imageId": "frango-catupiry-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Presunto, mussarela e tomate fatiado.",
@@ -1539,7 +1725,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "02 · Bauru",
-                  "imageId": "bauru"
+                  "imageId": "bauru-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, calabresa moída, ovos, cebola e pimenta.",
@@ -1547,7 +1734,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "03 · Baiana",
-                  "imageId": "baiana"
+                  "imageId": "baiana-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Presunto, ervilha, ovos, cebola e mussarela.",
@@ -1555,7 +1743,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "04 · Portuguesa 1",
-                  "imageId": "portuguesa-1"
+                  "imageId": "portuguesa-1-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Calabresa moída, cebola e catupiry.",
@@ -1563,7 +1752,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "05 · Baiacatu",
-                  "imageId": "baiacatu"
+                  "imageId": "baiacatu-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango com cheddar.",
@@ -1571,7 +1761,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "06 · Francheddar",
-                  "imageId": "francheddar"
+                  "imageId": "francheddar-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, calabresa fatiada e cebola.",
@@ -1579,7 +1770,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "07 · Calabresa",
-                  "imageId": "calabresa"
+                  "imageId": "calabresa-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Tomate fatiado, parmesão, alho no azeite e mussarela.",
@@ -1587,7 +1779,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "08 · Alho",
-                  "imageId": "alho"
+                  "imageId": "alho-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, tomate fatiado, manjericão e parmesão.",
@@ -1595,7 +1788,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "09 · Marguerita",
-                  "imageId": "marguerita"
+                  "imageId": "marguerita-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Milho e mussarela.",
@@ -1603,7 +1797,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "10 · Milho 1",
-                  "imageId": "milho-1"
+                  "imageId": "milho-1-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Milho, catupiry e tomate fatiado.",
@@ -1611,7 +1806,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "11 · Milho 2",
-                  "imageId": "milho-2"
+                  "imageId": "milho-2-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela e tomate fatiado.",
@@ -1619,7 +1815,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "12 · Mussarela",
-                  "imageId": "mussarela"
+                  "imageId": "mussarela-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, tomate fatiado e queijo parmesão ralado.",
@@ -1627,7 +1824,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "13 · Napolitano",
-                  "imageId": "napolitano"
+                  "imageId": "napolitano-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela e catupiry.",
@@ -1635,7 +1833,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "14 · Branca de Neve",
-                  "imageId": "branca-de-neve"
+                  "imageId": "branca-de-neve-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Bacon, mussarela ou catupiry.",
@@ -1643,7 +1842,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "15 · Bacon",
-                  "imageId": "bacon"
+                  "imageId": "bacon-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango e mussarela.",
@@ -1651,7 +1851,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "16 · Frango com Mussarela",
-                  "imageId": "frango-mussarela"
+                  "imageId": "frango-mussarela-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, atum e cebola.",
@@ -1659,7 +1860,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "17 · Atum",
-                  "imageId": "atum"
+                  "imageId": "atum-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Atum, palmito, milho e catupiry.",
@@ -1667,7 +1869,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "18 · Americana",
-                  "imageId": "americana"
+                  "imageId": "americana-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango, milho, catupiry e bacon.",
@@ -1675,21 +1878,26 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "20 · Caipira",
-                  "imageId": "caipira"
+                  "imageId": "caipira-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango, milho, palmito, ervilha e catupiry.",
                   "id": "carijo",
                   "price": 0,
                   "soldOut": false,
-                  "title": "21 · Carijó"
+                  "title": "21 · Carijó",
+                  "imageId": "carijo-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, catupiry, provolone, cheddar e parmesão.",
                   "id": "cinco-queijos",
                   "price": 0,
                   "soldOut": false,
-                  "title": "22 · Cinco Queijos"
+                  "title": "22 · Cinco Queijos",
+                  "imageId": "cinco-queijos-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango, milho, ovos, cebola, tomate fatiado, catupiry e bacon.",
@@ -1697,7 +1905,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "23 · Caleto’s",
-                  "imageId": "caletos"
+                  "imageId": "caletos-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Palmito e mussarela.",
@@ -1705,7 +1914,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "24 · Palmito",
-                  "imageId": "palmito"
+                  "imageId": "palmito-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Presunto, milho, palmito, ervilha, ovos, cebola, mussarela e bacon.",
@@ -1713,7 +1923,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "25 · Portuguesa 2",
-                  "imageId": "portuguesa-2"
+                  "imageId": "portuguesa-2-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, provolone, catupiry e parmesão.",
@@ -1721,7 +1932,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "26 · Quatro Queijos",
-                  "imageId": "quatro-queijos"
+                  "imageId": "quatro-queijos-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Atum, palmito, cebola e mussarela.",
@@ -1729,7 +1941,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "27 · Suprema",
-                  "imageId": "suprema"
+                  "imageId": "suprema-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, calabresa, bacon e parmesão.",
@@ -1737,7 +1950,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "28 · Toscana",
-                  "imageId": "toscana"
+                  "imageId": "toscana-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Palmito, ervilha, milho, cebola, tomate fatiado e mussarela.",
@@ -1745,7 +1959,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "29 · Vegetariana",
-                  "imageId": "vegetariana"
+                  "imageId": "vegetariana-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, calabresa fatiada, bacon e alho frito.",
@@ -1753,7 +1968,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "30 · Maysa",
-                  "imageId": "maysa"
+                  "imageId": "maysa-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, frango desfiado e cream cheese.",
@@ -1761,7 +1977,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "31 · Frango com Cream Cheese",
-                  "imageId": "frango-cream-cheese"
+                  "imageId": "frango-cream-cheese-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Presunto, milho, palmito, ervilha, ovos, cebola, mussarela, bacon, calabresa e frango.",
@@ -1769,7 +1986,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "32 · À Moda Chefe Paulista",
-                  "imageId": "a-moda-chefe-paulista"
+                  "imageId": "a-moda-chefe-paulista-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Monte a sua: 4 ou 6 ingredientes à sua escolha. Escreva no campo Observação.",
@@ -1785,7 +2003,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "34 · Mista",
-                  "imageId": "mista"
+                  "imageId": "mista-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, peperoni e alho frito.",
@@ -1793,14 +2012,17 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "35 · Peperoni",
-                  "imageId": "peperoni"
+                  "imageId": "peperoni-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango, mussarela, calabresa, bacon e alho frito.",
                   "id": "a-moda-da-patroa",
                   "price": 0,
                   "soldOut": false,
-                  "title": "36 · À Moda da Patroa"
+                  "title": "36 · À Moda da Patroa",
+                  "imageId": "a-moda-da-patroa-sem-fundo",
+                  "semFundo": true
                 }
               ],
               "priceModel": "max",
@@ -1905,7 +2127,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "01 · Frango c/ Catupiry",
-                  "imageId": "frango-catupiry"
+                  "imageId": "frango-catupiry-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Presunto, mussarela e tomate fatiado.",
@@ -1913,7 +2136,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "02 · Bauru",
-                  "imageId": "bauru"
+                  "imageId": "bauru-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, calabresa moída, ovos, cebola e pimenta.",
@@ -1921,7 +2145,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "03 · Baiana",
-                  "imageId": "baiana"
+                  "imageId": "baiana-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Presunto, ervilha, ovos, cebola e mussarela.",
@@ -1929,7 +2154,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "04 · Portuguesa 1",
-                  "imageId": "portuguesa-1"
+                  "imageId": "portuguesa-1-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Calabresa moída, cebola e catupiry.",
@@ -1937,7 +2163,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "05 · Baiacatu",
-                  "imageId": "baiacatu"
+                  "imageId": "baiacatu-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango com cheddar.",
@@ -1945,7 +2172,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "06 · Francheddar",
-                  "imageId": "francheddar"
+                  "imageId": "francheddar-sem-fundo",
+                  "semFundo": true
                 }
               ],
               "priceModel": "max",
@@ -2039,7 +2267,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "07 · Calabresa",
-                  "imageId": "calabresa"
+                  "imageId": "calabresa-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Tomate fatiado, parmesão, alho no azeite e mussarela.",
@@ -2047,7 +2276,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "08 · Alho",
-                  "imageId": "alho"
+                  "imageId": "alho-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, tomate fatiado, manjericão e parmesão.",
@@ -2055,7 +2285,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "09 · Marguerita",
-                  "imageId": "marguerita"
+                  "imageId": "marguerita-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Milho e mussarela.",
@@ -2063,7 +2294,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "10 · Milho 1",
-                  "imageId": "milho-1"
+                  "imageId": "milho-1-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Milho, catupiry e tomate fatiado.",
@@ -2071,7 +2303,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "11 · Milho 2",
-                  "imageId": "milho-2"
+                  "imageId": "milho-2-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela e tomate fatiado.",
@@ -2079,7 +2312,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "12 · Mussarela",
-                  "imageId": "mussarela"
+                  "imageId": "mussarela-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, tomate fatiado e queijo parmesão ralado.",
@@ -2087,7 +2321,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "13 · Napolitano",
-                  "imageId": "napolitano"
+                  "imageId": "napolitano-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela e catupiry.",
@@ -2095,7 +2330,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "14 · Branca de Neve",
-                  "imageId": "branca-de-neve"
+                  "imageId": "branca-de-neve-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Bacon, mussarela ou catupiry.",
@@ -2103,7 +2339,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "15 · Bacon",
-                  "imageId": "bacon"
+                  "imageId": "bacon-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango e mussarela.",
@@ -2111,7 +2348,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "16 · Frango com Mussarela",
-                  "imageId": "frango-mussarela"
+                  "imageId": "frango-mussarela-sem-fundo",
+                  "semFundo": true
                 }
               ],
               "priceModel": "max",
@@ -2205,7 +2443,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "17 · Atum",
-                  "imageId": "atum"
+                  "imageId": "atum-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Atum, palmito, milho e catupiry.",
@@ -2213,7 +2452,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "18 · Americana",
-                  "imageId": "americana"
+                  "imageId": "americana-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango, milho, catupiry e bacon.",
@@ -2221,21 +2461,26 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "20 · Caipira",
-                  "imageId": "caipira"
+                  "imageId": "caipira-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango, milho, palmito, ervilha e catupiry.",
                   "id": "carijo",
                   "price": 0,
                   "soldOut": false,
-                  "title": "21 · Carijó"
+                  "title": "21 · Carijó",
+                  "imageId": "carijo-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, catupiry, provolone, cheddar e parmesão.",
                   "id": "cinco-queijos",
                   "price": 0,
                   "soldOut": false,
-                  "title": "22 · Cinco Queijos"
+                  "title": "22 · Cinco Queijos",
+                  "imageId": "cinco-queijos-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango, milho, ovos, cebola, tomate fatiado, catupiry e bacon.",
@@ -2243,7 +2488,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "23 · Caleto’s",
-                  "imageId": "caletos"
+                  "imageId": "caletos-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Palmito e mussarela.",
@@ -2251,7 +2497,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "24 · Palmito",
-                  "imageId": "palmito"
+                  "imageId": "palmito-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Presunto, milho, palmito, ervilha, ovos, cebola, mussarela e bacon.",
@@ -2259,7 +2506,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "25 · Portuguesa 2",
-                  "imageId": "portuguesa-2"
+                  "imageId": "portuguesa-2-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, provolone, catupiry e parmesão.",
@@ -2267,7 +2515,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "26 · Quatro Queijos",
-                  "imageId": "quatro-queijos"
+                  "imageId": "quatro-queijos-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Atum, palmito, cebola e mussarela.",
@@ -2275,7 +2524,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "27 · Suprema",
-                  "imageId": "suprema"
+                  "imageId": "suprema-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, calabresa, bacon e parmesão.",
@@ -2283,7 +2533,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "28 · Toscana",
-                  "imageId": "toscana"
+                  "imageId": "toscana-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Palmito, ervilha, milho, cebola, tomate fatiado e mussarela.",
@@ -2291,7 +2542,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "29 · Vegetariana",
-                  "imageId": "vegetariana"
+                  "imageId": "vegetariana-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, calabresa fatiada, bacon e alho frito.",
@@ -2299,7 +2551,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "30 · Maysa",
-                  "imageId": "maysa"
+                  "imageId": "maysa-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, frango desfiado e cream cheese.",
@@ -2307,7 +2560,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "31 · Frango com Cream Cheese",
-                  "imageId": "frango-cream-cheese"
+                  "imageId": "frango-cream-cheese-sem-fundo",
+                  "semFundo": true
                 }
               ],
               "priceModel": "max",
@@ -2401,7 +2655,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "32 · À Moda Chefe Paulista",
-                  "imageId": "a-moda-chefe-paulista"
+                  "imageId": "a-moda-chefe-paulista-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Monte a sua: 4 ou 6 ingredientes à sua escolha. Escreva no campo Observação.",
@@ -2417,7 +2672,8 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "34 · Mista",
-                  "imageId": "mista"
+                  "imageId": "mista-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Mussarela, peperoni e alho frito.",
@@ -2425,14 +2681,17 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "35 · Peperoni",
-                  "imageId": "peperoni"
+                  "imageId": "peperoni-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Frango, mussarela, calabresa, bacon e alho frito.",
                   "id": "a-moda-da-patroa",
                   "price": 0,
                   "soldOut": false,
-                  "title": "36 · À Moda da Patroa"
+                  "title": "36 · À Moda da Patroa",
+                  "imageId": "a-moda-da-patroa-sem-fundo",
+                  "semFundo": true
                 }
               ],
               "priceModel": "max",
@@ -2567,14 +2826,17 @@
                   "price": 0,
                   "soldOut": false,
                   "title": "37 · Romeu e Julieta",
-                  "imageId": "romeu-e-julieta"
+                  "imageId": "romeu-e-julieta-sem-fundo",
+                  "semFundo": true
                 },
                 {
                   "description": "Chocolate, chocolate granulado e leite condensado.",
                   "id": "brigadeiro",
                   "price": 0,
                   "soldOut": false,
-                  "title": "38 · Brigadeiro"
+                  "title": "38 · Brigadeiro",
+                  "imageId": "brigadeiro-sem-fundo",
+                  "semFundo": true
                 }
               ],
               "priceModel": "max",
