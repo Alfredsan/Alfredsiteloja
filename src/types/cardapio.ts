@@ -9,6 +9,8 @@ export interface Option {
   price: number;
   soldOut?: boolean;
   imageId?: string;
+  /** Foto com fundo transparente (v5 nova): aparece inteira, sem corte. */
+  semFundo?: boolean;
 }
 
 export interface OptionGroup {
@@ -31,6 +33,7 @@ export interface Product {
   fromPrice: number;
   art?: Art | string;
   imageId?: string;
+  semFundo?: boolean;
   soldOut?: boolean;
   tag?: string;
   groups?: OptionGroup[];

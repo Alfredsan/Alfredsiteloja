@@ -9,7 +9,9 @@ interface CartContextType {
   adicionar: (linha: LinhaCarrinho) => void;
   alterarQuantidade: (uid: string, qtd: number) => void;
   remover: (uid: string) => void;
-  /** Código de cupom pedido fora do carrinho (botão "Aplicar" da faixa de promoção). */
+  /** Código de cupom pedido fora do carrinho (botão "Aplicar" da faixa de promoção).
+      TODO(P3): sem quem chame desde a P1b (a faixa do cupom agora só copia o código, como na v5 nova). O efeito que o
+      consome está em CartDrawer.tsx ("Aplicar" na faixa de promoção). Remover os dois juntos na P3. */
   cupomPedido: string | null;
   pedirCupom: (codigo: string | null) => void;
   /** Cupom que está valendo no carrinho agora (o carrinho informa). */
