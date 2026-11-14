@@ -130,7 +130,7 @@ rejeitou e por quê.
 
 ## Referência v5 (Artifact)
 
-- Fonte da referência v5: Artifact https://claude.ai/artifact/B5hJp79LJeNEVpKx2aNPvd. Identifique sempre pelo link, nunca pelo nome (o nome pode mudar).
+- Fonte da referência v5: Artifact https://claude.ai/artifact/1Kpm4u8wMaMiLAQ4H472bt. Identifique sempre pelo link, nunca pelo nome (o nome pode mudar).
 - O Artifact é **somente leitura**: nunca publicar, editar ou comentar nele sem OK explícito do Alfredo.
 - Quando o Alfredo disser **PODE ATUALIZAR**: ler o Artifact pelo link, salvar em `SITE_ORIGEM\referencia\pizzaria-referencia.html`, mostrar o que mudou antes de sobrescrever, registrar o sha256 no `CHANGELOG.md` da `referencia` e rodar `npm run referencia`.
 - `SITE_ORIGEM` é a variável do `.env.local` (lida por `scripts/site-origem.mjs`); hoje aponta para a pasta `SITE (2) INOVAÇÃO`. No `.env.local`, use barras invertidas (`\`); as ferramentas não aceitam `/`.
