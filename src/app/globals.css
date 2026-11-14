@@ -147,6 +147,30 @@ body {
 .promo-ticket { background: #fff6e3; color: #3b1305; filter: drop-shadow(0 10px 14px rgb(70 14 0 / .45)); }
 .promo-ticket-linha { border-color: rgb(59 19 5 / .4); }
 
+/* Cartões do cardápio (v5 nova, linhas 163, 169, 180–194 e 286–287; ADR-021). O fundo vem dos tokens --card-bg e --card-foto;
+   as paletas por categoria (.cat-*) são cópia literal. São usados a partir da P2b (ItemCard); a P2a traz só o CSS e a Foto. */
+/* v5 linha 163 */
+.card-fundo { background: var(--card-bg); }
+/* v5 linha 169 */
+.card-foto-fundo { background: var(--card-foto); }
+/* v5 linhas 180–194: cada seção tem a sua paleta (claro + noturno); só muda fundo, foto, borda e selo do número. */
+.cat-promocoes { --k-bg: linear-gradient(180deg, #FBE3D5 0%, #F4C7B1 100%); --k-foto: radial-gradient(ellipse 80% 75% at 50% 48%, #F8BB9E 0%, #EE9C7A 100%); --k-borda: #D68568; --k-marca-bg: #8E1E0E; --k-marca-tx: #FFF0DC; }
+:root[data-tema="noturno"] .cat-promocoes { --k-bg: linear-gradient(180deg, #3B1D17 0%, #2C1511 100%); --k-foto: radial-gradient(ellipse 80% 75% at 50% 48%, #5C2B20 0%, #44211A 100%); --k-borda: #7E3B2D; --k-marca-bg: #F2A58A; --k-marca-tx: #3A0F08; }
+.cat-promocionais { --k-bg: linear-gradient(180deg, #FFEBC8 0%, #FFD9A0 100%); --k-foto: radial-gradient(ellipse 80% 75% at 50% 48%, #FFD08A 0%, #F7B054 100%); --k-borda: #DDA047; --k-marca-bg: #8A4300; --k-marca-tx: #FFF3DC; }
+:root[data-tema="noturno"] .cat-promocionais { --k-bg: linear-gradient(180deg, #3A2B15 0%, #2B2011 100%); --k-foto: radial-gradient(ellipse 80% 75% at 50% 48%, #5C4220 0%, #47331A 100%); --k-borda: #7F5E2B; --k-marca-bg: #F0C060; --k-marca-tx: #3B2200; }
+.cat-tradicionais { --k-bg: linear-gradient(180deg, #F8F0DF 0%, #ECDFC6 100%); --k-foto: radial-gradient(ellipse 80% 75% at 50% 48%, #F4E4C0 0%, #E5D0A0 100%); --k-borda: #CDBFA8; --k-marca-bg: #5A3A22; --k-marca-tx: #FFF4E0; }
+:root[data-tema="noturno"] .cat-tradicionais { --k-bg: linear-gradient(180deg, #2E2521 0%, #241C19 100%); --k-foto: radial-gradient(ellipse 80% 75% at 50% 48%, #3C3029 0%, #2F2621 100%); --k-borda: #4D3E35; --k-marca-bg: #E8D4B0; --k-marca-tx: #2B1D12; }
+.cat-especiais { --k-bg: linear-gradient(180deg, #F3DDDF 0%, #E6C0C6 100%); --k-foto: radial-gradient(ellipse 80% 75% at 50% 48%, #EBB9C0 0%, #D894A0 100%); --k-borda: #B35B6C; --k-marca-bg: #7C2230; --k-marca-tx: #FFF1DE; }
+:root[data-tema="noturno"] .cat-especiais { --k-bg: linear-gradient(180deg, #37191F 0%, #2B1318 100%); --k-foto: radial-gradient(ellipse 80% 75% at 50% 48%, #56232F 0%, #411A24 100%); --k-borda: #7E2B3D; --k-marca-bg: #F0A8B4; --k-marca-tx: #3B0D14; }
+.cat-doces { --k-bg: linear-gradient(180deg, #FDE9E4 0%, #F9D5CD 100%); --k-foto: radial-gradient(ellipse 80% 75% at 50% 48%, #FACFCB 0%, #F2B5B0 100%); --k-borda: #E3A59E; --k-marca-bg: #A4465A; --k-marca-tx: #FFF0F2; }
+:root[data-tema="noturno"] .cat-doces { --k-bg: linear-gradient(180deg, #3B2027 0%, #2D181D 100%); --k-foto: radial-gradient(ellipse 80% 75% at 50% 48%, #58313F 0%, #44252F 100%); --k-borda: #7C4553; --k-marca-bg: #F4B5C4; --k-marca-tx: #3B1020; }
+.card-cat { background: var(--k-bg); border-color: var(--k-borda); }
+.card-cat .card-foto-fundo { background: var(--k-foto); }
+.card-cat .faixa-sol { background: var(--k-bg); }
+.card-cat .badge-num { background: var(--k-marca-bg); color: var(--k-marca-tx); backdrop-filter: none; }
+/* v5 linhas 286–287: foto de pizza recortada, inteira no card, com sombra leve para assentar no fundo. */
+.foto-sem-fundo { filter: drop-shadow(0 6px 10px rgb(0 0 0 / .28)); }
+
 .ember-field {
   background:
     radial-gradient(60% 50% at 78% 18%, var(--g-ember-1), transparent 68%),
