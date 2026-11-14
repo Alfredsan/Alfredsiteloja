@@ -742,11 +742,12 @@ clique só mostra a prévia, "Aplicar no site" grava e chama `revalidateTag('car
 
 ## Porte da v5 nova (ADR-020)
 
-- [ ] **P1 (tema, cabeçalho, hero e barra inferior): mergeada, aguardando P1b (1 caso) e comparação do hero.** PR #17 (app) depois do PR #5 (tools). Fecha só depois da P1b. Não marcar como feita até: (a) `barra-rolado-mobile` aprovar no tema claro (ver a P1b); (b) o hero ter comparação no `tools` (regra 5), em PR próprio e com linha de base v3.
-  - Revisão de design da P1 (Gemini) **pendente do modelo principal** (`gemini-3.8-flash`): em 13/11 só respondeu o reserva (`gemini-3.5-flash-lite`), e o principal deu 503 em todas as tentativas. Nenhum card criado a partir do reserva; tentar de novo depois.
-- [ ] **P1b (TituloSecao, Destaques em bento, ComoFunciona, PromoBanner):** porte dos blocos que a v5 tem entre o hero e o cardápio (v5: `<Destaques>`, `<ComoFunciona>`, `<PromoBanner>`, nessa ordem, entre `<Hero>` e `<Cardapio>`). Cobre o `barra-rolado-mobile` no claro (`sprint2_cabecalho`) e parte do `sprint1_visual`.
-  - Causa do caso reprovado: na v5 o `#cardapio` fica em 4446 px e no app em 2855 px, porque faltam esses blocos acima dele. Com isso o recorte da barra cai em outro ponto do degradê `--g-body` (31,2% na v5 e 21,9% no app, dos dois lados da parada de 22%). A diferença prevista no fundo é de 0, 3,2 e 6,5 em R, G e B, e a medida nas capturas é de 0, 4 e 7. Dentro da barra a diferença é 0.
-  - A P2 vem depois da P1b.
+- [x] **P1 (tema, cabeçalho, hero e barra inferior): feita** (PR #17, merge `1f017d8`; fecha com a P1b). Os 8 casos originais do `sprint2_cabecalho` (cabeçalho e barra inferior) aprovam nos dois temas, inclusive `barra-rolado-mobile` no claro (2/255), depois da P1b. Os casos do hero ficam classificados na linha de base v4: `hero-fechada-mobile` aprova (0/255); `hero-mobile` e `hero-desktop` só diferem no ponto "aberta" (`animate-ping`), divergência aceita no CLAUDE.md.
+  - Pendências da P1: o selo "Na sua porta" oscila no app em 2 a 3 de 10 rodadas (PEN-27, não bloqueia); revisão de design (Gemini) **pendente do modelo principal** (`gemini-3.8-flash`, 503 em 13/11; o reserva não vale para criar cards).
+- [x] **P1b (TituloSecao, Destaques em bento, Como funciona, faixa do cupom): feita** (PR do app depois do PR #7 do `tools`). `sprint1_equivalencia` 14/14; os 8 casos originais do `sprint2_cabecalho` aprovam; nenhuma etapa pior que a linha de base v3 (v4 em `tools\saida\linha-de-base-v5-nova-v4.json`). Os seis casos novos (Destaques, Como e Promoções) ficam reprovados, classificados por causa: cards pequenos no visual antigo até a P2, botão de favorito e linha do Google até a P4, e a posição do Como funciona, que vem do Destaques acima.
+  - A causa do `barra-rolado-mobile` era a falta desses blocos acima do `#cardapio` (4446 px na v5 e 2855 px no app). A P2 vem depois.
+  - Pendências: PEN-28 (imagens do PromoBanner), PEN-29 (**não publicar em produção antes da P3**: o passo 2 de "Como funciona" fala em CEP e o checkout ainda pede o bairro) e PEN-30 (equivalência do Destaques no `tools`).
+
 
 ## Pendências registradas (a corrigir depois, sem mexer agora)
 
