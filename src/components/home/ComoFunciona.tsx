@@ -152,7 +152,9 @@ export function ComoFunciona({ cfg }: { cfg: Loja }) {
                       <h3 className="font-display text-lg uppercase leading-tight tracking-wide text-ink sm:text-xl md:mt-6 lg:text-2xl">{t}</h3>
                       <p className="mt-1 max-w-xs text-[13px] leading-relaxed text-muted sm:text-sm md:mt-2">{s}</p>
                       {/* "notificação" do passo: entra quando a linha chega */}
-                      <div className="mt-2 h-7">
+                      {/* text-sm leading-normal: na v5 esta caixa herda o font: 14px do invólucro do Artifact (PEN-21); no app
+                          o body é 16 px, e sem isso o aviso ficava 2 px mais baixo. */}
+                      <div className="mt-2 h-7 text-sm leading-normal">
                         <AnimatePresence>
                           {on && (
                             <motion.span key="aviso"
