@@ -19,6 +19,7 @@ const limpa = (x: unknown): unknown => {
   return x;
 };
 
+// TODO(ARQ-03): remover esta exceção do teste quando o seed for atualizado.
 /* REF-1 (P2a, 14/11/2026): o cardapio.json passou a ligar as fotos sem fundo (imageId <sabor>-sem-fundo e semFundo true nos
    36 sabores com foto nova). O banco (esta fixture) ainda tem as fotos antigas e não tem a coluna semFundo: o esquema é o
    card ARQ-03 (Sprint 4). Até lá, a igualdade vale com UMA exceção bem delimitada: nas opções marcadas semFundo no JSON,
