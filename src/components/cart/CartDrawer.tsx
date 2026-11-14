@@ -224,7 +224,9 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
     else { setCupomErro(resultado.erro); if (resultado.limpar) setCupom(null); }
   };
 
-  /* "Aplicar" na faixa de promoção: aplica o cupom como se fosse digitado aqui. */
+  /* "Aplicar" na faixa de promoção: aplica o cupom como se fosse digitado aqui.
+     TODO(P3): sem quem chame desde a P1b (a faixa agora só copia o código; a pessoa cola no campo de cupom daqui).
+     Remover junto com o pedirCupom do CartProvider na P3. */
   useEffect(() => {
     if (!cupomPedido) return;
     const resultado = validarCupom(cupomPedido, cuponsAtivos, modo);
