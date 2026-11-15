@@ -87,7 +87,20 @@ const COPIAS = {
   "peperoni-sem-fundo.webp": "assets/images/optimized/webp/image-073.webp",
   "a-moda-da-patroa-sem-fundo.webp": "assets/images/optimized/webp/image-074.webp",
   "romeu-e-julieta-sem-fundo.webp": "assets/images/optimized/webp/image-075.webp",
-  "brigadeiro-sem-fundo.webp": "assets/images/optimized/webp/image-076.webp"
+  "brigadeiro-sem-fundo.webp": "assets/images/optimized/webp/image-076.webp",
+  // Bebidas sem fundo (14/11, P2f): 720×720 com alfa, altura útil 666 px, geradas por scripts/enquadrar-bebidas.mjs. image-077 (lata b1) vem da v5 (Artifact), as outras 11 das PNGs novas.
+  "coca-cola-350-sem-fundo.webp": "assets/images/optimized/webp/image-077.webp",
+  "coca-cola-600-sem-fundo.webp": "assets/images/optimized/webp/image-078.webp",
+  "coca-cola-zero-600-sem-fundo.webp": "assets/images/optimized/webp/image-079.webp",
+  "coca-cola-1-5-sem-fundo.webp": "assets/images/optimized/webp/image-080.webp",
+  "coca-cola-zero-1-5-sem-fundo.webp": "assets/images/optimized/webp/image-081.webp",
+  "guarana-antarctica-1-5-sem-fundo.webp": "assets/images/optimized/webp/image-082.webp",
+  "guarana-coroa-1-5-sem-fundo.webp": "assets/images/optimized/webp/image-083.webp",
+  "coca-cola-2-sem-fundo.webp": "assets/images/optimized/webp/image-084.webp",
+  "coca-cola-zero-2-sem-fundo.webp": "assets/images/optimized/webp/image-085.webp",
+  "guarana-antarctica-2-sem-fundo.webp": "assets/images/optimized/webp/image-086.webp",
+  "guarana-coroa-uai-2-sem-fundo.webp": "assets/images/optimized/webp/image-087.webp",
+  "coca-cola-2-5-sem-fundo.webp": "assets/images/optimized/webp/image-088.webp"
 };
 
 mkdirSync(destino, { recursive: true });

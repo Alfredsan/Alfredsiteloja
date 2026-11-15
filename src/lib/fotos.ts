@@ -78,6 +78,19 @@ export const FOTOS: Record<string, string> = {
   "a-moda-da-patroa-sem-fundo": "/fotos/a-moda-da-patroa-sem-fundo.webp",
   "romeu-e-julieta-sem-fundo": "/fotos/romeu-e-julieta-sem-fundo.webp",
   "brigadeiro-sem-fundo": "/fotos/brigadeiro-sem-fundo.webp",
+  // Bebidas sem fundo (P2f), ligadas às b1–b12 no cardápio. coca-cola-350 (b1) vem da lata da v5 (Artifact 1Kpm4u8wMaMiLAQ4H472bt, 367×666 úteis), não de arquivo local; as outras 11 vêm das PNGs novas.
+  "coca-cola-350-sem-fundo": "/fotos/coca-cola-350-sem-fundo.webp",
+  "coca-cola-600-sem-fundo": "/fotos/coca-cola-600-sem-fundo.webp",
+  "coca-cola-zero-600-sem-fundo": "/fotos/coca-cola-zero-600-sem-fundo.webp",
+  "coca-cola-1-5-sem-fundo": "/fotos/coca-cola-1-5-sem-fundo.webp",
+  "coca-cola-zero-1-5-sem-fundo": "/fotos/coca-cola-zero-1-5-sem-fundo.webp",
+  "guarana-antarctica-1-5-sem-fundo": "/fotos/guarana-antarctica-1-5-sem-fundo.webp",
+  "guarana-coroa-1-5-sem-fundo": "/fotos/guarana-coroa-1-5-sem-fundo.webp",
+  "coca-cola-2-sem-fundo": "/fotos/coca-cola-2-sem-fundo.webp",
+  "coca-cola-zero-2-sem-fundo": "/fotos/coca-cola-zero-2-sem-fundo.webp",
+  "guarana-antarctica-2-sem-fundo": "/fotos/guarana-antarctica-2-sem-fundo.webp",
+  "guarana-coroa-uai-2-sem-fundo": "/fotos/guarana-coroa-uai-2-sem-fundo.webp",
+  "coca-cola-2-5-sem-fundo": "/fotos/coca-cola-2-5-sem-fundo.webp",
 };
 
 /** Ids fixos que o HTML original usava como constantes. */
