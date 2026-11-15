@@ -6,6 +6,9 @@ export default defineConfig({
   testDir: './tests/e2e',
   timeout: 60_000,
   fullyParallel: false,
+  // TEST-1: localmente 1 worker (com os padrões, ~8 workers atacavam um único `npm run dev` e o login do admin passava dos 5 s).
+  // No CI (variável CI, definida pelo GitHub Actions) fica como estava: o padrão do Playwright, contra o build.
+  workers: process.env.CI ? undefined : 1,
   reporter: [['list']],
   use: {
     baseURL: 'http://localhost:3000',
