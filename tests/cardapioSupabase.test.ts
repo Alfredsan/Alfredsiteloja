@@ -24,7 +24,8 @@ const limpa = (x: unknown): unknown => {
    36 sabores com foto nova). O banco (esta fixture) ainda tem as fotos antigas e não tem a coluna semFundo: o esquema é o
    card ARQ-03 (Sprint 4). Até lá, a igualdade vale com UMA exceção bem delimitada: nas opções marcadas semFundo no JSON,
    ignora-se o imageId e o semFundo. Todo o resto continua tendo de ser igual, e o segundo teste abaixo fixa o que o banco
-   ainda tem nessas opções. Remover esta exceção quando o esquema e o seed forem atualizados (ARQ-03). */
+   ainda tem nessas opções. Remover esta exceção quando o esquema e o seed forem atualizados (ARQ-03).
+   P2f (14/11/2026): a mesma exceção, com o mesmo limite, vale para as 12 bebidas (b1–b12): produtos com basePrice e semFundo true. */
 type Opcao = { id?: string; imageId?: string; semFundo?: boolean };
 const idsRef1 = new Set<string>();
 (function achar(o: unknown) {
@@ -39,7 +40,7 @@ const semRef1 = (x: unknown): unknown => {
   if (Array.isArray(x)) return x.map(semRef1);
   if (x && typeof x === 'object') {
     const o = x as Opcao & Record<string, unknown>;
-    const ref1 = !!o.id && idsRef1.has(o.id) && 'price' in o;   // opção de sabor com foto sem fundo
+    const ref1 = !!o.id && idsRef1.has(o.id) && ('price' in o || 'basePrice' in o);   // opção de sabor (REF-1) ou bebida (P2f) com foto sem fundo
     return Object.fromEntries(Object.entries(o)
       .filter(([k]) => !(ref1 && (k === 'imageId' || k === 'semFundo')))
       .map(([k, v]) => [k, semRef1(v)]));
@@ -54,11 +55,16 @@ test('cardápio montado a partir do Supabase é igual ao cardapio.json (exceto a
 
 test('REF-1: nas opções com foto sem fundo, o banco ainda tem a foto antiga (ou nenhuma) e nenhum semFundo', () => {
   const c = montarCardapio(respostas as never);
-  let conferidas = 0;
+  let conferidas = 0, bebidas = 0;
   (function andar(o: unknown) {
     if (Array.isArray(o)) return o.forEach(andar);
     if (o && typeof o === 'object') {
-      const x = o as Opcao & { price?: number };
+      const x = o as Opcao & { price?: number; basePrice?: number };
+      if (x.id && idsRef1.has(x.id) && 'basePrice' in x) {   // bebida (P2f): o banco não tem foto nem semFundo
+        bebidas++;
+        assert.equal(x.imageId, undefined, x.id + ": o banco não deveria ter imageId");
+        assert.equal(x.semFundo, undefined, x.id + ": o banco não deveria ter semFundo");
+      }
       if (x.id && idsRef1.has(x.id) && 'price' in x) {
         conferidas++;
         assert.ok(x.imageId === undefined || x.imageId === x.id, `${x.id}: imageId do banco = ${x.imageId}`);
@@ -67,7 +73,8 @@ test('REF-1: nas opções com foto sem fundo, o banco ainda tem a foto antiga (o
       Object.values(o as object).forEach(andar);
     }
   })(c.menu);
-  assert.equal(idsRef1.size, 36);
+  assert.equal(idsRef1.size, 48);   // 36 sabores (REF-1) + 12 bebidas (P2f)
+  assert.equal(bebidas, 12);
   assert.equal(conferidas, 240);   // as 240 ocorrências dos 36 sabores nos grupos do cardápio
 });
 
