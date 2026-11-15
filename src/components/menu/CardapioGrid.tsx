@@ -1,31 +1,20 @@
 'use client';
 
-/* Grade do cardápio — portada da seção Cardapio do original: barra de categorias
-   fixa (CategoryRail), títulos, textos, "Montar do zero" e grade de cards.
-   Única diferença proposital: no original a barra chamava scrollIntoView ao montar
-   e rolava a PÁGINA inteira até o cardápio; aqui só a barra rola (scrollLeft).
-   A entrada da grade (framer-motion) copia da v5: container com stagger e cada
-   card subindo com a mesma duração e curva. Com "reduzir movimento" ligado, a
-   grade aparece direto no estado final. */
+/* Grade do cardápio — porte da seção Cardapio e do CategoryRail da v5 nova (linhas 5328-5520): trilho de categorias
+   (pilula-cat), uma caixa por categoria (secao-cat), títulos, "Montar do zero" e grade de ItemCard (P2b).
+   - Único desvio proposital: no original antigo a barra chamava scrollIntoView ao montar e rolava a PÁGINA até o
+     cardápio; aqui só a barra rola (scrollLeft via scrollTo no próprio trilho), a página fica no lugar.
+   - Scrollspy da v5 (gatilho duplo com IntersectionObserver + geometria), com a trava de 900 ms depois do clique.
+   - As bebidas seguem como categorias comuns na grade, no ItemCard, até a P2c (a v5 troca por um Barril 3D, P2d).
+   - A entrada da grade (framer-motion) copia a v5. A grade só começa oculta depois de montar no navegador: no HTML do
+     servidor ela aparece pronta. Movimento reduzido: <MotionConfig reducedMotion="user"> na seção, como a v5 na raiz, e a
+     grade já nasce no estado final. */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { motion, LayoutGroup, useReducedMotion, type Variants } from 'framer-motion';
+import { motion, LayoutGroup, MotionConfig, useReducedMotion } from 'framer-motion';
 import type { Category } from '@/types/cardapio';
 import { entradasDaCategoria } from '@/lib/menu';
-import { ProductCard, type AoAbrirProduto } from '@/components/product/ProductCard';
-
-/* Curvas, molas e variantes copiadas da v5 (EASE, MOLA, grade, subir). */
-const EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
-const MOLA = { type: 'spring', stiffness: 380, damping: 30 } as const;
-
-const grade: Variants = {
-  hidden: {},
-  show: { transition: { staggerChildren: 0.06, delayChildren: 0.04 } },
-};
-
-const subir: Variants = {
-  hidden: { opacity: 0, y: 26, scale: 0.97 },
-  show: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.55, ease: EASE } },
-};
+import { ItemCard, type AoAbrirProduto } from '@/components/product/ItemCard';
+import { EASE, MOLA, grade } from '@/components/ui/movimento';
 
 /* A grade só começa oculta depois de montar no navegador. No HTML do servidor
    (e sem JavaScript, ou com JavaScript lento) ela aparece pronta, sem o estado
@@ -55,18 +44,18 @@ function CategoryRail({ cats, active, onPick, parado }: {
   }, [active]);
 
   return (
-    <div className="sticky z-20 border-y border-line bg-bg/80 backdrop-blur-xl"
+    <div data-trilho-categorias className="sticky z-20 border-y border-line bg-surface2/90 backdrop-blur-xl"
          style={{ top: 'calc(env(safe-area-inset-top, 0px) + 68px)' }}>
       <LayoutGroup id="trilho">
         <div ref={railRef} className="rail relative mx-auto flex max-w-6xl gap-1.5 overflow-x-auto px-4 py-3">
           {cats.map((c) => (
             <button key={c.id} data-cat={c.id} type="button" onClick={() => onPick(c.id)}
                     aria-current={active === c.id ? 'true' : undefined}
-                    className={`relative shrink-0 rounded-pill px-4 py-2 font-cond text-sm uppercase tracking-wider transition-colors ${
-                      active === c.id ? 'text-bg' : 'text-muted hover:text-ink'}`}>
+                    className={`pilula-cat relative shrink-0 rounded-pill px-4 py-2 font-cond text-sm uppercase tracking-wider transition-colors ${
+                      active === c.id ? 'pilula-cat-txt-on text-bg' : 'text-muted hover:text-ink'}`}>
               {active === c.id && (
                 <motion.span layoutId="cat-pilula" aria-hidden="true" transition={parado ? { duration: 0 } : MOLA}
-                             className="absolute inset-0 rounded-pill bg-accent" />
+                             className="pilula-cat-on absolute inset-0 rounded-pill bg-accent" />
               )}
               <span className="relative">{c.title}</span>
             </button>
@@ -84,93 +73,133 @@ export function CardapioGrid({ menu, onOpen }: { menu: Category[]; onOpen: AoAbr
   const montado = useMontado();
   const animar = montado && !parado;
 
+  /* SCROLLSPY da v5 (linhas 5389-5452): gatilho duplo. O observador vigia só o CABEÇALHO de cada seção, numa área que
+     começa na borda de baixo da barra fixa (cabeçalho do site + trilho); cada aviso só serve de gatilho, e a ativa é
+     sempre decidida pela geometria: a última seção cuja caixa já encostou na linha. Também recalcula no fim da rolagem
+     (scrollend) e ao redimensionar. Clique no trilho: destaque imediato e travado até a rolagem suave terminar. */
+  const travaRef = useRef(0);
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return;
-    const obs = new IntersectionObserver(
-      (entries) => {
-        const vis = entries.filter((e) => e.isIntersecting)
-                           .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (vis.length) setActive(vis[0].target.id.replace('sec-', ''));
-      },
-      { rootMargin: '-140px 0px -60% 0px', threshold: 0 }
-    );
-    Object.values(refs.current).forEach((el) => el && obs.observe(el));
-    return () => obs.disconnect();
+    let obs: IntersectionObserver | null = null;
+    let raf = 0;
+    let linha = 132;
+    const secoes = () => menu.map((c) => refs.current[c.id]).filter((el): el is HTMLDivElement => !!el);
+    const cabecalho = (s: HTMLElement) => (s.firstElementChild as HTMLElement | null) || s;
+
+    /* Borda de baixo da barra fixa = onde o trilho gruda (o "top" do sticky) + a altura dele. */
+    const medirLinha = () => {
+      const trilho = document.querySelector<HTMLElement>('[data-trilho-categorias]');
+      if (!trilho) return 132;
+      const topo = parseFloat(getComputedStyle(trilho).top) || 68;
+      return Math.round(topo + trilho.offsetHeight);
+    };
+
+    /* A ativa: última seção cujo cabeçalho já encostou na linha. */
+    const sincronizar = () => {
+      if (Date.now() < travaRef.current) return;
+      const lista = secoes();
+      if (!lista.length) return;
+      let atual = lista[0];
+      for (const s of lista) {
+        if (s.getBoundingClientRect().top <= linha + 0.5) atual = s; else break;   /* o bloco (com borda e respiro) é que encosta na linha */
+      }
+      const id = atual.id.replace('sec-', '');
+      setActive((a) => (a === id ? a : id));
+    };
+
+    const montar = () => {
+      raf = 0;
+      if (obs) obs.disconnect();
+      linha = medirLinha();
+      obs = new IntersectionObserver(sincronizar, { rootMargin: `-${linha}px 0px 0px 0px`, threshold: [0, 1] });
+      secoes().forEach((s) => obs!.observe(cabecalho(s)));
+      sincronizar();
+    };
+
+    const agendar = () => { if (!raf) raf = requestAnimationFrame(montar); };
+    montar();
+    window.addEventListener('resize', agendar);
+    window.addEventListener('scrollend', sincronizar);
+    return () => {
+      window.removeEventListener('resize', agendar);
+      window.removeEventListener('scrollend', sincronizar);
+      if (raf) cancelAnimationFrame(raf);
+      if (obs) obs.disconnect();
+    };
   }, [menu]);
 
   const pick = (id: string) => {
     const el = refs.current[id];
     if (!el) return;
+    setActive(id);
+    travaRef.current = Date.now() + 900;   /* deixa a rolagem suave terminar */
     window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 132, behavior: 'smooth' });
   };
 
   return (
-    <section id="cardapio">
-      <CategoryRail cats={menu} active={active} onPick={pick} parado={parado} />
-      <div className="mx-auto max-w-6xl px-4 py-12 md:py-16">
-        {menu.map((cat, ci) => {
-          const entradas = entradasDaCategoria(cat);
-          const unico = cat.products && cat.products.length === 1 ? cat.products[0] : null;
-          const expandiu = unico && entradas.length > cat.products.length;
-          const cabecalho = (
-            <>
-              <div className="flex items-end gap-4">
-                <span aria-hidden="true" className="font-display text-4xl leading-none text-line md:text-5xl">
-                  {String(ci + 1).padStart(2, '0')}
-                </span>
-                <div>
-                  <h2 className="font-display text-2xl uppercase leading-none tracking-wide text-ink md:text-3xl">{cat.title}</h2>
-                  {cat.blurb && <p className="mt-1.5 max-w-prose text-sm text-muted">{cat.blurb}</p>}
+    <MotionConfig reducedMotion="user">
+      <section id="cardapio" className="border-t border-line bg-surface2/70">
+        <CategoryRail cats={menu} active={active} onPick={pick} parado={parado} />
+        <div className="mx-auto max-w-6xl px-4 py-14 md:py-20">
+          {menu.map((cat, ci) => {
+            const entradas = entradasDaCategoria(cat);
+            const unico = cat.products && cat.products.length === 1 ? cat.products[0] : null;
+            const expandiu = unico && entradas.length > cat.products.length;
+            const cabecalho = (
+              <>
+                <div className="flex items-end gap-4">
+                  <span aria-hidden="true" className="font-display text-4xl leading-none text-line md:text-5xl">
+                    {String(ci + 1).padStart(2, '0')}
+                  </span>
+                  <div>
+                    <h2 className="font-display text-2xl uppercase leading-none tracking-wide text-ink md:text-3xl">{cat.title}</h2>
+                    {cat.blurb && <p className="mt-1.5 max-w-prose text-sm text-muted">{cat.blurb}</p>}
+                  </div>
                 </div>
-              </div>
-              {expandiu && unico && (
-                <motion.button type="button" onClick={() => onOpen(unico, null)}
-                               whileHover={animar ? { scale: 1.04 } : undefined}
-                               whileTap={animar ? { scale: 0.96 } : undefined}
-                               transition={MOLA}
-                               className="rounded-pill border border-line px-4 py-2 font-cond text-xs uppercase tracking-widest text-muted transition-colors hover:border-accent hover:text-accent">
-                  Montar do zero
-                </motion.button>
-              )}
-            </>
-          );
-          return (
-            <div key={cat.id} id={`sec-${cat.id}`} ref={(el) => { refs.current[cat.id] = el; }} className="scroll-mt-32 pb-14">
-              {animar ? (
-                <motion.div initial={{ opacity: 0, x: -20 }} whileInView={{ opacity: 1, x: 0 }}
-                            viewport={{ once: true, amount: 0.8 }} transition={{ duration: 0.6, ease: EASE }}
-                            className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-4">
-                  {cabecalho}
-                </motion.div>
-              ) : (
-                <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-4">
-                  {cabecalho}
-                </div>
-              )}
-
-              {entradas.length ? (
-                animar ? (
-                  <motion.div variants={grade} initial="hidden"
-                              whileInView="show" viewport={{ once: true, amount: 0.05 }}
-                              className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-                    {entradas.map((e) => (
-                      <motion.div key={e.id} variants={subir}>
-                        <ProductCard entrada={e} onOpen={onOpen} />
-                      </motion.div>
-                    ))}
+                {expandiu && unico && (
+                  <motion.button type="button" onClick={() => onOpen(unico, null)}
+                                 whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.96 }} transition={MOLA}
+                                 className="rounded-pill border border-line px-4 py-2 font-cond text-xs uppercase tracking-widest text-muted transition-colors hover:border-accent hover:text-accent">
+                    Montar do zero
+                  </motion.button>
+                )}
+              </>
+            );
+            const colunas = 'mt-6 grid grid-cols-1 gap-4 min-[360px]:grid-cols-2 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 lg:gap-6';
+            return (
+              <div key={cat.id} id={`sec-${cat.id}`} ref={(el) => { refs.current[cat.id] = el; }}
+                   className="secao-cat scroll-mt-32 mb-8 rounded-[var(--r-lg)] border border-line bg-surface/60 p-3 pb-6 sm:mb-10 sm:p-6 sm:pb-8 md:mb-12 md:p-8 md:pb-10">
+                {animar ? (
+                  <motion.div initial={{ opacity: 0, x: -20 }} whileInView={{ opacity: 1, x: 0 }}
+                              viewport={{ once: true, amount: 0.8 }} transition={{ duration: 0.6, ease: EASE }}
+                              className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-4">
+                    {cabecalho}
                   </motion.div>
                 ) : (
-                  <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-                    {entradas.map((e) => <ProductCard key={e.id} entrada={e} onOpen={onOpen} />)}
+                  <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-4">
+                    {cabecalho}
                   </div>
-                )
-              ) : (
-                <p className="mt-4 text-sm text-muted">Nenhum produto nesta categoria ainda.</p>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </section>
+                )}
+
+                {entradas.length ? (
+                  animar ? (
+                    <motion.div variants={grade} initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.05 }}
+                                className={colunas}>
+                      {entradas.map((e) => <ItemCard key={e.id} entrada={e} onOpen={onOpen} tema={cat.id} />)}
+                    </motion.div>
+                  ) : (
+                    <div className={colunas}>
+                      {entradas.map((e) => <ItemCard key={e.id} entrada={e} onOpen={onOpen} tema={cat.id} />)}
+                    </div>
+                  )
+                ) : (
+                  <p className="mt-4 text-sm text-muted">Nenhum produto nesta categoria ainda.</p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+    </MotionConfig>
   );
 }
