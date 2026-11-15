@@ -2745,7 +2745,9 @@
           "id": "b1",
           "soldOut": false,
           "tag": "",
-          "title": "Coca-Cola 350 ml"
+          "title": "Coca-Cola 350 ml",
+          "imageId": "coca-cola-350-sem-fundo",
+          "semFundo": true
         },
         {
           "art": "bottle",
@@ -2756,7 +2758,9 @@
           "id": "b2",
           "soldOut": false,
           "tag": "",
-          "title": "Coca-Cola 600 ml"
+          "title": "Coca-Cola 600 ml",
+          "imageId": "coca-cola-600-sem-fundo",
+          "semFundo": true
         },
         {
           "art": "bottle",
@@ -2767,7 +2771,9 @@
           "id": "b3",
           "soldOut": false,
           "tag": "",
-          "title": "Coca-Cola Zero 600 ml"
+          "title": "Coca-Cola Zero 600 ml",
+          "imageId": "coca-cola-zero-600-sem-fundo",
+          "semFundo": true
         }
       ],
       "title": "Refrigerantes — lata e 600 ml",
@@ -2890,7 +2896,9 @@
           "id": "b4",
           "soldOut": false,
           "tag": "",
-          "title": "Coca-Cola 1,5 L"
+          "title": "Coca-Cola 1,5 L",
+          "imageId": "coca-cola-1-5-sem-fundo",
+          "semFundo": true
         },
         {
           "art": "bottle",
@@ -2901,7 +2909,9 @@
           "id": "b5",
           "soldOut": false,
           "tag": "",
-          "title": "Coca-Cola Zero 1,5 L"
+          "title": "Coca-Cola Zero 1,5 L",
+          "imageId": "coca-cola-zero-1-5-sem-fundo",
+          "semFundo": true
         },
         {
           "art": "bottle",
@@ -2912,7 +2922,9 @@
           "id": "b6",
           "soldOut": false,
           "tag": "",
-          "title": "Guaraná Antarctica 1,5 L"
+          "title": "Guaraná Antarctica 1,5 L",
+          "imageId": "guarana-antarctica-1-5-sem-fundo",
+          "semFundo": true
         },
         {
           "art": "bottle",
@@ -2923,7 +2935,9 @@
           "id": "b7",
           "soldOut": false,
           "tag": "",
-          "title": "Guaraná Coroa 1,5 L"
+          "title": "Guaraná Coroa 1,5 L",
+          "imageId": "guarana-coroa-1-5-sem-fundo",
+          "semFundo": true
         }
       ],
       "title": "Refrigerantes — 1,5 L",
@@ -2942,7 +2956,9 @@
           "id": "b8",
           "soldOut": false,
           "tag": "",
-          "title": "Coca-Cola 2 L"
+          "title": "Coca-Cola 2 L",
+          "imageId": "coca-cola-2-sem-fundo",
+          "semFundo": true
         },
         {
           "art": "bottle",
@@ -2953,7 +2969,9 @@
           "id": "b9",
           "soldOut": false,
           "tag": "",
-          "title": "Coca-Cola Zero 2 L"
+          "title": "Coca-Cola Zero 2 L",
+          "imageId": "coca-cola-zero-2-sem-fundo",
+          "semFundo": true
         },
         {
           "art": "bottle",
@@ -2964,7 +2982,9 @@
           "id": "b10",
           "soldOut": false,
           "tag": "",
-          "title": "Guaraná Antarctica 2 L"
+          "title": "Guaraná Antarctica 2 L",
+          "imageId": "guarana-antarctica-2-sem-fundo",
+          "semFundo": true
         },
         {
           "art": "bottle",
@@ -2975,7 +2995,9 @@
           "id": "b11",
           "soldOut": false,
           "tag": "",
-          "title": "Guaraná Coroa / UAI 2 L"
+          "title": "Guaraná Coroa / UAI 2 L",
+          "imageId": "guarana-coroa-uai-2-sem-fundo",
+          "semFundo": true
         },
         {
           "art": "bottle",
@@ -2986,7 +3008,9 @@
           "id": "b12",
           "soldOut": false,
           "tag": "",
-          "title": "Coca-Cola 2,5 L"
+          "title": "Coca-Cola 2,5 L",
+          "imageId": "coca-cola-2-5-sem-fundo",
+          "semFundo": true
         }
       ],
       "title": "Refrigerantes — 2 L e 2,5 L",

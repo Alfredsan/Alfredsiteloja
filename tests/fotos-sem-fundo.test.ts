@@ -118,3 +118,42 @@ describe('fotos do cardápio (public/fotos x cardapio.json)', () => {
     assert.deepEqual(sem, []);
   });
 });
+
+/* P2f: as 12 bebidas (b1–b12) usam foto sem fundo no padrão da v5: 720×720 com alfa, altura útil 666 px
+   (caixa do alfa ≥128), margem de 27 px em cima e embaixo, centrada. Ver scripts/enquadrar-bebidas.mjs. */
+describe('bebidas sem fundo (b1–b12, P2f)', () => {
+  const bebidas = (cardapio as { menu: { products: Objeto[] }[] }).menu.flatMap((c) => c.products).filter((p) => /^b\d+$/.test(String(p.id)));
+
+  it('são 12, todas com imageId <produto>-sem-fundo e semFundo true', () => {
+    assert.equal(bebidas.length, 12);
+    const ruins = bebidas.filter((b) => !/-sem-fundo$/.test(String(b.imageId)) || b.semFundo !== true).map((b) => String(b.id));
+    assert.deepEqual(ruins, []);
+  });
+
+  it('cada bebida tem uma foto própria (sem repetir imageId)', () => {
+    assert.equal(new Set(bebidas.map((b) => b.imageId)).size, 12);
+  });
+
+  it('as fotos têm 720×720, alfa, 4 cantos com alfa 0, altura útil 666 px (±1) e margens iguais em cima e embaixo', async () => {
+    const ruins: string[] = [];
+    for (const b of bebidas) {
+      const arq = caminhoDaFoto(String(b.imageId))!;
+      const { data, info } = await sharp(arq).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      const { width: w, height: h } = info;
+      let y0 = h, y1 = -1, x0 = w, x1 = -1;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        if (data[(y * w + x) * 4 + 3] >= 128) { y0 = Math.min(y0, y); y1 = Math.max(y1, y); x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
+      }
+      const alt = y1 - y0 + 1, cima = y0, baixo = h - 1 - y1, esq = x0, dir = w - 1 - x1;
+      const cantos = (await alfaDosCantos(arq)).alfas;
+      const problemas: string[] = [];
+      if (w !== 720 || h !== 720) problemas.push(`${w}×${h}`);
+      if (Math.abs(alt - 666) > 1) problemas.push(`altura útil ${alt}`);
+      if (Math.abs(cima - baixo) > 1) problemas.push(`margens ${cima}/${baixo}`);
+      if (Math.abs(esq - dir) > 1) problemas.push(`laterais ${esq}/${dir}`);
+      if (cantos.some((a) => a !== 0)) problemas.push(`cantos ${cantos.join('/')}`);
+      if (problemas.length) ruins.push(`${b.id}: ${problemas.join(', ')}`);
+    }
+    assert.deepEqual(ruins, []);
+  });
+});
