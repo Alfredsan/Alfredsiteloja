@@ -13,3 +13,11 @@ export const subir: Variants = {
   hidden: { opacity: 0, y: 26, scale: 0.97 },
   show: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.55, ease: EASE } },
 };
+
+/* Celular (v5 linhas 451-456): cada card só surge (fade) ao entrar na tela, no lugar da entrada em grade. */
+export const FADE_CARD = {
+  variants: undefined,
+  initial: { opacity: 0, y: 10 }, whileInView: { opacity: 1, y: 0 },
+  viewport: { once: true, amount: 0.2, margin: '0px 0px -6% 0px' },
+  transition: { duration: 0.45, ease: [0.22, 1, 0.36, 1] as [number, number, number, number] },
+};
