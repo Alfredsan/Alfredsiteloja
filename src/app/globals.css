@@ -171,6 +171,34 @@ body {
 /* v5 linhas 286–287: foto de pizza recortada, inteira no card, com sombra leve para assentar no fundo. */
 .foto-sem-fundo { filter: drop-shadow(0 6px 10px rgb(0 0 0 / .28)); }
 
+/* Trilho de categorias e caixa da seção no tema escuro (P2b; v5 linhas 173–179): barras neutras e pílulas em cinza-chumbo;
+   a ativa em prata com texto escuro. (O .cab-barra da linha 174 já está acima.) */
+/* v5 linha 173 */
+:root[data-tema="noturno"] #cardapio { background: transparent; }
+/* v5 linha 175 */
+:root[data-tema="noturno"] [data-trilho-categorias] { background: rgb(20 22 26 / .92); border-color: rgb(255 255 255 / .08); }
+/* v5 linha 176 */
+:root[data-tema="noturno"] .pilula-cat { background: #1E2028; }
+/* v5 linha 177 */
+:root[data-tema="noturno"] .pilula-cat-on { background: #E4E7EE; }
+/* v5 linha 178 */
+:root[data-tema="noturno"] .pilula-cat-txt-on { color: #14161A; }
+/* v5 linha 179 */
+:root[data-tema="noturno"] .secao-cat { background: #181A20; border-color: rgb(255 255 255 / .08); }
+
+/* Card do cardápio no celular (v5 linhas 331–341): mais compacto; o botão "+" não encolhe (40 px é o mínimo para o dedo). */
+@media (max-width: 767px) {
+  .card-produto.card-produto { padding: 8px; }
+  /* Foto mais baixa: de 4:3 para 16:11, cerca de 8% menos altura. */
+  .card-produto .card-produto__foto { aspect-ratio: 16 / 11; }
+  .card-produto .card-produto__corpo { padding: 10px 2px 0; }
+  .card-produto .card-produto__titulo { font-size: 13px; line-height: 1.2; }
+  .card-produto .card-produto__desc { margin-top: 4px; font-size: 11px; line-height: 1.45; }
+  .card-produto .card-produto__rodape { padding-top: 10px; }
+  .card-produto .card-produto__preco { font-size: 15px; }
+  .card-produto .card-produto__apartir { font-size: 9px; }
+}
+
 .ember-field {
   background:
     radial-gradient(60% 50% at 78% 18%, var(--g-ember-1), transparent 68%),
