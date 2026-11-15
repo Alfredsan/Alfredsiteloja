@@ -67,7 +67,7 @@ O app mostra os itens; garantido por `tests/e2e/reduzido.spec.ts`.
 
 - **Selo do Pedido pronto com movimento reduzido:** o app mostra o selo pronto, sem pulso; a v5 ainda pulsa a opacidade (decisão do Alfredo em 27/10).
 - **Pontos `animate-ping` com movimento reduzido:** o app não desenha (a) o ponto "aberta" da pílula de status do hero nem (b) o ponto do aviso do passo atual em "Como funciona"; a v5 continua pulsando os dois. A única exceção ao movimento reduzido continua sendo a montagem da pizza (ADR-017). Decisão do Alfredo em 13/11. No `tools`, esses pontos não são mascarados: os casos `hero-mobile`, `hero-desktop` e `como-*` reprovam só por eles.
-- **Carrossel de sabores e roda da Lista com movimento reduzido (P2e, decisão do Alfredo em 15/11):** o app usa scroll-snap e rola sem `smooth` (setas do carrossel e roda da Lista); a v5 não respeita a preferência e rola sempre suave. Garantido por `tests/e2e/modal-formas.spec.ts`.
+- **Carrossel de sabores e roda da Lista com movimento reduzido (P2e, decisão do Alfredo em 15/11):** o app usa scroll-snap e rola sem `smooth` (setas do carrossel; a roda da Lista entra com a P2d); a v5 não respeita a preferência e rola sempre suave. Carrossel garantido por `tests/e2e/modal-formas.spec.ts`.
 
 (O agendamento com loja fechada deixou de ser divergência em 13/11: a referência nova também mantém a escolha de horário.)
 
