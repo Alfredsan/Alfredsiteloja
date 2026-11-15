@@ -28,6 +28,10 @@ export function ItemCard({ entrada, onOpen, destaque = false, tema = '' }: {
   const catCls = TEMAS.includes(tema) ? ` cat-${tema} card-cat` : '';
   const celular = useCelular();
   const fade = celular ? FADE_CARD : null;
+  /* A chave refaz o botão quando celular muda (logo depois de montar, antes da pintura): trocar o variants de um motion
+     já montado deixava o card preso no estado "hidden" herdado da grade (escala 0,97). Movimento reduzido: o Framer
+     não anima transform nesse modo e o estado inicial (y 10, escala 0,97) ficava preso; por isso o transform some por
+     CSS (motion-reduce:), e só a opacidade (fade) continua. */
   const { num, nome } = partirTitulo(entrada.title);
   const esgotado = entrada.soldOut;
 
@@ -35,12 +39,12 @@ export function ItemCard({ entrada, onOpen, destaque = false, tema = '' }: {
      realce inline (estilo marca-texto) e só o preço, grande, embaixo. O card inteiro é o botão. */
   if (destaque) {
     return (
-      <motion.button
+      <motion.button key={celular ? "cel" : "pc"}
         type="button" disabled={esgotado} variants={subir} {...fade}
         whileHover={esgotado ? undefined : { y: -6 }} whileTap={esgotado ? undefined : { scale: 0.985 }}
         onClick={() => onOpen(entrada.product, entrada.inicial)}
         aria-label={`Abrir ${nome}, ${brl(entrada.price)}`}
-        className="destaque-fundo anel group relative col-span-2 row-span-2 flex aspect-square w-full cursor-pointer flex-col justify-between self-center overflow-hidden rounded-[var(--r-lg)] border border-line text-left disabled:cursor-default disabled:opacity-40"
+        className="destaque-fundo anel motion-reduce:[transform:none!important] group relative col-span-2 row-span-2 flex aspect-square w-full cursor-pointer flex-col justify-between self-center overflow-hidden rounded-[var(--r-lg)] border border-line text-left disabled:cursor-default disabled:opacity-40"
       >
         <div className="absolute inset-0 transition-transform duration-700 ease-out group-hover:scale-105">
           <Foto item={entrada} size={240} />
@@ -68,11 +72,11 @@ export function ItemCard({ entrada, onOpen, destaque = false, tema = '' }: {
   }
 
   return (
-    <motion.button
+    <motion.button key={celular ? "cel" : "pc"}
       type="button" disabled={esgotado} variants={subir} {...fade}
       whileHover={esgotado ? undefined : { y: -6 }} whileTap={esgotado ? undefined : { scale: 0.97 }}
       onClick={() => onOpen(entrada.product, entrada.inicial)}
-      className={`card-produto anel group flex h-full flex-col overflow-hidden rounded-[var(--r-lg)] border border-line card-fundo p-2.5 text-left disabled:opacity-40 sm:p-3${catCls}`}
+      className={`card-produto anel motion-reduce:[transform:none!important] group flex h-full flex-col overflow-hidden rounded-[var(--r-lg)] border border-line card-fundo p-2.5 text-left disabled:opacity-40 sm:p-3${catCls}`}
     >
       <div className="card-produto__foto card-foto-fundo relative aspect-[4/3] w-full overflow-hidden rounded-[calc(var(--r-lg)-6px)]">
         <div className="h-full transition-transform duration-500 ease-out group-hover:scale-110 group-hover:rotate-[4deg]">
