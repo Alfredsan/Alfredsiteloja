@@ -747,6 +747,7 @@ clique só mostra a prévia, "Aplicar no site" grava e chama `revalidateTag('car
 - [x] **P1b (TituloSecao, Destaques em bento, Como funciona, faixa do cupom): feita** (PR do app depois do PR #7 do `tools`). `sprint1_equivalencia` 14/14; os 8 casos originais do `sprint2_cabecalho` aprovam; nenhuma etapa pior que a linha de base v3 (v4 em `tools\saida\linha-de-base-v5-nova-v4.json`). Os seis casos novos (Destaques, Como e Promoções) ficam reprovados, classificados por causa: cards pequenos no visual antigo até a P2, botão de favorito e linha do Google até a P4, e a posição do Como funciona, que vem do Destaques acima.
   - A causa do `barra-rolado-mobile` era a falta desses blocos acima do `#cardapio` (4446 px na v5 e 2855 px no app). A P2 vem depois.
   - Pendências: PEN-28 (imagens do PromoBanner), PEN-29 (**não publicar em produção antes da P3**: o passo 2 de "Como funciona" fala em CEP e o checkout ainda pede o bairro) e PEN-30 (equivalência do Destaques no `tools`).
+- [ ] **P1c (Loja): não iniciada, só o card.** Porte do `TituloSecao` e dos cartões da seção "A loja" da v5 nova (v5 linhas 5519-5663), no lugar do layout antigo de `src/components/home/Loja.tsx`, mais **um caso de comparação no `tools`** (`#loja`, mobile e desktop, nos dois temas, em `sprint2_cabecalho`; regra 5). O caso no `tools` **pede OK do Alfredo** antes de ser feito, em PR próprio e com linha de base nova. Depende da P1b (feita); a ordem em relação à P2 fica para o Alfredo decidir.
 
 
 ## Pendências registradas (a corrigir depois, sem mexer agora)
