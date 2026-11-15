@@ -1,25 +1,26 @@
-/* Modal do combo da referência nova (005a-2c): a barra "Falta escolher" no topo conta os
-   grupos obrigatórios resolvidos, e o botão mostra o grupo que falta em vez de "Adicionar"
-   enquanto a seleção não é válida. Tocar no botão nessa hora não adiciona: marca o erro
-   no grupo que falta e o modal continua aberto. */
+/* Modal do combo da referência nova (005a-2c, atualizado na P2e para o modal da v5 nova): uma barra de progresso
+   acima do Total conta os grupos obrigatórios resolvidos, e o botão mostra "Escolha: <grupo que falta>" em vez de
+   "Adicionar ao pedido" enquanto a seleção não é válida. Tocar no botão nessa hora não adiciona: marca o erro
+   no grupo que falta e o modal continua aberto.
+   P2e: a v5 nova tirou do topo o texto "Falta escolher: …" / "Tudo certo, é só adicionar" e tirou o valor de dentro
+   do botão (o Total ganhou linha própria). As verificações são as mesmas, nos elementos novos. */
 import { test, expect, type Locator } from '@playwright/test';
 import { abrirSite, abrirCard, marcarOpcao } from './passos';
 
-/** A barra do topo: a linha com "Falta escolher" / "Tudo certo" e a contagem n/total. */
-const barra = (modal: Locator) =>
-  modal.locator('div', { has: modal.page().getByText(/Falta escolher:|Tudo certo, é só adicionar/) }).last();
+/** A barra de progresso dos obrigatórios (role progressbar), com o n do aria-valuenow e o total do aria-valuemax. */
+const barra = (modal: Locator) => modal.getByRole('progressbar', { name: 'Escolhas obrigatórias' });
 
-test('combo: barra do que falta, botão com o grupo pendente e "Tudo certo" no fim', async ({ page }) => {
+test('combo: barra do que falta, botão com o grupo pendente e pronto no fim', async ({ page }) => {
   await abrirSite(page);
   await abrirCard(page, 'promocoes', 'Combo 1');
   const modal = page.getByRole('dialog');
 
-  await expect(barra(modal)).toContainText('Falta escolher: sabores da pizza');
-  await expect(barra(modal)).toContainText('0/2');
+  await expect(barra(modal)).toHaveAttribute('aria-valuenow', '0');
+  await expect(barra(modal)).toHaveAttribute('aria-valuemax', '2');
 
-  const botao = modal.getByRole('button', { name: /^Sabores da pizza/ });
+  const botao = modal.getByRole('button', { name: /^Escolha: sabores da pizza/ });
   await expect(botao).toHaveAttribute('aria-disabled', 'true');
-  await expect(botao).toContainText('R$ 54,99');
+  await expect(modal).toContainText('R$ 54,99');   // o Total, agora numa linha própria acima do botão
 
   // aria-disabled avisa o leitor de tela, mas o botão continua tocável (como na v5);
   // o Playwright trata aria-disabled como desabilitado, por isso o force.
@@ -28,14 +29,12 @@ test('combo: barra do que falta, botão com o grupo pendente e "Tudo certo" no f
   await expect(modal.locator('#grp-c1-p1').getByRole('alert')).toBeVisible();
 
   await marcarOpcao(page, 'c1-p1-bauru');
-  await expect(barra(modal)).toContainText('Falta escolher: refrigerante 1,5 l');
-  await expect(barra(modal)).toContainText('1/2');
-  await expect(modal.getByRole('button', { name: /^Refrigerante 1,5 L/ })).toHaveAttribute('aria-disabled', 'true');
+  await expect(barra(modal)).toHaveAttribute('aria-valuenow', '1');
+  await expect(modal.getByRole('button', { name: /^Escolha: refrigerante 1,5 l/ })).toHaveAttribute('aria-disabled', 'true');
 
   await marcarOpcao(page, 'c1-b-coca');
-  await expect(barra(modal)).toContainText('Tudo certo, é só adicionar');
-  await expect(barra(modal)).toContainText('2/2');
-  await expect(modal.getByRole('button', { name: /^Adicionar/ })).toHaveAttribute('aria-disabled', 'false');
+  await expect(barra(modal)).toHaveAttribute('aria-valuenow', '2');
+  await expect(modal.getByRole('button', { name: /^Adicionar ao pedido/ })).toHaveAttribute('aria-disabled', 'false');
 });
 
 test('bebida sem grupos: sem barra do que falta e botão "Adicionar" desde o início', async ({ page }) => {
@@ -44,6 +43,6 @@ test('bebida sem grupos: sem barra do que falta e botão "Adicionar" desde o in�
   const modal = page.getByRole('dialog');
 
   await expect(modal.getByRole('button', { name: /^Adicionar/ })).toBeVisible();
-  await expect(modal.getByText('Falta escolher:')).toHaveCount(0);
-  await expect(modal.getByText('Tudo certo, é só adicionar')).toHaveCount(0);
+  await expect(barra(modal)).toHaveCount(0);
+  await expect(modal.getByText(/^Escolha:/)).toHaveCount(0);
 });
