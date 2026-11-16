@@ -1,0 +1,3845 @@
+{
+ "categorias": [
+  {
+   "id": "promocoes",
+   "ordem": 0,
+   "posicao": 0,
+   "titulo": "Super Promoção",
+   "blurb": "Combos com borda de catupiry grátis.",
+   "produtos": [
+    {
+     "id": "combo-1",
+     "posicao": 0,
+     "titulo": "Combo 1",
+     "descricao": "1 pizza grande + 1 refrigerante 1,5 L + borda de catupiry grátis.",
+     "preco_base": 54.99,
+     "preco_a_partir": 0.0,
+     "arte": "combo",
+     "imagem_id": "combo-1",
+     "esgotado": false,
+     "tag": "Combo",
+     "grupos_opcoes": [
+      {
+       "id": "c1-p1",
+       "posicao": 0,
+       "titulo": "Sabores da pizza",
+       "minimo": 1,
+       "maximo": 2,
+       "modelo_preco": "max",
+       "fracionado": true,
+       "opcoes": [
+        {
+         "id": "frango-catupiry",
+         "posicao": 0,
+         "titulo": "01 · Frango c/ Catupiry",
+         "descricao": "Frango e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "frango-catupiry",
+         "imagem_id_nova": "frango-catupiry-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "bauru",
+         "posicao": 1,
+         "titulo": "02 · Bauru",
+         "descricao": "Presunto, mussarela e tomate fatiado.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "bauru",
+         "imagem_id_nova": "bauru-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "baiana",
+         "posicao": 2,
+         "titulo": "03 · Baiana",
+         "descricao": "Mussarela, calabresa moída, ovos, cebola e pimenta.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "baiana",
+         "imagem_id_nova": "baiana-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "portuguesa-1",
+         "posicao": 3,
+         "titulo": "04 · Portuguesa 1",
+         "descricao": "Presunto, ervilha, ovos, cebola e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "portuguesa-1",
+         "imagem_id_nova": "portuguesa-1-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "baiacatu",
+         "posicao": 4,
+         "titulo": "05 · Baiacatu",
+         "descricao": "Calabresa moída, cebola e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "baiacatu",
+         "imagem_id_nova": "baiacatu-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "francheddar",
+         "posicao": 5,
+         "titulo": "06 · Francheddar",
+         "descricao": "Frango com cheddar.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "francheddar",
+         "imagem_id_nova": "francheddar-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "calabresa",
+         "posicao": 6,
+         "titulo": "07 · Calabresa",
+         "descricao": "Mussarela, calabresa fatiada e cebola.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "calabresa",
+         "imagem_id_nova": "calabresa-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "alho",
+         "posicao": 7,
+         "titulo": "08 · Alho",
+         "descricao": "Tomate fatiado, parmesão, alho no azeite e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "alho",
+         "imagem_id_nova": "alho-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "marguerita",
+         "posicao": 8,
+         "titulo": "09 · Marguerita",
+         "descricao": "Mussarela, tomate fatiado, manjericão e parmesão.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "marguerita",
+         "imagem_id_nova": "marguerita-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "milho-1",
+         "posicao": 9,
+         "titulo": "10 · Milho 1",
+         "descricao": "Milho e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "milho-1",
+         "imagem_id_nova": "milho-1-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "milho-2",
+         "posicao": 10,
+         "titulo": "11 · Milho 2",
+         "descricao": "Milho, catupiry e tomate fatiado.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "milho-2",
+         "imagem_id_nova": "milho-2-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "mussarela",
+         "posicao": 11,
+         "titulo": "12 · Mussarela",
+         "descricao": "Mussarela e tomate fatiado.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "mussarela",
+         "imagem_id_nova": "mussarela-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "napolitano",
+         "posicao": 12,
+         "titulo": "13 · Napolitano",
+         "descricao": "Mussarela, tomate fatiado e queijo parmesão ralado.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "napolitano",
+         "imagem_id_nova": "napolitano-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "branca-de-neve",
+         "posicao": 13,
+         "titulo": "14 · Branca de Neve",
+         "descricao": "Mussarela e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "branca-de-neve",
+         "imagem_id_nova": "branca-de-neve-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "bacon",
+         "posicao": 14,
+         "titulo": "15 · Bacon",
+         "descricao": "Bacon, mussarela ou catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "bacon",
+         "imagem_id_nova": "bacon-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "frango-mussarela",
+         "posicao": 15,
+         "titulo": "16 · Frango com Mussarela",
+         "descricao": "Frango e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "frango-mussarela",
+         "imagem_id_nova": "frango-mussarela-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "atum",
+         "posicao": 16,
+         "titulo": "17 · Atum",
+         "descricao": "Mussarela, atum e cebola.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "atum",
+         "imagem_id_nova": "atum-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "americana",
+         "posicao": 17,
+         "titulo": "18 · Americana",
+         "descricao": "Atum, palmito, milho e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "americana",
+         "imagem_id_nova": "americana-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "caipira",
+         "posicao": 18,
+         "titulo": "20 · Caipira",
+         "descricao": "Frango, milho, catupiry e bacon.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "caipira",
+         "imagem_id_nova": "caipira-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "carijo",
+         "posicao": 19,
+         "titulo": "21 · Carijó",
+         "descricao": "Frango, milho, palmito, ervilha e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": null,
+         "imagem_id_nova": "carijo-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "cinco-queijos",
+         "posicao": 20,
+         "titulo": "22 · Cinco Queijos",
+         "descricao": "Mussarela, catupiry, provolone, cheddar e parmesão.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": null,
+         "imagem_id_nova": "cinco-queijos-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "caletos",
+         "posicao": 21,
+         "titulo": "23 · Caleto’s",
+         "descricao": "Frango, milho, ovos, cebola, tomate fatiado, catupiry e bacon.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "caletos",
+         "imagem_id_nova": "caletos-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "palmito",
+         "posicao": 22,
+         "titulo": "24 · Palmito",
+         "descricao": "Palmito e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "palmito",
+         "imagem_id_nova": "palmito-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "portuguesa-2",
+         "posicao": 23,
+         "titulo": "25 · Portuguesa 2",
+         "descricao": "Presunto, milho, palmito, ervilha, ovos, cebola, mussarela e bacon.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "portuguesa-2",
+         "imagem_id_nova": "portuguesa-2-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "quatro-queijos",
+         "posicao": 24,
+         "titulo": "26 · Quatro Queijos",
+         "descricao": "Mussarela, provolone, catupiry e parmesão.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "quatro-queijos",
+         "imagem_id_nova": "quatro-queijos-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "suprema",
+         "posicao": 25,
+         "titulo": "27 · Suprema",
+         "descricao": "Atum, palmito, cebola e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "suprema",
+         "imagem_id_nova": "suprema-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "toscana",
+         "posicao": 26,
+         "titulo": "28 · Toscana",
+         "descricao": "Mussarela, calabresa, bacon e parmesão.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "toscana",
+         "imagem_id_nova": "toscana-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "vegetariana",
+         "posicao": 27,
+         "titulo": "29 · Vegetariana",
+         "descricao": "Palmito, ervilha, milho, cebola, tomate fatiado e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "vegetariana",
+         "imagem_id_nova": "vegetariana-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "maysa",
+         "posicao": 28,
+         "titulo": "30 · Maysa",
+         "descricao": "Mussarela, calabresa fatiada, bacon e alho frito.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "maysa",
+         "imagem_id_nova": "maysa-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "frango-cream-cheese",
+         "posicao": 29,
+         "titulo": "31 · Frango com Cream Cheese",
+         "descricao": "Mussarela, frango desfiado e cream cheese.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "frango-cream-cheese",
+         "imagem_id_nova": "frango-cream-cheese-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "a-moda-chefe-paulista",
+         "posicao": 30,
+         "titulo": "32 · À Moda Chefe Paulista",
+         "descricao": "Presunto, milho, palmito, ervilha, ovos, cebola, mussarela, bacon, calabresa e frango.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "a-moda-chefe-paulista",
+         "imagem_id_nova": "a-moda-chefe-paulista-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "a-moda-do-fregues",
+         "posicao": 31,
+         "titulo": "33 · À Moda do Freguês",
+         "descricao": "Monte a sua: 4 ou 6 ingredientes à sua escolha. Escreva no campo Observação.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "a-moda-do-fregues"
+        },
+        {
+         "id": "mista",
+         "posicao": 32,
+         "titulo": "34 · Mista",
+         "descricao": "Presunto, milho, palmito, ervilha, ovos, cebola, mussarela, bacon, calabresa moída e cheddar.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "mista",
+         "imagem_id_nova": "mista-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "peperoni",
+         "posicao": 33,
+         "titulo": "35 · Peperoni",
+         "descricao": "Mussarela, peperoni e alho frito.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "peperoni",
+         "imagem_id_nova": "peperoni-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "a-moda-da-patroa",
+         "posicao": 34,
+         "titulo": "36 · À Moda da Patroa",
+         "descricao": "Frango, mussarela, calabresa, bacon e alho frito.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": null,
+         "imagem_id_nova": "a-moda-da-patroa-sem-fundo",
+         "sem_fundo": true
+        }
+       ]
+      },
+      {
+       "id": "c1-b",
+       "posicao": 1,
+       "titulo": "Refrigerante 1,5 L",
+       "minimo": 1,
+       "maximo": 1,
+       "modelo_preco": "sum",
+       "fracionado": false,
+       "opcoes": [
+        {
+         "id": "coca",
+         "posicao": 0,
+         "titulo": "Coca-Cola 1,5 L",
+         "descricao": "",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": null
+        },
+        {
+         "id": "guarana",
+         "posicao": 1,
+         "titulo": "Guaraná Antártica 1,5 L",
+         "descricao": "",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": null
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "combo-2",
+     "posicao": 1,
+     "titulo": "Combo 2",
+     "descricao": "2 pizzas grandes + 1 refrigerante 1,5 L + borda de catupiry grátis.",
+     "preco_base": 94.99,
+     "preco_a_partir": 0.0,
+     "arte": "combo",
+     "imagem_id": "combo-2",
+     "esgotado": false,
+     "tag": "Combo",
+     "grupos_opcoes": [
+      {
+       "id": "c2-p1",
+       "posicao": 0,
+       "titulo": "Sabores da 1ª pizza",
+       "minimo": 1,
+       "maximo": 2,
+       "modelo_preco": "max",
+       "fracionado": true,
+       "opcoes": [
+        {
+         "id": "frango-catupiry",
+         "posicao": 0,
+         "titulo": "01 · Frango c/ Catupiry",
+         "descricao": "Frango e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "frango-catupiry",
+         "imagem_id_nova": "frango-catupiry-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "bauru",
+         "posicao": 1,
+         "titulo": "02 · Bauru",
+         "descricao": "Presunto, mussarela e tomate fatiado.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "bauru",
+         "imagem_id_nova": "bauru-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "baiana",
+         "posicao": 2,
+         "titulo": "03 · Baiana",
+         "descricao": "Mussarela, calabresa moída, ovos, cebola e pimenta.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "baiana",
+         "imagem_id_nova": "baiana-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "portuguesa-1",
+         "posicao": 3,
+         "titulo": "04 · Portuguesa 1",
+         "descricao": "Presunto, ervilha, ovos, cebola e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "portuguesa-1",
+         "imagem_id_nova": "portuguesa-1-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "baiacatu",
+         "posicao": 4,
+         "titulo": "05 · Baiacatu",
+         "descricao": "Calabresa moída, cebola e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "baiacatu",
+         "imagem_id_nova": "baiacatu-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "francheddar",
+         "posicao": 5,
+         "titulo": "06 · Francheddar",
+         "descricao": "Frango com cheddar.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "francheddar",
+         "imagem_id_nova": "francheddar-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "calabresa",
+         "posicao": 6,
+         "titulo": "07 · Calabresa",
+         "descricao": "Mussarela, calabresa fatiada e cebola.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "calabresa",
+         "imagem_id_nova": "calabresa-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "alho",
+         "posicao": 7,
+         "titulo": "08 · Alho",
+         "descricao": "Tomate fatiado, parmesão, alho no azeite e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "alho",
+         "imagem_id_nova": "alho-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "marguerita",
+         "posicao": 8,
+         "titulo": "09 · Marguerita",
+         "descricao": "Mussarela, tomate fatiado, manjericão e parmesão.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "marguerita",
+         "imagem_id_nova": "marguerita-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "milho-1",
+         "posicao": 9,
+         "titulo": "10 · Milho 1",
+         "descricao": "Milho e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "milho-1",
+         "imagem_id_nova": "milho-1-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "milho-2",
+         "posicao": 10,
+         "titulo": "11 · Milho 2",
+         "descricao": "Milho, catupiry e tomate fatiado.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "milho-2",
+         "imagem_id_nova": "milho-2-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "mussarela",
+         "posicao": 11,
+         "titulo": "12 · Mussarela",
+         "descricao": "Mussarela e tomate fatiado.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "mussarela",
+         "imagem_id_nova": "mussarela-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "napolitano",
+         "posicao": 12,
+         "titulo": "13 · Napolitano",
+         "descricao": "Mussarela, tomate fatiado e queijo parmesão ralado.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "napolitano",
+         "imagem_id_nova": "napolitano-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "branca-de-neve",
+         "posicao": 13,
+         "titulo": "14 · Branca de Neve",
+         "descricao": "Mussarela e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "branca-de-neve",
+         "imagem_id_nova": "branca-de-neve-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "bacon",
+         "posicao": 14,
+         "titulo": "15 · Bacon",
+         "descricao": "Bacon, mussarela ou catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "bacon",
+         "imagem_id_nova": "bacon-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "frango-mussarela",
+         "posicao": 15,
+         "titulo": "16 · Frango com Mussarela",
+         "descricao": "Frango e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "frango-mussarela",
+         "imagem_id_nova": "frango-mussarela-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "atum",
+         "posicao": 16,
+         "titulo": "17 · Atum",
+         "descricao": "Mussarela, atum e cebola.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "atum",
+         "imagem_id_nova": "atum-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "americana",
+         "posicao": 17,
+         "titulo": "18 · Americana",
+         "descricao": "Atum, palmito, milho e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "americana",
+         "imagem_id_nova": "americana-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "caipira",
+         "posicao": 18,
+         "titulo": "20 · Caipira",
+         "descricao": "Frango, milho, catupiry e bacon.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "caipira",
+         "imagem_id_nova": "caipira-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "carijo",
+         "posicao": 19,
+         "titulo": "21 · Carijó",
+         "descricao": "Frango, milho, palmito, ervilha e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": null,
+         "imagem_id_nova": "carijo-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "cinco-queijos",
+         "posicao": 20,
+         "titulo": "22 · Cinco Queijos",
+         "descricao": "Mussarela, catupiry, provolone, cheddar e parmesão.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": null,
+         "imagem_id_nova": "cinco-queijos-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "caletos",
+         "posicao": 21,
+         "titulo": "23 · Caleto’s",
+         "descricao": "Frango, milho, ovos, cebola, tomate fatiado, catupiry e bacon.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "caletos",
+         "imagem_id_nova": "caletos-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "palmito",
+         "posicao": 22,
+         "titulo": "24 · Palmito",
+         "descricao": "Palmito e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "palmito",
+         "imagem_id_nova": "palmito-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "portuguesa-2",
+         "posicao": 23,
+         "titulo": "25 · Portuguesa 2",
+         "descricao": "Presunto, milho, palmito, ervilha, ovos, cebola, mussarela e bacon.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "portuguesa-2",
+         "imagem_id_nova": "portuguesa-2-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "quatro-queijos",
+         "posicao": 24,
+         "titulo": "26 · Quatro Queijos",
+         "descricao": "Mussarela, provolone, catupiry e parmesão.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "quatro-queijos",
+         "imagem_id_nova": "quatro-queijos-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "suprema",
+         "posicao": 25,
+         "titulo": "27 · Suprema",
+         "descricao": "Atum, palmito, cebola e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "suprema",
+         "imagem_id_nova": "suprema-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "toscana",
+         "posicao": 26,
+         "titulo": "28 · Toscana",
+         "descricao": "Mussarela, calabresa, bacon e parmesão.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "toscana",
+         "imagem_id_nova": "toscana-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "vegetariana",
+         "posicao": 27,
+         "titulo": "29 · Vegetariana",
+         "descricao": "Palmito, ervilha, milho, cebola, tomate fatiado e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "vegetariana",
+         "imagem_id_nova": "vegetariana-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "maysa",
+         "posicao": 28,
+         "titulo": "30 · Maysa",
+         "descricao": "Mussarela, calabresa fatiada, bacon e alho frito.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "maysa",
+         "imagem_id_nova": "maysa-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "frango-cream-cheese",
+         "posicao": 29,
+         "titulo": "31 · Frango com Cream Cheese",
+         "descricao": "Mussarela, frango desfiado e cream cheese.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "frango-cream-cheese",
+         "imagem_id_nova": "frango-cream-cheese-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "a-moda-chefe-paulista",
+         "posicao": 30,
+         "titulo": "32 · À Moda Chefe Paulista",
+         "descricao": "Presunto, milho, palmito, ervilha, ovos, cebola, mussarela, bacon, calabresa e frango.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "a-moda-chefe-paulista",
+         "imagem_id_nova": "a-moda-chefe-paulista-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "a-moda-do-fregues",
+         "posicao": 31,
+         "titulo": "33 · À Moda do Freguês",
+         "descricao": "Monte a sua: 4 ou 6 ingredientes à sua escolha. Escreva no campo Observação.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "a-moda-do-fregues"
+        },
+        {
+         "id": "mista",
+         "posicao": 32,
+         "titulo": "34 · Mista",
+         "descricao": "Presunto, milho, palmito, ervilha, ovos, cebola, mussarela, bacon, calabresa moída e cheddar.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "mista",
+         "imagem_id_nova": "mista-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "peperoni",
+         "posicao": 33,
+         "titulo": "35 · Peperoni",
+         "descricao": "Mussarela, peperoni e alho frito.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "peperoni",
+         "imagem_id_nova": "peperoni-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "a-moda-da-patroa",
+         "posicao": 34,
+         "titulo": "36 · À Moda da Patroa",
+         "descricao": "Frango, mussarela, calabresa, bacon e alho frito.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": null,
+         "imagem_id_nova": "a-moda-da-patroa-sem-fundo",
+         "sem_fundo": true
+        }
+       ]
+      },
+      {
+       "id": "c2-p2",
+       "posicao": 1,
+       "titulo": "Sabores da 2ª pizza",
+       "minimo": 1,
+       "maximo": 2,
+       "modelo_preco": "max",
+       "fracionado": true,
+       "opcoes": [
+        {
+         "id": "frango-catupiry",
+         "posicao": 0,
+         "titulo": "01 · Frango c/ Catupiry",
+         "descricao": "Frango e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "frango-catupiry",
+         "imagem_id_nova": "frango-catupiry-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "bauru",
+         "posicao": 1,
+         "titulo": "02 · Bauru",
+         "descricao": "Presunto, mussarela e tomate fatiado.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "bauru",
+         "imagem_id_nova": "bauru-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "baiana",
+         "posicao": 2,
+         "titulo": "03 · Baiana",
+         "descricao": "Mussarela, calabresa moída, ovos, cebola e pimenta.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "baiana",
+         "imagem_id_nova": "baiana-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "portuguesa-1",
+         "posicao": 3,
+         "titulo": "04 · Portuguesa 1",
+         "descricao": "Presunto, ervilha, ovos, cebola e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "portuguesa-1",
+         "imagem_id_nova": "portuguesa-1-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "baiacatu",
+         "posicao": 4,
+         "titulo": "05 · Baiacatu",
+         "descricao": "Calabresa moída, cebola e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "baiacatu",
+         "imagem_id_nova": "baiacatu-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "francheddar",
+         "posicao": 5,
+         "titulo": "06 · Francheddar",
+         "descricao": "Frango com cheddar.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "francheddar",
+         "imagem_id_nova": "francheddar-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "calabresa",
+         "posicao": 6,
+         "titulo": "07 · Calabresa",
+         "descricao": "Mussarela, calabresa fatiada e cebola.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "calabresa",
+         "imagem_id_nova": "calabresa-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "alho",
+         "posicao": 7,
+         "titulo": "08 · Alho",
+         "descricao": "Tomate fatiado, parmesão, alho no azeite e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "alho",
+         "imagem_id_nova": "alho-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "marguerita",
+         "posicao": 8,
+         "titulo": "09 · Marguerita",
+         "descricao": "Mussarela, tomate fatiado, manjericão e parmesão.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "marguerita",
+         "imagem_id_nova": "marguerita-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "milho-1",
+         "posicao": 9,
+         "titulo": "10 · Milho 1",
+         "descricao": "Milho e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "milho-1",
+         "imagem_id_nova": "milho-1-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "milho-2",
+         "posicao": 10,
+         "titulo": "11 · Milho 2",
+         "descricao": "Milho, catupiry e tomate fatiado.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "milho-2",
+         "imagem_id_nova": "milho-2-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "mussarela",
+         "posicao": 11,
+         "titulo": "12 · Mussarela",
+         "descricao": "Mussarela e tomate fatiado.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "mussarela",
+         "imagem_id_nova": "mussarela-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "napolitano",
+         "posicao": 12,
+         "titulo": "13 · Napolitano",
+         "descricao": "Mussarela, tomate fatiado e queijo parmesão ralado.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "napolitano",
+         "imagem_id_nova": "napolitano-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "branca-de-neve",
+         "posicao": 13,
+         "titulo": "14 · Branca de Neve",
+         "descricao": "Mussarela e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "branca-de-neve",
+         "imagem_id_nova": "branca-de-neve-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "bacon",
+         "posicao": 14,
+         "titulo": "15 · Bacon",
+         "descricao": "Bacon, mussarela ou catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "bacon",
+         "imagem_id_nova": "bacon-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "frango-mussarela",
+         "posicao": 15,
+         "titulo": "16 · Frango com Mussarela",
+         "descricao": "Frango e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "frango-mussarela",
+         "imagem_id_nova": "frango-mussarela-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "atum",
+         "posicao": 16,
+         "titulo": "17 · Atum",
+         "descricao": "Mussarela, atum e cebola.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "atum",
+         "imagem_id_nova": "atum-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "americana",
+         "posicao": 17,
+         "titulo": "18 · Americana",
+         "descricao": "Atum, palmito, milho e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "americana",
+         "imagem_id_nova": "americana-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "caipira",
+         "posicao": 18,
+         "titulo": "20 · Caipira",
+         "descricao": "Frango, milho, catupiry e bacon.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "caipira",
+         "imagem_id_nova": "caipira-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "carijo",
+         "posicao": 19,
+         "titulo": "21 · Carijó",
+         "descricao": "Frango, milho, palmito, ervilha e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": null,
+         "imagem_id_nova": "carijo-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "cinco-queijos",
+         "posicao": 20,
+         "titulo": "22 · Cinco Queijos",
+         "descricao": "Mussarela, catupiry, provolone, cheddar e parmesão.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": null,
+         "imagem_id_nova": "cinco-queijos-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "caletos",
+         "posicao": 21,
+         "titulo": "23 · Caleto’s",
+         "descricao": "Frango, milho, ovos, cebola, tomate fatiado, catupiry e bacon.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "caletos",
+         "imagem_id_nova": "caletos-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "palmito",
+         "posicao": 22,
+         "titulo": "24 · Palmito",
+         "descricao": "Palmito e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "palmito",
+         "imagem_id_nova": "palmito-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "portuguesa-2",
+         "posicao": 23,
+         "titulo": "25 · Portuguesa 2",
+         "descricao": "Presunto, milho, palmito, ervilha, ovos, cebola, mussarela e bacon.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "portuguesa-2",
+         "imagem_id_nova": "portuguesa-2-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "quatro-queijos",
+         "posicao": 24,
+         "titulo": "26 · Quatro Queijos",
+         "descricao": "Mussarela, provolone, catupiry e parmesão.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "quatro-queijos",
+         "imagem_id_nova": "quatro-queijos-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "suprema",
+         "posicao": 25,
+         "titulo": "27 · Suprema",
+         "descricao": "Atum, palmito, cebola e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "suprema",
+         "imagem_id_nova": "suprema-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "toscana",
+         "posicao": 26,
+         "titulo": "28 · Toscana",
+         "descricao": "Mussarela, calabresa, bacon e parmesão.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "toscana",
+         "imagem_id_nova": "toscana-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "vegetariana",
+         "posicao": 27,
+         "titulo": "29 · Vegetariana",
+         "descricao": "Palmito, ervilha, milho, cebola, tomate fatiado e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "vegetariana",
+         "imagem_id_nova": "vegetariana-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "maysa",
+         "posicao": 28,
+         "titulo": "30 · Maysa",
+         "descricao": "Mussarela, calabresa fatiada, bacon e alho frito.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "maysa",
+         "imagem_id_nova": "maysa-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "frango-cream-cheese",
+         "posicao": 29,
+         "titulo": "31 · Frango com Cream Cheese",
+         "descricao": "Mussarela, frango desfiado e cream cheese.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "frango-cream-cheese",
+         "imagem_id_nova": "frango-cream-cheese-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "a-moda-chefe-paulista",
+         "posicao": 30,
+         "titulo": "32 · À Moda Chefe Paulista",
+         "descricao": "Presunto, milho, palmito, ervilha, ovos, cebola, mussarela, bacon, calabresa e frango.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "a-moda-chefe-paulista",
+         "imagem_id_nova": "a-moda-chefe-paulista-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "a-moda-do-fregues",
+         "posicao": 31,
+         "titulo": "33 · À Moda do Freguês",
+         "descricao": "Monte a sua: 4 ou 6 ingredientes à sua escolha. Escreva no campo Observação.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "a-moda-do-fregues"
+        },
+        {
+         "id": "mista",
+         "posicao": 32,
+         "titulo": "34 · Mista",
+         "descricao": "Presunto, milho, palmito, ervilha, ovos, cebola, mussarela, bacon, calabresa moída e cheddar.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "mista",
+         "imagem_id_nova": "mista-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "peperoni",
+         "posicao": 33,
+         "titulo": "35 · Peperoni",
+         "descricao": "Mussarela, peperoni e alho frito.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "peperoni",
+         "imagem_id_nova": "peperoni-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "a-moda-da-patroa",
+         "posicao": 34,
+         "titulo": "36 · À Moda da Patroa",
+         "descricao": "Frango, mussarela, calabresa, bacon e alho frito.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": null,
+         "imagem_id_nova": "a-moda-da-patroa-sem-fundo",
+         "sem_fundo": true
+        }
+       ]
+      },
+      {
+       "id": "c2-b",
+       "posicao": 2,
+       "titulo": "Refrigerante 1,5 L",
+       "minimo": 1,
+       "maximo": 1,
+       "modelo_preco": "sum",
+       "fracionado": false,
+       "opcoes": [
+        {
+         "id": "coca",
+         "posicao": 0,
+         "titulo": "Coca-Cola 1,5 L",
+         "descricao": "",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": null
+        },
+        {
+         "id": "guarana",
+         "posicao": 1,
+         "titulo": "Guaraná Antártica 1,5 L",
+         "descricao": "",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": null
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "combo-3",
+     "posicao": 2,
+     "titulo": "Combo 3",
+     "descricao": "3 pizzas grandes + 2 refrigerantes 1,5 L + borda de catupiry grátis.",
+     "preco_base": 144.99,
+     "preco_a_partir": 0.0,
+     "arte": "combo",
+     "imagem_id": "combo-3",
+     "esgotado": false,
+     "tag": "Combo",
+     "grupos_opcoes": [
+      {
+       "id": "c3-p1",
+       "posicao": 0,
+       "titulo": "Sabores da 1ª pizza",
+       "minimo": 1,
+       "maximo": 2,
+       "modelo_preco": "max",
+       "fracionado": true,
+       "opcoes": [
+        {
+         "id": "frango-catupiry",
+         "posicao": 0,
+         "titulo": "01 · Frango c/ Catupiry",
+         "descricao": "Frango e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "frango-catupiry",
+         "imagem_id_nova": "frango-catupiry-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "bauru",
+         "posicao": 1,
+         "titulo": "02 · Bauru",
+         "descricao": "Presunto, mussarela e tomate fatiado.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "bauru",
+         "imagem_id_nova": "bauru-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "baiana",
+         "posicao": 2,
+         "titulo": "03 · Baiana",
+         "descricao": "Mussarela, calabresa moída, ovos, cebola e pimenta.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "baiana",
+         "imagem_id_nova": "baiana-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "portuguesa-1",
+         "posicao": 3,
+         "titulo": "04 · Portuguesa 1",
+         "descricao": "Presunto, ervilha, ovos, cebola e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "portuguesa-1",
+         "imagem_id_nova": "portuguesa-1-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "baiacatu",
+         "posicao": 4,
+         "titulo": "05 · Baiacatu",
+         "descricao": "Calabresa moída, cebola e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "baiacatu",
+         "imagem_id_nova": "baiacatu-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "francheddar",
+         "posicao": 5,
+         "titulo": "06 · Francheddar",
+         "descricao": "Frango com cheddar.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "francheddar",
+         "imagem_id_nova": "francheddar-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "calabresa",
+         "posicao": 6,
+         "titulo": "07 · Calabresa",
+         "descricao": "Mussarela, calabresa fatiada e cebola.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "calabresa",
+         "imagem_id_nova": "calabresa-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "alho",
+         "posicao": 7,
+         "titulo": "08 · Alho",
+         "descricao": "Tomate fatiado, parmesão, alho no azeite e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "alho",
+         "imagem_id_nova": "alho-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "marguerita",
+         "posicao": 8,
+         "titulo": "09 · Marguerita",
+         "descricao": "Mussarela, tomate fatiado, manjericão e parmesão.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "marguerita",
+         "imagem_id_nova": "marguerita-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "milho-1",
+         "posicao": 9,
+         "titulo": "10 · Milho 1",
+         "descricao": "Milho e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "milho-1",
+         "imagem_id_nova": "milho-1-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "milho-2",
+         "posicao": 10,
+         "titulo": "11 · Milho 2",
+         "descricao": "Milho, catupiry e tomate fatiado.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "milho-2",
+         "imagem_id_nova": "milho-2-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "mussarela",
+         "posicao": 11,
+         "titulo": "12 · Mussarela",
+         "descricao": "Mussarela e tomate fatiado.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "mussarela",
+         "imagem_id_nova": "mussarela-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "napolitano",
+         "posicao": 12,
+         "titulo": "13 · Napolitano",
+         "descricao": "Mussarela, tomate fatiado e queijo parmesão ralado.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "napolitano",
+         "imagem_id_nova": "napolitano-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "branca-de-neve",
+         "posicao": 13,
+         "titulo": "14 · Branca de Neve",
+         "descricao": "Mussarela e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "branca-de-neve",
+         "imagem_id_nova": "branca-de-neve-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "bacon",
+         "posicao": 14,
+         "titulo": "15 · Bacon",
+         "descricao": "Bacon, mussarela ou catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "bacon",
+         "imagem_id_nova": "bacon-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "frango-mussarela",
+         "posicao": 15,
+         "titulo": "16 · Frango com Mussarela",
+         "descricao": "Frango e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "frango-mussarela",
+         "imagem_id_nova": "frango-mussarela-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "atum",
+         "posicao": 16,
+         "titulo": "17 · Atum",
+         "descricao": "Mussarela, atum e cebola.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "atum",
+         "imagem_id_nova": "atum-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "americana",
+         "posicao": 17,
+         "titulo": "18 · Americana",
+         "descricao": "Atum, palmito, milho e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "americana",
+         "imagem_id_nova": "americana-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "caipira",
+         "posicao": 18,
+         "titulo": "20 · Caipira",
+         "descricao": "Frango, milho, catupiry e bacon.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "caipira",
+         "imagem_id_nova": "caipira-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "carijo",
+         "posicao": 19,
+         "titulo": "21 · Carijó",
+         "descricao": "Frango, milho, palmito, ervilha e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": null,
+         "imagem_id_nova": "carijo-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "cinco-queijos",
+         "posicao": 20,
+         "titulo": "22 · Cinco Queijos",
+         "descricao": "Mussarela, catupiry, provolone, cheddar e parmesão.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": null,
+         "imagem_id_nova": "cinco-queijos-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "caletos",
+         "posicao": 21,
+         "titulo": "23 · Caleto’s",
+         "descricao": "Frango, milho, ovos, cebola, tomate fatiado, catupiry e bacon.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "caletos",
+         "imagem_id_nova": "caletos-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "palmito",
+         "posicao": 22,
+         "titulo": "24 · Palmito",
+         "descricao": "Palmito e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "palmito",
+         "imagem_id_nova": "palmito-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "portuguesa-2",
+         "posicao": 23,
+         "titulo": "25 · Portuguesa 2",
+         "descricao": "Presunto, milho, palmito, ervilha, ovos, cebola, mussarela e bacon.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "portuguesa-2",
+         "imagem_id_nova": "portuguesa-2-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "quatro-queijos",
+         "posicao": 24,
+         "titulo": "26 · Quatro Queijos",
+         "descricao": "Mussarela, provolone, catupiry e parmesão.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "quatro-queijos",
+         "imagem_id_nova": "quatro-queijos-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "suprema",
+         "posicao": 25,
+         "titulo": "27 · Suprema",
+         "descricao": "Atum, palmito, cebola e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "suprema",
+         "imagem_id_nova": "suprema-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "toscana",
+         "posicao": 26,
+         "titulo": "28 · Toscana",
+         "descricao": "Mussarela, calabresa, bacon e parmesão.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "toscana",
+         "imagem_id_nova": "toscana-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "vegetariana",
+         "posicao": 27,
+         "titulo": "29 · Vegetariana",
+         "descricao": "Palmito, ervilha, milho, cebola, tomate fatiado e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "vegetariana",
+         "imagem_id_nova": "vegetariana-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "maysa",
+         "posicao": 28,
+         "titulo": "30 · Maysa",
+         "descricao": "Mussarela, calabresa fatiada, bacon e alho frito.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "maysa",
+         "imagem_id_nova": "maysa-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "frango-cream-cheese",
+         "posicao": 29,
+         "titulo": "31 · Frango com Cream Cheese",
+         "descricao": "Mussarela, frango desfiado e cream cheese.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "frango-cream-cheese",
+         "imagem_id_nova": "frango-cream-cheese-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "a-moda-chefe-paulista",
+         "posicao": 30,
+         "titulo": "32 · À Moda Chefe Paulista",
+         "descricao": "Presunto, milho, palmito, ervilha, ovos, cebola, mussarela, bacon, calabresa e frango.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "a-moda-chefe-paulista",
+         "imagem_id_nova": "a-moda-chefe-paulista-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "a-moda-do-fregues",
+         "posicao": 31,
+         "titulo": "33 · À Moda do Freguês",
+         "descricao": "Monte a sua: 4 ou 6 ingredientes à sua escolha. Escreva no campo Observação.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "a-moda-do-fregues"
+        },
+        {
+         "id": "mista",
+         "posicao": 32,
+         "titulo": "34 · Mista",
+         "descricao": "Presunto, milho, palmito, ervilha, ovos, cebola, mussarela, bacon, calabresa moída e cheddar.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "mista",
+         "imagem_id_nova": "mista-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "peperoni",
+         "posicao": 33,
+         "titulo": "35 · Peperoni",
+         "descricao": "Mussarela, peperoni e alho frito.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "peperoni",
+         "imagem_id_nova": "peperoni-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "a-moda-da-patroa",
+         "posicao": 34,
+         "titulo": "36 · À Moda da Patroa",
+         "descricao": "Frango, mussarela, calabresa, bacon e alho frito.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": null,
+         "imagem_id_nova": "a-moda-da-patroa-sem-fundo",
+         "sem_fundo": true
+        }
+       ]
+      },
+      {
+       "id": "c3-p2",
+       "posicao": 1,
+       "titulo": "Sabores da 2ª pizza",
+       "minimo": 1,
+       "maximo": 2,
+       "modelo_preco": "max",
+       "fracionado": true,
+       "opcoes": [
+        {
+         "id": "frango-catupiry",
+         "posicao": 0,
+         "titulo": "01 · Frango c/ Catupiry",
+         "descricao": "Frango e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "frango-catupiry",
+         "imagem_id_nova": "frango-catupiry-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "bauru",
+         "posicao": 1,
+         "titulo": "02 · Bauru",
+         "descricao": "Presunto, mussarela e tomate fatiado.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "bauru",
+         "imagem_id_nova": "bauru-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "baiana",
+         "posicao": 2,
+         "titulo": "03 · Baiana",
+         "descricao": "Mussarela, calabresa moída, ovos, cebola e pimenta.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "baiana",
+         "imagem_id_nova": "baiana-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "portuguesa-1",
+         "posicao": 3,
+         "titulo": "04 · Portuguesa 1",
+         "descricao": "Presunto, ervilha, ovos, cebola e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "portuguesa-1",
+         "imagem_id_nova": "portuguesa-1-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "baiacatu",
+         "posicao": 4,
+         "titulo": "05 · Baiacatu",
+         "descricao": "Calabresa moída, cebola e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "baiacatu",
+         "imagem_id_nova": "baiacatu-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "francheddar",
+         "posicao": 5,
+         "titulo": "06 · Francheddar",
+         "descricao": "Frango com cheddar.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "francheddar",
+         "imagem_id_nova": "francheddar-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "calabresa",
+         "posicao": 6,
+         "titulo": "07 · Calabresa",
+         "descricao": "Mussarela, calabresa fatiada e cebola.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "calabresa",
+         "imagem_id_nova": "calabresa-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "alho",
+         "posicao": 7,
+         "titulo": "08 · Alho",
+         "descricao": "Tomate fatiado, parmesão, alho no azeite e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "alho",
+         "imagem_id_nova": "alho-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "marguerita",
+         "posicao": 8,
+         "titulo": "09 · Marguerita",
+         "descricao": "Mussarela, tomate fatiado, manjericão e parmesão.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "marguerita",
+         "imagem_id_nova": "marguerita-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "milho-1",
+         "posicao": 9,
+         "titulo": "10 · Milho 1",
+         "descricao": "Milho e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "milho-1",
+         "imagem_id_nova": "milho-1-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "milho-2",
+         "posicao": 10,
+         "titulo": "11 · Milho 2",
+         "descricao": "Milho, catupiry e tomate fatiado.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "milho-2",
+         "imagem_id_nova": "milho-2-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "mussarela",
+         "posicao": 11,
+         "titulo": "12 · Mussarela",
+         "descricao": "Mussarela e tomate fatiado.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "mussarela",
+         "imagem_id_nova": "mussarela-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "napolitano",
+         "posicao": 12,
+         "titulo": "13 · Napolitano",
+         "descricao": "Mussarela, tomate fatiado e queijo parmesão ralado.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "napolitano",
+         "imagem_id_nova": "napolitano-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "branca-de-neve",
+         "posicao": 13,
+         "titulo": "14 · Branca de Neve",
+         "descricao": "Mussarela e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "branca-de-neve",
+         "imagem_id_nova": "branca-de-neve-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "bacon",
+         "posicao": 14,
+         "titulo": "15 · Bacon",
+         "descricao": "Bacon, mussarela ou catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "bacon",
+         "imagem_id_nova": "bacon-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "frango-mussarela",
+         "posicao": 15,
+         "titulo": "16 · Frango com Mussarela",
+         "descricao": "Frango e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "frango-mussarela",
+         "imagem_id_nova": "frango-mussarela-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "atum",
+         "posicao": 16,
+         "titulo": "17 · Atum",
+         "descricao": "Mussarela, atum e cebola.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "atum",
+         "imagem_id_nova": "atum-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "americana",
+         "posicao": 17,
+         "titulo": "18 · Americana",
+         "descricao": "Atum, palmito, milho e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "americana",
+         "imagem_id_nova": "americana-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "caipira",
+         "posicao": 18,
+         "titulo": "20 · Caipira",
+         "descricao": "Frango, milho, catupiry e bacon.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "caipira",
+         "imagem_id_nova": "caipira-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "carijo",
+         "posicao": 19,
+         "titulo": "21 · Carijó",
+         "descricao": "Frango, milho, palmito, ervilha e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": null,
+         "imagem_id_nova": "carijo-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "cinco-queijos",
+         "posicao": 20,
+         "titulo": "22 · Cinco Queijos",
+         "descricao": "Mussarela, catupiry, provolone, cheddar e parmesão.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": null,
+         "imagem_id_nova": "cinco-queijos-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "caletos",
+         "posicao": 21,
+         "titulo": "23 · Caleto’s",
+         "descricao": "Frango, milho, ovos, cebola, tomate fatiado, catupiry e bacon.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "caletos",
+         "imagem_id_nova": "caletos-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "palmito",
+         "posicao": 22,
+         "titulo": "24 · Palmito",
+         "descricao": "Palmito e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "palmito",
+         "imagem_id_nova": "palmito-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "portuguesa-2",
+         "posicao": 23,
+         "titulo": "25 · Portuguesa 2",
+         "descricao": "Presunto, milho, palmito, ervilha, ovos, cebola, mussarela e bacon.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "portuguesa-2",
+         "imagem_id_nova": "portuguesa-2-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "quatro-queijos",
+         "posicao": 24,
+         "titulo": "26 · Quatro Queijos",
+         "descricao": "Mussarela, provolone, catupiry e parmesão.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "quatro-queijos",
+         "imagem_id_nova": "quatro-queijos-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "suprema",
+         "posicao": 25,
+         "titulo": "27 · Suprema",
+         "descricao": "Atum, palmito, cebola e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "suprema",
+         "imagem_id_nova": "suprema-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "toscana",
+         "posicao": 26,
+         "titulo": "28 · Toscana",
+         "descricao": "Mussarela, calabresa, bacon e parmesão.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "toscana",
+         "imagem_id_nova": "toscana-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "vegetariana",
+         "posicao": 27,
+         "titulo": "29 · Vegetariana",
+         "descricao": "Palmito, ervilha, milho, cebola, tomate fatiado e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "vegetariana",
+         "imagem_id_nova": "vegetariana-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "maysa",
+         "posicao": 28,
+         "titulo": "30 · Maysa",
+         "descricao": "Mussarela, calabresa fatiada, bacon e alho frito.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "maysa",
+         "imagem_id_nova": "maysa-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "frango-cream-cheese",
+         "posicao": 29,
+         "titulo": "31 · Frango com Cream Cheese",
+         "descricao": "Mussarela, frango desfiado e cream cheese.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "frango-cream-cheese",
+         "imagem_id_nova": "frango-cream-cheese-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "a-moda-chefe-paulista",
+         "posicao": 30,
+         "titulo": "32 · À Moda Chefe Paulista",
+         "descricao": "Presunto, milho, palmito, ervilha, ovos, cebola, mussarela, bacon, calabresa e frango.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "a-moda-chefe-paulista",
+         "imagem_id_nova": "a-moda-chefe-paulista-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "a-moda-do-fregues",
+         "posicao": 31,
+         "titulo": "33 · À Moda do Freguês",
+         "descricao": "Monte a sua: 4 ou 6 ingredientes à sua escolha. Escreva no campo Observação.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "a-moda-do-fregues"
+        },
+        {
+         "id": "mista",
+         "posicao": 32,
+         "titulo": "34 · Mista",
+         "descricao": "Presunto, milho, palmito, ervilha, ovos, cebola, mussarela, bacon, calabresa moída e cheddar.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "mista",
+         "imagem_id_nova": "mista-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "peperoni",
+         "posicao": 33,
+         "titulo": "35 · Peperoni",
+         "descricao": "Mussarela, peperoni e alho frito.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "peperoni",
+         "imagem_id_nova": "peperoni-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "a-moda-da-patroa",
+         "posicao": 34,
+         "titulo": "36 · À Moda da Patroa",
+         "descricao": "Frango, mussarela, calabresa, bacon e alho frito.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": null,
+         "imagem_id_nova": "a-moda-da-patroa-sem-fundo",
+         "sem_fundo": true
+        }
+       ]
+      },
+      {
+       "id": "c3-p3",
+       "posicao": 2,
+       "titulo": "Sabores da 3ª pizza",
+       "minimo": 1,
+       "maximo": 2,
+       "modelo_preco": "max",
+       "fracionado": true,
+       "opcoes": [
+        {
+         "id": "frango-catupiry",
+         "posicao": 0,
+         "titulo": "01 · Frango c/ Catupiry",
+         "descricao": "Frango e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "frango-catupiry",
+         "imagem_id_nova": "frango-catupiry-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "bauru",
+         "posicao": 1,
+         "titulo": "02 · Bauru",
+         "descricao": "Presunto, mussarela e tomate fatiado.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "bauru",
+         "imagem_id_nova": "bauru-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "baiana",
+         "posicao": 2,
+         "titulo": "03 · Baiana",
+         "descricao": "Mussarela, calabresa moída, ovos, cebola e pimenta.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "baiana",
+         "imagem_id_nova": "baiana-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "portuguesa-1",
+         "posicao": 3,
+         "titulo": "04 · Portuguesa 1",
+         "descricao": "Presunto, ervilha, ovos, cebola e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "portuguesa-1",
+         "imagem_id_nova": "portuguesa-1-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "baiacatu",
+         "posicao": 4,
+         "titulo": "05 · Baiacatu",
+         "descricao": "Calabresa moída, cebola e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "baiacatu",
+         "imagem_id_nova": "baiacatu-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "francheddar",
+         "posicao": 5,
+         "titulo": "06 · Francheddar",
+         "descricao": "Frango com cheddar.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "francheddar",
+         "imagem_id_nova": "francheddar-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "calabresa",
+         "posicao": 6,
+         "titulo": "07 · Calabresa",
+         "descricao": "Mussarela, calabresa fatiada e cebola.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "calabresa",
+         "imagem_id_nova": "calabresa-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "alho",
+         "posicao": 7,
+         "titulo": "08 · Alho",
+         "descricao": "Tomate fatiado, parmesão, alho no azeite e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "alho",
+         "imagem_id_nova": "alho-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "marguerita",
+         "posicao": 8,
+         "titulo": "09 · Marguerita",
+         "descricao": "Mussarela, tomate fatiado, manjericão e parmesão.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "marguerita",
+         "imagem_id_nova": "marguerita-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "milho-1",
+         "posicao": 9,
+         "titulo": "10 · Milho 1",
+         "descricao": "Milho e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "milho-1",
+         "imagem_id_nova": "milho-1-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "milho-2",
+         "posicao": 10,
+         "titulo": "11 · Milho 2",
+         "descricao": "Milho, catupiry e tomate fatiado.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "milho-2",
+         "imagem_id_nova": "milho-2-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "mussarela",
+         "posicao": 11,
+         "titulo": "12 · Mussarela",
+         "descricao": "Mussarela e tomate fatiado.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "mussarela",
+         "imagem_id_nova": "mussarela-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "napolitano",
+         "posicao": 12,
+         "titulo": "13 · Napolitano",
+         "descricao": "Mussarela, tomate fatiado e queijo parmesão ralado.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "napolitano",
+         "imagem_id_nova": "napolitano-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "branca-de-neve",
+         "posicao": 13,
+         "titulo": "14 · Branca de Neve",
+         "descricao": "Mussarela e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "branca-de-neve",
+         "imagem_id_nova": "branca-de-neve-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "bacon",
+         "posicao": 14,
+         "titulo": "15 · Bacon",
+         "descricao": "Bacon, mussarela ou catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "bacon",
+         "imagem_id_nova": "bacon-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "frango-mussarela",
+         "posicao": 15,
+         "titulo": "16 · Frango com Mussarela",
+         "descricao": "Frango e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "frango-mussarela",
+         "imagem_id_nova": "frango-mussarela-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "atum",
+         "posicao": 16,
+         "titulo": "17 · Atum",
+         "descricao": "Mussarela, atum e cebola.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "atum",
+         "imagem_id_nova": "atum-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "americana",
+         "posicao": 17,
+         "titulo": "18 · Americana",
+         "descricao": "Atum, palmito, milho e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "americana",
+         "imagem_id_nova": "americana-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "caipira",
+         "posicao": 18,
+         "titulo": "20 · Caipira",
+         "descricao": "Frango, milho, catupiry e bacon.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "caipira",
+         "imagem_id_nova": "caipira-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "carijo",
+         "posicao": 19,
+         "titulo": "21 · Carijó",
+         "descricao": "Frango, milho, palmito, ervilha e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": null,
+         "imagem_id_nova": "carijo-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "cinco-queijos",
+         "posicao": 20,
+         "titulo": "22 · Cinco Queijos",
+         "descricao": "Mussarela, catupiry, provolone, cheddar e parmesão.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": null,
+         "imagem_id_nova": "cinco-queijos-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "caletos",
+         "posicao": 21,
+         "titulo": "23 · Caleto’s",
+         "descricao": "Frango, milho, ovos, cebola, tomate fatiado, catupiry e bacon.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "caletos",
+         "imagem_id_nova": "caletos-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "palmito",
+         "posicao": 22,
+         "titulo": "24 · Palmito",
+         "descricao": "Palmito e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "palmito",
+         "imagem_id_nova": "palmito-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "portuguesa-2",
+         "posicao": 23,
+         "titulo": "25 · Portuguesa 2",
+         "descricao": "Presunto, milho, palmito, ervilha, ovos, cebola, mussarela e bacon.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "portuguesa-2",
+         "imagem_id_nova": "portuguesa-2-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "quatro-queijos",
+         "posicao": 24,
+         "titulo": "26 · Quatro Queijos",
+         "descricao": "Mussarela, provolone, catupiry e parmesão.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "quatro-queijos",
+         "imagem_id_nova": "quatro-queijos-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "suprema",
+         "posicao": 25,
+         "titulo": "27 · Suprema",
+         "descricao": "Atum, palmito, cebola e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "suprema",
+         "imagem_id_nova": "suprema-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "toscana",
+         "posicao": 26,
+         "titulo": "28 · Toscana",
+         "descricao": "Mussarela, calabresa, bacon e parmesão.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "toscana",
+         "imagem_id_nova": "toscana-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "vegetariana",
+         "posicao": 27,
+         "titulo": "29 · Vegetariana",
+         "descricao": "Palmito, ervilha, milho, cebola, tomate fatiado e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "vegetariana",
+         "imagem_id_nova": "vegetariana-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "maysa",
+         "posicao": 28,
+         "titulo": "30 · Maysa",
+         "descricao": "Mussarela, calabresa fatiada, bacon e alho frito.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "maysa",
+         "imagem_id_nova": "maysa-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "frango-cream-cheese",
+         "posicao": 29,
+         "titulo": "31 · Frango com Cream Cheese",
+         "descricao": "Mussarela, frango desfiado e cream cheese.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "frango-cream-cheese",
+         "imagem_id_nova": "frango-cream-cheese-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "a-moda-chefe-paulista",
+         "posicao": 30,
+         "titulo": "32 · À Moda Chefe Paulista",
+         "descricao": "Presunto, milho, palmito, ervilha, ovos, cebola, mussarela, bacon, calabresa e frango.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "a-moda-chefe-paulista",
+         "imagem_id_nova": "a-moda-chefe-paulista-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "a-moda-do-fregues",
+         "posicao": 31,
+         "titulo": "33 · À Moda do Freguês",
+         "descricao": "Monte a sua: 4 ou 6 ingredientes à sua escolha. Escreva no campo Observação.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "a-moda-do-fregues"
+        },
+        {
+         "id": "mista",
+         "posicao": 32,
+         "titulo": "34 · Mista",
+         "descricao": "Presunto, milho, palmito, ervilha, ovos, cebola, mussarela, bacon, calabresa moída e cheddar.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "mista",
+         "imagem_id_nova": "mista-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "peperoni",
+         "posicao": 33,
+         "titulo": "35 · Peperoni",
+         "descricao": "Mussarela, peperoni e alho frito.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "peperoni",
+         "imagem_id_nova": "peperoni-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "a-moda-da-patroa",
+         "posicao": 34,
+         "titulo": "36 · À Moda da Patroa",
+         "descricao": "Frango, mussarela, calabresa, bacon e alho frito.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": null,
+         "imagem_id_nova": "a-moda-da-patroa-sem-fundo",
+         "sem_fundo": true
+        }
+       ]
+      },
+      {
+       "id": "c3-b",
+       "posicao": 3,
+       "titulo": "Refrigerante 1,5 L (2)",
+       "minimo": 2,
+       "maximo": 2,
+       "modelo_preco": "sum",
+       "fracionado": false,
+       "opcoes": [
+        {
+         "id": "coca",
+         "posicao": 0,
+         "titulo": "Coca-Cola 1,5 L",
+         "descricao": "",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": null
+        },
+        {
+         "id": "guarana",
+         "posicao": 1,
+         "titulo": "Guaraná Antártica 1,5 L",
+         "descricao": "",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": null
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "chefe-da-casa",
+     "posicao": 3,
+     "titulo": "Promoção Chefe da Casa",
+     "descricao": "Pizza de 9 pedaços com 3 sabores — frango com catupiry, portuguesa e calabresa — e uma Coca-Cola original 1,5 L.",
+     "preco_base": 60.0,
+     "preco_a_partir": 0.0,
+     "arte": "combo",
+     "imagem_id": null,
+     "esgotado": false,
+     "tag": "Chefe da casa",
+     "grupos_opcoes": []
+    }
+   ]
+  },
+  {
+   "id": "promocionais",
+   "ordem": 1,
+   "posicao": 1,
+   "titulo": "Pizzas Promocionais",
+   "blurb": "Sabores 01 a 06.",
+   "produtos": [
+    {
+     "id": "promo-g",
+     "posicao": 0,
+     "titulo": "Pizza Promocional",
+     "descricao": "Escolha o tamanho e até 2 sabores. Acompanha maionese temperada.",
+     "preco_base": 0.0,
+     "preco_a_partir": 34.0,
+     "arte": "pizza-classic",
+     "imagem_id": "generico",
+     "esgotado": false,
+     "tag": "",
+     "grupos_opcoes": [
+      {
+       "id": "gp-t",
+       "posicao": 0,
+       "titulo": "Tamanho",
+       "minimo": 1,
+       "maximo": 1,
+       "modelo_preco": "sum",
+       "fracionado": false,
+       "opcoes": [
+        {
+         "id": "broto",
+         "posicao": 0,
+         "titulo": "Broto — 4 pedaços",
+         "descricao": "",
+         "preco": 34.0,
+         "esgotado": false,
+         "imagem_id": null
+        },
+        {
+         "id": "media",
+         "posicao": 1,
+         "titulo": "Média — 6 pedaços",
+         "descricao": "",
+         "preco": 37.0,
+         "esgotado": false,
+         "imagem_id": null
+        },
+        {
+         "id": "grande",
+         "posicao": 2,
+         "titulo": "Grande — 8 pedaços",
+         "descricao": "",
+         "preco": 45.0,
+         "esgotado": false,
+         "imagem_id": null
+        }
+       ]
+      },
+      {
+       "id": "gp-s",
+       "posicao": 1,
+       "titulo": "Escolha o sabor",
+       "minimo": 1,
+       "maximo": 2,
+       "modelo_preco": "max",
+       "fracionado": true,
+       "opcoes": [
+        {
+         "id": "frango-catupiry",
+         "posicao": 0,
+         "titulo": "01 · Frango c/ Catupiry",
+         "descricao": "Frango e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "frango-catupiry",
+         "imagem_id_nova": "frango-catupiry-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "bauru",
+         "posicao": 1,
+         "titulo": "02 · Bauru",
+         "descricao": "Presunto, mussarela e tomate fatiado.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "bauru",
+         "imagem_id_nova": "bauru-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "baiana",
+         "posicao": 2,
+         "titulo": "03 · Baiana",
+         "descricao": "Mussarela, calabresa moída, ovos, cebola e pimenta.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "baiana",
+         "imagem_id_nova": "baiana-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "portuguesa-1",
+         "posicao": 3,
+         "titulo": "04 · Portuguesa 1",
+         "descricao": "Presunto, ervilha, ovos, cebola e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "portuguesa-1",
+         "imagem_id_nova": "portuguesa-1-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "baiacatu",
+         "posicao": 4,
+         "titulo": "05 · Baiacatu",
+         "descricao": "Calabresa moída, cebola e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "baiacatu",
+         "imagem_id_nova": "baiacatu-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "francheddar",
+         "posicao": 5,
+         "titulo": "06 · Francheddar",
+         "descricao": "Frango com cheddar.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "francheddar",
+         "imagem_id_nova": "francheddar-sem-fundo",
+         "sem_fundo": true
+        }
+       ]
+      },
+      {
+       "id": "gp-e",
+       "posicao": 2,
+       "titulo": "Quer turbinar?",
+       "minimo": 0,
+       "maximo": 2,
+       "modelo_preco": "sum",
+       "fracionado": false,
+       "opcoes": [
+        {
+         "id": "cobertura",
+         "posicao": 0,
+         "titulo": "Cobertura extra",
+         "descricao": "A partir de R$ 7,00. Consulte os sabores.",
+         "preco": 7.0,
+         "esgotado": false,
+         "imagem_id": null
+        },
+        {
+         "id": "ingrediente",
+         "posicao": 1,
+         "titulo": "Adicional de ingredientes",
+         "descricao": "A partir de R$ 6,00.",
+         "preco": 6.0,
+         "esgotado": false,
+         "imagem_id": null
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "comuns",
+   "ordem": 2,
+   "posicao": 2,
+   "titulo": "Pizzas Comuns",
+   "blurb": "Sabores 07 a 16.",
+   "produtos": [
+    {
+     "id": "comum-g",
+     "posicao": 0,
+     "titulo": "Pizza Comum",
+     "descricao": "Escolha o tamanho e até 2 sabores. Acompanha maionese temperada.",
+     "preco_base": 0.0,
+     "preco_a_partir": 36.0,
+     "arte": "pizza-classic",
+     "imagem_id": "generico",
+     "esgotado": false,
+     "tag": "",
+     "grupos_opcoes": [
+      {
+       "id": "gc-t",
+       "posicao": 0,
+       "titulo": "Tamanho",
+       "minimo": 1,
+       "maximo": 1,
+       "modelo_preco": "sum",
+       "fracionado": false,
+       "opcoes": [
+        {
+         "id": "broto",
+         "posicao": 0,
+         "titulo": "Broto — 4 pedaços",
+         "descricao": "",
+         "preco": 36.0,
+         "esgotado": false,
+         "imagem_id": null
+        },
+        {
+         "id": "media",
+         "posicao": 1,
+         "titulo": "Média — 6 pedaços",
+         "descricao": "",
+         "preco": 38.0,
+         "esgotado": false,
+         "imagem_id": null
+        },
+        {
+         "id": "grande",
+         "posicao": 2,
+         "titulo": "Grande — 8 pedaços",
+         "descricao": "",
+         "preco": 48.0,
+         "esgotado": false,
+         "imagem_id": null
+        }
+       ]
+      },
+      {
+       "id": "gc-s",
+       "posicao": 1,
+       "titulo": "Escolha o sabor",
+       "minimo": 1,
+       "maximo": 2,
+       "modelo_preco": "max",
+       "fracionado": true,
+       "opcoes": [
+        {
+         "id": "calabresa",
+         "posicao": 0,
+         "titulo": "07 · Calabresa",
+         "descricao": "Mussarela, calabresa fatiada e cebola.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "calabresa",
+         "imagem_id_nova": "calabresa-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "alho",
+         "posicao": 1,
+         "titulo": "08 · Alho",
+         "descricao": "Tomate fatiado, parmesão, alho no azeite e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "alho",
+         "imagem_id_nova": "alho-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "marguerita",
+         "posicao": 2,
+         "titulo": "09 · Marguerita",
+         "descricao": "Mussarela, tomate fatiado, manjericão e parmesão.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "marguerita",
+         "imagem_id_nova": "marguerita-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "milho-1",
+         "posicao": 3,
+         "titulo": "10 · Milho 1",
+         "descricao": "Milho e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "milho-1",
+         "imagem_id_nova": "milho-1-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "milho-2",
+         "posicao": 4,
+         "titulo": "11 · Milho 2",
+         "descricao": "Milho, catupiry e tomate fatiado.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "milho-2",
+         "imagem_id_nova": "milho-2-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "mussarela",
+         "posicao": 5,
+         "titulo": "12 · Mussarela",
+         "descricao": "Mussarela e tomate fatiado.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "mussarela",
+         "imagem_id_nova": "mussarela-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "napolitano",
+         "posicao": 6,
+         "titulo": "13 · Napolitano",
+         "descricao": "Mussarela, tomate fatiado e queijo parmesão ralado.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "napolitano",
+         "imagem_id_nova": "napolitano-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "branca-de-neve",
+         "posicao": 7,
+         "titulo": "14 · Branca de Neve",
+         "descricao": "Mussarela e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "branca-de-neve",
+         "imagem_id_nova": "branca-de-neve-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "bacon",
+         "posicao": 8,
+         "titulo": "15 · Bacon",
+         "descricao": "Bacon, mussarela ou catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "bacon",
+         "imagem_id_nova": "bacon-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "frango-mussarela",
+         "posicao": 9,
+         "titulo": "16 · Frango com Mussarela",
+         "descricao": "Frango e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "frango-mussarela",
+         "imagem_id_nova": "frango-mussarela-sem-fundo",
+         "sem_fundo": true
+        }
+       ]
+      },
+      {
+       "id": "gc-e",
+       "posicao": 2,
+       "titulo": "Quer turbinar?",
+       "minimo": 0,
+       "maximo": 2,
+       "modelo_preco": "sum",
+       "fracionado": false,
+       "opcoes": [
+        {
+         "id": "cobertura",
+         "posicao": 0,
+         "titulo": "Cobertura extra",
+         "descricao": "A partir de R$ 7,00. Consulte os sabores.",
+         "preco": 7.0,
+         "esgotado": false,
+         "imagem_id": null
+        },
+        {
+         "id": "ingrediente",
+         "posicao": 1,
+         "titulo": "Adicional de ingredientes",
+         "descricao": "A partir de R$ 6,00.",
+         "preco": 6.0,
+         "esgotado": false,
+         "imagem_id": null
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tradicionais",
+   "ordem": 3,
+   "posicao": 3,
+   "titulo": "Pizzas Tradicionais",
+   "blurb": "Sabores 17 a 31.",
+   "produtos": [
+    {
+     "id": "trad-g",
+     "posicao": 0,
+     "titulo": "Pizza Tradicional",
+     "descricao": "Escolha o tamanho e até 2 sabores. Acompanha maionese temperada.",
+     "preco_base": 0.0,
+     "preco_a_partir": 38.0,
+     "arte": "pizza-classic",
+     "imagem_id": "generico",
+     "esgotado": false,
+     "tag": "",
+     "grupos_opcoes": [
+      {
+       "id": "gt-t",
+       "posicao": 0,
+       "titulo": "Tamanho",
+       "minimo": 1,
+       "maximo": 1,
+       "modelo_preco": "sum",
+       "fracionado": false,
+       "opcoes": [
+        {
+         "id": "broto",
+         "posicao": 0,
+         "titulo": "Broto — 4 pedaços",
+         "descricao": "",
+         "preco": 38.0,
+         "esgotado": false,
+         "imagem_id": null
+        },
+        {
+         "id": "media",
+         "posicao": 1,
+         "titulo": "Média — 6 pedaços",
+         "descricao": "",
+         "preco": 45.0,
+         "esgotado": false,
+         "imagem_id": null
+        },
+        {
+         "id": "grande",
+         "posicao": 2,
+         "titulo": "Grande — 8 pedaços",
+         "descricao": "",
+         "preco": 56.0,
+         "esgotado": false,
+         "imagem_id": null
+        }
+       ]
+      },
+      {
+       "id": "gt-s",
+       "posicao": 1,
+       "titulo": "Escolha o sabor",
+       "minimo": 1,
+       "maximo": 2,
+       "modelo_preco": "max",
+       "fracionado": true,
+       "opcoes": [
+        {
+         "id": "atum",
+         "posicao": 0,
+         "titulo": "17 · Atum",
+         "descricao": "Mussarela, atum e cebola.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "atum",
+         "imagem_id_nova": "atum-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "americana",
+         "posicao": 1,
+         "titulo": "18 · Americana",
+         "descricao": "Atum, palmito, milho e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "americana",
+         "imagem_id_nova": "americana-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "caipira",
+         "posicao": 2,
+         "titulo": "20 · Caipira",
+         "descricao": "Frango, milho, catupiry e bacon.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "caipira",
+         "imagem_id_nova": "caipira-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "carijo",
+         "posicao": 3,
+         "titulo": "21 · Carijó",
+         "descricao": "Frango, milho, palmito, ervilha e catupiry.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": null,
+         "imagem_id_nova": "carijo-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "cinco-queijos",
+         "posicao": 4,
+         "titulo": "22 · Cinco Queijos",
+         "descricao": "Mussarela, catupiry, provolone, cheddar e parmesão.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": null,
+         "imagem_id_nova": "cinco-queijos-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "caletos",
+         "posicao": 5,
+         "titulo": "23 · Caleto’s",
+         "descricao": "Frango, milho, ovos, cebola, tomate fatiado, catupiry e bacon.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "caletos",
+         "imagem_id_nova": "caletos-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "palmito",
+         "posicao": 6,
+         "titulo": "24 · Palmito",
+         "descricao": "Palmito e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "palmito",
+         "imagem_id_nova": "palmito-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "portuguesa-2",
+         "posicao": 7,
+         "titulo": "25 · Portuguesa 2",
+         "descricao": "Presunto, milho, palmito, ervilha, ovos, cebola, mussarela e bacon.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "portuguesa-2",
+         "imagem_id_nova": "portuguesa-2-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "quatro-queijos",
+         "posicao": 8,
+         "titulo": "26 · Quatro Queijos",
+         "descricao": "Mussarela, provolone, catupiry e parmesão.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "quatro-queijos",
+         "imagem_id_nova": "quatro-queijos-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "suprema",
+         "posicao": 9,
+         "titulo": "27 · Suprema",
+         "descricao": "Atum, palmito, cebola e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "suprema",
+         "imagem_id_nova": "suprema-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "toscana",
+         "posicao": 10,
+         "titulo": "28 · Toscana",
+         "descricao": "Mussarela, calabresa, bacon e parmesão.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "toscana",
+         "imagem_id_nova": "toscana-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "vegetariana",
+         "posicao": 11,
+         "titulo": "29 · Vegetariana",
+         "descricao": "Palmito, ervilha, milho, cebola, tomate fatiado e mussarela.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "vegetariana",
+         "imagem_id_nova": "vegetariana-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "maysa",
+         "posicao": 12,
+         "titulo": "30 · Maysa",
+         "descricao": "Mussarela, calabresa fatiada, bacon e alho frito.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "maysa",
+         "imagem_id_nova": "maysa-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "frango-cream-cheese",
+         "posicao": 13,
+         "titulo": "31 · Frango com Cream Cheese",
+         "descricao": "Mussarela, frango desfiado e cream cheese.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "frango-cream-cheese",
+         "imagem_id_nova": "frango-cream-cheese-sem-fundo",
+         "sem_fundo": true
+        }
+       ]
+      },
+      {
+       "id": "gt-e",
+       "posicao": 2,
+       "titulo": "Quer turbinar?",
+       "minimo": 0,
+       "maximo": 2,
+       "modelo_preco": "sum",
+       "fracionado": false,
+       "opcoes": [
+        {
+         "id": "cobertura",
+         "posicao": 0,
+         "titulo": "Cobertura extra",
+         "descricao": "A partir de R$ 7,00. Consulte os sabores.",
+         "preco": 7.0,
+         "esgotado": false,
+         "imagem_id": null
+        },
+        {
+         "id": "ingrediente",
+         "posicao": 1,
+         "titulo": "Adicional de ingredientes",
+         "descricao": "A partir de R$ 6,00.",
+         "preco": 6.0,
+         "esgotado": false,
+         "imagem_id": null
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "especiais",
+   "ordem": 4,
+   "posicao": 4,
+   "titulo": "Pizzas Especiais",
+   "blurb": "Sabores 32 a 36.",
+   "produtos": [
+    {
+     "id": "esp-g",
+     "posicao": 0,
+     "titulo": "Pizza Especial",
+     "descricao": "Escolha o tamanho e até 2 sabores. Acompanha maionese temperada.",
+     "preco_base": 0.0,
+     "preco_a_partir": 40.0,
+     "arte": "pizza-classic",
+     "imagem_id": "generico",
+     "esgotado": false,
+     "tag": "",
+     "grupos_opcoes": [
+      {
+       "id": "ge-t",
+       "posicao": 0,
+       "titulo": "Tamanho",
+       "minimo": 1,
+       "maximo": 1,
+       "modelo_preco": "sum",
+       "fracionado": false,
+       "opcoes": [
+        {
+         "id": "broto",
+         "posicao": 0,
+         "titulo": "Broto — 4 pedaços",
+         "descricao": "",
+         "preco": 40.0,
+         "esgotado": false,
+         "imagem_id": null
+        },
+        {
+         "id": "media",
+         "posicao": 1,
+         "titulo": "Média — 6 pedaços",
+         "descricao": "",
+         "preco": 47.0,
+         "esgotado": false,
+         "imagem_id": null
+        },
+        {
+         "id": "grande",
+         "posicao": 2,
+         "titulo": "Grande — 8 pedaços",
+         "descricao": "",
+         "preco": 60.0,
+         "esgotado": false,
+         "imagem_id": null
+        }
+       ]
+      },
+      {
+       "id": "ge-s",
+       "posicao": 1,
+       "titulo": "Escolha o sabor",
+       "minimo": 1,
+       "maximo": 2,
+       "modelo_preco": "max",
+       "fracionado": true,
+       "opcoes": [
+        {
+         "id": "a-moda-chefe-paulista",
+         "posicao": 0,
+         "titulo": "32 · À Moda Chefe Paulista",
+         "descricao": "Presunto, milho, palmito, ervilha, ovos, cebola, mussarela, bacon, calabresa e frango.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "a-moda-chefe-paulista",
+         "imagem_id_nova": "a-moda-chefe-paulista-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "a-moda-do-fregues",
+         "posicao": 1,
+         "titulo": "33 · À Moda do Freguês",
+         "descricao": "Monte a sua: 4 ou 6 ingredientes à sua escolha. Escreva no campo Observação.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "a-moda-do-fregues"
+        },
+        {
+         "id": "mista",
+         "posicao": 2,
+         "titulo": "34 · Mista",
+         "descricao": "Presunto, milho, palmito, ervilha, ovos, cebola, mussarela, bacon, calabresa moída e cheddar.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "mista",
+         "imagem_id_nova": "mista-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "peperoni",
+         "posicao": 3,
+         "titulo": "35 · Peperoni",
+         "descricao": "Mussarela, peperoni e alho frito.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "peperoni",
+         "imagem_id_nova": "peperoni-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "a-moda-da-patroa",
+         "posicao": 4,
+         "titulo": "36 · À Moda da Patroa",
+         "descricao": "Frango, mussarela, calabresa, bacon e alho frito.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": null,
+         "imagem_id_nova": "a-moda-da-patroa-sem-fundo",
+         "sem_fundo": true
+        }
+       ]
+      },
+      {
+       "id": "ge-e",
+       "posicao": 2,
+       "titulo": "Quer turbinar?",
+       "minimo": 0,
+       "maximo": 2,
+       "modelo_preco": "sum",
+       "fracionado": false,
+       "opcoes": [
+        {
+         "id": "cobertura",
+         "posicao": 0,
+         "titulo": "Cobertura extra",
+         "descricao": "A partir de R$ 7,00. Consulte os sabores.",
+         "preco": 7.0,
+         "esgotado": false,
+         "imagem_id": null
+        },
+        {
+         "id": "ingrediente",
+         "posicao": 1,
+         "titulo": "Adicional de ingredientes",
+         "descricao": "A partir de R$ 6,00.",
+         "preco": 6.0,
+         "esgotado": false,
+         "imagem_id": null
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "c-lata",
+   "ordem": 5,
+   "posicao": 5,
+   "titulo": "Refrigerantes — lata e 600 ml",
+   "blurb": "",
+   "produtos": [
+    {
+     "id": "b1",
+     "posicao": 0,
+     "titulo": "Coca-Cola 350 ml",
+     "descricao": "Lata gelada.",
+     "preco_base": 7.0,
+     "preco_a_partir": 0.0,
+     "arte": "can",
+     "imagem_id": null,
+     "esgotado": false,
+     "tag": "",
+     "grupos_opcoes": [],
+     "imagem_id_nova": "coca-cola-350-sem-fundo",
+     "sem_fundo": true
+    },
+    {
+     "id": "b2",
+     "posicao": 1,
+     "titulo": "Coca-Cola 600 ml",
+     "descricao": "Garrafa.",
+     "preco_base": 9.0,
+     "preco_a_partir": 0.0,
+     "arte": "bottle",
+     "imagem_id": null,
+     "esgotado": false,
+     "tag": "",
+     "grupos_opcoes": [],
+     "imagem_id_nova": "coca-cola-600-sem-fundo",
+     "sem_fundo": true
+    },
+    {
+     "id": "b3",
+     "posicao": 2,
+     "titulo": "Coca-Cola Zero 600 ml",
+     "descricao": "Garrafa.",
+     "preco_base": 9.0,
+     "preco_a_partir": 0.0,
+     "arte": "bottle",
+     "imagem_id": null,
+     "esgotado": false,
+     "tag": "",
+     "grupos_opcoes": [],
+     "imagem_id_nova": "coca-cola-zero-600-sem-fundo",
+     "sem_fundo": true
+    }
+   ]
+  },
+  {
+   "id": "doces",
+   "ordem": 5,
+   "posicao": 6,
+   "titulo": "Pizzas Doces",
+   "blurb": "Sabores 37 e 38.",
+   "produtos": [
+    {
+     "id": "doce-g",
+     "posicao": 0,
+     "titulo": "Pizza Doce",
+     "descricao": "Escolha o tamanho e até 2 sabores. Acompanha maionese temperada.",
+     "preco_base": 0.0,
+     "preco_a_partir": 35.0,
+     "arte": "pizza-classic",
+     "imagem_id": "generico",
+     "esgotado": false,
+     "tag": "",
+     "grupos_opcoes": [
+      {
+       "id": "gd-t",
+       "posicao": 0,
+       "titulo": "Tamanho",
+       "minimo": 1,
+       "maximo": 1,
+       "modelo_preco": "sum",
+       "fracionado": false,
+       "opcoes": [
+        {
+         "id": "broto",
+         "posicao": 0,
+         "titulo": "Broto — 4 pedaços",
+         "descricao": "",
+         "preco": 35.0,
+         "esgotado": false,
+         "imagem_id": null
+        },
+        {
+         "id": "media",
+         "posicao": 1,
+         "titulo": "Média — 6 pedaços",
+         "descricao": "",
+         "preco": 45.0,
+         "esgotado": false,
+         "imagem_id": null
+        },
+        {
+         "id": "grande",
+         "posicao": 2,
+         "titulo": "Grande — 8 pedaços",
+         "descricao": "",
+         "preco": 55.0,
+         "esgotado": false,
+         "imagem_id": null
+        }
+       ]
+      },
+      {
+       "id": "gd-s",
+       "posicao": 1,
+       "titulo": "Escolha o sabor",
+       "minimo": 1,
+       "maximo": 2,
+       "modelo_preco": "max",
+       "fracionado": true,
+       "opcoes": [
+        {
+         "id": "romeu-e-julieta",
+         "posicao": 0,
+         "titulo": "37 · Romeu e Julieta",
+         "descricao": "Mussarela e goiabada.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": "romeu-e-julieta",
+         "imagem_id_nova": "romeu-e-julieta-sem-fundo",
+         "sem_fundo": true
+        },
+        {
+         "id": "brigadeiro",
+         "posicao": 1,
+         "titulo": "38 · Brigadeiro",
+         "descricao": "Chocolate, chocolate granulado e leite condensado.",
+         "preco": 0.0,
+         "esgotado": false,
+         "imagem_id": null,
+         "imagem_id_nova": "brigadeiro-sem-fundo",
+         "sem_fundo": true
+        }
+       ]
+      },
+      {
+       "id": "gd-e",
+       "posicao": 2,
+       "titulo": "Quer turbinar?",
+       "minimo": 0,
+       "maximo": 2,
+       "modelo_preco": "sum",
+       "fracionado": false,
+       "opcoes": [
+        {
+         "id": "cobertura",
+         "posicao": 0,
+         "titulo": "Cobertura extra",
+         "descricao": "A partir de R$ 7,00. Consulte os sabores.",
+         "preco": 7.0,
+         "esgotado": false,
+         "imagem_id": null
+        },
+        {
+         "id": "ingrediente",
+         "posicao": 1,
+         "titulo": "Adicional de ingredientes",
+         "descricao": "A partir de R$ 6,00.",
+         "preco": 6.0,
+         "esgotado": false,
+         "imagem_id": null
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "c-15",
+   "ordem": 6,
+   "posicao": 7,
+   "titulo": "Refrigerantes — 1,5 L",
+   "blurb": "",
+   "produtos": [
+    {
+     "id": "b4",
+     "posicao": 0,
+     "titulo": "Coca-Cola 1,5 L",
+     "descricao": "",
+     "preco_base": 13.0,
+     "preco_a_partir": 0.0,
+     "arte": "bottle",
+     "imagem_id": null,
+     "esgotado": false,
+     "tag": "",
+     "grupos_opcoes": [],
+     "imagem_id_nova": "coca-cola-1-5-sem-fundo",
+     "sem_fundo": true
+    },
+    {
+     "id": "b5",
+     "posicao": 1,
+     "titulo": "Coca-Cola Zero 1,5 L",
+     "descricao": "",
+     "preco_base": 13.0,
+     "preco_a_partir": 0.0,
+     "arte": "bottle",
+     "imagem_id": null,
+     "esgotado": false,
+     "tag": "",
+     "grupos_opcoes": [],
+     "imagem_id_nova": "coca-cola-zero-1-5-sem-fundo",
+     "sem_fundo": true
+    },
+    {
+     "id": "b6",
+     "posicao": 2,
+     "titulo": "Guaraná Antarctica 1,5 L",
+     "descricao": "",
+     "preco_base": 13.0,
+     "preco_a_partir": 0.0,
+     "arte": "bottle",
+     "imagem_id": null,
+     "esgotado": false,
+     "tag": "",
+     "grupos_opcoes": [],
+     "imagem_id_nova": "guarana-antarctica-1-5-sem-fundo",
+     "sem_fundo": true
+    },
+    {
+     "id": "b7",
+     "posicao": 3,
+     "titulo": "Guaraná Coroa 1,5 L",
+     "descricao": "",
+     "preco_base": 7.0,
+     "preco_a_partir": 0.0,
+     "arte": "bottle",
+     "imagem_id": null,
+     "esgotado": false,
+     "tag": "",
+     "grupos_opcoes": [],
+     "imagem_id_nova": "guarana-coroa-1-5-sem-fundo",
+     "sem_fundo": true
+    }
+   ]
+  },
+  {
+   "id": "c-2l",
+   "ordem": 7,
+   "posicao": 8,
+   "titulo": "Refrigerantes — 2 L e 2,5 L",
+   "blurb": "",
+   "produtos": [
+    {
+     "id": "b8",
+     "posicao": 0,
+     "titulo": "Coca-Cola 2 L",
+     "descricao": "",
+     "preco_base": 17.0,
+     "preco_a_partir": 0.0,
+     "arte": "bottle",
+     "imagem_id": null,
+     "esgotado": false,
+     "tag": "",
+     "grupos_opcoes": [],
+     "imagem_id_nova": "coca-cola-2-sem-fundo",
+     "sem_fundo": true
+    },
+    {
+     "id": "b9",
+     "posicao": 1,
+     "titulo": "Coca-Cola Zero 2 L",
+     "descricao": "",
+     "preco_base": 17.0,
+     "preco_a_partir": 0.0,
+     "arte": "bottle",
+     "imagem_id": null,
+     "esgotado": false,
+     "tag": "",
+     "grupos_opcoes": [],
+     "imagem_id_nova": "coca-cola-zero-2-sem-fundo",
+     "sem_fundo": true
+    },
+    {
+     "id": "b10",
+     "posicao": 2,
+     "titulo": "Guaraná Antarctica 2 L",
+     "descricao": "",
+     "preco_base": 15.0,
+     "preco_a_partir": 0.0,
+     "arte": "bottle",
+     "imagem_id": null,
+     "esgotado": false,
+     "tag": "",
+     "grupos_opcoes": [],
+     "imagem_id_nova": "guarana-antarctica-2-sem-fundo",
+     "sem_fundo": true
+    },
+    {
+     "id": "b11",
+     "posicao": 3,
+     "titulo": "Guaraná Coroa / UAI 2 L",
+     "descricao": "",
+     "preco_base": 10.0,
+     "preco_a_partir": 0.0,
+     "arte": "bottle",
+     "imagem_id": null,
+     "esgotado": false,
+     "tag": "",
+     "grupos_opcoes": [],
+     "imagem_id_nova": "guarana-coroa-uai-2-sem-fundo",
+     "sem_fundo": true
+    },
+    {
+     "id": "b12",
+     "posicao": 4,
+     "titulo": "Coca-Cola 2,5 L",
+     "descricao": "",
+     "preco_base": 19.9,
+     "preco_a_partir": 0.0,
+     "arte": "bottle",
+     "imagem_id": null,
+     "esgotado": false,
+     "tag": "",
+     "grupos_opcoes": [],
+     "imagem_id_nova": "coca-cola-2-5-sem-fundo",
+     "sem_fundo": true
+    }
+   ]
+  },
+  {
+   "id": "adicionais",
+   "ordem": 9,
+   "posicao": 9,
+   "titulo": "Adicionais",
+   "blurb": "",
+   "produtos": [
+    {
+     "id": "cobertura-extra",
+     "posicao": 0,
+     "titulo": "Cobertura extra",
+     "descricao": "Consulte os sabores disponíveis.",
+     "preco_base": 7.0,
+     "preco_a_partir": 0.0,
+     "arte": "extra",
+     "imagem_id": null,
+     "esgotado": false,
+     "tag": "A partir de",
+     "grupos_opcoes": []
+    },
+    {
+     "id": "adicional-ingredientes",
+     "posicao": 1,
+     "titulo": "Adicional de ingredientes",
+     "descricao": "Consulte os ingredientes disponíveis.",
+     "preco_base": 6.0,
+     "preco_a_partir": 0.0,
+     "arte": "extra",
+     "imagem_id": null,
+     "esgotado": false,
+     "tag": "A partir de",
+     "grupos_opcoes": []
+    }
+   ]
+  }
+ ],
+ "loja": [
+  {
+   "nome": "Pizzaria Chefe Paulista",
+   "tagline": "Forno a lenha e borda de catupiry grátis",
+   "endereco": "Rua Castelo Branco, 39 — Bela Aurora, Cariacica - ES (em frente à escola Tarcísio Montanari)",
+   "telefone": "(27) 99844-2939",
+   "whatsapp": "5527998442939",
+   "instagram": "https://www.instagram.com/pizzaria_chefepaulista/",
+   "logo_id": "logo",
+   "atende_salao": true,
+   "atende_retirada": true,
+   "atende_delivery": true,
+   "cidades": "Cariacica, Vila Velha e Vitória",
+   "pedido_minimo": 15.0,
+   "taxa_servico": 0.99,
+   "entrega_min": 30,
+   "entrega_max": 55,
+   "retirada_min": 0,
+   "retirada_max": 15,
+   "fuso": "America/Sao_Paulo"
+  }
+ ],
+ "horarios": [
+  {
+   "dia": 0,
+   "posicao": 0,
+   "inicio": "18:00",
+   "fim": "23:30"
+  },
+  {
+   "dia": 1,
+   "posicao": 0,
+   "inicio": "18:00",
+   "fim": "23:30"
+  },
+  {
+   "dia": 2,
+   "posicao": 0,
+   "inicio": "18:00",
+   "fim": "23:30"
+  },
+  {
+   "dia": 3,
+   "posicao": 0,
+   "inicio": "18:00",
+   "fim": "23:30"
+  },
+  {
+   "dia": 4,
+   "posicao": 0,
+   "inicio": "18:00",
+   "fim": "23:30"
+  },
+  {
+   "dia": 5,
+   "posicao": 0,
+   "inicio": "18:00",
+   "fim": "23:30"
+  },
+  {
+   "dia": 6,
+   "posicao": 0,
+   "inicio": "18:00",
+   "fim": "23:30"
+  }
+ ],
+ "bairros": [
+  {
+   "id": "r1",
+   "posicao": 0,
+   "cidade": "Cariacica",
+   "nome": "Bela Aurora",
+   "taxa": 3.0,
+   "ativo": true
+  },
+  {
+   "id": "r2",
+   "posicao": 1,
+   "cidade": "Cariacica",
+   "nome": "Alto Boa Vista",
+   "taxa": 8.0,
+   "ativo": true
+  },
+  {
+   "id": "r3",
+   "posicao": 2,
+   "cidade": "Cariacica",
+   "nome": "Bandeirantes",
+   "taxa": 7.0,
+   "ativo": true
+  },
+  {
+   "id": "r4",
+   "posicao": 3,
+   "cidade": "Cariacica",
+   "nome": "Campo Grande",
+   "taxa": 8.0,
+   "ativo": true
+  },
+  {
+   "id": "r5",
+   "posicao": 4,
+   "cidade": "Cariacica",
+   "nome": "Itacibá",
+   "taxa": 9.0,
+   "ativo": true
+  },
+  {
+   "id": "r6",
+   "posicao": 5,
+   "cidade": "Vila Velha",
+   "nome": "Glória",
+   "taxa": 12.0,
+   "ativo": true
+  },
+  {
+   "id": "r7",
+   "posicao": 6,
+   "cidade": "Vila Velha",
+   "nome": "Praia da Costa",
+   "taxa": 15.0,
+   "ativo": true
+  },
+  {
+   "id": "r8",
+   "posicao": 7,
+   "cidade": "Vila Velha",
+   "nome": "Itapuã",
+   "taxa": 15.0,
+   "ativo": true
+  },
+  {
+   "id": "r9",
+   "posicao": 8,
+   "cidade": "Vitória",
+   "nome": "Jardim da Penha",
+   "taxa": 18.0,
+   "ativo": true
+  },
+  {
+   "id": "r10",
+   "posicao": 9,
+   "cidade": "Vitória",
+   "nome": "Praia do Canto",
+   "taxa": 18.0,
+   "ativo": true
+  }
+ ],
+ "cupons": [
+  {
+   "codigo": "PIZZA20",
+   "posicao": 0,
+   "tipo": "percentual",
+   "valor": 20.0,
+   "rotulo": "20% no subtotal",
+   "ativo": true
+  },
+  {
+   "codigo": "WELCOME5",
+   "posicao": 1,
+   "tipo": "valor",
+   "valor": 5.0,
+   "rotulo": "R$ 5,00 de desconto",
+   "ativo": true
+  },
+  {
+   "codigo": "FRETEGRATIS",
+   "posicao": 2,
+   "tipo": "frete",
+   "valor": 0.0,
+   "rotulo": "Entrega grátis",
+   "ativo": true
+  }
+ ]
+}

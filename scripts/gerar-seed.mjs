@@ -52,14 +52,14 @@ D.menu.forEach((c, ci) => {
   L.push(linha('categorias', ['id', 'ordem', 'posicao', 'titulo', 'blurb'], [c.id, c.order ?? 0, ci, c.title, c.blurb ?? '']));
   (c.products || []).forEach((p, pi) => {
     L.push(linha('produtos',
-      ['id', 'categoria_id', 'posicao', 'titulo', 'descricao', 'preco_base', 'preco_a_partir', 'arte', 'imagem_id', 'esgotado', 'tag'],
-      [p.id, c.id, pi, p.title, p.description ?? '', Number(p.basePrice) || 0, Number(p.fromPrice) || 0, p.art ?? 'pizza-classic', p.imageId || null, !!p.soldOut, p.tag ?? '']));
+      ['id', 'categoria_id', 'posicao', 'titulo', 'descricao', 'preco_base', 'preco_a_partir', 'arte', 'imagem_id', 'imagem_id_nova', 'sem_fundo', 'esgotado', 'tag'],
+      [p.id, c.id, pi, p.title, p.description ?? '', Number(p.basePrice) || 0, Number(p.fromPrice) || 0, p.art ?? 'pizza-classic', p.imageId || null, p.imageId || null, p.semFundo === true ? true : null, !!p.soldOut, p.tag ?? '']));
     (p.groups || []).forEach((g, gi) => {
       L.push(linha('grupos_opcoes', ['id', 'produto_id', 'posicao', 'titulo', 'minimo', 'maximo', 'modelo_preco', 'fracionado'],
         [g.id, p.id, gi, g.title, g.min, g.max, g.priceModel, !!g.fractional]));
       (g.options || []).forEach((o, oi) => {
-        L.push(linha('opcoes', ['grupo_id', 'id', 'posicao', 'titulo', 'descricao', 'preco', 'esgotado', 'imagem_id'],
-          [g.id, o.id, oi, o.title, o.description ?? '', Number(o.price) || 0, !!o.soldOut, o.imageId || null]));
+        L.push(linha('opcoes', ['grupo_id', 'id', 'posicao', 'titulo', 'descricao', 'preco', 'esgotado', 'imagem_id', 'imagem_id_nova', 'sem_fundo'],
+          [g.id, o.id, oi, o.title, o.description ?? '', Number(o.price) || 0, !!o.soldOut, o.imageId || null, o.imageId || null, o.semFundo === true ? true : null]));
       });
     });
   });
