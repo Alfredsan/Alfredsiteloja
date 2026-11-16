@@ -20,7 +20,8 @@ test('combo: barra do que falta, botão com o grupo pendente e pronto no fim', a
 
   const botao = modal.getByRole('button', { name: /^Escolha: sabores da pizza/ });
   await expect(botao).toHaveAttribute('aria-disabled', 'true');
-  await expect(modal).toContainText('R$ 54,99');   // o Total, agora numa linha própria acima do botão
+  // o Total, numa linha própria acima do botão: o <p> logo depois do rótulo "Total" (não o texto do modal inteiro)
+  await expect(modal.getByText('Total', { exact: true }).locator('xpath=following-sibling::p')).toHaveText(/R\$\s*54,99/);
 
   // aria-disabled avisa o leitor de tela, mas o botão continua tocável (como na v5);
   // o Playwright trata aria-disabled como desabilitado, por isso o force.
