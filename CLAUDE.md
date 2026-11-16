@@ -21,8 +21,10 @@ Migração do site original em HTML para Next.js 15 + TypeScript + Tailwind, **s
 
 ## Regras (obrigatórias)
 
-1. **Porte literal.** Ao portar um componente, copie o JSX e as classes Tailwind do original; troque só
-  o que já existe no projeto (funções de `src/lib`, `Foto`, `brl`, `useCart`). Não reinvente layout.
+1. **Porte literal, para o que ainda não foi portado** (P2c, P2d, P1c, P3…). Ao portar um componente, copie o JSX e
+  as classes Tailwind do original; troque só o que já existe no projeto (funções de `src/lib`, `Foto`, `brl`, `useCart`).
+  Não reinvente layout durante o porte. Depois de portada e verificada, a tela pode evoluir por card aprovado
+  (ver "Hierarquia das referências", 16/11).
 2. **Só cores do tema.** Nas classes Tailwind de cor, só os tokens do tema: bg, surface, surface2, line, ink, muted,
   accent, hot, hot2, ok, closed, onhot, hotmark, pop, popink. Proibido `white`, `gray-*`, `orange-*` e qualquer outra
   classe de cor fora do tema, inclusive valores arbitrários (`bg-[#…]`, `text-[#…]`, `border-[#…]`). Exceções (ADR-021):
@@ -35,13 +37,15 @@ Migração do site original em HTML para Next.js 15 + TypeScript + Tailwind, **s
    `npm run build` e (em `tools\`) `npm run verificar` passarem.** Mostre a saída desses comandos.
 5. Toda tela nova precisa de comparação visual em `tools\` antes de ser dada como pronta.
 6. Não mexa em `SITE_ORIGEM\backup` nem em `SITE_ORIGEM\referencia\pizzaria-referencia.html`: são a referência.
-   A referência visual só muda por PODE ATUALIZAR.
+   A referência visual só muda por PODE ATUALIZAR, que serve só para trocar a régua (o arquivo da referência),
+   não para autorizar melhoria no app.
 7. Nunca coloque chave secreta em variável `NEXT_PUBLIC_*`.
 8. Git: um commit por tarefa, mensagem em português dizendo o que mudou, depois `git push`.
 9. **Se uma comparação do `tools\` reprovar,** investigue (veja os `*-diferenca.png`) e avise.
    Nunca afrouxe `--limite` nem mexa nas ferramentas para fazer passar.
 10. **Merge na `main` só com OK explícito do Alfredo na mensagem.** "Sem merge" no prompt é proibição.
     Fluxo: o Claude Code abre um PR; o merge é sempre feito pelo Alfredo no GitHub.
+    Merge na `main` publica na Vercel.
 11. **Exceção temporária (ADR-020, 13/11/2026):** durante o porte da v5 nova, vale o ADR-020 em vez da regra 4 literal. Acaba quando as 6 etapas do `verificar` aprovarem por inteiro; a partir daí, vale a regra 4 sem ressalva.
 
 ## Retomada após reinício
@@ -131,7 +135,8 @@ rejeitou e por quê.
 ## Referência v5 (Artifact)
 
 - Fonte da referência v5: Artifact https://claude.ai/artifact/1Kpm4u8wMaMiLAQ4H472bt. Identifique sempre pelo link, nunca pelo nome (o nome pode mudar).
-- O Artifact é **somente leitura**: nunca publicar, editar ou comentar nele sem OK explícito do Alfredo.
+- O Artifact e o arquivo da referência continuam **somente leitura**: nunca publicar, editar ou comentar no Artifact sem OK explícito do Alfredo.
+- **PODE ATUALIZAR serve só para trocar a régua** (baixar a versão nova do Artifact para o arquivo da referência). Não é o caminho para autorizar melhoria no app: melhoria entra por card aprovado ("OK <id>"), e a v5 não muda por causa dela (16/11).
 - Quando o Alfredo disser **PODE ATUALIZAR**: ler o Artifact pelo link, salvar em `SITE_ORIGEM\referencia\pizzaria-referencia.html`, mostrar o que mudou antes de sobrescrever, registrar o sha256 no `CHANGELOG.md` da `referencia` e rodar `npm run referencia`.
 - `SITE_ORIGEM` é a variável do `.env.local` (lida por `scripts/site-origem.mjs`); hoje aponta para a pasta `SITE (2) INOVAÇÃO`. No `.env.local`, use barras invertidas (`\`); as ferramentas não aceitam `/`.
 - Os dois arquivos da referência:
@@ -143,15 +148,19 @@ rejeitou e por quê.
 - **A v5 é a referência visual.** O site deve reproduzir o layout, os textos e os estados que ela mostra. A referência local (`referencia\pizzaria-referencia-local.html`, gerada por `npm run referencia`) é a cópia da v5 com os dados atuais do cardápio, e é ela que o `verificar` usa.
 - **O HTML original (`backup\fase-3\original\`) é a referência das regras de negócio** em `src/lib/` (preço, cupom, horário, mensagem do WhatsApp). Não é referência visual.
 - **Mudar a v5 é decisão do Alfredo.** Só pelo PODE ATUALIZAR, e cada mudança fica registrada com o motivo.
+- **16/11: A v5 é o ponto de partida, não o estado final.** Melhorias, refatorações e desvios criativos são bem-vindos quando agregam valor. Cada desvio visual ou de comportamento entra por card aprovado pelo Alfredo ("OK <id>"), em branch própria, e fica registrado em "Divergências aceitas da v5" com o motivo. Desvio aprovado não exige PODE ATUALIZAR: a v5 não muda; o app é que passa a diferir dela de propósito.
+- **Estabilidade do que está no ar:** a `main` é a produção na Vercel. Nenhuma melhoria pode quebrar o que está publicado.
+- **Regras de negócio:** `src/lib` continua igual ao original. Mudar regra de negócio é decisão do Alfredo, com ADR e teste.
 - 25/10: v5 trocada por PODE ATUALIZAR (defeitos no carrinho da anterior).
 
 ## Revisão de design (Gemini): só ideias
 
 - **Quando:** ao fim de cada tarefa que altere tela (src/components, src/app) e quando o Alfredo pedir. Nunca em tarefas de infra, CI, dados ou src/lib.
 - **Como:** Claude lê `C:\Projetos.Sites\Designr` (somente leitura), resume o que for relevante e consulta o Gemini com `python ai/gemini_bridge.py perguntar`, pedindo ideias de estética e animação para a tela em questão.
+- **Fontes de ideias:** a Designr, o Gemini e a skill `apple-design` (`.claude/skills/apple-design`: resposta no toque, gestos, molas, materiais, tipografia e acessibilidade).
 - **Resultado:** só ideias. Cada ideia vira um card no Kanban (`npm run kanban`), etiqueta `design`, com: o que muda, onde, esforço, risco e referência na Designr. Nada é implementado nem commitado sem aprovação.
 - **Aprovação:** o Alfredo responde "OK <id do card>". O card vira tarefa normal, em branch própria, um commit por tarefa, depois de typecheck, test, build e `verificar`.
-- **As regras acima continuam valendo:** porte literal da v5, só cores do tema, movimento reduzido respeitado, sem dependência nova sem aviso. Ideia que exija mudar a v5 depende de "PODE ATUALIZAR" com motivo registrado.
+- **As regras acima continuam valendo:** estabilidade do que está no ar, só ideias até o OK, só cores do tema (cor nova = token novo do tema, por card), movimento reduzido respeitado, dependência nova só com aviso.
 - **Nunca enviar ao Gemini:** dados de clientes ou pedidos, `.env*`, chaves.
 - **Spell UI (MCP `shadcn`, registro `@spell` no `components.json`):** Componentes do Spell UI só entram por card DES aprovado; ficam em `src/components/spell`; imports de `motion` trocados por `framer-motion` (não instalar o pacote `motion`); cores adaptadas ao tema; dependência nova só com aviso.
 
