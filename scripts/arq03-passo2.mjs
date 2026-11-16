@@ -39,6 +39,7 @@ const vOpc = opcoes.map(([g, id, n]) => `    (${q(g)}, ${q(id)}, ${q(n)})`).join
 const sql = `-- ARQ-03, PASSO 2 (dados). GERADO por scripts/arq03-passo2.mjs a partir de src/data/cardapio.json. NÃO APLICADO.
 -- Só roda com OK explícito do Alfredo, depois do PR #27 mergeado e do deploy Ready.
 -- Escreve só nas colunas novas (imagem_id_nova, sem_fundo); imagem_id não é tocada. Nunca grava '' (o gerador recusa).
+-- Casa as linhas pela CHAVE (produtos.id; opcoes: grupo_id + id), nunca por título/nome.
 -- Idempotente: só atinge linhas com imagem_id_nova IS NULL; rodar de novo atinge 0 linhas. Tudo numa transação:
 -- se uma contagem não bater, levanta exceção e a transação inteira volta atrás.
 begin;
@@ -87,14 +88,12 @@ select
 
 commit;
 
--- REVERSÃO (não executar sem OK): volta só as mesmas linhas ao estado de antes do passo 2.
+-- REVERSÃO (não executar sem OK). Antes do passo 2 as 4 colunas novas estavam 100% vazias (0 preenchidas em produtos e em opcoes,
+-- conferido em 16/11), então voltar a esse estado é limpar as duas colunas nas linhas preenchidas. Só vale enquanto nenhum outro
+-- escritor (ex.: o painel do dono, P5) usar essas colunas; depois disso, a reversão precisa de uma lista explícita.
 -- begin;
--- update public.produtos set imagem_id_nova = null, sem_fundo = null
---   where id in (${produtos.map(([id]) => q(id)).join(', ')});
--- update public.opcoes o set imagem_id_nova = null, sem_fundo = null
---   from (values
-${opcoes.map(([g, id]) => `--     (${q(g)}, ${q(id)})`).join(',\n')}
---   ) v(grupo_id, id) where o.grupo_id = v.grupo_id and o.id = v.id;
+-- update public.produtos set imagem_id_nova = null, sem_fundo = null where imagem_id_nova is not null or sem_fundo is not null;
+-- update public.opcoes   set imagem_id_nova = null, sem_fundo = null where imagem_id_nova is not null or sem_fundo is not null;
 -- commit;
 `;
 writeFileSync(join(raiz, 'supabase', 'pendentes', 'arq03-passo2.sql'), sql);
