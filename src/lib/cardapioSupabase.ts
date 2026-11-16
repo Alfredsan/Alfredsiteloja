@@ -143,7 +143,7 @@ export async function buscarCardapioSupabase(url: string, chave: string, buscar:
       /* Next.js guarda a resposta por 60 s; a edição no painel invalida a etiqueta 'cardapio'. */
       next: { revalidate: 60, tags: ['cardapio'] },
     });
-    if (!resp.ok) throw new Error(`Supabase respondeu ${resp.status} em ${consulta.split('?')[0]}`);
+    if (!resp.ok) throw Object.assign(new Error(`Supabase respondeu ${resp.status} em ${consulta.split('?')[0]}`), { status: resp.status });
     return resp.json();
   };
   const [categorias, loja, horarios, bairros, cupons] = await Promise.all([
