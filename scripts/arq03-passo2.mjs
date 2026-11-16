@@ -1,0 +1,101 @@
+// ARQ-03, PASSO 2 (dados): gera o SQL do passo 2 e confere os ids contra public/fotos e src/lib/fotos.ts.
+// SÓ GERA: escreve supabase/pendentes/arq03-passo2.sql e NÃO aplica nada no banco. Fora do npm test.
+// Uso: node scripts/arq03-passo2.mjs
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
+const D = JSON.parse(readFileSync(join(raiz, 'src', 'data', 'cardapio.json'), 'utf8'));
+
+const produtos = [];   // [id, imagem_id_nova]
+const opcoes = [];     // [grupo_id, id, imagem_id_nova]
+for (const c of D.menu) for (const p of c.products || []) {
+  if (p.semFundo === true) produtos.push([p.id, p.imageId]);
+  for (const g of p.groups || []) for (const o of g.options || []) if (o.semFundo === true) opcoes.push([g.id, o.id, o.imageId]);
+}
+// Regra do Alfredo (16/11): o passo 2 NUNCA grava '' (nem espaço) em imagem_id_nova.
+for (const [, nova] of produtos) if (!nova || !nova.trim()) throw new Error('produto com semFundo e imageId vazio');
+for (const [, , nova] of opcoes) if (!nova || !nova.trim()) throw new Error('opção com semFundo e imageId vazio');
+
+const ids = [...new Set([...produtos.map((x) => x[1]), ...opcoes.map((x) => x[2])])].sort();
+const arquivos = new Set(readdirSync(join(raiz, 'public', 'fotos')).filter((f) => f.endsWith('.webp')).map((f) => f.replace(/\.webp$/, '')));
+const mapa = new Map([...readFileSync(join(raiz, 'src', 'lib', 'fotos.ts'), 'utf8').matchAll(/"([^"]+)":\s*"\/fotos\/([^"]+)\.webp"/g)].map((m) => [m[1], m[2]]));
+const semArquivo = ids.filter((i) => !arquivos.has(i));
+const semMapa = ids.filter((i) => mapa.get(i) !== i);
+const arqSemFundo = [...arquivos].filter((a) => a.endsWith('-sem-fundo')).sort();
+const arquivosNaoUsados = arqSemFundo.filter((a) => !ids.includes(a));
+console.log(`ids distintos que o SQL grava: ${ids.length} (produtos: ${new Set(produtos.map((x) => x[1])).size}, sabores: ${new Set(opcoes.map((x) => x[2])).size})`);
+console.log(`linhas que o SQL atinge: produtos ${produtos.length}, opcoes ${opcoes.length}`);
+console.log(`arquivos *-sem-fundo.webp em public/fotos: ${arqSemFundo.length}`);
+console.log(`ids do SQL SEM arquivo em public/fotos: ${semArquivo.length}${semArquivo.length ? ' → ' + semArquivo.join(', ') : ''}`);
+console.log(`ids do SQL SEM entrada igual em src/lib/fotos.ts: ${semMapa.length}${semMapa.length ? ' → ' + semMapa.join(', ') : ''}`);
+console.log(`arquivos *-sem-fundo que o SQL não usa: ${arquivosNaoUsados.length}${arquivosNaoUsados.length ? ' → ' + arquivosNaoUsados.join(', ') : ''}`);
+if (semArquivo.length || semMapa.length) { console.error('ABORTADO: há id sem arquivo ou sem mapa.'); process.exit(1); }
+
+const q = (s) => `'${String(s).replace(/'/g, "''")}'`;
+const vProd = produtos.map(([id, n]) => `    (${q(id)}, ${q(n)})`).join(',\n');
+const vOpc = opcoes.map(([g, id, n]) => `    (${q(g)}, ${q(id)}, ${q(n)})`).join(',\n');
+const sql = `-- ARQ-03, PASSO 2 (dados). GERADO por scripts/arq03-passo2.mjs a partir de src/data/cardapio.json. NÃO APLICADO.
+-- Só roda com OK explícito do Alfredo, depois do PR #27 mergeado e do deploy Ready.
+-- Escreve só nas colunas novas (imagem_id_nova, sem_fundo); imagem_id não é tocada. Nunca grava '' (o gerador recusa).
+-- Idempotente: só atinge linhas com imagem_id_nova IS NULL; rodar de novo atinge 0 linhas. Tudo numa transação:
+-- se uma contagem não bater, levanta exceção e a transação inteira volta atrás.
+begin;
+
+-- ANTES (conferência): produtos ${produtos.length} a atingir, opcoes ${opcoes.length} a atingir.
+select
+  (select count(*) from public.produtos where imagem_id_nova is not null) as produtos_ja_preenchidos,
+  (select count(*) from public.opcoes   where imagem_id_nova is not null) as opcoes_ja_preenchidas,
+  (select count(*) from public.produtos) as produtos_total,
+  (select count(*) from public.opcoes)   as opcoes_total;
+
+with v(id, nova) as (values
+${vProd}
+), r as (
+  update public.produtos p set imagem_id_nova = v.nova, sem_fundo = true
+  from v where p.id = v.id and p.imagem_id_nova is null
+  returning 1
+) select count(*) as produtos_atingidos from r;
+
+with v(grupo_id, id, nova) as (values
+${vOpc}
+), r as (
+  update public.opcoes o set imagem_id_nova = v.nova, sem_fundo = true
+  from v where o.grupo_id = v.grupo_id and o.id = v.id and o.imagem_id_nova is null
+  returning 1
+) select count(*) as opcoes_atingidas from r;
+
+-- DEPOIS (conferência dura: o estado final precisa ser exatamente ${produtos.length} e ${opcoes.length}, sem '' e sem sem_fundo falso).
+do $$
+declare p int; o int; vazios int;
+begin
+  select count(*) into p from public.produtos where imagem_id_nova is not null and sem_fundo is true;
+  select count(*) into o from public.opcoes   where imagem_id_nova is not null and sem_fundo is true;
+  select (select count(*) from public.produtos where btrim(imagem_id_nova) = '')
+       + (select count(*) from public.opcoes   where btrim(imagem_id_nova) = '') into vazios;
+  if p <> ${produtos.length} or o <> ${opcoes.length} or vazios <> 0 then
+    raise exception 'ARQ-03 passo 2: contagem inesperada (produtos %, opcoes %, vazios %)', p, o, vazios;
+  end if;
+end $$;
+
+select
+  (select count(*) from public.produtos where imagem_id_nova is not null and sem_fundo is true) as produtos_depois,
+  (select count(*) from public.opcoes   where imagem_id_nova is not null and sem_fundo is true) as opcoes_depois,
+  (select count(*) from public.produtos) as produtos_total,
+  (select count(*) from public.opcoes)   as opcoes_total;
+
+commit;
+
+-- REVERSÃO (não executar sem OK): volta só as mesmas linhas ao estado de antes do passo 2.
+-- begin;
+-- update public.produtos set imagem_id_nova = null, sem_fundo = null
+--   where id in (${produtos.map(([id]) => q(id)).join(', ')});
+-- update public.opcoes o set imagem_id_nova = null, sem_fundo = null
+--   from (values
+${opcoes.map(([g, id]) => `--     (${q(g)}, ${q(id)})`).join(',\n')}
+--   ) v(grupo_id, id) where o.grupo_id = v.grupo_id and o.id = v.id;
+-- commit;
+`;
+writeFileSync(join(raiz, 'supabase', 'pendentes', 'arq03-passo2.sql'), sql);
+console.log(`SQL gravado em supabase/pendentes/arq03-passo2.sql (${sql.split('\n').length} linhas). NADA foi aplicado.`);

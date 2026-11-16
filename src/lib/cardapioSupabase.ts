@@ -10,9 +10,9 @@ import type { Bairro, Cardapio, Category, Cupom, Loja, OptionGroup, PriceModel, 
 export const CONSULTAS = {
   categorias:
     'categorias?select=id,ordem,posicao,titulo,blurb,' +
-    'produtos(id,posicao,titulo,descricao,preco_base,preco_a_partir,arte,imagem_id,esgotado,tag,' +
+    'produtos(id,posicao,titulo,descricao,preco_base,preco_a_partir,arte,imagem_id,imagem_id_nova,sem_fundo,esgotado,tag,' +
     'grupos_opcoes(id,posicao,titulo,minimo,maximo,modelo_preco,fracionado,' +
-    'opcoes(id,posicao,titulo,descricao,preco,esgotado,imagem_id)))' +
+    'opcoes(id,posicao,titulo,descricao,preco,esgotado,imagem_id,imagem_id_nova,sem_fundo)))' +
     '&order=posicao.asc&produtos.order=posicao.asc&produtos.grupos_opcoes.order=posicao.asc' +
     '&produtos.grupos_opcoes.opcoes.order=posicao.asc',
   loja:
@@ -24,11 +24,11 @@ export const CONSULTAS = {
 } as const;
 
 /* ── Formato das linhas que a API devolve ─────────────────────────────────── */
-interface OpcaoDB { id: string; titulo: string; descricao: string; preco: number; esgotado: boolean; imagem_id: string | null }
+interface OpcaoDB { id: string; titulo: string; descricao: string; preco: number; esgotado: boolean; imagem_id: string | null; imagem_id_nova?: string | null; sem_fundo?: boolean | null }
 interface GrupoDB { id: string; titulo: string; minimo: number; maximo: number; modelo_preco: string; fracionado: boolean; opcoes: OpcaoDB[] }
 interface ProdutoDB {
   id: string; titulo: string; descricao: string; preco_base: number; preco_a_partir: number; arte: string;
-  imagem_id: string | null; esgotado: boolean; tag: string; grupos_opcoes: GrupoDB[];
+  imagem_id: string | null; imagem_id_nova?: string | null; sem_fundo?: boolean | null; esgotado: boolean; tag: string; grupos_opcoes: GrupoDB[];
 }
 interface CategoriaDB { id: string; ordem: number; titulo: string; blurb: string; produtos: ProdutoDB[] }
 export interface LojaDB {
@@ -50,9 +50,17 @@ export interface RespostasSupabase {
 }
 
 const num = (v: unknown) => Number(v) || 0;
-/* imageId só entra quando existe (no cardapio.json ele é omitido quando não há foto). */
-const comFoto = <T extends object>(obj: T, imagem: string | null | undefined): T =>
-  (imagem ? { ...obj, imageId: imagem } : obj);
+/* ARQ-03, opção B (expandir/contrair): a foto vem de `imagem_id_nova` quando preenchida e, senão, de `imagem_id`
+   (`imagem_id_nova ?? imagem_id`); `semFundo` só entra quando `sem_fundo` é true (no cardapio.json a chave é omitida
+   quando falsa, e uma linha antiga, sem as colunas, não tem a marca). imageId só entra quando existe. */
+interface FotoDB { imagem_id: string | null; imagem_id_nova?: string | null; sem_fundo?: boolean | null }
+/* '' e só espaços contam como AUSENTE nas duas colunas de foto (o passo 2 nunca grava ''; aqui é a segunda trava).
+   semFundo só faz sentido com foto, então só entra junto com um imageId. */
+const comFoto = <T extends object>(obj: T, linha: FotoDB): T => {
+  const imagem = linha.imagem_id_nova?.trim() || linha.imagem_id?.trim() || '';
+  if (!imagem) return obj;
+  return { ...obj, imageId: imagem, ...(linha.sem_fundo === true ? { semFundo: true } : {}) };
+};
 
 export function montarCardapio(r: RespostasSupabase): Cardapio {
   const menu: Category[] = r.categorias.map((c) => ({
@@ -82,9 +90,9 @@ export function montarCardapio(r: RespostasSupabase): Cardapio {
           description: o.descricao,
           price: num(o.preco),
           soldOut: !!o.esgotado,
-        }, o.imagem_id)),
+        }, o)),
       })),
-    }, p.imagem_id)),
+    }, p)),
   }));
 
   const semana: Semana = {};
