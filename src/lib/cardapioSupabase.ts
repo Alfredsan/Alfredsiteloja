@@ -54,9 +54,12 @@ const num = (v: unknown) => Number(v) || 0;
    (`imagem_id_nova ?? imagem_id`); `semFundo` só entra quando `sem_fundo` é true (no cardapio.json a chave é omitida
    quando falsa, e uma linha antiga, sem as colunas, não tem a marca). imageId só entra quando existe. */
 interface FotoDB { imagem_id: string | null; imagem_id_nova?: string | null; sem_fundo?: boolean | null }
+/* '' e só espaços contam como AUSENTE nas duas colunas de foto (o passo 2 nunca grava ''; aqui é a segunda trava).
+   semFundo só faz sentido com foto, então só entra junto com um imageId. */
 const comFoto = <T extends object>(obj: T, linha: FotoDB): T => {
-  const imagem = linha.imagem_id_nova || linha.imagem_id;
-  return { ...obj, ...(imagem ? { imageId: imagem } : {}), ...(linha.sem_fundo === true ? { semFundo: true } : {}) };
+  const imagem = linha.imagem_id_nova?.trim() || linha.imagem_id?.trim() || '';
+  if (!imagem) return obj;
+  return { ...obj, imageId: imagem, ...(linha.sem_fundo === true ? { semFundo: true } : {}) };
 };
 
 export function montarCardapio(r: RespostasSupabase): Cardapio {

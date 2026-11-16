@@ -80,6 +80,20 @@ test('ARQ-03: imagem_id_nova vence imagem_id e sem_fundo só vale quando true', 
   assert.equal(montarCardapio(r).menu.flatMap((c) => c.products).find((p) => p.id === 'b1')!.imageId, 'foto-velha');
 });
 
+test("ARQ-03: '' e só espaços em imagem_id_nova contam como ausentes (cai em imagem_id) e sem_fundo não vale sem foto", () => {
+  const r = JSON.parse(JSON.stringify(respostasApos));
+  const prod = r.categorias.flatMap((c: { produtos: unknown[] }) => c.produtos).find((p: { id: string }) => p.id === 'b1');
+  const b1 = () => montarCardapio(r).menu.flatMap((c) => c.products).find((p) => p.id === 'b1')!;
+  prod.imagem_id = 'foto-velha'; prod.sem_fundo = true;
+  prod.imagem_id_nova = '';
+  assert.equal(b1().imageId, 'foto-velha');            // '' é ausente: vale a coluna antiga
+  prod.imagem_id_nova = '   ';
+  assert.equal(b1().imageId, 'foto-velha');            // só espaços também
+  prod.imagem_id = null; prod.imagem_id_nova = '';
+  assert.equal(b1().imageId, undefined);               // nenhuma das duas: sem foto
+  assert.equal(b1().semFundo, undefined);              // e semFundo não aparece sem foto
+});
+
 test('busca: faz as 5 consultas e monta o cardápio', async () => {
   const pedidas: string[] = [];
   const fakeFetch = async (url: string, init?: { headers?: Record<string, string> }) => {
