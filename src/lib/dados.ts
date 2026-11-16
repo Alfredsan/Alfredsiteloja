@@ -16,6 +16,13 @@ export async function carregarCardapio(): Promise<Cardapio> {
     return await buscarCardapioSupabase(env.url, env.chave);
   } catch (erro) {
     console.error('[cardápio] Supabase indisponível, usando o cardápio salvo:', erro);
+    /* Só em desenvolvimento: 400 do PostgREST quase sempre é coluna que o select pede e o banco não tem (esquema
+       atrasado, ex.: migração do ARQ-03 não aplicada neste banco). Avisa em claro, para a queda não passar despercebida. */
+    if (process.env.NODE_ENV === 'development' && (erro as { status?: number })?.status === 400) {
+      console.warn('[cardápio] O Supabase respondeu 400: o esquema do banco parece atrasado em relação ao app (coluna ausente?). '
+        + 'O site está usando o cardápio salvo (cardapio.json), não o banco. Confira se as migrações em supabase/migrations foram aplicadas '
+        + '(ex.: ARQ-03, colunas imagem_id_nova e sem_fundo). Detalhe: ' + (erro as Error).message);
+    }
     return CARDAPIO_SALVO;
   }
 }
