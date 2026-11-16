@@ -69,8 +69,9 @@ const vOpc = [
    `    ) as e(grupo_id, id, nova)`].join(NL),
 ].join(NL + '  union all' + NL);
 
-const sql = `-- ARQ-03, PASSO 2 (dados). GERADO por scripts/arq03-passo2.mjs a partir de src/data/cardapio.json. NÃO APLICADO.
--- Só roda com OK explícito do Alfredo, depois do PR #27 mergeado e do deploy Ready.
+const sql = `-- ARQ-03, PASSO 2 (dados). GERADO por scripts/arq03-passo2.mjs a partir de src/data/cardapio.json.
+-- APLICADO em 16/11/2026, com OK do Alfredo ("OK Passo 2 — deploy Ready confirmado"), por execute_sql em uma só chamada (begin ... commit).
+-- Resultado: 12 produtos e 240 opções; conferir-banco-arq03 = "banco IGUAL". Mantido como registro; é idempotente (rodar de novo atinge 0 linhas).
 -- Escreve só nas colunas novas (imagem_id_nova, sem_fundo); imagem_id não é tocada. Nunca grava '' (o gerador recusa).
 -- Casa as linhas pela CHAVE (produtos.id; opcoes: grupo_id + id), nunca por título/nome.
 -- Idempotente: só atinge linhas com imagem_id_nova IS NULL; rodar de novo atinge 0 linhas. Tudo numa transação:
