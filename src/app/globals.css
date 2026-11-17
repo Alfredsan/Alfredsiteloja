@@ -210,9 +210,8 @@ body {
   background: radial-gradient(60% 55% at 50% 42%, rgb(var(--c-accent) / .16), transparent 70%),
               radial-gradient(100% 100% at 50% 50%, transparent 55%, rgb(var(--barril-sombra) / .10));
 }
-/* v5 linha 1838: sombra da garrafa do celular (drop-shadow-[0_8px_8px_rgba(0,0,0,.28)]). Vale sobre .foto-sem-fundo,
-   como na v5 (o Tailwind vem depois no CSS dela). */
-.barril .barril-garrafa-foto { filter: drop-shadow(0 8px 8px rgb(var(--barril-sombra) / .28)); }
+/* v5 linha 1838: a foto da garrafa do celular traz drop-shadow-[0_8px_8px_rgba(0,0,0,.28)], que não vale na tela dela: o
+   .foto-sem-fundo (drop-shadow(0 6px 10px), acima) vem depois no CSS gerado. O app não escreve o drop-shadow. */
 
 /* Trilho de categorias e caixa da seção no tema escuro (P2b; v5 linhas 173–179): barras neutras e pílulas em cinza-chumbo;
    a ativa em prata com texto escuro. (O .cab-barra da linha 174 já está acima.) */

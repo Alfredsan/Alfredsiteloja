@@ -3,8 +3,9 @@
 /* Garrafa do Barril 3D, celular (BarrilGarrafa da v5 nova, linhas 1823–1842), porte literal: sem cartão e leve. Só
    transform + opacidade (GPU) por garrafa: escala 1 → .65 → .45 → .32 por distância ao centro, interpolada enquanto o
    barril gira. Sem filtro animado, sem blur, sem sombra recalculada.
-   Trocas do porte: a sombra da garrafa vem da classe .barril-garrafa-foto (globals.css, ADR-021); `foto` é a 1ª etapa da
-   pré-carga. O `will-change` fica nas 12 garrafas como na v5 (restringir às 3 da frente só depois de medir, decisão do
+   Trocas do porte: `foto` é a 1ª etapa da pré-carga. A v5 escreve na foto um drop-shadow-[0_8px_8px_…] que NÃO vale na
+   tela dela (o .foto-sem-fundo vem depois no CSS gerado e fica com drop-shadow(0 6px 10px)); o app copia o que a v5
+   mostra e não escreve o drop-shadow (medido pelo estilo computado, como o anel do 2,5 L). O `will-change` fica nas 12 garrafas como na v5 (restringir às 3 da frente só depois de medir, decisão do
    Alfredo). Fora da frente: aria-hidden, sem nada focável dentro (ver BarrilFace). */
 import { motion, useTransform } from 'framer-motion';
 import { partirTitulo } from '@/lib/menu';
@@ -27,7 +28,7 @@ export function BarrilGarrafa({ e, i, passo, raio, w, h, rot, frente, foto, onTa
       <motion.div role="group" aria-roledescription="garrafa" aria-label={nome} aria-hidden={frente ? undefined : true}
                   tabIndex={-1} onTap={onTap} style={{ scale, opacity, pointerEvents: toque, willChange: 'transform, opacity' }}
                   className="h-full w-full cursor-pointer select-none">
-        {foto && <Foto item={e} size={150} eager className="barril-garrafa-foto pointer-events-none origin-center scale-[1.55]" />}
+        {foto && <Foto item={e} size={150} eager className="pointer-events-none origin-center scale-[1.55]" />}
       </motion.div>
     </div>
   );
