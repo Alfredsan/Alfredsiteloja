@@ -188,6 +188,11 @@ body {
 .faixa-titulo { color: var(--fx-titulo); }
 .faixa-preco { color: var(--fx-preco); }
 .faixa-btn { background-color: var(--fx-btn-bg); color: var(--fx-btn-tx); }
+/* v5 linha 1700: anel dourado do card de 2,5 L (ring-2 ring-[#F0C060]); o ring-2 fica no JSX e a cor vem daqui.
+   A v5 escreve também shadow-[0_10px_32px_-8px_rgb(240_192_96/.55)], mas ela não vale na tela: no estilo computado da
+   v5 (medido nos dois temas, 17/11) a sombra do card é a do shadow-card, que vem depois no CSS gerado. O app fica
+   igual ao que a v5 mostra: anel dourado + shadow-card, sem o brilho dourado. */
+.faixa-anel-max { --tw-ring-color: #F0C060; }
 /* v5 linha 1722: selo "Maior tamanho" do card de 2,5 L (bg-[#3B0D14] text-[#F0C060]). */
 .faixa-selo-max { background-color: #3B0D14; color: #F0C060; }
 /* v5 linhas 286–287: foto de pizza recortada, inteira no card, com sombra leve para assentar no fundo. */
