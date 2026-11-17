@@ -168,6 +168,33 @@ body {
 .card-cat .card-foto-fundo { background: var(--k-foto); }
 .card-cat .faixa-sol { background: var(--k-bg); }
 .card-cat .badge-num { background: var(--k-marca-bg); color: var(--k-marca-tx); backdrop-filter: none; }
+/* Bebidas por faixa de volume (P2c; ADR-021). Usadas a partir do card de bebida; este commit traz só o CSS.
+   v5 linhas 164–168, cópia literal: bege neutro (lata/600 ml), terracota (1,5 L), vinho (2 L e 2,5 L). */
+.faixa-pequena { background: linear-gradient(160deg, #F3ECDF, #E4D9C6); }
+:root[data-tema="noturno"] .faixa-pequena { background: linear-gradient(160deg, #2D2222, #231919); }
+.faixa-media { background: linear-gradient(160deg, #EBC2AA, #D99A7D); }
+.faixa-vinho { background: linear-gradient(160deg, #7C2230, #571019); }
+/* As outras cores de cada faixa a v5 escreve como valor arbitrário do Tailwind dentro de TIERS_BEBIDA (v5 linhas 1691–1701:
+   borda, barra, titulo, preco, btn). A regra 2 não deixa valor arbitrário no JSX, então os MESMOS valores ficam aqui:
+   .faixa-tom-<faixa> guarda as cores e as classes .faixa-borda/-barra/-titulo/-preco/-btn aplicam. Onde a v5 usa token do
+   tema (pequena: text-ink, text-accent, bg-accent text-bg, e border-line no noturno), aqui vai o mesmo token. */
+.faixa-tom-pequena { --fx-borda: #CDBFA8; --fx-barra: #CDBFA8; --fx-titulo: rgb(var(--c-text)); --fx-preco: rgb(var(--c-accent)); --fx-btn-bg: rgb(var(--c-accent)); --fx-btn-tx: rgb(var(--c-bg)); }
+:root[data-tema="noturno"] .faixa-tom-pequena { --fx-borda: rgb(var(--c-line)); }
+.faixa-tom-media { --fx-borda: #C27A5C; --fx-barra: #C27A5C; --fx-titulo: #3B1A12; --fx-preco: #8E1E0E; --fx-btn-bg: #8E1E0E; --fx-btn-tx: #FFF0DC; }
+.faixa-tom-grande { --fx-borda: #9A3345; --fx-barra: #7C2230; --fx-titulo: #FFF1DE; --fx-preco: #FFD98E; --fx-btn-bg: #F0C060; --fx-btn-tx: #3B0D14; }
+.faixa-tom-max { --fx-borda: #F0C060; --fx-barra: linear-gradient(to right, #F0C060, #D62610); --fx-titulo: #FFF1DE; --fx-preco: #FFD98E; --fx-btn-bg: #F0C060; --fx-btn-tx: #3B0D14; }
+.faixa-borda { border-color: var(--fx-borda); }
+.faixa-barra { background: var(--fx-barra); }
+.faixa-titulo { color: var(--fx-titulo); }
+.faixa-preco { color: var(--fx-preco); }
+.faixa-btn { background-color: var(--fx-btn-bg); color: var(--fx-btn-tx); }
+/* v5 linha 1700: anel dourado do card de 2,5 L (ring-2 ring-[#F0C060]); o ring-2 fica no JSX e a cor vem daqui.
+   A v5 escreve também shadow-[0_10px_32px_-8px_rgb(240_192_96/.55)], mas ela não vale na tela: no estilo computado da
+   v5 (medido nos dois temas, 17/11) a sombra do card é a do shadow-card, que vem depois no CSS gerado. O app fica
+   igual ao que a v5 mostra: anel dourado + shadow-card, sem o brilho dourado. */
+.faixa-anel-max { --tw-ring-color: #F0C060; }
+/* v5 linha 1722: selo "Maior tamanho" do card de 2,5 L (bg-[#3B0D14] text-[#F0C060]). */
+.faixa-selo-max { background-color: #3B0D14; color: #F0C060; }
 /* v5 linhas 286–287: foto de pizza recortada, inteira no card, com sombra leve para assentar no fundo. */
 .foto-sem-fundo { filter: drop-shadow(0 6px 10px rgb(0 0 0 / .28)); }
 

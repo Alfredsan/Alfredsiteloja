@@ -31,7 +31,9 @@ Migração do site original em HTML para Next.js 15 + TypeScript + Tailwind, **s
   (a) as variáveis do tema copiadas da v5 (`--c-*`, `--a-shadow`, `--g-*`, `--f-picker`, `--card-*`), definidas só em
   `globals.css`; (b) gradientes e cores (hex/rgb) que a v5 escreve no CSS das próprias classes (`.hero-chama`,
   `.texto-brilho` do hero, `.cab-barra` e `.pilula-cat*` no noturno, `.cat-*`, `.faixa-*`, `.nav-*`, `.destaque-*`, `.promo-*`), copiados ao pé
-  da letra para `globals.css`, com a linha da referência em comentário. `--c-brilho` continua só para reflexos.
+  da letra para `globals.css`, com a linha da referência em comentário. Nas bebidas (P2c, decisão do Alfredo em 17/11), as cores
+  que a v5 escreve como valor arbitrário do Tailwind dentro de `TIERS_BEBIDA` também ficam em classes `.faixa-*` do `globals.css`,
+  com os mesmos valores e a linha da referência; sem tokens novos. `--c-brilho` continua só para reflexos.
 3. **Nunca apague ou enfraqueça testes existentes** sem avisar o Alfredo e explicar por quê.
 4. **Só marque uma tarefa como feita no `todo.md` depois que `npm test`, `npm run typecheck`,
    `npm run build` e (em `tools\`) `npm run verificar` passarem.** Mostre a saída desses comandos.
@@ -59,6 +61,10 @@ Relate e espere.
 - Cada "adicionar" cria uma linha nova no carrinho (chave `chefepaulista/cart/v1`), sem juntar.
 - Produto esgotado não abre o modal: o card já vem desabilitado.
 - Pizza com grupos só entra no carrinho com a seleção válida (`isValid`).
+- **Bebidas, herdado da v5 (P2c, 17/11):** a faixa de volume e o selo do card saem do **título** do produto (`tierBebida`).
+  Título sem "ml" ou "L" ("2 LITROS", "lata") fica com 0 ml: faixa pequena e sem selo. Volume "quebrado" sai com vírgula
+  de milhar ("1399 ml" vira "1,399 L"). E "é bebida" é o título da **categoria** casar com refrigerante/bebida/suco
+  (`ehBebida`): renomear a categoria muda o que entra na seção. Travado por `tests/bebidas.test.ts`; cards PEN-36 e ARQ-04.
 
 ## Defeitos do original que NÃO devem ser copiados
 
@@ -66,6 +72,13 @@ Relate e espere.
 No porte, role só a barra (com `scrollLeft`) e deixe a página no lugar.
 - **Gaveta em movimento reduzido:** com carrinho salvo, a v5 deixa os itens fora da tela (`translate3d`).
 O app mostra os itens; garantido por `tests/e2e/reduzido.spec.ts`.
+- **Lista de bebidas, roda do mouse (P2c, decisão do Alfredo em 17/11):** a v5 intercepta a roda sobre a faixa
+(`preventDefault`) e transforma a rolagem vertical em horizontal, com amortecimento por `requestAnimationFrame`; o mouse
+fica "preso" na faixa até ela chegar ao fim. No app não há ouvinte de `wheel`: a roda vertical rola a página, e a faixa só
+anda de lado com Shift + roda ou com o gesto horizontal do trackpad (rolagem do navegador). Garantido por
+`tests/e2e/bebidas.spec.ts`.
+- **Lista de bebidas, clique engolido depois do arraste (P2c):** na v5 a marca do arraste só é limpa num clique dentro
+da faixa; soltando o mouse fora dela, o clique seguinte num card não abre nada. No app a marca é limpa ao soltar.
 
 ## Divergências aceitas da v5
 
@@ -73,6 +86,12 @@ O app mostra os itens; garantido por `tests/e2e/reduzido.spec.ts`.
 - **Pontos `animate-ping` com movimento reduzido:** o app não desenha (a) o ponto "aberta" da pílula de status do hero nem (b) o ponto do aviso do passo atual em "Como funciona"; a v5 continua pulsando os dois. A única exceção ao movimento reduzido continua sendo a montagem da pizza (ADR-017). Decisão do Alfredo em 13/11. No `tools`, esses pontos não são mascarados: os casos `hero-mobile`, `hero-desktop` e `como-*` reprovam só por eles.
 - **Carrossel de sabores e roda da Lista com movimento reduzido (P2e, decisão do Alfredo em 15/11):** o app usa scroll-snap e rola sem `smooth` (setas do carrossel; a roda da Lista é da P2c; o Barril é da P2d); a v5 não respeita a preferência e rola sempre suave. Carrossel garantido por `tests/e2e/modal-formas.spec.ts`.
 - **Bloco "Observação" do modal do produto, métrica do invólucro do Artifact (P2e, decisão do Alfredo em 16/11, PEN-33):** a referência herda `body{font:14px …}` do invólucro da linha 1 (`font-size` 14 px, `line-height` 21 px); o app, sem invólucro, usa 16 px/24 px. No bloco `div.px-5.pb-5.pt-4` (rótulo `inline` + `p` + `textarea`) a altura da linha segue o *strut* do pai: **161,5 px na v5, 164 px no app (2,5 px)**, com filhos de alturas iguais. Medido por `getComputedStyle` nos dois lados, nos temas claro e noturno. Aceita como divergência; o app **não** copia o invólucro. (Diferente do PEN-21, que compensou dentro do componente.) Por isso o caso `sabor` do modal no `tools` reprova por altura/corte do rodapé; o favorito (botão de 44 px na linha do título) é à parte, do P4.
+- **Seção Bebidas (P2c, decisões do Alfredo em 17/11):**
+  - **Roda do mouse na Lista:** nativa (ver "Defeitos do original que NÃO devem ser copiados"); a v5 converte a roda vertical em rolagem lateral. O subtítulo "use a roda do mouse" segue literal até a PEN-34.
+  - **Movimento reduzido:** o card de bebida não escala no hover nem no foco (card, foto e "+"), e as setas da Lista rolam sem `smooth`; a v5 escala e rola suave sempre. O anel do hover continua. Garantido por `tests/e2e/bebidas.spec.ts`.
+  - **Até a P2d (Barril 3D):** o seletor de modo tem só "Lista" e "Ver todos" (a v5 tem também "Barril 3D"), o padrão é Lista também no celular (a v5 abre o celular no Barril) e o `aria-label` da caixa é "Bebidas" (na v5, "Bebidas em galeria 3D"). No `tools`, o seletor fica mascarado nos casos `bebidas-*`; no celular, em "Ver todos", a caixa da v5 é 50 px mais alta (o seletor de 3 botões quebra a linha do cabeçalho). Card PEN-35.
+  - **Só no navegador (ADR-023):** no HTML do servidor a seção traz o cabeçalho, a legenda e um esqueleto da mesma altura, sem card nem foto de bebida; a v5 não tem servidor. Garantido por `tests/e2e/bebidas.spec.ts` (HTML, peso das fotos, altura do esqueleto e CLS).
+  - **Anel do card de 2,5 L:** não é divergência. A v5 escreve um brilho dourado (`shadow-[…]`) que não vale na tela dela (o `shadow-card` vem depois no CSS gerado); o app copia o estilo computado: anel dourado + `shadow-card`.
 
 (O agendamento com loja fechada deixou de ser divergência em 13/11: a referência nova também mantém a escolha de horário.)
 

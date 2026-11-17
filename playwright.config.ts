@@ -15,6 +15,10 @@ export default defineConfig({
     locale: 'pt-BR',
     timezoneId: 'America/Sao_Paulo',
     trace: 'retain-on-failure',
+    // 17/11/2026: o Chromium headless do Linux (o do CI) arredonda cada glifo para cima (hinting) e mede o texto ~10% mais largo
+    // que o Windows, o macOS e o Android dos clientes. Sem isto, o título "Guaraná Antarctica 1,5 L" quebra em 2 linhas só no CI.
+    // Com a flag, as larguras ficam iguais às do Windows. Ignorada no Windows. Nenhuma tolerância ou asserção muda.
+    launchOptions: { args: ['--font-render-hinting=none'] },
   },
   projects: [{ name: 'celular', use: { ...devices['Pixel 7'] } }],
   webServer: {

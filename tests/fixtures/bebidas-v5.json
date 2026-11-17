@@ -1,0 +1,452 @@
+{
+  "_": "GERADO por scripts/gerar-esperado-bebidas.ts executando o código da v5. Não editar à mão.",
+  "v5": {
+    "fonte": {
+      "arquivo": "referencia/pizzaria-referencia.html",
+      "sha256": "77e05eedd7b33bb834425c0ea1f2f89cd7e208bc1e5af77822ad4bb0f0f34caa",
+      "linhas": {
+        "entradasDaCategoria": 1505,
+        "TIERS_BEBIDA": 1691,
+        "tierBebida": 1702,
+        "ehBebida": 5363,
+        "trocaDasCategorias": 5367,
+        "itensBarril": 5462,
+        "ordemPorVolume": 1643
+      }
+    },
+    "faixas": [
+      {
+        "id": "pequena",
+        "rot": "350 a 600 ml"
+      },
+      {
+        "id": "media",
+        "rot": "1,5 L"
+      },
+      {
+        "id": "grande",
+        "rot": "2 L"
+      },
+      {
+        "id": "max",
+        "rot": "2,5 L"
+      }
+    ],
+    "categorias": [
+      {
+        "id": "promocoes",
+        "title": "Super Promoção",
+        "ehBebida": false
+      },
+      {
+        "id": "promocionais",
+        "title": "Pizzas Promocionais",
+        "ehBebida": false
+      },
+      {
+        "id": "comuns",
+        "title": "Pizzas Comuns",
+        "ehBebida": false
+      },
+      {
+        "id": "tradicionais",
+        "title": "Pizzas Tradicionais",
+        "ehBebida": false
+      },
+      {
+        "id": "especiais",
+        "title": "Pizzas Especiais",
+        "ehBebida": false
+      },
+      {
+        "id": "c-lata",
+        "title": "Refrigerantes — lata e 600 ml",
+        "ehBebida": true
+      },
+      {
+        "id": "doces",
+        "title": "Pizzas Doces",
+        "ehBebida": false
+      },
+      {
+        "id": "c-15",
+        "title": "Refrigerantes — 1,5 L",
+        "ehBebida": true
+      },
+      {
+        "id": "c-2l",
+        "title": "Refrigerantes — 2 L e 2,5 L",
+        "ehBebida": true
+      },
+      {
+        "id": "adicionais",
+        "title": "Adicionais",
+        "ehBebida": false
+      }
+    ],
+    "secoes": [
+      {
+        "id": "promocoes",
+        "title": "Super Promoção",
+        "produtos": 4
+      },
+      {
+        "id": "promocionais",
+        "title": "Pizzas Promocionais",
+        "produtos": 1
+      },
+      {
+        "id": "comuns",
+        "title": "Pizzas Comuns",
+        "produtos": 1
+      },
+      {
+        "id": "tradicionais",
+        "title": "Pizzas Tradicionais",
+        "produtos": 1
+      },
+      {
+        "id": "especiais",
+        "title": "Pizzas Especiais",
+        "produtos": 1
+      },
+      {
+        "id": "bebidas",
+        "title": "Bebidas",
+        "bebidas": true,
+        "produtos": 0
+      },
+      {
+        "id": "doces",
+        "title": "Pizzas Doces",
+        "produtos": 1
+      },
+      {
+        "id": "adicionais",
+        "title": "Adicionais",
+        "produtos": 2
+      }
+    ],
+    "ordemDoCardapio": [
+      "b1",
+      "b2",
+      "b3",
+      "b4",
+      "b5",
+      "b6",
+      "b7",
+      "b8",
+      "b9",
+      "b10",
+      "b11",
+      "b12"
+    ],
+    "bebidas": [
+      {
+        "id": "b1",
+        "title": "Coca-Cola 350 ml",
+        "faixa": "pequena",
+        "ml": 350,
+        "vol": "350 ml",
+        "rot": "350 a 600 ml"
+      },
+      {
+        "id": "b2",
+        "title": "Coca-Cola 600 ml",
+        "faixa": "pequena",
+        "ml": 600,
+        "vol": "600 ml",
+        "rot": "350 a 600 ml"
+      },
+      {
+        "id": "b3",
+        "title": "Coca-Cola Zero 600 ml",
+        "faixa": "pequena",
+        "ml": 600,
+        "vol": "600 ml",
+        "rot": "350 a 600 ml"
+      },
+      {
+        "id": "b4",
+        "title": "Coca-Cola 1,5 L",
+        "faixa": "media",
+        "ml": 1500,
+        "vol": "1,5 L",
+        "rot": "1,5 L"
+      },
+      {
+        "id": "b5",
+        "title": "Coca-Cola Zero 1,5 L",
+        "faixa": "media",
+        "ml": 1500,
+        "vol": "1,5 L",
+        "rot": "1,5 L"
+      },
+      {
+        "id": "b6",
+        "title": "Guaraná Antarctica 1,5 L",
+        "faixa": "media",
+        "ml": 1500,
+        "vol": "1,5 L",
+        "rot": "1,5 L"
+      },
+      {
+        "id": "b7",
+        "title": "Guaraná Coroa 1,5 L",
+        "faixa": "media",
+        "ml": 1500,
+        "vol": "1,5 L",
+        "rot": "1,5 L"
+      },
+      {
+        "id": "b8",
+        "title": "Coca-Cola 2 L",
+        "faixa": "grande",
+        "ml": 2000,
+        "vol": "2 L",
+        "rot": "2 L"
+      },
+      {
+        "id": "b9",
+        "title": "Coca-Cola Zero 2 L",
+        "faixa": "grande",
+        "ml": 2000,
+        "vol": "2 L",
+        "rot": "2 L"
+      },
+      {
+        "id": "b10",
+        "title": "Guaraná Antarctica 2 L",
+        "faixa": "grande",
+        "ml": 2000,
+        "vol": "2 L",
+        "rot": "2 L"
+      },
+      {
+        "id": "b11",
+        "title": "Guaraná Coroa / UAI 2 L",
+        "faixa": "grande",
+        "ml": 2000,
+        "vol": "2 L",
+        "rot": "2 L"
+      },
+      {
+        "id": "b12",
+        "title": "Coca-Cola 2,5 L",
+        "faixa": "max",
+        "ml": 2500,
+        "vol": "2,5 L",
+        "rot": "2,5 L"
+      }
+    ],
+    "porFaixa": {
+      "pequena": 3,
+      "media": 4,
+      "grande": 4,
+      "max": 1
+    },
+    "semVolume": {
+      "faixa": "pequena",
+      "ml": 0,
+      "vol": ""
+    },
+    "limiares": [
+      {
+        "title": "X 999 ml",
+        "faixa": "pequena",
+        "ml": 999,
+        "vol": "999 ml"
+      },
+      {
+        "title": "X 1000 ml",
+        "faixa": "pequena",
+        "ml": 1000,
+        "vol": "1 L"
+      },
+      {
+        "title": "X 1399 ml",
+        "faixa": "pequena",
+        "ml": 1399,
+        "vol": "1,399 L"
+      },
+      {
+        "title": "X 1400 ml",
+        "faixa": "media",
+        "ml": 1400,
+        "vol": "1,4 L"
+      },
+      {
+        "title": "X 1899 ml",
+        "faixa": "media",
+        "ml": 1899,
+        "vol": "1,899 L"
+      },
+      {
+        "title": "X 1900 ml",
+        "faixa": "grande",
+        "ml": 1900,
+        "vol": "1,9 L"
+      },
+      {
+        "title": "X 2399 ml",
+        "faixa": "grande",
+        "ml": 2399,
+        "vol": "2,399 L"
+      },
+      {
+        "title": "X 2400 ml",
+        "faixa": "max",
+        "ml": 2400,
+        "vol": "2,4 L"
+      },
+      {
+        "title": "X 3 L",
+        "faixa": "max",
+        "ml": 3000,
+        "vol": "3 L"
+      },
+      {
+        "title": "X 1,5L",
+        "faixa": "media",
+        "ml": 1500,
+        "vol": "1,5 L"
+      },
+      {
+        "title": "X 1.5 L",
+        "faixa": "media",
+        "ml": 1500,
+        "vol": "1,5 L"
+      },
+      {
+        "title": "X 1,5 l",
+        "faixa": "media",
+        "ml": 1500,
+        "vol": "1,5 L"
+      },
+      {
+        "title": "X 2 LITROS",
+        "faixa": "pequena",
+        "ml": 0,
+        "vol": ""
+      },
+      {
+        "title": "X 350ML",
+        "faixa": "pequena",
+        "ml": 350,
+        "vol": "350 ml"
+      },
+      {
+        "title": "X lata",
+        "faixa": "pequena",
+        "ml": 0,
+        "vol": ""
+      },
+      {
+        "title": "X 0 ml",
+        "faixa": "pequena",
+        "ml": 0,
+        "vol": ""
+      },
+      {
+        "title": "2 L X 350 ml",
+        "faixa": "grande",
+        "ml": 2000,
+        "vol": "2 L"
+      },
+      {
+        "title": "",
+        "faixa": "pequena",
+        "ml": 0,
+        "vol": ""
+      }
+    ]
+  },
+  "banco": {
+    "lidoEm": "2026-11-17",
+    "categorias": [
+      {
+        "id": "promocoes",
+        "title": "Super Promoção",
+        "produtos": [
+          "combo-1",
+          "combo-2",
+          "combo-3",
+          "chefe-da-casa"
+        ]
+      },
+      {
+        "id": "promocionais",
+        "title": "Pizzas Promocionais",
+        "produtos": [
+          "promo-g"
+        ]
+      },
+      {
+        "id": "comuns",
+        "title": "Pizzas Comuns",
+        "produtos": [
+          "comum-g"
+        ]
+      },
+      {
+        "id": "tradicionais",
+        "title": "Pizzas Tradicionais",
+        "produtos": [
+          "trad-g"
+        ]
+      },
+      {
+        "id": "especiais",
+        "title": "Pizzas Especiais",
+        "produtos": [
+          "esp-g"
+        ]
+      },
+      {
+        "id": "c-lata",
+        "title": "Refrigerantes — lata e 600 ml",
+        "produtos": [
+          "b1",
+          "b2",
+          "b3"
+        ]
+      },
+      {
+        "id": "doces",
+        "title": "Pizzas Doces",
+        "produtos": [
+          "doce-g"
+        ]
+      },
+      {
+        "id": "c-15",
+        "title": "Refrigerantes — 1,5 L",
+        "produtos": [
+          "b4",
+          "b5",
+          "b6",
+          "b7"
+        ]
+      },
+      {
+        "id": "c-2l",
+        "title": "Refrigerantes — 2 L e 2,5 L",
+        "produtos": [
+          "b8",
+          "b9",
+          "b10",
+          "b11",
+          "b12"
+        ]
+      },
+      {
+        "id": "adicionais",
+        "title": "Adicionais",
+        "produtos": [
+          "cobertura-extra",
+          "adicional-ingredientes"
+        ]
+      }
+    ]
+  }
+}
