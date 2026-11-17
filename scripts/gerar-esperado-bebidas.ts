@@ -30,7 +30,15 @@ export interface EsperadoV5 {
   bebidas: { id: string; title: string; faixa: string; ml: number; vol: string; rot: string }[];
   porFaixa: Record<string, number>;
   semVolume: { faixa: string; ml: number; vol: string };
+  limiares: { title: string; faixa: string; ml: number; vol: string }[];
 }
+
+/* Títulos inventados nos pontos de corte das faixas e nas grafias do volume. O que se espera de cada um NÃO está
+   escrito aqui: é o que a tierBebida da v5 responde. */
+export const TITULOS_DE_LIMIAR = [
+  'X 999 ml', 'X 1000 ml', 'X 1399 ml', 'X 1400 ml', 'X 1899 ml', 'X 1900 ml', 'X 2399 ml', 'X 2400 ml', 'X 3 L',
+  'X 1,5L', 'X 1.5 L', 'X 1,5 l', 'X 2 LITROS', 'X 350ML', 'X lata', 'X 0 ml', '2 L X 350 ml', '',
+];
 
 /** Caminho do arquivo da v5 (byte a byte), ou null quando SITE_ORIGEM não está nesta máquina (CI). */
 export function caminhoDaReferencia(): string | null {
@@ -129,6 +137,7 @@ ${troca.codigo}
     bebidas,
     porFaixa,
     semVolume: { faixa: sem.id, ml: sem.ml, vol: sem.vol },
+    limiares: TITULOS_DE_LIMIAR.map((title) => { const t = v5.tierBebida({ title }); return { title, faixa: t.id, ml: t.ml, vol: t.vol }; }),
   };
 }
 

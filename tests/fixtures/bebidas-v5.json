@@ -249,7 +249,117 @@
       "faixa": "pequena",
       "ml": 0,
       "vol": ""
-    }
+    },
+    "limiares": [
+      {
+        "title": "X 999 ml",
+        "faixa": "pequena",
+        "ml": 999,
+        "vol": "999 ml"
+      },
+      {
+        "title": "X 1000 ml",
+        "faixa": "pequena",
+        "ml": 1000,
+        "vol": "1 L"
+      },
+      {
+        "title": "X 1399 ml",
+        "faixa": "pequena",
+        "ml": 1399,
+        "vol": "1,399 L"
+      },
+      {
+        "title": "X 1400 ml",
+        "faixa": "media",
+        "ml": 1400,
+        "vol": "1,4 L"
+      },
+      {
+        "title": "X 1899 ml",
+        "faixa": "media",
+        "ml": 1899,
+        "vol": "1,899 L"
+      },
+      {
+        "title": "X 1900 ml",
+        "faixa": "grande",
+        "ml": 1900,
+        "vol": "1,9 L"
+      },
+      {
+        "title": "X 2399 ml",
+        "faixa": "grande",
+        "ml": 2399,
+        "vol": "2,399 L"
+      },
+      {
+        "title": "X 2400 ml",
+        "faixa": "max",
+        "ml": 2400,
+        "vol": "2,4 L"
+      },
+      {
+        "title": "X 3 L",
+        "faixa": "max",
+        "ml": 3000,
+        "vol": "3 L"
+      },
+      {
+        "title": "X 1,5L",
+        "faixa": "media",
+        "ml": 1500,
+        "vol": "1,5 L"
+      },
+      {
+        "title": "X 1.5 L",
+        "faixa": "media",
+        "ml": 1500,
+        "vol": "1,5 L"
+      },
+      {
+        "title": "X 1,5 l",
+        "faixa": "media",
+        "ml": 1500,
+        "vol": "1,5 L"
+      },
+      {
+        "title": "X 2 LITROS",
+        "faixa": "pequena",
+        "ml": 0,
+        "vol": ""
+      },
+      {
+        "title": "X 350ML",
+        "faixa": "pequena",
+        "ml": 350,
+        "vol": "350 ml"
+      },
+      {
+        "title": "X lata",
+        "faixa": "pequena",
+        "ml": 0,
+        "vol": ""
+      },
+      {
+        "title": "X 0 ml",
+        "faixa": "pequena",
+        "ml": 0,
+        "vol": ""
+      },
+      {
+        "title": "2 L X 350 ml",
+        "faixa": "grande",
+        "ml": 2000,
+        "vol": "2 L"
+      },
+      {
+        "title": "",
+        "faixa": "pequena",
+        "ml": 0,
+        "vol": ""
+      }
+    ]
   },
   "banco": {
     "lidoEm": "2026-11-17",

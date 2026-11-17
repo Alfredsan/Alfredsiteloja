@@ -38,6 +38,7 @@ describe('ehBebida (título da categoria, regex da v5)', () => {
   });
 
   it('banco (categorias lidas do Supabase): as mesmas 3 categorias, as mesmas 12 bebidas, nenhuma pizza', () => {
+    assert.ok(esperado.banco, 'falta o bloco "banco" no arquivo (rode: npx tsx scripts/gerar-esperado-bebidas.ts --banco)');
     const cats = esperado.banco.categorias;
     assert.deepEqual(cats.filter(ehBebida).map((c) => c.id), ['c-lata', 'c-15', 'c-2l']);
     const ids = cats.filter(ehBebida).flatMap((c) => c.produtos);
@@ -74,6 +75,15 @@ describe('tierBebida (faixa de volume lida do título)', () => {
   it('título sem volume: a mesma resposta da v5', () => {
     const t = tierBebida({ title: 'Sem volume no título' });
     assert.deepEqual({ faixa: t.id, ml: t.ml, vol: t.vol }, V5.semVolume);
+  });
+
+  it('pontos de corte das faixas e grafias do volume: a mesma resposta da v5 em cada título', () => {
+    assert.ok(V5.limiares.length >= 18);
+    for (const l of V5.limiares) {
+      const t = tierBebida({ title: l.title });
+      assert.deepEqual({ title: l.title, faixa: t.id, ml: t.ml, vol: t.vol }, l);
+    }
+    for (const id of Object.keys(FAIXAS)) assert.ok(V5.limiares.some((l) => l.faixa === id), `nenhum título de limiar na faixa ${id}`);
   });
 
   it('as faixas e os rótulos da legenda, na ordem da v5', () => {
