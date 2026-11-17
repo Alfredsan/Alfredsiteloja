@@ -6,8 +6,10 @@
    - Cores: as da faixa de volume vêm das classes .faixa-* (como no CardBebida) e as sombras do barril, das variáveis
      .barril do globals.css (ADR-021).
    - `foto`: a 1ª etapa da pré-carga (só a frente e as vizinhas); a v5 pede as 12 fotos ao montar.
-   - Acessibilidade: o cartão fora da frente continua aria-hidden e NÃO tem nada focável dentro (só imagem e texto);
-     por isso não vai `inert`, que também tiraria o toque que traz o cartão do lado para a frente, como na v5. */
+   - Acessibilidade (decisão do Alfredo, P2d): o cartão fora da frente continua aria-hidden e NÃO pode receber foco. O
+     framer-motion põe tabindex=0 em todo elemento com onTap (na v5 o Tab cai nos cartões escondidos); aqui vai
+     tabIndex={-1}. Também não vai `inert`, que tiraria o toque que traz o cartão do lado para a frente, como na v5. O
+     teclado usa as setas, os botões e o botão do nome (tests/e2e/barril.spec.ts). */
 import { motion, useTransform, type MotionValue } from 'framer-motion';
 import type { Entrada } from '@/lib/menu';
 import { partirTitulo } from '@/lib/menu';
@@ -44,7 +46,7 @@ export function BarrilFace({ e, i, passo, raio, w, h, rot, frente, foto, onTap }
                   transform: `rotateY(${i * passo}deg) translateZ(${raio}px)` }}>
       <motion.div
         role="group" aria-roledescription="cartão" aria-label={nome} aria-hidden={frente ? undefined : true}
-        data-faixa={t.id}
+        data-faixa={t.id} tabIndex={-1}
         onTap={onTap}
         style={{ scale, opacity, filter, boxShadow: sombra, pointerEvents: toque }}
         className={`h-full w-full cursor-pointer select-none overflow-hidden rounded-[var(--r-lg)] border ${FUNDO_DA_FAIXA[t.id]} ${tomDaFaixa(t.id)} faixa-borda`}>

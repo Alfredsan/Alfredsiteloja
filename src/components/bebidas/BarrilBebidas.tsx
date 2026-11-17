@@ -73,9 +73,16 @@ export function BarrilBebidas({ itens, onOpen }: { itens: Entrada[]; onOpen: AoA
   const t = tierBebida(e);
   const Face = celular ? BarrilGarrafa : BarrilFace;
 
-  /* Pré-carga, 2ª etapa: com o navegador ocioso, todas as fotos. Antes disso, só a frente e as vizinhas. */
+  /* Pré-carga, 2ª etapa: com o navegador ocioso, todas as fotos. Antes disso, só a frente e as vizinhas, e o que já foi
+     liberado continua liberado ao girar (a janela só cresce; a foto não some nem pisca). */
   const [todas, setTodas] = useState(false);
   useEffect(() => agendarOcioso(() => setTodas(true)), []);
+  const [liberadas, setLiberadas] = useState<ReadonlySet<number>>(() => new Set());
+  useEffect(() => setLiberadas((antes) => {
+    const novo = new Set(antes);
+    for (let i = 0; i < n; i++) if (pertoDaFrente(i, ativo, n)) novo.add(i);
+    return novo.size === antes.size ? antes : novo;
+  }), [ativo, n]);
 
   return (
     <div className="barril">
@@ -96,7 +103,7 @@ export function BarrilBebidas({ itens, onOpen }: { itens: Entrada[]; onOpen: AoA
                       className="absolute left-1/2 top-1/2 h-0 w-0">
             {itens.map((it, i) => (
               <Face key={it.id} e={it} i={i} passo={passo} raio={raio} w={w} h={h} rot={rot} frente={i === ativo}
-                    foto={todas || pertoDaFrente(i, ativo, n)}
+                    foto={todas || liberadas.has(i) || pertoDaFrente(i, ativo, n)}
                     onTap={() => { if (moveu.current) return; if (i === ativo) { if (!it.soldOut) onOpen(it.product, it.inicial); } else trazer(i); }} />
             ))}
           </motion.div>
