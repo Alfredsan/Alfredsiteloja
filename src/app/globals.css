@@ -198,6 +198,22 @@ body {
 /* v5 linhas 286–287: foto de pizza recortada, inteira no card, com sombra leve para assentar no fundo. */
 .foto-sem-fundo { filter: drop-shadow(0 6px 10px rgb(0 0 0 / .28)); }
 
+/* Barril 3D das bebidas (P2d, ADR-021). As cores que a v5 escreve dentro do JSX do barril (valores soltos em estilo e em
+   classes de cor) ficam aqui, copiadas ao pé da letra, e o componente só usa as variáveis. Sem token novo no tema.
+   v5 linha 1658: anel dourado do 2,5 L (#F0C060). v5 linha 1659: sombra preta do cartão (rgb(0 0 0 / .42)).
+   v5 linha 1660: faixa de luz do reflexo (rgb(255 255 255 / .5)). As contas que usam estas variáveis: src/lib/barril.ts. */
+.barril { --barril-sombra: 0 0 0; --barril-brilho: 255 255 255; --barril-anel: #F0C060; }
+/* v5 linha 1928: sombra no chão do barril (bg-black/30; o blur-xl continua classe do Tailwind no componente). */
+.barril .barril-chao { background-color: rgb(var(--barril-sombra) / .30); }
+/* v5 linhas 1921–1922: vinheta do palco no celular (o gradiente da v5, com o preto trocado pela variável). */
+.barril .barril-vinheta {
+  background: radial-gradient(60% 55% at 50% 42%, rgb(var(--c-accent) / .16), transparent 70%),
+              radial-gradient(100% 100% at 50% 50%, transparent 55%, rgb(var(--barril-sombra) / .10));
+}
+/* v5 linha 1838: sombra da garrafa do celular (drop-shadow-[0_8px_8px_rgba(0,0,0,.28)]). Vale sobre .foto-sem-fundo,
+   como na v5 (o Tailwind vem depois no CSS dela). */
+.barril .barril-garrafa-foto { filter: drop-shadow(0 8px 8px rgb(var(--barril-sombra) / .28)); }
+
 /* Trilho de categorias e caixa da seção no tema escuro (P2b; v5 linhas 173–179): barras neutras e pílulas em cinza-chumbo;
    a ativa em prata com texto escuro. (O .cab-barra da linha 174 já está acima.) */
 /* v5 linha 173 */
