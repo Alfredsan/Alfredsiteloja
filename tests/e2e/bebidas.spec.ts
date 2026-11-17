@@ -1,9 +1,10 @@
-/* P2c: seção "Bebidas" (Lista e "Ver todos").
+/* P2c e P2d: seção "Bebidas" (Lista, Barril 3D e "Ver todos"). Os testes do Barril (giro, teclado, ARIA, movimento
+   reduzido, pré-carga) ficam em tests/e2e/barril.spec.ts.
    - HTML do servidor: a seção vem com o cabeçalho e o esqueleto, sem nenhum card nem foto de bebida (ADR-023).
    - Peso: nenhuma foto de bebida no carregamento; depois de rolar até a seção, no máximo 12 fotos e 0,6 MB.
    - Esqueleto: mesma altura da seção pronta (celular e desktop) e deslocamento de layout (CLS) perto de zero.
    - Roda do mouse: a vertical sobre a faixa rola a PÁGINA (a v5 prendia a roda na faixa); de lado, só com deltaX.
-   - Um só item "Bebidas" no trilho, troca de modo, card abre o modal.
+   - Um só item "Bebidas" no trilho; o padrão é o Barril 3D no celular e a Lista no desktop; troca de modo; card abre o modal.
    - Movimento reduzido: sem escala no hover e setas sem rolagem suave.
    Rodar: npm run test:e2e -- bebidas */
 import { test, expect, type Page } from '@playwright/test';
@@ -19,6 +20,8 @@ const DESKTOP = { viewport: { width: 1280, height: 800 }, isMobile: false, hasTo
 
 const SECAO = '#sec-bebidas';
 const FAIXA = `${SECAO} [data-faixa-bebidas]`;
+/** Cartão do Barril (desktop), garrafa do Barril (celular) ou card da Lista e de "Ver todos": uma bebida na seção, em qualquer modo. */
+const BEBIDA = '[aria-roledescription="cartão"], [aria-roledescription="garrafa"], button[data-faixa]';
 const modo = (page: Page, nome: string) => page.locator(`${SECAO} [aria-label="Modo de exibição"]`).getByRole('button', { name: nome, exact: true });
 
 test('os dados do teste: 12 bebidas, 12 fotos', () => {
@@ -45,7 +48,7 @@ test('HTML do servidor: a seção vem com o esqueleto, sem card e sem foto de be
   for (const c of CATEGORIAS_DE_BEBIDA) expect(html).not.toContain(`id="sec-${c.id}"`);
 });
 
-test('peso: 0 fotos de bebida no carregamento; ao rolar, no máximo 12 fotos e 0,6 MB', async ({ page }) => {
+test('peso, no modo padrão do aparelho (Barril no celular): 0 fotos no carregamento; ao rolar, no máximo 12 fotos e 0,6 MB', async ({ page }) => {
   const baixadas = new Map<string, number>();
   page.on('response', async (r) => {
     const caminho = new URL(r.url()).pathname;
@@ -58,13 +61,38 @@ test('peso: 0 fotos de bebida no carregamento; ao rolar, no máximo 12 fotos e 0
   expect([...baixadas.keys()], 'fotos de bebida baixadas no carregamento').toEqual([]);
 
   await page.locator(SECAO).scrollIntoViewIfNeeded();
+  await expect(page.locator(`${SECAO} [aria-roledescription="garrafa"]`)).toHaveCount(12);
+  // a 2ª etapa da pré-carga (navegador ocioso) pede as demais
+  await expect.poll(() => page.locator(`${SECAO} img`).evaluateAll((imgs) => imgs.every((i) => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth > 0)), { timeout: 15_000 }).toBe(true);
+  await page.waitForLoadState('networkidle');
+  const total = [...baixadas.values()].reduce((a, b) => a + b, 0);
+  console.log(`fotos de bebida depois de rolar: ${baixadas.size} · ${total} bytes (${(total / 1024 / 1024).toFixed(2)} MB)`);
+  expect(baixadas.size).toBeGreaterThan(0);
+  expect(baixadas.size).toBeLessThanOrEqual(12);
+  expect(total).toBeLessThanOrEqual(TETO_BYTES);
+});
+
+test('peso, na Lista: 0 fotos no carregamento; ao rolar a faixa, no máximo 12 fotos e 0,6 MB', async ({ page }) => {
+  const baixadas = new Map<string, number>();
+  page.on('response', async (r) => {
+    const caminho = new URL(r.url()).pathname;
+    if (!FOTOS_DE_BEBIDA.includes(caminho)) return;
+    const corpo = await r.body().catch(() => Buffer.alloc(0));
+    baixadas.set(caminho, (baixadas.get(caminho) ?? 0) + corpo.length);
+  });
+  await abrirSite(page);
+  await page.waitForLoadState('networkidle');
+  expect([...baixadas.keys()], 'fotos de bebida baixadas no carregamento').toEqual([]);
+
+  await page.locator(SECAO).scrollIntoViewIfNeeded();
+  await modo(page, 'Lista').click();
   await expect(page.locator(`${SECAO} button[data-faixa]`)).toHaveCount(12);
   // percorre a faixa até o fim, para todas as fotos entrarem
   await page.locator(FAIXA).evaluate((el) => { el.scrollLeft = el.scrollWidth; });
   await expect.poll(() => page.locator(`${SECAO} img`).evaluateAll((imgs) => imgs.every((i) => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth > 0)), { timeout: 15_000 }).toBe(true);
   await page.waitForLoadState('networkidle');
   const total = [...baixadas.values()].reduce((a, b) => a + b, 0);
-  console.log(`fotos de bebida depois de rolar: ${baixadas.size} · ${total} bytes (${(total / 1024 / 1024).toFixed(2)} MB)`);
+  console.log(`fotos de bebida (Lista) depois de rolar: ${baixadas.size} · ${total} bytes (${(total / 1024 / 1024).toFixed(2)} MB)`);
   expect(baixadas.size).toBeGreaterThan(0);
   expect(baixadas.size).toBeLessThanOrEqual(12);
   expect(total).toBeLessThanOrEqual(TETO_BYTES);
@@ -77,10 +105,12 @@ for (const [nome, largura, altura] of [['celular', 412, 915], ['desktop', 1280, 
       const ctx = await browser.newContext({ viewport: { width: largura, height: altura }, javaScriptEnabled: comJs, baseURL: 'http://localhost:3000' });
       const page = await ctx.newPage();
       await page.goto('/');
-      if (comJs) await expect(page.locator(`${SECAO} button[data-faixa]`)).toHaveCount(12);
-      else await expect(page.locator(`${SECAO} [data-esqueleto-bebidas]`)).toHaveCount(1);
+      if (comJs) {
+        await page.locator(SECAO).scrollIntoViewIfNeeded();   // o Barril (celular) só nasce perto da tela
+        await expect(page.locator(`${SECAO} :is(${BEBIDA})`)).toHaveCount(12);
+      } else await expect(page.locator(`${SECAO} [data-esqueleto-bebidas], ${SECAO} [data-esqueleto-barril]`)).toHaveCount(2);   // os dois; o CSS (md:) mostra um
       const h = await page.locator(SECAO).evaluate((e) => e.getBoundingClientRect().height);
-      const cards = await page.locator(`${SECAO} button[data-faixa]`).count();
+      const cards = await page.locator(`${SECAO} :is(${BEBIDA})`).count();
       await ctx.close();
       return { h, cards };
     };
@@ -110,7 +140,7 @@ test('deslocamento de layout (CLS) perto de zero quando a seção monta', async 
   });
   await abrirSite(page);
   await page.locator(SECAO).scrollIntoViewIfNeeded();
-  await expect(page.locator(`${SECAO} button[data-faixa]`)).toHaveCount(12);
+  await expect(page.locator(`${SECAO} :is(${BEBIDA})`)).toHaveCount(12);
   await page.locator('#sec-adicionais').scrollIntoViewIfNeeded();
   await page.waitForTimeout(500);
   const entradas = await page.evaluate(() => (window as unknown as { __cls: { valor: number; onde: string[] }[] }).__cls);
@@ -127,8 +157,9 @@ test('trilho com UMA pílula "Bebidas"; trocar de modo; o card abre o modal', as
   await expect(trilho.getByText(/refrigerante/i)).toHaveCount(0);
 
   await page.locator(SECAO).scrollIntoViewIfNeeded();
-  await expect(modo(page, 'Lista')).toHaveAttribute('aria-pressed', 'true');   // padrão: Lista, também no celular (até a P2d)
-  await expect(page.locator(`${SECAO} [aria-label="Modo de exibição"] button`)).toHaveText(['Lista', 'Ver todos']);
+  await expect(modo(page, 'Barril 3D')).toHaveAttribute('aria-pressed', 'true');   // padrão no celular: Barril 3D (P2d)
+  await expect(page.locator(`${SECAO} [aria-label="Modo de exibição"] button`)).toHaveText(['Lista', 'Barril 3D', 'Ver todos']);
+  await modo(page, 'Lista').click();
   await expect(page.locator(FAIXA).locator('button[data-faixa]')).toHaveCount(12);
   // do menor para o maior volume, como na v5
   expect(await page.locator(`${SECAO} button[data-faixa]`).evaluateAll((bs) => bs.map((b) => (b as HTMLElement).dataset.faixa)))

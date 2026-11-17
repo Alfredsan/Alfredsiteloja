@@ -31,7 +31,17 @@ export async function marcarOpcao(page: Page, id: string) {
 
 /** Abre um card pelo título dentro de uma seção do cardápio (ex.: 'promocoes', 'Combo 1'). */
 export async function abrirCard(page: Page, secao: string, titulo: string) {
+  if (secao === 'bebidas') await modoLista(page);
   await page.locator(`#sec-${secao} button.group`, { hasText: titulo }).first().click();
+}
+
+/** A seção Bebidas abre no Barril 3D no celular (P2d) e os cards em botão só existem na Lista: espera a seção montar
+    (um botão do seletor fica marcado) e, se a Lista não for o modo, troca para ela. Só mecânica; nada é afrouxado. */
+async function modoLista(page: Page) {
+  const seletor = page.locator('#sec-bebidas [aria-label="Modo de exibição"]');
+  await expect(seletor.locator('[aria-pressed="true"]')).toHaveCount(1);
+  const lista = seletor.getByRole('button', { name: 'Lista', exact: true });
+  if ((await lista.getAttribute('aria-pressed')) !== 'true') await lista.click();
 }
 
 /** "Montar do zero" de uma categoria de sabores (ex.: 'tradicionais'). */
