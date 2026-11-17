@@ -48,7 +48,7 @@ Migração do site original em HTML para Next.js 15 + TypeScript + Tailwind, **s
 10. **Merge na `main` só com OK explícito do Alfredo na mensagem.** "Sem merge" no prompt é proibição.
     Fluxo: o Claude Code abre um PR; o merge é sempre feito pelo Alfredo no GitHub.
     Merge na `main` publica na Vercel.
-11. **Exceção temporária (ADR-020, 13/11/2026):** durante o porte da v5 nova, vale o ADR-020 em vez da regra 4 literal. Acaba quando as 7 etapas do `verificar` aprovarem por inteiro; a partir daí, vale a regra 4 sem ressalva.
+11. **Exceção temporária (ADR-020, 13/11/2026):** durante o porte da v5 nova, vale o ADR-020 em vez da regra 4 literal. Acaba quando as 6 etapas do `verificar` aprovarem por inteiro (desde a P2c são 7 etapas, com `sprint2_bebidas`); a partir daí, vale a regra 4 sem ressalva.
 
 ## Retomada após reinício
 
