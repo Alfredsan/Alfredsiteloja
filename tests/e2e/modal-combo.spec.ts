@@ -40,7 +40,7 @@ test('combo: barra do que falta, botão com o grupo pendente e pronto no fim', a
 
 test('bebida sem grupos: sem barra do que falta e botão "Adicionar" desde o início', async ({ page }) => {
   await abrirSite(page);
-  await abrirCard(page, 'c-lata', 'Coca-Cola 350');
+  await abrirCard(page, 'bebidas', 'Coca-Cola 350');
   const modal = page.getByRole('dialog');
 
   await expect(modal.getByRole('button', { name: /^Adicionar/ })).toBeVisible();

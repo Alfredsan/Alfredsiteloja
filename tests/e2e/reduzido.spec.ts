@@ -9,9 +9,9 @@ const opacidade = (el: Locator) => el.evaluate((e) => Number(getComputedStyle(e)
 
 test('no movimento reduzido a gaveta mostra os itens e as bebidas na tela', async ({ page }) => {
   await abrirSite(page);
-  await abrirCard(page, 'c-lata', 'Coca-Cola 350 ml');
+  await abrirCard(page, 'bebidas', 'Coca-Cola 350 ml');
   await montarNoModal(page, []);
-  await abrirCard(page, 'c-15', 'Coca-Cola 1,5 L');
+  await abrirCard(page, 'bebidas', 'Coca-Cola 1,5 L');
   await montarNoModal(page, []);
   await page.getByRole('button', { name: /^Abrir carrinho/ }).click();
   const gaveta = page.getByRole('complementary', { name: 'Seu pedido' });

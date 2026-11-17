@@ -36,7 +36,7 @@ const etapa = (gaveta: Locator, nome: 'Itens' | 'Entrega') =>
 
 test('abaixo de R$ 15,00 o botão fica bloqueado e clicar não avança', async ({ page }) => {
   await abrirSite(page);
-  await abrirCard(page, 'c-lata', 'Coca-Cola 350 ml');   // R$ 7,00
+  await abrirCard(page, 'bebidas', 'Coca-Cola 350 ml');   // R$ 7,00
   await montarNoModal(page, []);
   await page.getByRole('button', { name: /^Abrir carrinho/ }).click();
   const gaveta = gavetaDoPedido(page);
@@ -51,7 +51,7 @@ test('abaixo de R$ 15,00 o botão fica bloqueado e clicar não avança', async (
 
 test('a partir de R$ 15,00 o botão Continuar libera e avança para Entrega', async ({ page }) => {
   await abrirSite(page);
-  await abrirCard(page, 'c-15', 'Coca-Cola 1,5 L');     // R$ 13,00 cada, 2 = R$ 26,00
+  await abrirCard(page, 'bebidas', 'Coca-Cola 1,5 L');     // R$ 13,00 cada, 2 = R$ 26,00
   await montarNoModal(page, [], 2);
   await page.getByRole('button', { name: /^Abrir carrinho/ }).click();
   const gaveta = gavetaDoPedido(page);
@@ -66,7 +66,7 @@ test('a partir de R$ 15,00 o botão Continuar libera e avança para Entrega', as
    por isso o bloqueio é conferido onde o carrinho muda de valor. */
 test('diminuir abaixo do mínimo bloqueia o avanço e aumentar de novo libera', async ({ page }) => {
   await abrirSite(page);
-  await abrirCard(page, 'c-15', 'Coca-Cola 1,5 L');
+  await abrirCard(page, 'bebidas', 'Coca-Cola 1,5 L');
   await montarNoModal(page, [], 2);                     // R$ 26,00
   await page.getByRole('button', { name: /^Abrir carrinho/ }).click();
   const gaveta = gavetaDoPedido(page);
@@ -85,9 +85,9 @@ test('diminuir abaixo do mínimo bloqueia o avanço e aumentar de novo libera', 
 
 test('arrastar a linha além do limiar remove o item', async ({ page }) => {
   await abrirSite(page);
-  await abrirCard(page, 'c-lata', 'Coca-Cola 350 ml');
+  await abrirCard(page, 'bebidas', 'Coca-Cola 350 ml');
   await montarNoModal(page, []);
-  await abrirCard(page, 'c-15', 'Coca-Cola 1,5 L');
+  await abrirCard(page, 'bebidas', 'Coca-Cola 1,5 L');
   await montarNoModal(page, []);
   await page.getByRole('button', { name: /^Abrir carrinho/ }).click();
   const gaveta = gavetaDoPedido(page);
@@ -99,7 +99,7 @@ test('arrastar a linha além do limiar remove o item', async ({ page }) => {
 
 test('arrastar pouco mantém o item no carrinho', async ({ page }) => {
   await abrirSite(page);
-  await abrirCard(page, 'c-lata', 'Coca-Cola 350 ml');
+  await abrirCard(page, 'bebidas', 'Coca-Cola 350 ml');
   await montarNoModal(page, []);
   await page.getByRole('button', { name: /^Abrir carrinho/ }).click();
   const gaveta = gavetaDoPedido(page);
@@ -111,7 +111,7 @@ test('arrastar pouco mantém o item no carrinho', async ({ page }) => {
 
 test('a lixeira (Remover) continua removendo o item', async ({ page }) => {
   await abrirSite(page);
-  await abrirCard(page, 'c-lata', 'Coca-Cola 350 ml');
+  await abrirCard(page, 'bebidas', 'Coca-Cola 350 ml');
   await montarNoModal(page, []);
   await page.getByRole('button', { name: /^Abrir carrinho/ }).click();
   const gaveta = gavetaDoPedido(page);
@@ -126,7 +126,7 @@ const estiloDepois = (alvo: Locator, prop: 'animationName' | 'boxShadow' | 'cont
 
 test('brilho-botao corre no botão liberado e o anel existe nos cards de bebida', async ({ page }) => {
   await abrirSite(page);
-  await abrirCard(page, 'c-15', 'Coca-Cola 1,5 L');
+  await abrirCard(page, 'bebidas', 'Coca-Cola 1,5 L');
   await montarNoModal(page, [], 2);                     // R$ 26,00: libera o avanço
   await page.getByRole('button', { name: /^Abrir carrinho/ }).click();
   const gaveta = gavetaDoPedido(page);
@@ -141,7 +141,7 @@ test('brilho-botao corre no botão liberado e o anel existe nos cards de bebida'
 test('no movimento reduzido o brilho do botão fica parado', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await abrirSite(page);
-  await abrirCard(page, 'c-15', 'Coca-Cola 1,5 L');
+  await abrirCard(page, 'bebidas', 'Coca-Cola 1,5 L');
   await montarNoModal(page, [], 2);
   await page.getByRole('button', { name: /^Abrir carrinho/ }).click();
   const avancar = botaoAvancar(gavetaDoPedido(page));

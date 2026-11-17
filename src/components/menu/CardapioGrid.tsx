@@ -5,15 +5,19 @@
    - Único desvio proposital: no original antigo a barra chamava scrollIntoView ao montar e rolava a PÁGINA até o
      cardápio; aqui só a barra rola (scrollLeft via scrollTo no próprio trilho), a página fica no lugar.
    - Scrollspy da v5 (gatilho duplo com IntersectionObserver + geometria), com a trava de 900 ms depois do clique.
-   - As bebidas seguem como categorias comuns na grade, no ItemCard, até a P2c (a v5 troca por um Barril 3D, P2d).
+   - Bebidas (P2c; v5 linhas 5363-5374 e 5462-5475): as categorias de bebida viram UMA entrada "Bebidas" no trilho e
+     uma seção só (#sec-bebidas), com a SecaoBebidas (Lista e "Ver todos"; o Barril 3D é da P2d). A numeração das
+     outras seções segue a posição na lista já agrupada, como na v5.
    - A entrada da grade (framer-motion) copia a v5. A grade só começa oculta depois de montar no navegador: no HTML do
      servidor ela aparece pronta. Movimento reduzido: <MotionConfig reducedMotion="user"> na seção, como a v5 na raiz, e a
      grade já nasce no estado final. */
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion, LayoutGroup, MotionConfig, useReducedMotion } from 'framer-motion';
 import type { Category } from '@/types/cardapio';
 import { entradasDaCategoria } from '@/lib/menu';
+import { agruparBebidas, entradasDeBebida, ordenarPorVolume } from '@/lib/bebidas';
 import { ItemCard, type AoAbrirProduto } from '@/components/product/ItemCard';
+import { SecaoBebidas } from '@/components/bebidas/SecaoBebidas';
 import { EASE, MOLA, grade } from '@/components/ui/movimento';
 
 /* A grade só começa oculta depois de montar no navegador. No HTML do servidor
@@ -27,7 +31,7 @@ function useMontado() {
 }
 
 function CategoryRail({ cats, active, onPick, parado }: {
-  cats: Category[];
+  cats: { id: string; title: string }[];
   active: string;
   onPick: (id: string) => void;
   parado: boolean;
@@ -66,7 +70,11 @@ function CategoryRail({ cats, active, onPick, parado }: {
   );
 }
 
-export function CardapioGrid({ menu, onOpen }: { menu: Category[]; onOpen: AoAbrirProduto }) {
+export function CardapioGrid({ menu: menuBruto, onOpen }: { menu: Category[]; onOpen: AoAbrirProduto }) {
+  /* Troca todas as categorias de bebida por UMA entrada "Bebidas", na posição da primeira delas. */
+  const menu = useMemo(() => agruparBebidas(menuBruto), [menuBruto]);
+  /* Todas as bebidas, do menor para o maior volume (v5: itensBarril + a ordem do Barril3D). */
+  const bebidas = useMemo(() => ordenarPorVolume(entradasDeBebida(menuBruto)), [menuBruto]);
   const [active, setActive] = useState(menu[0] ? menu[0].id : '');
   const refs = useRef<Record<string, HTMLDivElement | null>>({});
   const parado = useReducedMotion() === true;
@@ -142,6 +150,14 @@ export function CardapioGrid({ menu, onOpen }: { menu: Category[]; onOpen: AoAbr
         <CategoryRail cats={menu} active={active} onPick={pick} parado={parado} />
         <div className="mx-auto max-w-6xl px-4 py-14 md:py-20">
           {menu.map((cat, ci) => {
+            if ('bebidas' in cat) {
+              return (
+                <div key={cat.id} id={`sec-${cat.id}`} ref={(el) => { refs.current[cat.id] = el; }}
+                     className="scroll-mt-32">
+                  <SecaoBebidas itens={bebidas} onOpen={onOpen} />
+                </div>
+              );
+            }
             const entradas = entradasDaCategoria(cat);
             const unico = cat.products && cat.products.length === 1 ? cat.products[0] : null;
             const expandiu = unico && entradas.length > cat.products.length;
