@@ -154,10 +154,14 @@ test.describe('desktop, com mouse', () => {
       const antes = await transformDoCilindro(page);
       await page.keyboard.press('ArrowRight');
       await expect.poll(() => contador(page)).toBe('2');
-      await page.waitForTimeout(60);
-      const cedo = await transformDoCilindro(page);
+      // O contador muda na hora (evento do valor), mas o `transform` só chega ao DOM no próximo quadro de animação. No Chromium
+      // do CI, com vários workers e 3D por software, os quadros chegam a ~100 ms um do outro (medido: 5 em 120 leituras
+      // imediatas pegaram o valor antigo; o valor novo chegou ~0,6 s depois). Por isso: espera o PRIMEIRO valor diferente de
+      // "antes" (até 5 s), guarda-o, espera 1,5 s e exige que continue igual. Com mola, o primeiro valor seria intermediário
+      // e o segundo seria outro; com giro por passos, os dois são iguais.
+      let cedo = antes;
+      await expect.poll(async () => (cedo = await transformDoCilindro(page)), { timeout: 5000, intervals: [20, 50, 100] }).not.toBe(antes);   // girou
       await page.waitForTimeout(1500);
-      expect(cedo).not.toBe(antes);                          // girou
       expect(await transformDoCilindro(page)).toBe(cedo);   // e já estava no lugar
     });
   });
