@@ -8,23 +8,25 @@
      (como a v5 faz na raiz) desliga entrada, hover e toque;
    - rodapé: ano fixo 2026, literal da v5 (card "ano dinâmico antes de 01/01/2027", sem quebrar a hidratação).
    A nota de protótipo do original continua de fora. */
-import { motion } from 'framer-motion';
+import { MotionConfig, motion, useReducedMotion } from 'framer-motion';
 import type { Bairro, Loja as LojaCfg } from '@/types/cardapio';
 import { brl } from '@/lib/format';
 import { NOMES_DIA } from '@/lib/hours';
 import { Icone } from '@/components/cart/Icone';
 import { TituloSecao } from '@/components/ui/TituloSecao';
-import { grade, subir } from '@/components/ui/movimento';
+import { MOLA, grade, subir } from '@/components/ui/movimento';
 import { useStatusLoja } from '@/components/useStatusLoja';
 
 export function Loja({ cfg, bairros }: { cfg: LojaCfg; bairros: Bairro[] }) {
   const { status, hoje } = useStatusLoja(cfg);
+  const reduzido = useReducedMotion() === true;
   const ativos = bairros.filter((b) => b.ativo !== false);
   const zap = String(cfg.whatsapp || '').replace(/\D/g, '');
   const cartao = 'rounded-[var(--r-lg)] border border-line bg-surface p-6';
   const pilula = 'inline-flex items-center gap-2 rounded-pill border px-3 py-1.5 font-cond text-xs uppercase tracking-widest';
 
   return (
+    <MotionConfig reducedMotion="user">
     <section id="loja" className="relative border-t border-line bg-surface2">
       <div className="mx-auto max-w-6xl px-4 py-14 md:py-20">
         <TituloSecao eyebrow="A loja" titulo={cfg.nome} />
@@ -36,7 +38,7 @@ export function Loja({ cfg, bairros }: { cfg: LojaCfg; bairros: Bairro[] }) {
             {status ? (
               <p className={`${pilula} ${status.aberta ? 'border-ok/40 text-ok' : 'border-closed/40 text-closed'}`}>
                 <span className="relative flex h-1.5 w-1.5">
-                  {status.aberta && <span className="absolute inset-0 animate-ping rounded-pill bg-ok opacity-70" />}
+                  {status.aberta && !reduzido && <span className="absolute inset-0 animate-ping rounded-pill bg-ok opacity-70" />}
                   <span className={`relative h-1.5 w-1.5 rounded-pill ${status.aberta ? 'bg-ok' : 'bg-closed'}`} />
                 </span>
                 {status.texto}
@@ -130,16 +132,18 @@ export function Loja({ cfg, bairros }: { cfg: LojaCfg; bairros: Bairro[] }) {
           <motion.div variants={subir} className="flex flex-col gap-3 md:col-span-2">
             {zap && (
               <motion.a href={`https://wa.me/${zap}`} target="_blank" rel="noopener noreferrer"
+                        whileHover={{ y: -4 }} whileTap={{ scale: 0.97 }} transition={MOLA}
                         className="group flex flex-1 flex-col justify-between gap-6 rounded-[var(--r-lg)] bg-ok p-6 text-bg">
                 <Icone nome="zap" size={28} />
                 <span className="flex items-end justify-between gap-2 font-display text-xl uppercase leading-none">
                   Chamar no WhatsApp
-                  <span className="transition-transform duration-300 group-hover:translate-x-1" aria-hidden="true">→</span>
+                  <span className="transition-transform duration-300 group-hover:translate-x-1 motion-reduce:group-hover:translate-x-0" aria-hidden="true">→</span>
                 </span>
               </motion.a>
             )}
             {cfg.instagram && (
               <motion.a href={cfg.instagram} target="_blank" rel="noopener noreferrer"
+                        whileHover={{ y: -4 }} whileTap={{ scale: 0.97 }} transition={MOLA}
                         className="anel group flex items-center justify-between gap-3 rounded-[var(--r-lg)] border border-line bg-surface p-5 font-cond text-sm uppercase tracking-widest text-ink">
                 <span className="flex items-center gap-2.5">
                   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
@@ -149,7 +153,7 @@ export function Loja({ cfg, bairros }: { cfg: LojaCfg; bairros: Bairro[] }) {
                   </svg>
                   Ver no Instagram
                 </span>
-                <span className="text-accent transition-transform duration-300 group-hover:translate-x-1" aria-hidden="true">→</span>
+                <span className="text-accent transition-transform duration-300 group-hover:translate-x-1 motion-reduce:group-hover:translate-x-0" aria-hidden="true">→</span>
               </motion.a>
             )}
           </motion.div>
@@ -164,5 +168,6 @@ export function Loja({ cfg, bairros }: { cfg: LojaCfg; bairros: Bairro[] }) {
         </div>
       </div>
     </section>
+    </MotionConfig>
   );
 }
