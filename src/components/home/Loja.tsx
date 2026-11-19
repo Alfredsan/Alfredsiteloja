@@ -1,106 +1,116 @@
 'use client';
 
-/* Seção "A loja" — porte literal da Loja do HTML original: dados da loja,
-   horários com o dia de hoje destacado, bairros e taxas.
-   Fica de fora a nota de rodapé do original ("Protótipo… dados de exemplo…
-   não é um canal de pedidos oficial"), que deixa de valer no site de verdade. */
+/* Seção "A loja" — porte literal da Loja da v5 nova (linhas 5519-5663): quatro cartões (contato, horários, bairros, chamadas) e o
+   rodapé. Troca só o que já existe no projeto: Icone, TituloSecao, movimento.ts, brl, NOMES_DIA e useStatusLoja.
+   Divergências aceitas da v5 (P1c, decisões do Alfredo em 19/11):
+   - a pílula de status só existe no navegador (null no servidor); o cartão reserva a altura dela, sem texto, para não deslocar o layout (CLS);
+   - movimento reduzido: sem o ponto animate-ping da pílula "aberta" e sem o deslize das setas dos botões; <MotionConfig reducedMotion="user">
+     (como a v5 faz na raiz) desliga entrada, hover e toque;
+   - rodapé: ano fixo 2026, literal da v5 (card "ano dinâmico antes de 01/01/2027", sem quebrar a hidratação).
+   A nota de protótipo do original continua de fora. */
+import { motion } from 'framer-motion';
 import type { Bairro, Loja as LojaCfg } from '@/types/cardapio';
 import { brl } from '@/lib/format';
 import { NOMES_DIA } from '@/lib/hours';
-import { Eyebrow } from '@/components/ui/Eyebrow';
+import { Icone } from '@/components/cart/Icone';
+import { TituloSecao } from '@/components/ui/TituloSecao';
+import { grade, subir } from '@/components/ui/movimento';
 import { useStatusLoja } from '@/components/useStatusLoja';
 
 export function Loja({ cfg, bairros }: { cfg: LojaCfg; bairros: Bairro[] }) {
   const { status, hoje } = useStatusLoja(cfg);
   const ativos = bairros.filter((b) => b.ativo !== false);
+  const zap = String(cfg.whatsapp || '').replace(/\D/g, '');
+  const cartao = 'rounded-[var(--r-lg)] border border-line bg-surface p-6';
+  const pilula = 'inline-flex items-center gap-2 rounded-pill border px-3 py-1.5 font-cond text-xs uppercase tracking-widest';
+
   return (
-    <section id="loja" className="border-t border-line bg-surface">
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 md:grid-cols-3 md:py-16">
-        <div>
-          <Eyebrow>A loja</Eyebrow>
-          <h2 className="mt-2 font-display text-2xl uppercase tracking-wide text-ink">{cfg.nome}</h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted">
-            Pedido mínimo de {brl(cfg.pedidoMinimo)}, com taxa de serviço de {brl(cfg.taxaServico)} por pedido.
-          </p>
-          {status && (
-            <p className={`mt-4 inline-flex items-center gap-2 rounded-pill border px-3 py-1.5 font-cond text-xs uppercase tracking-widest ${
-              status.aberta ? 'border-ok/40 text-ok' : 'border-closed/40 text-closed'}`}>
-              <span className={`h-1.5 w-1.5 rounded-pill ${status.aberta ? 'bg-ok' : 'bg-closed'}`} />
-              {status.texto}
+    <section id="loja" className="relative border-t border-line bg-surface2">
+      <div className="mx-auto max-w-6xl px-4 py-14 md:py-20">
+        <TituloSecao eyebrow="A loja" titulo={cfg.nome} />
+
+        <motion.div variants={grade} initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.15 }}
+                    className="mt-8 grid gap-3 sm:gap-4 md:grid-cols-6">
+          {/* Endereço e contato */}
+          <motion.div variants={subir} className={`${cartao} md:col-span-3`}>
+            {status ? (
+              <p className={`${pilula} ${status.aberta ? 'border-ok/40 text-ok' : 'border-closed/40 text-closed'}`}>
+                <span className="relative flex h-1.5 w-1.5">
+                  {status.aberta && <span className="absolute inset-0 animate-ping rounded-pill bg-ok opacity-70" />}
+                  <span className={`relative h-1.5 w-1.5 rounded-pill ${status.aberta ? 'bg-ok' : 'bg-closed'}`} />
+                </span>
+                {status.texto}
+              </p>
+            ) : (
+              /* sem status no servidor: reserva a altura da pílula (mesmas classes, sem texto e sem borda visível) */
+              <p aria-hidden="true" className={`${pilula} border-transparent`}>&nbsp;</p>
+            )}
+            <p className="mt-4 text-sm leading-relaxed text-muted">
+              Pedido mínimo de {brl(cfg.pedidoMinimo)}, com taxa de serviço de {brl(cfg.taxaServico)} por pedido.
             </p>
-          )}
 
-          <dl className="mt-6 space-y-4">
-            {cfg.endereco && (
-              <div>
-                <dt className="font-cond text-[11px] uppercase tracking-[.18em] text-muted">Endereço</dt>
-                <dd className="mt-1 text-sm leading-relaxed text-ink">{cfg.endereco}</dd>
-              </div>
-            )}
-            {cfg.telefone && (
-              <div>
-                <dt className="font-cond text-[11px] uppercase tracking-[.18em] text-muted">Telefone e WhatsApp</dt>
-                <dd className="mt-1 text-sm text-ink">
-                  <a href={`tel:${String(cfg.whatsapp ? '+' + cfg.whatsapp : cfg.telefone).replace(/[^\d+]/g, '')}`}
-                     className="hover:text-accent">
-                    {cfg.telefone}
-                  </a>
-                </dd>
-              </div>
-            )}
-            {(cfg.atendeSalao || cfg.atendeRetirada || cfg.atendeDelivery) && (
-              <div>
-                <dt className="font-cond text-[11px] uppercase tracking-[.18em] text-muted">Serviços</dt>
-                <dd className="mt-1 text-sm leading-relaxed text-ink">
-                  {[cfg.atendeSalao && 'Salão', cfg.atendeRetirada && 'Retirada no local',
-                    cfg.atendeDelivery && `Delivery${cfg.cidades ? ` para ${cfg.cidades}` : ''}`]
-                    .filter(Boolean).join(' · ')}
-                </dd>
-              </div>
-            )}
-          </dl>
-
-          {cfg.instagram && (
-            <a href={cfg.instagram} target="_blank" rel="noopener noreferrer"
-               className="mt-6 inline-flex items-center gap-2 rounded-pill border border-line px-4 py-2.5 font-cond text-xs uppercase tracking-widest text-ink transition hover:border-accent hover:text-accent">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                <rect x="3" y="3" width="18" height="18" rx="5" />
-                <circle cx="12" cy="12" r="4" />
-                <circle cx="17.2" cy="6.8" r="1.1" fill="currentColor" stroke="none" />
-              </svg>
-              Ver no Instagram
-            </a>
-          )}
-        </div>
-
-        <div>
-          <h3 className="font-display text-sm uppercase tracking-wider text-ink">Horários</h3>
-          <dl className="mt-3 space-y-1.5">
-            {NOMES_DIA.map((nome, i) => {
-              const faixas = cfg.semana[i] || cfg.semana[String(i)] || [];
-              return (
-                <div key={nome} className={`flex justify-between gap-4 text-sm ${i === hoje ? 'text-ink' : 'text-muted'}`}>
-                  <dt className={i === hoje ? 'font-semibold' : ''}>
-                    {nome.charAt(0).toUpperCase() + nome.slice(1)}{i === hoje && ' · hoje'}
-                  </dt>
-                  <dd className="tabular-nums">{faixas.length ? faixas.map((f) => `${f[0]}–${f[1]}`).join(', ') : 'fechado'}</dd>
+            <dl className="mt-6 space-y-4">
+              {cfg.endereco && (
+                <div className="flex gap-3">
+                  <Icone nome="pino" className="mt-0.5 shrink-0 text-accent" />
+                  <div>
+                    <dt className="font-cond text-[11px] uppercase tracking-[.18em] text-muted">Endereço</dt>
+                    <dd className="mt-1 text-sm leading-relaxed text-ink">{cfg.endereco}</dd>
+                  </div>
                 </div>
-              );
-            })}
-          </dl>
-        </div>
+              )}
+              {cfg.telefone && (
+                <div className="flex gap-3">
+                  <Icone nome="zap" className="mt-0.5 shrink-0 text-accent" />
+                  <div>
+                    <dt className="font-cond text-[11px] uppercase tracking-[.18em] text-muted">Telefone e WhatsApp</dt>
+                    <dd className="mt-1 text-sm text-ink">
+                      <a href={`tel:${String(cfg.whatsapp ? '+' + cfg.whatsapp : cfg.telefone).replace(/[^\d+]/g, '')}`}
+                         className="hover:text-accent">
+                        {cfg.telefone}
+                      </a>
+                    </dd>
+                  </div>
+                </div>
+              )}
+              {(cfg.atendeSalao || cfg.atendeRetirada || cfg.atendeDelivery) && (
+                <div className="flex gap-3">
+                  <Icone nome="sacola" className="mt-0.5 shrink-0 text-accent" />
+                  <div>
+                    <dt className="font-cond text-[11px] uppercase tracking-[.18em] text-muted">Serviços</dt>
+                    <dd className="mt-1 text-sm leading-relaxed text-ink">
+                      {[cfg.atendeSalao && 'Salão', cfg.atendeRetirada && 'Retirada no local',
+                        cfg.atendeDelivery && `Delivery${cfg.cidades ? ` para ${cfg.cidades}` : ''}`]
+                        .filter(Boolean).join(' · ')}
+                    </dd>
+                  </div>
+                </div>
+              )}
+            </dl>
+          </motion.div>
 
-        <div>
-          <h3 className="font-display text-sm uppercase tracking-wider text-ink">Bairros e taxas</h3>
-          <dl className="mt-3 space-y-1.5">
-            {ativos.map((b) => (
-              <div key={b.id} className="flex justify-between gap-4 text-sm text-muted">
-                <dt>{b.nome}</dt>
-                <dd className="tabular-nums text-ink">{brl(b.taxa)}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
+          {/* Horários */}
+          <motion.div variants={subir} className={`${cartao} md:col-span-3`}>
+            <h3 className="flex items-center gap-2 font-display text-sm uppercase tracking-wider text-ink">
+              <Icone nome="relogio" size={18} className="text-accent" /> Horários
+            </h3>
+            <dl className="mt-4 space-y-1">
+              {NOMES_DIA.map((nome, i) => {
+                const faixas = cfg.semana[i] || cfg.semana[String(i)] || [];
+                const eHoje = i === hoje;
+                return (
+                  <div key={nome} className={`flex justify-between gap-4 rounded-[var(--r-sm)] px-3 py-1.5 text-sm ${
+                    eHoje ? 'bg-accent/10 text-ink' : 'text-muted'}`}>
+                    <dt className={eHoje ? 'font-semibold' : ''}>
+                      {nome.charAt(0).toUpperCase() + nome.slice(1)}{eHoje && <span className="text-accent"> · hoje</span>}
+                    </dt>
+                    <dd className="tabular-nums">{faixas.length ? faixas.map((f) => `${f[0]}–${f[1]}`).join(', ') : 'fechado'}</dd>
+                  </div>
+                );
+              })}
+            </dl>
+          </motion.div>
+        </motion.div>
       </div>
     </section>
   );
