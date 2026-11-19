@@ -110,7 +110,58 @@ export function Loja({ cfg, bairros }: { cfg: LojaCfg; bairros: Bairro[] }) {
               })}
             </dl>
           </motion.div>
+
+          {/* Bairros */}
+          <motion.div variants={subir} className={`${cartao} md:col-span-4`}>
+            <h3 className="flex items-center gap-2 font-display text-sm uppercase tracking-wider text-ink">
+              <Icone nome="moto" size={18} className="text-accent" /> Bairros e taxas
+            </h3>
+            <ul className="mt-4 flex flex-wrap gap-2">
+              {ativos.map((b) => (
+                <li key={b.id} className="inline-flex items-center gap-2 rounded-pill border border-line bg-bg px-3 py-1.5 text-sm">
+                  <span className="text-muted">{b.nome}</span>
+                  <span className="font-semibold tabular-nums text-ink">{brl(b.taxa)}</span>
+                </li>
+              ))}
+            </ul>
+          </motion.div>
+
+          {/* Chamadas */}
+          <motion.div variants={subir} className="flex flex-col gap-3 md:col-span-2">
+            {zap && (
+              <motion.a href={`https://wa.me/${zap}`} target="_blank" rel="noopener noreferrer"
+                        className="group flex flex-1 flex-col justify-between gap-6 rounded-[var(--r-lg)] bg-ok p-6 text-bg">
+                <Icone nome="zap" size={28} />
+                <span className="flex items-end justify-between gap-2 font-display text-xl uppercase leading-none">
+                  Chamar no WhatsApp
+                  <span className="transition-transform duration-300 group-hover:translate-x-1" aria-hidden="true">→</span>
+                </span>
+              </motion.a>
+            )}
+            {cfg.instagram && (
+              <motion.a href={cfg.instagram} target="_blank" rel="noopener noreferrer"
+                        className="anel group flex items-center justify-between gap-3 rounded-[var(--r-lg)] border border-line bg-surface p-5 font-cond text-sm uppercase tracking-widest text-ink">
+                <span className="flex items-center gap-2.5">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                    <rect x="3" y="3" width="18" height="18" rx="5" />
+                    <circle cx="12" cy="12" r="4" />
+                    <circle cx="17.2" cy="6.8" r="1.1" fill="currentColor" stroke="none" />
+                  </svg>
+                  Ver no Instagram
+                </span>
+                <span className="text-accent transition-transform duration-300 group-hover:translate-x-1" aria-hidden="true">→</span>
+              </motion.a>
+            )}
+          </motion.div>
         </motion.div>
+      </div>
+
+      <div className="border-t border-line">
+        <div className="mx-auto max-w-6xl px-4 py-6">
+          <p className="text-xs leading-relaxed text-muted">
+            © 2026 Pizzaria Chefe Paulista · Desenvolvido por Alfredo Mata dos Santos
+          </p>
+        </div>
       </div>
     </section>
   );
