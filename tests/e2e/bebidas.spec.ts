@@ -99,6 +99,33 @@ test('peso, na Lista: 0 fotos no carregamento; ao rolar a faixa, no máximo 12 f
 });
 
 /* Altura do esqueleto (página sem JavaScript = o HTML do servidor) contra a da seção pronta, na mesma largura. */
+test('peso, no Barril do desktop: 0 fotos no carregamento; ao abrir o Barril, no máximo 12 fotos e 0,6 MB', async ({ browser }) => {
+  const ctx = await browser.newContext({ ...DESKTOP, baseURL: 'http://localhost:3000' });
+  const page = await ctx.newPage();
+  const baixadas = new Map<string, number>();
+  page.on('response', async (r) => {
+    const caminho = new URL(r.url()).pathname;
+    if (!FOTOS_DE_BEBIDA.includes(caminho)) return;
+    const corpo = await r.body().catch(() => Buffer.alloc(0));
+    baixadas.set(caminho, (baixadas.get(caminho) ?? 0) + corpo.length);
+  });
+  await abrirSite(page);
+  await page.waitForLoadState('networkidle');
+  expect([...baixadas.keys()], 'fotos de bebida baixadas no carregamento').toEqual([]);
+
+  await page.locator(SECAO).scrollIntoViewIfNeeded();
+  await modo(page, 'Barril 3D').click();
+  await expect(page.locator(`${SECAO} [aria-roledescription="cartão"]`)).toHaveCount(12);
+  await expect.poll(() => page.locator(`${SECAO} img`).evaluateAll((imgs) => imgs.every((i) => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth > 0)), { timeout: 15_000 }).toBe(true);
+  await page.waitForLoadState('networkidle');
+  const total = [...baixadas.values()].reduce((a, b) => a + b, 0);
+  console.log(`fotos de bebida (Barril, desktop) depois de abrir: ${baixadas.size} · ${total} bytes (${(total / 1024 / 1024).toFixed(2)} MB)`);
+  expect(baixadas.size).toBeGreaterThan(0);
+  expect(baixadas.size).toBeLessThanOrEqual(12);
+  expect(total).toBeLessThanOrEqual(TETO_BYTES);
+  await ctx.close();
+});
+
 for (const [nome, largura, altura] of [['celular', 412, 915], ['desktop', 1280, 800]] as const) {
   test(`esqueleto com a mesma altura da seção pronta (${nome}, ${largura} px)`, async ({ browser }) => {
     const medir = async (comJs: boolean) => {
