@@ -83,6 +83,23 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
   const [tentou, setTentou] = useState(false);
   const tocar = (k: string) => setTocados((t) => (t[k] ? t : { ...t, [k]: true }));
   const painelRef = useRef<HTMLElement>(null);
+  /* Cabeçalho compacto (porte de referencia.html:3405-3425 e 3443-3447). Encolhe só quando sobra rolagem de
+     verdade (mais que ENCOLHE + 32 px), com histerese (liga em 24 px, desliga em 8 px): sem isso o cabeçalho
+     encolhia, a rolagem quase acabava num passo curto e o estado oscilava. O ouvinte é passivo. */
+  const ENCOLHE = 72;
+  const [rolou, setRolou] = useState(false);
+  const rolagemRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = rolagemRef.current;
+    if (!el) return;
+    const aoRolar = () => {
+      const y = el.scrollTop;
+      const sobra = el.scrollHeight - el.clientHeight;
+      setRolou((r) => (r ? y > 8 : y > 24 && sobra > ENCOLHE + 32));
+    };
+    el.addEventListener('scroll', aoRolar, { passive: true });
+    return () => el.removeEventListener('scroll', aoRolar);
+  }, []);
   const parado = useReducedMovimentoDepoisDeMontar();
   /* Resumo do total: aberto no computador, recolhido no celular (como na v5).
      Decidido depois de montar, para o HTML do servidor bater com o primeiro render. */
@@ -169,6 +186,11 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
   };
   const mostraErro = (k: keyof typeof erros) => ((tentou || tocados[k]) && erros[k]) || '';
   useEffect(() => { setTentou(false); }, [step]);
+  /* Cada passo começa do topo, com o cabeçalho inteiro. */
+  useEffect(() => {
+    if (rolagemRef.current) rolagemRef.current.scrollTop = 0;
+    setRolou(false);
+  }, [step, enviado, open]);
 
   const avancar = () => {
     if (!podeAvancar) {
@@ -253,32 +275,32 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
              transition={parado ? { duration: 0 } : PAINEL}
              style={teclado ? { top: teclado.topo, bottom: 'auto', height: teclado.altura } : undefined}
              className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-line bg-bg shadow-card">
-        <header className="relative shrink-0 overflow-hidden border-b border-line px-5 pb-4"
-                style={{ paddingTop: teclado ? '0.75rem' : 'calc(1.25rem + env(safe-area-inset-top, 0px))' }}>
+        <header className={`relative z-10 shrink-0 overflow-hidden border-b border-line bg-bg px-5 ${parado ? '' : 'transition-[padding,box-shadow] duration-300'} ${
+                  rolou ? 'pb-2.5 shadow-card' : 'pb-4'}`}
+                style={{ paddingTop: teclado ? '0.75rem' : `calc(${rolou ? '0.75rem' : '1.25rem'} + env(safe-area-inset-top, 0px))` }}>
           <div aria-hidden="true" className="ember-field pointer-events-none absolute inset-0 opacity-60" />
-          <div className="relative flex items-center justify-between gap-3">
-            <div>
-              <p className="font-cond text-[11px] uppercase tracking-[.22em] text-accent">{loja.nome}</p>
-              <h2 className="font-display text-xl uppercase tracking-wide text-ink">
-                Seu pedido
-                {itens > 0 && <span className="ml-2 align-middle font-cond text-xs tracking-widest text-muted">{itens} {itens === 1 ? 'item' : 'itens'}</span>}
-              </h2>
-            </div>
-            {/* text-sm leading-normal: na v5 o ✕ herda o font: 14px do invólucro do Artifact, que também zera o line-height (PEN-21). */}
-            <motion.button type="button" onClick={onClose} aria-label="Fechar carrinho"
-                    whileHover={parado ? undefined : { rotate: 90 }}
-                    whileTap={parado ? undefined : { scale: 0.9 }}
-                    transition={MOLA}
-                    className="grid h-10 w-10 place-items-center rounded-pill border border-line bg-bg/60 text-sm leading-normal text-muted hover:text-ink">✕</motion.button>
+          <div className="relative min-h-10 pr-14">
+            <h2 className={`font-display uppercase tracking-wide text-ink ${parado ? '' : 'transition-[font-size,line-height] duration-300'} ${
+                  rolou ? 'text-base leading-10' : 'text-xl leading-10'}`}>
+              Seu pedido
+              {itens > 0 && <span className="ml-2 align-middle font-cond text-xs tracking-widest text-muted">{itens} {itens === 1 ? 'item' : 'itens'}</span>}
+            </h2>
           </div>
+          {/* text-sm leading-normal: na v5 o ✕ herda o font: 14px do invólucro do Artifact, que também zera o line-height (PEN-21). */}
+          <motion.button type="button" onClick={onClose} aria-label="Fechar carrinho"
+                  whileHover={parado ? undefined : { rotate: 90 }}
+                  whileTap={parado ? undefined : { scale: 0.9 }}
+                  transition={MOLA}
+                  style={{ top: teclado ? '0.75rem' : `calc(${rolou ? '0.75rem' : '1.25rem'} + env(safe-area-inset-top, 0px))` }}
+                  className={`absolute right-4 z-10 grid h-10 w-10 place-items-center rounded-pill border border-line bg-bg/80 text-sm leading-normal text-muted backdrop-blur hover:text-ink ${parado ? '' : 'transition-[top] duration-300'}`}>✕</motion.button>
           {!enviado && carrinho.length > 0 && (
             <div className="relative">
-              <PassosCheckout step={step} setStep={(i) => { setStep(i); setEnviado(false); }} passos={PASSOS} parado={parado} />
+              <PassosCheckout step={step} setStep={(i) => { setStep(i); setEnviado(false); }} passos={PASSOS} parado={parado} compacto={rolou} />
             </div>
           )}
         </header>
 
-        <div className="sem-barra min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
+        <div ref={rolagemRef} className="sem-barra min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
           <motion.div key={`${open ? 'on' : 'off'}-${step}-${enviado}`}
                       initial={{ opacity: 0, x: 28 }}
                       animate={{ opacity: 1, x: 0 }}
