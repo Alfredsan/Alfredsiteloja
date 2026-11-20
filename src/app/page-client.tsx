@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import type { Loja, Bairro, Cupom, Category } from '@/types/cardapio';
+import { BarraProgresso } from '@/components/layout/BarraProgresso';
 import { Header } from '@/components/layout/Header';
 import { EmBreveSheet } from '@/components/layout/EmBreveSheet';
 import { BottomNav, type AbaNav } from '@/components/layout/BottomNav';
@@ -57,6 +58,7 @@ export function PageClient({ loja, bairros, cupons, menu }: PageClientProps) {
 
   return (
     <>
+      <BarraProgresso />{/* v5 linha 6837: antes do cabeçalho. */}
       <Header loja={loja} onCart={() => setCartOpen(true)} onPerfil={() => { setCartOpen(false); setFavOpen(false); setPerfilOpen(true); }} />
       {perfilOpen && <EmBreveSheet titulo="Meu perfil" onClose={() => setPerfilOpen(false)} />}
       {favOpen && <EmBreveSheet titulo="Favoritos" onClose={() => setFavOpen(false)} />}
