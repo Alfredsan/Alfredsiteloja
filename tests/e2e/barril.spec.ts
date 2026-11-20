@@ -146,23 +146,83 @@ test.describe('desktop, com mouse', () => {
   });
 
   test.describe('movimento reduzido', () => {
-    test.use({ reducedMotion: 'reduce' });
+    test.use({ reducedMotion: 'reduce' });   // contexto criado já com a preferência: vale antes do goto, não há janela com `false`
 
-    test('o giro é por passos: a rotação chega de uma vez, sem mola', async ({ page }) => {
-      await irAoBarril(page, false);
+    /* Registro por quadro (rAF) instalado ANTES de tudo, desde a montagem do cilindro, e não uma amostra por temporizador.
+       Anota também cada leitura de matchMedia (o framer-motion lê `(prefers-reduced-motion)` uma vez, na 1ª chamada do
+       useReducedMotion, e `parado` fica fixo por useState; é o que o registro mostra), o clique no "Barril 3D" e a seta.
+       Quando o teste falha, o registro inteiro vai anexado ao relatório (raf-barril.json). */
+    const SEL = '[aria-label="Girar bebidas: setas esquerda e direita"] .h-0.w-0';
+    type Quadro = [number, string];
+    type Registro = { mm: [number, string, boolean][]; quadros: Quadro[]; montagem: { t: number; reduzido: boolean } | null;
+                      clique: { t: number; reduzido: boolean } | null; seta: { t: number; reduzido: boolean } | null };
+    const lerRegistro = (page: Page) => page.evaluate(() => (window as unknown as { __reg: Registro }).__reg);
+    const anguloDe = (tr: string) => { const m = /matrix3d\(([-\d.e]+), 0, ([-\d.e]+)/.exec(tr); return m ? Math.atan2(+m[2], +m[1]) * 180 / Math.PI : NaN; };
+
+    test.beforeEach(async ({ page }) => {
+      await page.addInitScript((sel) => {
+        const w = window as unknown as { __reg: Registro; matchMedia: typeof matchMedia };
+        const reg: Registro = { mm: [], quadros: [], montagem: null, clique: null, seta: null };
+        w.__reg = reg;
+        const original = w.matchMedia.bind(window);
+        const reduzido = () => original('(prefers-reduced-motion: reduce)').matches;
+        w.matchMedia = (q: string) => { const r = original(q); reg.mm.push([Math.round(performance.now()), q, r.matches]); return r; };
+        let el: Element | null = null;
+        const laco = () => { if (el) reg.quadros.push([performance.now(), getComputedStyle(el).transform]); requestAnimationFrame(laco); };
+        requestAnimationFrame(laco);
+        new MutationObserver(() => {
+          const e = document.querySelector(sel);
+          if (e && e !== el) { el = e; reg.montagem = { t: performance.now(), reduzido: reduzido() }; }
+        }).observe(document, { childList: true, subtree: true });
+      }, SEL);
+    });
+
+    test.afterEach(async ({ page }, info) => {
+      if (info.status === info.expectedStatus) return;
+      const reg = await lerRegistro(page).catch(() => null);
+      await info.attach('raf-barril.json', { body: JSON.stringify(reg, null, 1), contentType: 'application/json' });
+    });
+
+    test('o giro é por passos: a rotação chega de uma vez, sem mola e sem quadro intermediário', async ({ page }) => {
+      await abrirSite(page);
+      await page.locator(SECAO).scrollIntoViewIfNeeded();
+      await page.evaluate(() => { const r = (window as unknown as { __reg: Registro }).__reg; r.clique = { t: performance.now(), reduzido: matchMedia('(prefers-reduced-motion: reduce)').matches }; });
+      await modo(page, 'Barril 3D').click();
+      await expect(page.locator(itens(false))).toHaveCount(12);
+      // "pronto": o cilindro montou e já passaram 5 quadros desde a montagem (sinal do próprio registro, sem temporizador)
+      await page.waitForFunction(() => { const r = (window as unknown as { __reg: Registro }).__reg; return !!r.montagem && r.quadros.filter((q) => q[0] > r.montagem!.t).length >= 5; });
       await page.locator(PALCO).focus();
-      const antes = await transformDoCilindro(page);
+      await page.evaluate(() => { const r = (window as unknown as { __reg: Registro }).__reg; r.seta = { t: performance.now(), reduzido: matchMedia('(prefers-reduced-motion: reduce)').matches }; });
       await page.keyboard.press('ArrowRight');
       await expect.poll(() => contador(page)).toBe('2');
-      // O contador muda na hora (evento do valor), mas o `transform` só chega ao DOM no próximo quadro de animação. No Chromium
-      // do CI, com vários workers e 3D por software, os quadros chegam a ~100 ms um do outro (medido: 5 em 120 leituras
-      // imediatas pegaram o valor antigo; o valor novo chegou ~0,6 s depois). Por isso: espera o PRIMEIRO valor diferente de
-      // "antes" (até 5 s), guarda-o, espera 1,5 s e exige que continue igual. Com mola, o primeiro valor seria intermediário
-      // e o segundo seria outro; com giro por passos, os dois são iguais.
-      let cedo = antes;
-      await expect.poll(async () => (cedo = await transformDoCilindro(page)), { timeout: 5000, intervals: [20, 50, 100] }).not.toBe(antes);   // girou
-      await page.waitForTimeout(1500);
-      expect(await transformDoCilindro(page)).toBe(cedo);   // e já estava no lugar
+      // espera o valor novo aparecer e mais 1,5 s de quadros depois dele (relógio do navegador, quadro a quadro)
+      await page.waitForFunction(() => {
+        const r = (window as unknown as { __reg: Registro }).__reg; const t0 = r.seta!.t;
+        const depois = r.quadros.filter((q) => q[0] > t0); if (!depois.length) return false;
+        const antes = r.quadros.filter((q) => q[0] <= t0).at(-1)?.[1];
+        const i = depois.findIndex((q) => q[1] !== antes); if (i < 0) return false;
+        return depois.at(-1)![0] - depois[i][0] >= 1500;
+      }, null, { timeout: 15_000, polling: 'raf' });
+
+      const r = await lerRegistro(page);
+      expect(r.montagem?.reduzido, 'matchMedia(reduce) na montagem do barril').toBe(true);
+      expect(r.clique?.reduzido, 'matchMedia(reduce) no clique').toBe(true);
+      expect(r.seta?.reduzido, 'matchMedia(reduce) na seta').toBe(true);
+      const primeira = r.mm.find(([, q]) => q.includes('prefers-reduced-motion'));
+      expect(primeira?.[2], 'a 1ª leitura do framer-motion (o `parado` fixado ao montar)').toBe(true);
+
+      const antesDaSeta = r.quadros.filter((q) => q[0] <= r.seta!.t);
+      const depoisDaSeta = r.quadros.filter((q) => q[0] > r.seta!.t);
+      expect(antesDaSeta.length).toBeGreaterThan(0);
+      // nenhum movimento antes do clique na seta (entrada, pré-carga em duas etapas): um único valor desde a montagem
+      expect(new Set(antesDaSeta.map((q) => q[1])).size, 'valores do transform antes da seta').toBe(1);
+      const inicial = antesDaSeta.at(-1)![1];
+      // depois da seta só existem o valor inicial (quadros anteriores ao primeiro quadro novo) e UM valor novo: o final
+      const distintos = [...new Set(depoisDaSeta.map((q) => q[1]))];
+      const novos = distintos.filter((v) => v !== inicial);
+      expect(novos.length, `valores novos depois da seta: ${distintos.map((v) => anguloDe(v).toFixed(2) + '°').join(', ')}`).toBe(1);
+      expect(anguloDe(novos[0])).toBeCloseTo(30, 1);
+      expect(depoisDaSeta.at(-1)![1]).toBe(novos[0]);
     });
   });
 });
