@@ -8,7 +8,8 @@
    - `foto`: a 1ª etapa da pré-carga (só a frente e as vizinhas); a v5 pede as 12 fotos ao montar.
    - Acessibilidade (decisão do Alfredo, P2d; Fase B, 21/11): o cartão fora da frente continua aria-hidden e NÃO pode
      receber foco. O framer-motion põe tabindex=0 em todo elemento com onTap (na v5 o Tab cai nos cartões escondidos);
-     aqui o toque é um onClick (com a trava `moveu` do arraste) e só a frente tem tabIndex={-1}. Também não vai `inert`,
+     aqui o toque é um onClick (com a trava `moveu` do arraste) e só a frente tem tabIndex={0}, com Enter/Espaço (o Tab
+     chega nela; o foco migra para a nova frente ao girar, em BarrilBebidas). Também não vai `inert`,
      que tiraria o toque que traz o cartão do lado para a frente, como na v5. O
    teclado usa as setas, os botões e o botão do nome (tests/e2e/barril.spec.ts). */
 import { motion, useTransform, type MotionValue } from 'framer-motion';
@@ -25,8 +26,13 @@ import { FUNDO_DA_FAIXA, tomDaFaixa } from './faixas';
 
 export interface PropsDaFace {
   e: Entrada; i: number; passo: number; raio: number; w: number; h: number; rot: MotionValue<number>;
-  frente: boolean; foto: boolean; onTap: () => void;
+  frente: boolean; foto: boolean; onTap: (porTeclado?: boolean) => void;
 }
+
+/** Enter ou Espaço na face da frente abre a bebida (o framer-motion fazia isso nas faces da v5 com `onTap`). */
+export const teclaDaFrente = (onTap: (porTeclado?: boolean) => void) => (ev: React.KeyboardEvent) => {
+  if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); onTap(true); }
+};
 
 export function BarrilFace({ e, i, passo, raio, w, h, rot, frente, foto, onTap }: PropsDaFace) {
   const ang = useTransform(rot, (r) => anguloDaFace(i, passo, r));
@@ -47,10 +53,10 @@ export function BarrilFace({ e, i, passo, raio, w, h, rot, frente, foto, onTap }
                   transform: `rotateY(${i * passo}deg) translateZ(${raio}px)` }}>
       <motion.div
         role="group" aria-roledescription="cartão" aria-label={nome} aria-hidden={frente ? undefined : true}
-        data-faixa={t.id} tabIndex={frente ? -1 : undefined}
-        onClick={onTap}
+        data-faixa={t.id} tabIndex={frente ? 0 : undefined}
+        onClick={() => onTap()} onKeyDown={frente ? teclaDaFrente(onTap) : undefined}
         style={{ scale, opacity, filter, boxShadow: sombra, pointerEvents: toque }}
-        className={`h-full w-full cursor-pointer select-none overflow-hidden rounded-[var(--r-lg)] border ${FUNDO_DA_FAIXA[t.id]} ${tomDaFaixa(t.id)} faixa-borda`}>
+        className={`h-full w-full cursor-pointer select-none overflow-hidden outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent rounded-[var(--r-lg)] border ${FUNDO_DA_FAIXA[t.id]} ${tomDaFaixa(t.id)} faixa-borda`}>
         <span aria-hidden="true" className="faixa-barra absolute inset-x-0 top-0 z-10 h-1.5" />
         <div className="card-foto-fundo relative m-2 overflow-hidden rounded-[calc(var(--r-lg)-6px)]" style={{ height: h * 0.62 }}>
           <div className="pointer-events-none h-full">{foto && <Foto item={e} size={150} eager />}</div>

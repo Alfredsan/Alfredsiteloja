@@ -67,6 +67,18 @@ export function BarrilBebidas({ itens, onOpen }: { itens: Entrada[]; onOpen: AoA
 
   useEffect(() => alvo.on('change', (a) => setAtivo(indiceDaFrente(a, passo, n))), [alvo, passo, n]);
 
+  /* Foco: se ele estava numa face que acabou de ficar oculta (aria-hidden), migra para a nova frente. O navegador tira o foco
+     do elemento quando ele perde o tabindex, então a última face focada é guardada (onFocus do palco) e, se o foco caiu no
+     <body> ou ainda está nela, vai para a frente nova. Sem isso o teclado perdia o lugar ao girar. */
+  const ultimaFace = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const palco = palcoRef.current; const face = ultimaFace.current; const foco = document.activeElement;
+    if (!palco || !face || face.getAttribute('aria-hidden') !== 'true') return;
+    ultimaFace.current = null;
+    if (foco !== document.body && foco !== face) return;
+    palco.querySelector<HTMLElement>('[aria-roledescription="cartão"]:not([aria-hidden="true"]), [aria-roledescription="garrafa"]:not([aria-hidden="true"])')?.focus();
+  }, [ativo]);
+
   const girar = (d: number) => alvo.set(alvoAoGirar(alvo.get(), passo, d));
   const trazer = (i: number) => alvo.set(alvoAoTrazer(alvo.get(), passo, n, i));
   const e = itens[ativo];
@@ -90,6 +102,8 @@ export function BarrilBebidas({ itens, onOpen }: { itens: Entrada[]; onOpen: AoA
            onKeyDown={(ev) => { if (ev.key === 'ArrowLeft') { ev.preventDefault(); girar(-1); } else if (ev.key === 'ArrowRight') { ev.preventDefault(); girar(1); } }}
            className={`relative mt-4 outline-none focus-visible:ring-2 focus-visible:ring-accent/40 rounded-[var(--r-lg)] ${celular ? 'pontilhado border border-line bg-surface2/70' : ''}`}
            style={{ height: celular ? h + 40 : h + 70, perspective: 760, perspectiveOrigin: '50% 40%', touchAction: 'pan-y', cursor: 'grab' }}
+           onFocus={(ev) => { const t = ev.target as HTMLElement; ultimaFace.current = t.hasAttribute('aria-roledescription') ? t : null; }}
+           onBlur={(ev) => { if (ev.relatedTarget) ultimaFace.current = null; }}
            onPointerDown={() => { moveu.current = false; }}>
         {celular && <div aria-hidden="true" className="barril-vinheta pointer-events-none absolute inset-0 rounded-[var(--r-lg)]" />}
         <motion.div
@@ -104,7 +118,7 @@ export function BarrilBebidas({ itens, onOpen }: { itens: Entrada[]; onOpen: AoA
             {itens.map((it, i) => (
               <Face key={it.id} e={it} i={i} passo={passo} raio={raio} w={w} h={h} rot={rot} frente={i === ativo}
                     foto={todas || liberadas.has(i) || pertoDaFrente(i, ativo, n)}
-                    onTap={() => { if (moveu.current) return; if (i === ativo) { if (!it.soldOut) onOpen(it.product, it.inicial); } else trazer(i); }} />
+                    onTap={(porTeclado) => { if (!porTeclado && moveu.current) return; if (i === ativo) { if (!it.soldOut) onOpen(it.product, it.inicial); } else trazer(i); }} />
             ))}
           </motion.div>
         </motion.div>

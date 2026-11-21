@@ -129,12 +129,36 @@ test('celular: arrasto horizontal gira o barril sem rolar a página', async ({ p
 test('celular: só a garrafa da frente tem tabindex; tocar numa do lado não leva o foco para um aria-hidden', async ({ page }) => {
   await irAoBarril(page, true);
   await expect(page.locator(`${itens(true)}[aria-hidden="true"][tabindex]`)).toHaveCount(0);
-  await expect(page.locator(`${itens(true)}:not([aria-hidden="true"])`)).toHaveAttribute('tabindex', '-1');
+  await expect(page.locator(`${itens(true)}:not([aria-hidden="true"])`)).toHaveAttribute('tabindex', '0');
   await page.getByRole('button', { name: 'Próxima bebida' }).click();
   await expect.poll(() => contador(page)).toBe('2');
   await expect(page.locator(`${itens(true)}[aria-hidden="true"][tabindex]`)).toHaveCount(0);
   const dentro = await page.evaluate(() => !!document.activeElement?.closest('[aria-hidden="true"]'));
   expect(dentro).toBe(false);
+});
+
+/* Teclado e foco na face da frente (Fase B): o Tab chega nela, Enter abre a bebida e, se o foco estiver numa face que acabou de
+   ficar oculta (girou pela seta), ele migra para a nova frente. Tocar num vizinho traz para a frente: já coberto em
+   "desktop, com mouse › tocar no cartão do lado traz ele para a frente" (cartão) e, no celular, pelos botões de seta. */
+test('teclado: o Tab chega na garrafa da frente e Enter abre a bebida', async ({ page }) => {
+  await irAoBarril(page, true);
+  await page.locator(PALCO).focus();
+  await page.keyboard.press('Tab');
+  await expect(page.locator(`${itens(true)}:not([aria-hidden="true"])`)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toContainText('Coca-Cola 350 ml');
+});
+
+test('teclado: o foco numa face que ficou oculta migra para a nova frente', async ({ page }) => {
+  await irAoBarril(page, true);
+  const frente = page.locator(`${itens(true)}:not([aria-hidden="true"])`);
+  await frente.focus();
+  await expect(frente).toBeFocused();
+  await page.keyboard.press('ArrowRight');   // a seta borbulha até o palco e gira
+  await expect.poll(() => contador(page)).toBe('2');
+  await expect(page.locator(`${itens(true)}[aria-hidden="true"]:focus`)).toHaveCount(0);
+  await expect(page.locator(`${itens(true)}:not([aria-hidden="true"])`)).toBeFocused();
+  expect(await page.evaluate(() => !!document.activeElement?.closest('[aria-hidden="true"]'))).toBe(false);
 });
 
 test.describe('desktop, com mouse', () => {
