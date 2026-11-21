@@ -26,7 +26,7 @@ export function BarrilGarrafa({ e, i, passo, raio, w, h, rot, frente, foto, onTa
          style={{ width: w, height: h, marginLeft: -w / 2, marginTop: -h / 2, transformStyle: 'preserve-3d',
                   transform: `rotateY(${i * passo}deg) translateZ(${raio}px)` }}>
       <motion.div role="group" aria-roledescription="garrafa" aria-label={nome} aria-hidden={frente ? undefined : true}
-                  tabIndex={-1} onTap={onTap} style={{ scale, opacity, pointerEvents: toque, willChange: 'transform, opacity' }}
+                  tabIndex={frente ? -1 : undefined} onClick={onTap} style={{ scale, opacity, pointerEvents: toque, willChange: 'transform, opacity' }}
                   className="h-full w-full cursor-pointer select-none">
         {foto && <Foto item={e} size={150} eager className="pointer-events-none origin-center scale-[1.55]" />}
       </motion.div>

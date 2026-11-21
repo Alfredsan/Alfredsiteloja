@@ -92,6 +92,51 @@ test('o botão do nome abre o modal da bebida da frente', async ({ page }) => {
   await expect(page.getByRole('dialog')).toContainText('Coca-Cola 350 ml');
 });
 
+/* Fase B (21/11): a página não alarga no celular (v5 linha 143), o gesto horizontal gira sem rolar a página e nenhum cartão
+   escondido é focável (só a frente tem tabindex). O toque é feito por CDP (Input.dispatchTouchEvent), como um dedo de verdade. */
+async function arrastar(page: Page, de: { x: number; y: number }, dx: number, dy: number) {
+  const cdp = await page.context().newCDPSession(page);
+  const passos = 12;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: de.x, y: de.y }] });
+  for (let k = 1; k <= passos; k++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: de.x + (dx * k) / passos, y: de.y + (dy * k) / passos }] });
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+}
+
+test('celular: a página não alarga para os lados (overflow-x: clip da v5)', async ({ page }) => {
+  await irAoBarril(page, true);
+  const r = await page.evaluate(() => {
+    window.scrollTo(300, window.scrollY);
+    return { x: window.scrollX, clip: getComputedStyle(document.documentElement).overflowX + '/' + getComputedStyle(document.body).overflowX };
+  });
+  expect(r.clip).toBe('clip/clip');
+  expect(r.x).toBe(0);
+});
+
+test('celular: arrasto horizontal gira o barril sem rolar a página', async ({ page }) => {
+  await irAoBarril(page, true);
+  await page.locator(PALCO).evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  const c = (await page.locator(PALCO).boundingBox())!;
+  const y0 = await page.evaluate(() => window.scrollY);
+  await arrastar(page, { x: c.x + c.width / 2, y: c.y + c.height / 2 }, -140, 12);   // quase horizontal
+  await expect.poll(() => contador(page), { timeout: 4000 }).not.toBe('1');
+  expect(await page.evaluate(() => window.scrollY)).toBe(y0);
+  expect(await page.evaluate(() => window.scrollX)).toBe(0);
+});
+
+test('celular: só a garrafa da frente tem tabindex; tocar numa do lado não leva o foco para um aria-hidden', async ({ page }) => {
+  await irAoBarril(page, true);
+  await expect(page.locator(`${itens(true)}[aria-hidden="true"][tabindex]`)).toHaveCount(0);
+  await expect(page.locator(`${itens(true)}:not([aria-hidden="true"])`)).toHaveAttribute('tabindex', '-1');
+  await page.getByRole('button', { name: 'Próxima bebida' }).click();
+  await expect.poll(() => contador(page)).toBe('2');
+  await expect(page.locator(`${itens(true)}[aria-hidden="true"][tabindex]`)).toHaveCount(0);
+  const dentro = await page.evaluate(() => !!document.activeElement?.closest('[aria-hidden="true"]'));
+  expect(dentro).toBe(false);
+});
+
 test.describe('desktop, com mouse', () => {
   test.use(DESKTOP);
 
