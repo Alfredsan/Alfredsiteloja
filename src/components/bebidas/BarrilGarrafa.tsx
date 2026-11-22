@@ -13,7 +13,7 @@ import {
   DISTANCIAS_DA_GARRAFA, ESCALAS_DA_GARRAFA, OPACIDADES_DA_GARRAFA, anguloDaFace, distanciaDaGarrafa, toqueDaGarrafa,
 } from '@/lib/barril';
 import { Foto } from '@/components/product/Foto';
-import type { PropsDaFace } from './BarrilFace';
+import { teclaDaFrente, type PropsDaFace } from './BarrilFace';
 
 export function BarrilGarrafa({ e, i, passo, raio, w, h, rot, frente, foto, onTap }: PropsDaFace) {
   const dist = useTransform(rot, (r) => distanciaDaGarrafa(anguloDaFace(i, passo, r), passo));   // 0 = de frente
@@ -26,8 +26,8 @@ export function BarrilGarrafa({ e, i, passo, raio, w, h, rot, frente, foto, onTa
          style={{ width: w, height: h, marginLeft: -w / 2, marginTop: -h / 2, transformStyle: 'preserve-3d',
                   transform: `rotateY(${i * passo}deg) translateZ(${raio}px)` }}>
       <motion.div role="group" aria-roledescription="garrafa" aria-label={nome} aria-hidden={frente ? undefined : true}
-                  tabIndex={-1} onTap={onTap} style={{ scale, opacity, pointerEvents: toque, willChange: 'transform, opacity' }}
-                  className="h-full w-full cursor-pointer select-none">
+                  tabIndex={frente ? 0 : undefined} onClick={() => onTap()} onKeyDown={frente ? teclaDaFrente(onTap) : undefined} style={{ scale, opacity, pointerEvents: toque, willChange: 'transform, opacity' }}
+                  className="h-full w-full cursor-pointer select-none outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
         {foto && <Foto item={e} size={150} eager className="pointer-events-none origin-center scale-[1.55]" />}
       </motion.div>
     </div>

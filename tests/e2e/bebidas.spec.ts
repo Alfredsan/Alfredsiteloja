@@ -72,13 +72,23 @@ test('peso, no modo padrão do aparelho (Barril no celular): 0 fotos no carregam
   expect(total).toBeLessThanOrEqual(TETO_BYTES);
 });
 
-test('peso, na Lista: 0 fotos no carregamento; ao rolar a faixa, no máximo 12 fotos e 0,6 MB', async ({ page }) => {
+/* Percorre a faixa horizontal por passos de uma largura de tela, até o fim, e a cada passo espera as fotos que estão à
+   vista. O `overflow-x: clip` do html/body (v5, linha 143) limita o pré-carregamento do `loading="lazy"` em faixas
+   horizontais (igual à v5): as fotos fora da tela só são pedidas quando entram nela. Por isso um salto direto ao fim
+   deixa as do meio sem carregar; o gesto real (arrastar, setas) passa por todas. Limites e prazo (15 s) não mudam. */
+test('peso, na Lista: 0 fotos no carregamento; ao rolar a faixa, no máximo 12 fotos e 0,6 MB', async ({ page }, testInfo) => {
   const baixadas = new Map<string, number>();
+  const comErro: { url: string; status?: number; falha?: string }[] = [];
   page.on('response', async (r) => {
     const caminho = new URL(r.url()).pathname;
     if (!FOTOS_DE_BEBIDA.includes(caminho)) return;
+    if (r.status() >= 400) comErro.push({ url: caminho, status: r.status() });
     const corpo = await r.body().catch(() => Buffer.alloc(0));
     baixadas.set(caminho, (baixadas.get(caminho) ?? 0) + corpo.length);
+  });
+  page.on('requestfailed', (r) => {
+    const caminho = new URL(r.url()).pathname;
+    if (FOTOS_DE_BEBIDA.includes(caminho)) comErro.push({ url: caminho, falha: r.failure()?.errorText });
   });
   await abrirSite(page);
   await page.waitForLoadState('networkidle');
@@ -87,23 +97,34 @@ test('peso, na Lista: 0 fotos no carregamento; ao rolar a faixa, no máximo 12 f
   await page.locator(SECAO).scrollIntoViewIfNeeded();
   await modo(page, 'Lista').click();
   await expect(page.locator(`${SECAO} button[data-faixa]`)).toHaveCount(12);
--  // percorre a faixa até o fim, para todas as fotos entrarem
--  await page.locator(FAIXA).evaluate((el) => { el.scrollLeft = el.scrollWidth; });
--  await expect.poll(() => page.locator(`${SECAO} img`).evaluateAll((imgs) => imgs.every((i) => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth > 0)), { timeout: 15_000 }).toBe(true);
-+  // percorre os cards para que cada imagem entre na área visível e dispare o lazy loading
-+  const cards = page.locator(`${SECAO} button[data-faixa]`);
-+  for (let i = 0; i < 12; i++) {
-+    await cards.nth(i).scrollIntoViewIfNeeded();
-+    // dá tempo para o navegador processar IntersectionObserver após cada rolagem
-+    await page.waitForTimeout(100);
-+  }
-+  await expect.poll(
-+    () => page.locator(`${SECAO} img`).evaluateAll((imgs) =>
-+      imgs.every((i) => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth > 0)
-+    ),
-+    { timeout: 30_000 }
-+  ).toBe(true);
+
+  const faixa = page.locator(FAIXA);
+  /* As imgs da seção que cruzam a área visível da faixa, com o estado de cada uma. */
+  const imgsDaSecao = () => page.locator(`${SECAO} img`).evaluateAll((imgs, aVista) => {
+    const f = document.querySelector('#sec-bebidas [data-faixa-bebidas]')!.getBoundingClientRect();
+    return imgs.map((i) => {
+      const el = i as HTMLImageElement; const b = el.getBoundingClientRect();
+      return { src: el.getAttribute('src'), complete: el.complete, naturalWidth: el.naturalWidth, aVista: b.right > f.left && b.left < f.right };
+    }).filter((i) => !aVista || i.aVista);
+  }, true);
+  const todasProntas = (l: { complete: boolean; naturalWidth: number }[]) => l.every((i) => i.complete && i.naturalWidth > 0);
+  try {
+    const { largura, maximo } = await faixa.evaluate((el) => ({ largura: el.clientWidth, maximo: el.scrollWidth - el.clientWidth }));
+    expect(largura, 'a faixa tem largura').toBeGreaterThan(0);
+    for (let x = 0; ; x = Math.min(x + largura, maximo)) {
+      await faixa.evaluate((el, v) => { el.scrollLeft = v; }, x);
+      await expect.poll(async () => todasProntas(await imgsDaSecao()), { timeout: 15_000, message: `fotos à vista com a faixa em ${x}px` }).toBe(true);
+      if (x >= maximo) break;
+    }
+    // no fim do percurso, as 12 fotos já passaram pela tela
+    await expect.poll(async () => (await page.locator(`${SECAO} img`).evaluateAll((imgs) => imgs.every((i) => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth > 0))), { timeout: 15_000 }).toBe(true);
+  } catch (e) {
+    const todas = await page.locator(`${SECAO} img`).evaluateAll((imgs) => imgs.map((i) => ({ src: (i as HTMLImageElement).getAttribute('src'), complete: (i as HTMLImageElement).complete, naturalWidth: (i as HTMLImageElement).naturalWidth })));
+    await testInfo.attach('imgs-incompletas.json', { contentType: 'application/json', body: JSON.stringify({ incompletas: todas.filter((i) => !(i.complete && i.naturalWidth > 0)), requisicoesComErro: comErro }, null, 2) });
+    throw e;
+  }
   await page.waitForLoadState('networkidle');
+  expect(comErro, 'requisições de foto com erro').toEqual([]);
   const total = [...baixadas.values()].reduce((a, b) => a + b, 0);
   console.log(`fotos de bebida (Lista) depois de rolar: ${baixadas.size} · ${total} bytes (${(total / 1024 / 1024).toFixed(2)} MB)`);
   expect(baixadas.size).toBeGreaterThan(0);
