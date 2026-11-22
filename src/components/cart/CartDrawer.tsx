@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useMemo, type ReactNode } from 'react';
-import { motion, AnimatePresence, LayoutGroup, useReducedMotion, type Variants } from 'framer-motion';
+import { motion, AnimatePresence, LayoutGroup, useReducedMotion } from 'framer-motion';
 import type { Loja, Bairro, Cupom, Category } from '@/types/cardapio';
 import type { LinhaCarrinho } from '@/types/cardapio';
 import { useCart } from './CartProvider';
@@ -11,12 +11,12 @@ import { montarLinha } from '@/lib/pricing';
 import { sugerirBebidas } from '@/lib/sugestoes';
 import { brl } from '@/lib/format';
 import { travarRolagem } from '@/lib/rolagem';
-import { Foto } from '@/components/product/Foto';
 import { Pizza } from '@/components/ui/Arte';
 import { Icone } from './Icone';
 import { ValorAnimado } from './ValorAnimado';
 import { PassosCheckout } from './PassosCheckout';
 import { ItemCarrinho } from './ItemCarrinho';
+import { TrilhoBebidas } from './TrilhoBebidas';
 import { SeletorBairro } from './SeletorBairro';
 import { CheckDesenhado } from './CheckDesenhado';
 
@@ -41,18 +41,10 @@ function useReducedMovimentoDepoisDeMontar() {
   return montado && reduzido === true;
 }
 
-/* Curvas, molas e variantes copiadas da v5 (EASE, MOLA, MOLA_MACIA, grade, subir, gaveta e cupom). */
+/* Curvas, molas e variantes copiadas da v5 (EASE, MOLA, MOLA_MACIA, gaveta e cupom; `grade` e `subir` agora moram no TrilhoBebidas). */
 const EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 const MOLA = { type: 'spring', stiffness: 380, damping: 30 } as const;
 const MOLA_MACIA = { type: 'spring', stiffness: 220, damping: 28 } as const;
-const grade: Variants = {
-  hidden: {},
-  show: { transition: { staggerChildren: 0.06, delayChildren: 0.04 } },
-};
-const subir: Variants = {
-  hidden: { opacity: 0, y: 26, scale: 0.97 },
-  show: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.55, ease: EASE } },
-};
 const PAINEL = { type: 'spring', stiffness: 320, damping: 34 } as const;
 const CUPOM = { type: 'spring', stiffness: 400, damping: 20 } as const;
 
@@ -350,24 +342,7 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
                 {sugestoes.length > 0 && (
                   <div className="mt-6">
                     <p className="font-display text-sm uppercase tracking-wider text-ink">Que tal uma bebida?</p>
-                    <motion.ul variants={parado ? undefined : grade} initial="hidden" animate="show"
-                               className="rail -mx-4 mt-3 flex gap-2.5 overflow-x-auto px-4 pb-1">
-                      {sugestoes.map((p) => (
-                        <motion.li key={p.id} variants={parado ? undefined : subir} className="w-32 shrink-0">
-                          <motion.button type="button" onClick={() => adicionar(montarLinha(p, {}, 1, ''))}
-                                         whileHover={parado ? undefined : { y: -3 }} whileTap={parado ? undefined : { scale: 0.95 }} transition={MOLA}
-                                         aria-label={`Adicionar ${p.title} por ${brl(p.basePrice)}`}
-                                         className="anel group flex h-full w-full flex-col rounded-[var(--r-md)] border border-line bg-surface p-2 text-left">
-                            <div className="h-20 overflow-hidden rounded-[10px] bg-surface2"><Foto item={p} size={64} /></div>
-                            <span className="mt-2 line-clamp-2 text-xs leading-snug text-ink">{p.title}</span>
-                            <span className="mt-auto flex items-center justify-between pt-2">
-                              <span className="text-xs font-semibold tabular-nums text-accent">{brl(p.basePrice)}</span>
-                              <span aria-hidden="true" className="grid h-6 w-6 place-items-center rounded-pill bg-accent text-sm leading-none text-bg transition-transform group-hover:rotate-90">+</span>
-                            </span>
-                          </motion.button>
-                        </motion.li>
-                      ))}
-                    </motion.ul>
+                    <TrilhoBebidas ofertas={sugestoes} onAdd={(p) => adicionar(montarLinha(p, {}, 1, ''))} parado={parado} />
                   </div>
                 )}
               </div>
