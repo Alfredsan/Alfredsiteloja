@@ -15,10 +15,12 @@ const trilhoDe = (gaveta: Locator) => gaveta.getByRole('list', { name: 'Bebidas 
 const itensNoCarrinho = (gaveta: Locator) => gaveta.getByRole('button', { name: /^Remover / });
 
 /* Uma lata no carrinho: as 6 outras bebidas viram sugestões (o trilho passa da largura da gaveta). */
-async function abrirGavetaComUmaLata(page: Page) {
+async function abrirGavetaComUmaLata(page: Page, linhas = 1) {
   await abrirSite(page);
-  await abrirCard(page, 'bebidas', 'Coca-Cola 350 ml');
-  await montarNoModal(page, []);
+  for (let i = 0; i < linhas; i++) {   // cada "adicionar" cria uma linha nova: a mesma lata não muda as sugestões
+    await abrirCard(page, 'bebidas', 'Coca-Cola 350 ml');
+    await montarNoModal(page, []);
+  }
   await page.getByRole('button', { name: /^Abrir carrinho/ }).click();
   const gaveta = gavetaDoPedido(page);
   const largura = page.viewportSize()!.width;
@@ -172,19 +174,20 @@ test.describe('celular, com o dedo', () => {
   }
 
   test('efeito do touch-pan-x (literal da v5): o gesto vertical que COMEÇA sobre a faixa não rola a gaveta; fora da faixa ela rola', async ({ page }) => {
-    const { gaveta, trilho } = await abrirGavetaComUmaLata(page);
+    const { gaveta, trilho } = await abrirGavetaComUmaLata(page, 2);   // duas linhas: a gaveta ficou mais baixa na T3 e precisa de percurso para o gesto
     const rolagem = gaveta.locator('div.sem-barra');
     const max = await rolagem.evaluate((e) => e.scrollHeight - e.clientHeight);
     expect(max, 'a gaveta precisa ter para onde rolar').toBeGreaterThan(60);
-    await rolagem.evaluate((e, v) => { e.scrollTop = v; }, Math.min(80, max));   // com espaço para rolar nos dois sentidos
+    await rolagem.evaluate((e, v) => { e.scrollTop = v; }, Math.floor(max / 2));   // no meio do percurso: espaço para rolar nos dois sentidos
     await page.waitForTimeout(300);
     const antes = await rolagem.evaluate((e) => Math.round(e.scrollTop));
     const b = (await trilho.boundingBox())!;
+    expect(await trilho.evaluate((t, p) => t.contains(document.elementFromPoint(p.x, p.y)), { x: b.x + b.width / 2, y: b.y + b.height / 2 }), 'o dedo começa sobre o trilho, não sobre o rodapé').toBe(true);
     await dedo(page, { x: b.x + b.width / 2, y: b.y + b.height / 2 }, 0, -90);
     await page.waitForTimeout(500);
     const sobreAFaixa = (await rolagem.evaluate((e) => Math.round(e.scrollTop))) - antes;
     const t = (await gaveta.getByText('Que tal uma bebida?').boundingBox())!;
-    await rolagem.evaluate((e, v) => { e.scrollTop = v; }, Math.min(80, max));
+    await rolagem.evaluate((e, v) => { e.scrollTop = v; }, Math.floor(max / 2));
     await page.waitForTimeout(300);
     await dedo(page, { x: 200, y: t.y + 6 }, 0, -90);
     await page.waitForTimeout(500);
