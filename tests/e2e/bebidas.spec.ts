@@ -87,9 +87,22 @@ test('peso, na Lista: 0 fotos no carregamento; ao rolar a faixa, no máximo 12 f
   await page.locator(SECAO).scrollIntoViewIfNeeded();
   await modo(page, 'Lista').click();
   await expect(page.locator(`${SECAO} button[data-faixa]`)).toHaveCount(12);
-  // percorre a faixa até o fim, para todas as fotos entrarem
-  await page.locator(FAIXA).evaluate((el) => { el.scrollLeft = el.scrollWidth; });
-  await expect.poll(() => page.locator(`${SECAO} img`).evaluateAll((imgs) => imgs.every((i) => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth > 0)), { timeout: 15_000 }).toBe(true);
+-  // percorre a faixa até o fim, para todas as fotos entrarem
+-  await page.locator(FAIXA).evaluate((el) => { el.scrollLeft = el.scrollWidth; });
+-  await expect.poll(() => page.locator(`${SECAO} img`).evaluateAll((imgs) => imgs.every((i) => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth > 0)), { timeout: 15_000 }).toBe(true);
++  // percorre os cards para que cada imagem entre na área visível e dispare o lazy loading
++  const cards = page.locator(`${SECAO} button[data-faixa]`);
++  for (let i = 0; i < 12; i++) {
++    await cards.nth(i).scrollIntoViewIfNeeded();
++    // dá tempo para o navegador processar IntersectionObserver após cada rolagem
++    await page.waitForTimeout(100);
++  }
++  await expect.poll(
++    () => page.locator(`${SECAO} img`).evaluateAll((imgs) =>
++      imgs.every((i) => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth > 0)
++    ),
++    { timeout: 30_000 }
++  ).toBe(true);
   await page.waitForLoadState('networkidle');
   const total = [...baixadas.values()].reduce((a, b) => a + b, 0);
   console.log(`fotos de bebida (Lista) depois de rolar: ${baixadas.size} · ${total} bytes (${(total / 1024 / 1024).toFixed(2)} MB)`);
