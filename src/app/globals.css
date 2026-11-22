@@ -369,6 +369,12 @@ html, body { overflow-x: clip; }
      cardápio: ela é o conteúdo do topo, não um enfeite. Quem não quiser vê-la
      para com um toque na pizza, e ela descansa no último quadro.          */
   * { transition-duration: .01ms !important; }
+  /* Correção de defeito do app (PEN-41), sem equivalente na v5 (o Barril 3D é do app; a v5 não tem este cilindro, então não há
+     linha de referência para o ADR-021). Contrato: em movimento reduzido o giro do Barril é por passos, sem mola. A regra de .01ms acima
+     deixava no cilindro uma transição CSS residual de `transform` (transition-property: all, easing ease) que, num quadro lento, aparecia
+     como ângulo intermediário (15,40° e 24,07° medidos na CI). Aqui o cilindro, que o app gira por JS, fica sem transição. Só neste bloco:
+     em movimento normal o cilindro já não tem transição (0s). A regra global não muda para o resto do site. */
+  .barril-cilindro { transition: none !important; }
 }
 
 :focus-visible { outline: 2px solid rgb(var(--c-accent)); outline-offset: 2px; }

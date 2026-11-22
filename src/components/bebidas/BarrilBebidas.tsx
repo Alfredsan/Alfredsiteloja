@@ -114,7 +114,7 @@ export function BarrilBebidas({ itens, onOpen }: { itens: Entrada[]; onOpen: AoA
           <div aria-hidden="true" className="barril-chao absolute left-1/2 rounded-[50%] blur-xl"
                style={{ width: w * 1.3, height: 26, marginLeft: -w * 0.65, top: `calc(50% + ${h / 2 + 6}px)` }} />
           <motion.div style={{ rotateY: rot, z: -raio, transformStyle: 'preserve-3d' }}
-                      className="absolute left-1/2 top-1/2 h-0 w-0">
+                      className="barril-cilindro absolute left-1/2 top-1/2 h-0 w-0">
             {itens.map((it, i) => (
               <Face key={it.id} e={it} i={i} passo={passo} raio={raio} w={w} h={h} rot={rot} frente={i === ativo}
                     foto={todas || liberadas.has(i) || pertoDaFrente(i, ativo, n)}
