@@ -214,6 +214,12 @@ test.describe('desktop, com mouse', () => {
     expect(cedo).not.toBe(final);
   });
 
+  test('movimento normal: o cilindro não tem transição CSS (o giro é só a mola do framer-motion)', async ({ page }) => {
+    await irAoBarril(page, false);
+    const css = await page.locator(CILINDRO).evaluate((e) => { const c = getComputedStyle(e); return { duracao: c.transitionDuration, propriedade: c.transitionProperty }; });
+    expect(css).toEqual({ duracao: '0s', propriedade: 'all' });   // o valor inicial do CSS: duração 0, ou seja, sem transição
+  });
+
   test.describe('movimento reduzido', () => {
     test.use({ reducedMotion: 'reduce' });   // contexto criado já com a preferência: vale antes do goto, não há janela com `false`
 
@@ -292,6 +298,33 @@ test.describe('desktop, com mouse', () => {
       expect(novos.length, `valores novos depois da seta: ${distintos.map((v) => anguloDe(v).toFixed(2) + '°').join(', ')}`).toBe(1);
       expect(anguloDe(novos[0])).toBeCloseTo(30, 1);
       expect(depoisDaSeta.at(-1)![1]).toBe(novos[0]);
+    });
+
+    /* PEN-41: a regra global `* { transition-duration: .01ms !important }` deixava no cilindro uma transição CSS de `transform`
+       (transition-property: all, easing ease) que, num quadro lento, aparecia como ângulo intermediário (15,40° e 24,07°).
+       Determinístico: nada de relógio nem de carga. */
+    test('o cilindro não tem transição CSS (a regra global de .01ms não vale para ele)', async ({ page }) => {
+      await irAoBarril(page, false);
+      const css = await page.locator(CILINDRO).evaluate((e) => { const c = getComputedStyle(e); return { propriedade: c.transitionProperty, duracao: c.transitionDuration }; });
+      expect(css, 'transition do cilindro em movimento reduzido').toEqual({ propriedade: 'none', duracao: '0s' });
+      await page.locator(PALCO).focus();
+      await page.keyboard.press('ArrowRight');
+      await expect.poll(() => contador(page)).toBe('2');
+      const animacoes = await page.locator(CILINDRO).evaluate((e) => document.getAnimations().filter((a) => (a.effect as KeyframeEffect | null)?.target === e).length);
+      expect(animacoes, 'animações CSS no cilindro depois de um giro').toBe(0);
+    });
+
+    test('com as animações desaceleradas (CDP), o giro vai direto a 30°, sem ângulo intermediário', async ({ page }) => {
+      await irAoBarril(page, false);
+      const c = await page.context().newCDPSession(page);
+      await c.send('Animation.enable');
+      await c.send('Animation.setPlaybackRate', { playbackRate: 0.00001 });   // a transição de .01 ms passaria a durar ~1 s: qualquer transição CSS no cilindro ficaria visível
+      await page.locator(PALCO).focus();
+      await page.keyboard.press('ArrowRight');
+      await expect.poll(() => contador(page)).toBe('2');
+      const lidos: number[] = [];
+      for (let i = 0; i < 5; i++) { lidos.push(Math.round(anguloDe(await transformDoCilindro(page)) * 100) / 100); await page.waitForTimeout(150); }
+      expect(lidos, 'ângulo do cilindro, 5 leituras').toEqual([30, 30, 30, 30, 30]);
     });
   });
 });
