@@ -649,9 +649,12 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
                   <div className="space-y-1.5 pt-3">
                     <LinhaTotal label="Subtotal" value={<ValorAnimado valor={subtotal} />} />
                     {descontoProdutos > 0 && cupom && <LinhaTotal label={`Cupom ${cupom.codigo}`} value={<>− <ValorAnimado valor={descontoProdutos} /></>} tone="ok" />}
-                    <LinhaTotal label={modo === 'delivery' ? `Entrega${regiao ? ` · ${regiao.nome}` : ''}` : 'Retirada'}
-                           value={modo === 'retirada' ? '—' : (regiao ? (freteFinal ? <ValorAnimado valor={freteFinal} /> : 'Grátis') : 'a calcular')}
-                           tone={modo === 'delivery' && regiao && !freteFinal ? 'ok' : undefined} />
+                    {/* No passo Itens ainda não há endereço: a linha da entrega só aparece a partir do passo Entrega (v5, 4243). */}
+                    {step > 0 && (
+                      <LinhaTotal label={modo === 'delivery' ? `Entrega${regiao ? ` · ${regiao.nome}` : ''}` : 'Retirada'}
+                             value={modo === 'retirada' ? '—' : (regiao ? (freteFinal ? <ValorAnimado valor={freteFinal} /> : 'Grátis') : 'a calcular')}
+                             tone={modo === 'delivery' && regiao && !freteFinal ? 'ok' : undefined} />
+                    )}
                     <LinhaTotal label="Taxa de serviço" value={brl(servico)} />
                   </div>
                 </motion.div>
