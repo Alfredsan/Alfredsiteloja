@@ -96,6 +96,8 @@ da faixa; soltando o mouse fora dela, o clique seguinte num card não abre nada.
   - **Faces do Barril: `onClick` e `tabIndex` só na frente (DES-40, ADR-033, decisão do Alfredo em 21/11):** a v5 põe `tabindex=0` em todas as faces (o framer-motion o faz em todo elemento com `onTap`), e o Tab cai em cartões `aria-hidden`. No app o toque é `onClick` (com a trava do arraste), só a frente tem `tabIndex=0` e abre com Enter ou Espaço, e o foco migra para a nova frente ao girar. O `overflow-x: clip` em `html, body` não é desvio (porte literal da v5, linha 143). Garantido por `tests/e2e/barril.spec.ts`.
   - **Anel do card de 2,5 L:** não é divergência. A v5 escreve um brilho dourado (`shadow-[…]`) que não vale na tela dela (o `shadow-card` vem depois no CSS gerado); o app copia o estilo computado: anel dourado + `shadow-card`.
 
+- **Foco ao fechar a gaveta (DES-41a, ADR-034, decisão do Alfredo em 22/11):** a v5 deixa o foco cair no `body`. No app o foco volta ao gatilho que abriu (botão do cabeçalho ou barra flutuante do celular) ou, se ele não estiver visível, a outro gatilho visível; não rola a página e não rouba o foco que já foi para outro lugar fora da gaveta. Mouse e toque não mostram anel. Garantido por `tests/e2e/gaveta-foco.spec.ts`.
+
 (O agendamento com loja fechada deixou de ser divergência em 13/11: a referência nova também mantém a escolha de horário.)
 
 ## Movimento reduzido: exceção da montagem (ADR-017)

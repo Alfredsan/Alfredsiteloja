@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, useMemo, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useMemo, type ReactNode, type RefObject } from 'react';
 import { motion, AnimatePresence, LayoutGroup, useReducedMotion } from 'framer-motion';
 import type { Loja, Bairro, Cupom, Category } from '@/types/cardapio';
 import type { LinhaCarrinho } from '@/types/cardapio';
@@ -20,9 +20,12 @@ import { TrilhoBebidas } from './TrilhoBebidas';
 import { SeletorBairro } from './SeletorBairro';
 import { CheckDesenhado } from './CheckDesenhado';
 
+export type GatilhoCarrinho = 'cabecalho' | 'flutuante';
+
 interface CartDrawerProps {
   open: boolean;
   onClose: () => void;
+  gatilhoRef?: RefObject<GatilhoCarrinho>;
   loja: Loja;
   bairros: Bairro[];
   cupons: Cupom[];
@@ -48,7 +51,7 @@ const MOLA_MACIA = { type: 'spring', stiffness: 220, damping: 28 } as const;
 const PAINEL = { type: 'spring', stiffness: 320, damping: 34 } as const;
 const CUPOM = { type: 'spring', stiffness: 400, damping: 20 } as const;
 
-export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartDrawerProps) {
+export function CartDrawer({ open, onClose, gatilhoRef, loja, bairros, cupons, menu }: CartDrawerProps) {
   const { carrinho, adicionar, alterarQuantidade, remover, cupomPedido, pedirCupom, informarCupom } = useCart();
   const [step, setStep] = useState(0);
   const [modo, setModo] = useState<'delivery' | 'retirada'>('delivery');
@@ -156,6 +159,20 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
     }
     return travarRolagem();
   }, [open]);
+
+  /* DES-41a: ao fechar, devolve o foco ao gatilho que abriu (ou a outro gatilho visível). Só age se o foco ficou na gaveta
+     ou se perdeu no body; se já foi para outro lugar, não rouba. Sem rolar a página. */
+  useEffect(() => {
+    if (!open) return;
+    const painel = painelRef.current;
+    return () => {
+      const ativo = document.activeElement;
+      if (ativo && ativo !== document.body && !painel?.contains(ativo)) return;
+      const visiveis = [...document.querySelectorAll<HTMLElement>('[data-gatilho-carrinho]')].filter((e) => e.getClientRects().length > 0);
+      const alvo = visiveis.find((e) => e.dataset.gatilhoCarrinho === gatilhoRef?.current) ?? visiveis[0];
+      alvo?.focus({ preventScroll: true });
+    };
+  }, [open, gatilhoRef]);
 
   const regiao = bairro && bairrosAtivos.find((b) => b.id === bairro);
   const totais = useMemo(() =>
