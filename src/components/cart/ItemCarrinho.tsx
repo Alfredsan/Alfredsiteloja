@@ -23,10 +23,10 @@ export function ItemCarrinho({ l, onQty, onRemover, parado }: {
                initial={parado ? false : { opacity: 0, y: -12, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }}
                exit={{ opacity: 0, x: -80, height: 0, marginBottom: 0, transition: parado ? PARADO : { duration: 0.22 } }}
                transition={parado ? PARADO : MOLA_MACIA}
-               className="relative mb-2.5 overflow-hidden rounded-[var(--r-md)]">
+               className="relative mb-2.5 overflow-hidden rounded-[var(--r-card)]">
       {/* Fundo vermelho que aparece por trás ao arrastar */}
       <div aria-hidden="true"
-           className={`absolute inset-0 flex items-center justify-end gap-2 rounded-[var(--r-md)] bg-hot px-5 font-cond text-xs uppercase tracking-widest text-onhot transition-opacity ${
+           className={`absolute inset-0 flex items-center justify-end gap-2 rounded-[var(--r-card)] bg-hot px-5 font-cond text-xs uppercase tracking-widest text-onhot transition-opacity ${
              arrastando ? 'opacity-100' : 'opacity-0'}`}>
         <Icone nome="lixo" size={16} /> Remover
       </div>

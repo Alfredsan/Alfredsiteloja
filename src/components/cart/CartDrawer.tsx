@@ -293,7 +293,7 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
         </header>
 
         <div ref={rolagemRef} className="sem-barra min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
-          <motion.div key={`${open ? 'on' : 'off'}-${step}-${enviado}`}
+          <motion.div key={enviado ? 'pronto' : (carrinho.length ? step : 'vazio')}
                       initial={{ opacity: 0, x: 28 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={parado ? { duration: 0 } : { duration: 0.26, ease: EASE }}>
@@ -314,7 +314,7 @@ export function CartDrawer({ open, onClose, loja, bairros, cupons, menu }: CartD
             ) : (
               <div className="p-4">
                 {/* Barra do pedido mínimo */}
-                <div className="mb-4 rounded-[var(--r-md)] border border-line bg-surface p-3.5">
+                <div className="mb-4 px-1 py-1">
                   <div className="flex items-center justify-between gap-3 text-xs">
                     <span className={falta > 0 ? 'text-muted' : 'text-ok'}>
                       {falta > 0
