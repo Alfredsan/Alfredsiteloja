@@ -97,6 +97,7 @@ da faixa; soltando o mouse fora dela, o clique seguinte num card não abre nada.
   - **Anel do card de 2,5 L:** não é divergência. A v5 escreve um brilho dourado (`shadow-[…]`) que não vale na tela dela (o `shadow-card` vem depois no CSS gerado); o app copia o estilo computado: anel dourado + `shadow-card`.
 
 - **Foco ao fechar a gaveta (DES-41a, ADR-034, decisão do Alfredo em 22/11):** a v5 deixa o foco cair no `body`. No app o foco volta ao gatilho que abriu (botão do cabeçalho ou barra flutuante do celular) ou, se ele não estiver visível, a outro gatilho visível; não rola a página e não rouba o foco que já foi para outro lugar fora da gaveta. Mouse e toque não mostram anel. Garantido por `tests/e2e/gaveta-foco.spec.ts`.
+- **Esc fecha a gaveta (DES-41c, ADR-034, decisão do Alfredo em 22/11 e escopo em 27/11):** a v5 não fecha a gaveta com Esc. No app, Esc fecha a gaveta aberta e o foco volta ao gatilho (DES-41a). Não fecha quando a lista de bairros está aberta (o Esc fecha só a lista, como na v5) nem quando há outro diálogo `aria-modal` por cima (o modal do produto fecha sozinho). Dentro de um campo de texto (nome, endereço), o Esc segue fechando a gaveta. O ouvinte fica na captura do `window`, para ver o modal antes de ele sair do DOM. Garantido por `tests/e2e/gaveta-esc.spec.ts`.
 
 (O agendamento com loja fechada deixou de ser divergência em 13/11: a referência nova também mantém a escolha de horário.)
 
