@@ -128,7 +128,7 @@ export function Header({ loja, onCart, onPerfil }: HeaderProps) {
             </svg>
           </button>
 
-          <motion.button type="button" onClick={onCart} tabIndex={0}
+          <motion.button type="button" onClick={onCart} tabIndex={0} data-gatilho-carrinho="cabecalho"
                   whileHover={animar ? { scale: 1.06 } : undefined}
                   whileTap={animar ? { scale: 0.92 } : undefined}
                   transition={MOLA}
