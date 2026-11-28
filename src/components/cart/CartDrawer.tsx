@@ -174,6 +174,27 @@ export function CartDrawer({ open, onClose, gatilhoRef, loja, bairros, cupons, m
     };
   }, [open, gatilhoRef]);
 
+  /* DES-41c: Esc fecha a gaveta aberta (a v5 não fecha); o foco volta ao gatilho pelo efeito da DES-41a.
+     Não fecha quando (1) a lista de bairros está aberta (o Esc é dela) ou (2) há outro diálogo por cima
+     (modal do produto, folha "em breve": `role="dialog"` com `aria-modal`), que fecha sozinho com o mesmo Esc.
+     Dentro de um campo de texto o Esc segue fechando a gaveta. Ouvinte na CAPTURA do window: roda antes do Esc do modal
+     (ouvinte no document); na bolha, o React já teria tirado o modal do DOM (microtarefas entre ouvintes) e a gaveta fecharia junto. */
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const listaAbertaRef = useRef(listaAberta);
+  listaAbertaRef.current = listaAberta;
+  useEffect(() => {
+    if (!open) return;
+    const aoTeclar = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return;
+      if (listaAbertaRef.current || (e.target instanceof Element && e.target.closest('[role="listbox"]'))) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      onCloseRef.current();
+    };
+    window.addEventListener('keydown', aoTeclar, true);
+    return () => window.removeEventListener('keydown', aoTeclar, true);
+  }, [open]);
+
   const regiao = bairro && bairrosAtivos.find((b) => b.id === bairro);
   const totais = useMemo(() =>
     calcularTotais({ lines: carrinho, modo, regiao: regiao || null, cupom, cfg: loja }),
