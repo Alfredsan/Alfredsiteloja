@@ -23,7 +23,8 @@ O que a leitura encontrou e que pesa na migração. Nada foi corrigido aqui.
    `309`). A rota da ARQ-07 precisa conferir por conta própria.
 3. **A equivalência compara com a v5, não com o HTML original do backup.** Em `tools/sprint1_equivalencia.mjs`,
    `ORIGINAL = REFERENCIA_V5`. O `CLAUDE.md` diz que a referência das regras é o HTML original de `backup\fase-3\original\`.
-   O trecho de CEP da v5 fica neutralizado na comparação. Decidir qual dos dois textos vale é do Alfredo.
+   O trecho de CEP da v5 fica neutralizado na comparação. Decidir qual dos dois textos vale é do Alfredo. Histórico e
+   medição contra as duas fontes: [`docs/equivalencia-fontes.md`](../equivalencia-fontes.md).
 4. **A queda para o cardápio salvo não aparece para ninguém na tela.** Sem as variáveis do Supabase não há nem log
    (seção f). Uma lista vazia de `horarios`, `bairros` ou `cupons` não aciona a reserva.
 5. **Todos os cupons chegam ao navegador,** inclusive os inativos (seção g, SEG-02 / AUD-003).
@@ -574,9 +575,10 @@ tabelas do pagamento e a P3e entre as etapas 2 e 3.
 | **KDS, motoboy, 5S e IA operacional** | não existem | módulos próprios | item 12, depois da etapa 4 |
 | **Governança e papéis das IAs** | `CLAUDE.md` da raiz e equipe atual | Mestre e Contrato no topo, papéis e prefixo próprios | itens 1, 5 e 6 |
 
-**Lacunas sem linha própria no ARQ-08:** formas de pagamento (PicPay), destino dos cupons, taxa de serviço e pedido
-mínimo, grade semanal de horários, etapa do login de clientes, avaliações, favoritos, PWA e Realtime. Descrições e fotos
-cabem no item 7 e no AUD-005, mas o plano não as cita. Incluí-las no plano é decisão do Alfredo.
+**Atualização de 30/11:** formas de pagamento (PicPay), cupons, grade semanal, cargos, taxa de serviço e pedido mínimo
+entraram no ARQ-08 como L1 a L6; descrições e fotos estão no item 7 e no AUD-005. A coluna "Plano ARQ-08" acima mostra
+o plano **antes** dessa inclusão. **Continuam sem linha própria:** etapa do login de clientes, avaliações, favoritos,
+PWA e Realtime. Incluí-las no plano é decisão do Alfredo.
 
 ## Não confirmado: o que falta conferir fora do repositório
 
