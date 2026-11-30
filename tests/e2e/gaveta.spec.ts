@@ -9,21 +9,49 @@ const gavetaDoPedido = (page: Page) => page.getByRole('complementary', { name: '
 const linhasDoCarrinho = (gaveta: Locator) =>
   gaveta.getByRole('listitem').filter({ has: gaveta.page().getByRole('button', { name: /^Remover/ }) });
 
-/* Arrasta a linha pela direita (longe do botão de remover) no eixo horizontal.
+/* Ponto de agarrar: na altura do título do produto (o primeiro <p> da linha), a 40 px da borda
+   direita (sobre o preço), longe do Stepper e da lixeira, que ficam na linha de baixo. Assim os
+   arrastes de -40 e -220 px soltam dentro da tela. O ponto antigo (16 px da borda direita, meia
+   altura) ficava rente ao círculo do botão "Remover" desde a T3; como o conteúdo da linha anda
+   0,7 × dx sob o mouse (dragElastic), na soltura o botão ficava sob o ponteiro e às vezes recebia
+   o clique, removendo o item no arraste curto. */
+async function pontoDeAgarrar(linha: Locator) {
+  const box = (await linha.boundingBox())!;
+  const t = (await linha.locator('p').first().boundingBox())!;
+  return { x: box.x + box.width - 40, y: t.y + t.height / 2 };
+}
+/* O elemento sob (x, y) está dentro de um botão? */
+const dentroDeBotao = (page: Page, x: number, y: number) =>
+  page.evaluate(([px, py]) => {
+    const el = document.elementFromPoint(px, py);
+    return el ? el.closest('button') !== null : false;
+  }, [x, y] as const);
+
+/* Arrasta a linha no eixo horizontal, agarrando pelo título.
    Espera a gaveta terminar de entrar (animação do x): medida no meio da animação,
-   a linha ainda está fora da tela, o mouse não pega nela e o arraste não começa. */
+   a linha ainda está fora da tela, o mouse não pega nela e o arraste não começa.
+   Espera também a linha parar (a entrada dela é uma mola em y e escala): a caixa precisa
+   ficar igual em três leituras seguidas. Prova que a partida (antes do arraste) e a soltura
+   (medida com o mouse já no fim do arraste, logo antes de soltar) não estão dentro de um botão. */
 async function arrastar(page: Page, gaveta: Locator, linha: Locator, dx: number) {
   const largura = page.viewportSize()!.width;
   await expect.poll(async () => {
     const g = await gaveta.boundingBox();
     return g ? Math.round(g.x + g.width) : -1;
   }).toBe(largura);
-  const box = (await linha.boundingBox())!;
-  const x = box.x + box.width - 16;
-  const y = box.y + box.height / 2;
+  const leituras: string[] = [];
+  await expect.poll(async () => {
+    const b = await linha.boundingBox();
+    leituras.push(b ? [b.x, b.y, b.width, b.height].map((v) => v.toFixed(1)).join(',') : '');
+    const ult = leituras.slice(-3);
+    return ult.length === 3 && ult[0] !== '' && ult.every((v) => v === ult[0]);
+  }, { intervals: [50] }).toBe(true);
+  const { x, y } = await pontoDeAgarrar(linha);
+  expect(await dentroDeBotao(page, x, y), 'partida do arraste dentro de um botão').toBe(false);
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x + dx, y, { steps: 12 });
+  expect(await dentroDeBotao(page, x + dx, y), 'soltura do arraste dentro de um botão').toBe(false);
   await page.mouse.up();
 }
 
