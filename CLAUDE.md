@@ -159,6 +159,11 @@ rejeitou e por quê.
 - Banco, autenticação e pagamentos: só nas tarefas marcadas como Claude Code, com OK do Alfredo antes de aplicar qualquer coisa no Supabase. `.env` e segredos: nunca.
 - Merges na `main` só com OK do Alfredo (ver regra 10).
 
+## Arquitetura-alvo (v3.6)
+
+- O Documento Mestre v3.6 e o Contrato de Governança v3.3 (em `docs/arquitetura/`, com os `CLAUDE_v3.6.md` e `AGENTS_v3.6.md` propostos) são o **destino** do projeto (decisão do Alfredo em 28/11, ADR-036).
+- A adoção é **por etapas**: cada item entra por ADR próprio, na ordem do plano de transição (`docs/arq-08-avaliacao-rascunhos.md`). Até lá, este `CLAUDE.md` e os ADRs vigentes regem o trabalho, e o site publicado não pode quebrar na transição.
+
 ## Referência v5 (Artifact)
 
 - Fonte da referência v5: Artifact https://claude.ai/artifact/1Kpm4u8wMaMiLAQ4H472bt. Identifique sempre pelo link, nunca pelo nome (o nome pode mudar).
