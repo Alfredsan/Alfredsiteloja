@@ -5,11 +5,11 @@ import { brl } from './format';
 import { hhmm, type Agendamento } from './hours';
 
 export const PAGAMENTOS = [
-  { id: 'pix',      nome: 'PIX',               nota: 'Chave enviada no WhatsApp' },
-  { id: 'dinheiro', nome: 'Dinheiro',          nota: 'Informe o troco' },
-  { id: 'credito',  nome: 'Cartão de crédito', nota: 'Mastercard, Elo, American Express' },
-  { id: 'debito',   nome: 'Cartão de débito',  nota: 'Maestro e RedeShop' },
-  { id: 'picpay',   nome: 'PicPay',            nota: 'Na entrega' },
+  { id: 'pix',      nome: 'PIX',               nota: 'Online pela InfinitePay ou chave no WhatsApp' },
+  { id: 'dinheiro', nome: 'Dinheiro',          nota: 'Na entrega ou no balcão, com a loja aberta. Informe o troco.' },
+  { id: 'credito',  nome: 'Cartão de crédito', nota: 'Visa, Mastercard, Elo e American Express · online ou maquininha' },
+  { id: 'debito',   nome: 'Cartão de débito',  nota: 'Visa, Mastercard e Elo · maquininha na entrega ou balcão' },
+  { id: 'picpay',   nome: 'PicPay',            nota: 'Com a loja aberta · finalizado pelo WhatsApp' },
 ] as const;
 
 export interface Totais {

@@ -16,11 +16,14 @@ import { Icone } from '@/components/cart/Icone';
 import { TituloSecao } from '@/components/ui/TituloSecao';
 import { MOLA, grade, subir } from '@/components/ui/movimento';
 import { useStatusLoja } from '@/components/useStatusLoja';
+import { MapaEntrega } from '@/components/MapaEntrega';
+import { bairrosComTaxasDosPolos } from '@/lib/entrega';
 
 export function Loja({ cfg, bairros }: { cfg: LojaCfg; bairros: Bairro[] }) {
   const { status, hoje } = useStatusLoja(cfg);
   const reduzido = useReducedMotion() === true;
-  const ativos = bairros.filter((b) => b.ativo !== false);
+  const ativos = bairrosComTaxasDosPolos(bairros).filter((b) => b.ativo !== false);
+  const grupos = Array.from(new Map(ativos.map((b) => [b.cidade || 'Outros', true])).keys());
   const zap = String(cfg.whatsapp || '').replace(/\D/g, '');
   const cartao = 'rounded-[var(--r-lg)] border border-line bg-surface p-6';
   const pilula = 'inline-flex items-center gap-2 rounded-pill border px-3 py-1.5 font-cond text-xs uppercase tracking-widest';
@@ -89,6 +92,7 @@ export function Loja({ cfg, bairros }: { cfg: LojaCfg; bairros: Bairro[] }) {
                 </div>
               )}
             </dl>
+            <MapaEntrega somenteLoja />
           </motion.div>
 
           {/* Horários */}
@@ -118,11 +122,18 @@ export function Loja({ cfg, bairros }: { cfg: LojaCfg; bairros: Bairro[] }) {
             <h3 className="flex items-center gap-2 font-display text-sm uppercase tracking-wider text-ink">
               <Icone nome="moto" size={18} className="text-accent" /> Bairros e taxas
             </h3>
-            <ul className="mt-4 flex flex-wrap gap-2">
-              {ativos.map((b) => (
-                <li key={b.id} className="inline-flex items-center gap-2 rounded-pill border border-line bg-bg px-3 py-1.5 text-sm">
-                  <span className="text-muted">{b.nome}</span>
-                  <span className="font-semibold tabular-nums text-ink">{brl(b.taxa)}</span>
+            <ul className="sem-barra mt-4 max-h-64 space-y-4 overflow-y-auto pr-1">
+              {grupos.map((cidade) => (
+                <li key={cidade}>
+                  <p className="mb-2 font-cond text-[11px] uppercase tracking-widest text-muted">{cidade}</p>
+                  <ul className="flex flex-wrap gap-2">
+                    {ativos.filter((b) => (b.cidade || 'Outros') === cidade).map((b) => (
+                      <li key={b.id} className="inline-flex items-center gap-2 rounded-pill border border-line bg-bg px-3 py-1.5 text-sm">
+                        <span className="text-muted">{b.nome}</span>
+                        <span className="font-semibold tabular-nums text-ink">{brl(b.taxa)}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </li>
               ))}
             </ul>

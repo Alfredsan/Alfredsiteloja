@@ -31,7 +31,8 @@ test('estrutura: quatro cartões, títulos, WhatsApp em destaque, Instagram e ro
   await expect(loja.getByText('Sábado · hoje')).toBeVisible();
   // um chip por bairro ativo
   const ativos = (dados.bairros as { ativo?: boolean }[]).filter((b) => b.ativo !== false).length;
-  await expect(loja.locator('ul > li')).toHaveCount(ativos);
+  // A interface pública acrescenta os bairros vizinhos atendidos por cada polo.
+  await expect(loja.locator('ul ul > li')).toHaveCount(ativos + 36);
   await expect(loja.getByRole('link', { name: /Chamar no WhatsApp/ })).toBeVisible();
   await expect(loja.getByRole('link', { name: /Ver no Instagram/ })).toBeVisible();
   await expect(loja.getByText('© 2026 Pizzaria Chefe Paulista · Desenvolvido por Alfredo Mata dos Santos')).toBeVisible();

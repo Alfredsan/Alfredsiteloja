@@ -19,6 +19,8 @@ import { ItemCarrinho } from './ItemCarrinho';
 import { TrilhoBebidas } from './TrilhoBebidas';
 import { SeletorBairro } from './SeletorBairro';
 import { CheckDesenhado } from './CheckDesenhado';
+import { MapaEntrega } from '@/components/MapaEntrega';
+import { consultarCep, normalizarTextoEndereco } from '@/lib/entrega';
 
 export type GatilhoCarrinho = 'cabecalho' | 'flutuante';
 
@@ -58,6 +60,10 @@ export function CartDrawer({ open, onClose, gatilhoRef, loja, bairros, cupons, m
   const [bairro, setBairro] = useState('');
   const [nome, setNome] = useState('');
   const [endereco, setEndereco] = useState('');
+  const [cep, setCep] = useState('');
+  const [numero, setNumero] = useState('');
+  const [complemento, setComplemento] = useState('');
+  const [erroCep, setErroCep] = useState('');
   const [pagamento, setPagamento] = useState('pix');
   const [troco, setTroco] = useState('');
   const [cupomInput, setCupomInput] = useState('');
@@ -69,6 +75,9 @@ export function CartDrawer({ open, onClose, gatilhoRef, loja, bairros, cupons, m
   const [abertura, setAbertura] = useState<Abertura | null | undefined>(null);
   const [horario, setHorario] = useState('');
   const [copiado, setCopiado] = useState(false);
+  const [infinitePayLoading, setInfinitePayLoading] = useState(false);
+  const [infinitePayError, setInfinitePayError] = useState('');
+  const infinitePayRequestId = useRef<string | null>(null);
   const [verMensagem, setVerMensagem] = useState(false);
   /* Lista de bairros aberta: o rodapé sai, senão cobriria a parte de baixo da lista (v5). */
   const [listaAberta, setListaAberta] = useState(false);
@@ -103,7 +112,22 @@ export function CartDrawer({ open, onClose, gatilhoRef, loja, bairros, cupons, m
     if (window.matchMedia && window.matchMedia('(max-width: 767px)').matches) setResumoAberto(false);
   }, []);
 
-  const bairrosAtivos = bairros.filter((b) => b.ativo !== false);
+  const bairrosAtivos = useMemo(() => bairros.filter((b) => b.ativo !== false), [bairros]);
+  useEffect(() => {
+    const digitos = cep.replace(/\D/g, '');
+    if (digitos.length !== 8) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      const resultado = await consultarCep(digitos, controller.signal);
+      if (!resultado) { setErroCep('CEP não encontrado. Confira o número digitado.'); return; }
+      if (resultado.uf !== 'ES' || !['cariacica', 'vila velha', 'vitoria'].includes(normalizarTextoEndereco(resultado.localidade))) { setErroCep('Atendemos Cariacica, Vila Velha e Vitória (ES).'); return; }
+      setErroCep('');
+      const encontrado = bairrosAtivos.find((item) => normalizarTextoEndereco(item.nome) === normalizarTextoEndereco(resultado.bairro) && (!item.cidade || normalizarTextoEndereco(item.cidade) === normalizarTextoEndereco(resultado.localidade)));
+      if (encontrado) setBairro(encontrado.id);
+      if (resultado.logradouro) setEndereco(resultado.logradouro);
+    }, 250);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [cep, bairrosAtivos]);
   const cuponsAtivos = cupons.filter((c) => c.ativo !== false);
   const porCidade = useMemo(() => {
     const mapa = new Map<string, Bairro[]>();
@@ -260,8 +284,8 @@ export function CartDrawer({ open, onClose, gatilhoRef, loja, bairros, cupons, m
     [abertura, horarioEscolhido]);
 
   const mensagem = useMemo(() =>
-    montarMensagem({ lines: carrinho, totais, cupom, modo, regiao: regiao || null, nome, endereco, pagamento, troco, cfg: loja, agendamento }),
-    [carrinho, totais, cupom, modo, regiao, nome, endereco, pagamento, troco, loja, agendamento]);
+    montarMensagem({ lines: carrinho, totais, cupom, modo, regiao: regiao || null, nome, endereco: [endereco, numero, complemento].filter(Boolean).join(', '), pagamento, troco, cfg: loja, agendamento }),
+    [carrinho, totais, cupom, modo, regiao, nome, endereco, numero, complemento, pagamento, troco, loja, agendamento]);
 
   const copiarMensagem = () => {
     navigator.clipboard.writeText(mensagem)
@@ -290,6 +314,57 @@ export function CartDrawer({ open, onClose, gatilhoRef, loja, bairros, cupons, m
   useEffect(() => { informarCupom(cupom ? cupom.codigo : null); }, [cupom, informarCupom]);
 
   const zap = numeroWhatsApp(loja.whatsapp);
+  const pagamentosDisponiveis = PAGAMENTOS.filter((p) =>
+    !['dinheiro', 'picpay'].includes(p.id) || status?.aberta === true);
+  useEffect(() => {
+    if (status?.aberta === false && ['dinheiro', 'picpay'].includes(pagamento)) setPagamento('pix');
+  }, [status, pagamento]);
+  const pagarOnline = async () => {
+    if (infinitePayLoading || !['pix', 'credito'].includes(pagamento)) return;
+    const requestPayload = {
+      paymentMethod: pagamento,
+      mode: modo,
+      bairroId: modo === 'delivery' ? bairro : undefined,
+      couponCode: cupom?.codigo,
+      lines: carrinho.map((line) => ({
+        productId: line.productId,
+        qty: line.qty,
+        choices: line.choices.map(({ groupId, optionId }) => ({ groupId, optionId })),
+      })),
+    };
+    const fingerprint = JSON.stringify({
+      mode: requestPayload.mode,
+      bairroId: requestPayload.bairroId,
+      couponCode: requestPayload.couponCode,
+      lines: requestPayload.lines,
+    });
+    try {
+      const previous = sessionStorage.getItem('pcp:infinitepay:attempt');
+      const parsed = previous ? JSON.parse(previous) as { fingerprint?: string; requestId?: string } : null;
+      infinitePayRequestId.current = parsed?.fingerprint === fingerprint ? parsed.requestId || null : null;
+      infinitePayRequestId.current ||= crypto.randomUUID();
+      sessionStorage.setItem('pcp:infinitepay:attempt', JSON.stringify({ fingerprint, requestId: infinitePayRequestId.current }));
+    } catch {
+      infinitePayRequestId.current ||= crypto.randomUUID();
+    }
+    setInfinitePayError('');
+    setInfinitePayLoading(true);
+    try {
+      const response = await fetch('/api/infinitepay/links', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        cache: 'no-store',
+        body: JSON.stringify({ ...requestPayload, requestId: infinitePayRequestId.current }),
+      });
+      const result = await response.json();
+      if (!response.ok || typeof result.checkoutUrl !== 'string') throw new Error(result.error || 'Não foi possível iniciar o pagamento online.');
+      window.location.assign(result.checkoutUrl);
+    } catch (error) {
+      setInfinitePayError(error instanceof Error ? error.message : 'Não foi possível iniciar o pagamento online.');
+    } finally {
+      setInfinitePayLoading(false);
+    }
+  };
 
   return (
     <>
@@ -450,17 +525,27 @@ export function CartDrawer({ open, onClose, gatilhoRef, loja, bairros, cupons, m
                         )}
                       </AnimatePresence>
                     </div>
-                    <div>
-                      <label htmlFor="end" className="font-display text-sm uppercase tracking-wider text-ink">Endereço</label>
-                      <input id="end" value={endereco} onChange={(e) => setEndereco(e.target.value)} onBlur={() => tocar('endereco')}
-                             autoComplete="street-address" placeholder="Rua, número e complemento"
-                             aria-invalid={Boolean(mostraErro('endereco'))} aria-describedby="erro-end"
-                             className={campoCls(mostraErro('endereco'))} />
-                      {erro('erro-end', mostraErro('endereco'))}
+                    <div className="space-y-3">
+                      <div>
+                        <label htmlFor="cep-entrega" className="font-display text-sm uppercase tracking-wider text-ink">CEP</label>
+                        <input id="cep-entrega" inputMode="numeric" autoComplete="postal-code" value={cep}
+                          onChange={(e) => { const d = e.target.value.replace(/\D/g, '').slice(0, 8); setCep(d.length > 5 ? `${d.slice(0,5)}-${d.slice(5)}` : d); setErroCep(''); }}
+                          placeholder="00000-000" className={campoCls(false)} />
+                        {erroCep && <p role="alert" className="mt-1 text-xs text-closed">{erroCep}</p>}
+                      </div>
+                      {!cep.replace(/\D/g, '') && <button type="button" onClick={() => navigator.geolocation?.getCurrentPosition(async ({coords}) => { try { const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${coords.latitude}&lon=${coords.longitude}&zoom=18&addressdetails=1`); const d = await r.json(); const a = d.address || {}; const cepBruto = String(a.postcode || '').replace(/\D/g, ''); if (cepBruto.length === 8) setCep(`${cepBruto.slice(0,5)}-${cepBruto.slice(5)}`); setEndereco([a.road, a.house_number].filter(Boolean).join(', ')); if (a.suburb) { const b = bairrosAtivos.find((item) => normalizarTextoEndereco(item.nome) === normalizarTextoEndereco(a.suburb)); if (b) setBairro(b.id); } } catch { setErroCep('Não foi possível obter seu endereço.'); } }, () => setErroCep('Permita a localização ou informe o CEP.'))} className="inline-flex items-center gap-2 rounded-pill border border-line px-3 py-2 text-xs text-muted hover:text-accent">◎ Usar minha localização</button>}
+                      <div>
+                        <label htmlFor="end" className="font-display text-sm uppercase tracking-wider text-ink">Rua</label>
+                        <input id="end" value={endereco} onChange={(e) => setEndereco(e.target.value)} onBlur={() => tocar('endereco')} autoComplete="address-line1" placeholder="Rua e logradouro" aria-invalid={Boolean(mostraErro('endereco'))} aria-describedby="erro-end" className={campoCls(mostraErro('endereco'))} />
+                        {erro('erro-end', mostraErro('endereco'))}
+                      </div>
+                      <div className="grid grid-cols-2 gap-3"><div><label htmlFor="numero-entrega" className="font-display text-sm uppercase tracking-wider text-ink">Número</label><input id="numero-entrega" value={numero} onChange={(e) => setNumero(e.target.value)} placeholder="Nº" className={campoCls(false)} /></div><div><label htmlFor="complemento-entrega" className="font-display text-sm uppercase tracking-wider text-ink">Complemento</label><input id="complemento-entrega" value={complemento} onChange={(e) => setComplemento(e.target.value)} placeholder="Apto, referência" className={campoCls(false)} /></div></div>
+                      <MapaEntrega endereco={[endereco, numero, (regiao ? regiao.nome : '')].filter(Boolean).join(', ')} cep={cep} />
                     </div>
                   </motion.div>
                 )}
               </AnimatePresence>
+              {modo === 'retirada' && <MapaEntrega retirada />}
             </div>
           )}
 
@@ -526,10 +611,10 @@ export function CartDrawer({ open, onClose, gatilhoRef, loja, bairros, cupons, m
                       </motion.span>
                     </AnimatePresence>
                   </button>
-                  <button type="button" onClick={() => setEnviado(false)}
-                          className="w-full py-2 font-cond text-xs uppercase tracking-widest text-muted hover:text-ink">
-                    ← Voltar e editar
-                  </button>
+                  <div className="flex items-center justify-between gap-3">
+                    {modo === 'retirada' && <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent('Pizzaria Chefe Paulista, Bela Aurora, Cariacica - ES')}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-pill border border-line px-3 py-2 font-cond text-[11px] uppercase tracking-wider text-muted hover:text-accent"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="#4285F4" d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7Z"/><circle cx="12" cy="9" r="2.5" fill="#FBBC04"/></svg>Ver rota no Google Maps</a>}
+                    <button type="button" onClick={() => setEnviado(false)} className="py-2 font-cond text-xs uppercase tracking-widest text-muted hover:text-ink">← Voltar e editar</button>
+                  </div>
                 </div>
               </motion.div>
             </div>
@@ -559,12 +644,12 @@ export function CartDrawer({ open, onClose, gatilhoRef, loja, bairros, cupons, m
 
               <fieldset>
                 <legend className="font-display text-sm uppercase tracking-wider text-ink">Forma de pagamento</legend>
-                <p className="mt-0.5 text-xs text-muted">O pagamento é feito na entrega ou pelo WhatsApp.</p>
+                <p className="mt-0.5 text-xs text-muted">Pix e crédito podem ser pagos online pela InfinitePay. As demais formas são finalizadas pelo WhatsApp.</p>
                 <LayoutGroup id="pgto">
                   <div className="mt-3 grid grid-cols-2 gap-2.5">
-                    {PAGAMENTOS.map((p, i) => (
+                    {pagamentosDisponiveis.map((p, i) => (
                       <label key={p.id} className={`relative cursor-pointer rounded-[var(--r-md)] border p-3.5 transition-colors ${
-                        i === PAGAMENTOS.length - 1 && PAGAMENTOS.length % 2 ? 'col-span-2' : ''} ${
+                        i === pagamentosDisponiveis.length - 1 && pagamentosDisponiveis.length % 2 ? 'col-span-2' : ''} ${
                         pagamento === p.id ? 'border-accent' : 'border-[rgb(var(--c-field))] bg-surface hover:border-muted/60'}`}>
                         {pagamento === p.id && (
                           <motion.span layoutId="pgto-fundo" aria-hidden="true" transition={parado ? { duration: 0 } : MOLA}
@@ -586,6 +671,21 @@ export function CartDrawer({ open, onClose, gatilhoRef, loja, bairros, cupons, m
                   </div>
                 </LayoutGroup>
               </fieldset>
+
+              <div className="space-y-2">
+                <button type="button" onClick={pagarOnline}
+                        disabled={infinitePayLoading || !['pix', 'credito'].includes(pagamento)}
+                        className="flex w-full items-center justify-center gap-2 rounded-pill bg-ink py-3.5 font-display text-sm uppercase tracking-wider text-bg transition-opacity disabled:cursor-not-allowed disabled:opacity-50">
+                  {infinitePayLoading ? 'Preparando pagamento…' : pagamento === 'pix' ? 'Pagar com InfinitePay · Pix' : pagamento === 'credito' ? 'Pagar com InfinitePay · crédito' : 'Pagar com InfinitePay'}
+                </button>
+                {['pix', 'credito'].includes(pagamento) ? (
+                  <>
+                    <p className="text-center text-xs text-muted">Pix ou crédito (Visa, Mastercard, Elo e American Express), até 12x no crédito.</p>
+                  </>
+                ) : <p className="text-center text-xs text-muted">Débito, dinheiro e PicPay são pagos na entrega, no balcão ou pelo WhatsApp.</p>}
+                <p className="text-center text-[11px] leading-relaxed text-muted">Vales Visa (como Flash/Caju) somente como crédito à vista na maquininha, quando aplicável. Não aceitamos Alelo, Pluxee/Sodexo, Ticket, VR, cartões sociais ou de transporte.</p>
+                {infinitePayError && <p role="alert" className="text-center text-xs text-closed">{infinitePayError}</p>}
+              </div>
 
               <AnimatePresence initial={false}>
                 {pagamento === 'dinheiro' && (
