@@ -2,18 +2,28 @@
 
 > 02/12/2026 · Claude Code · **só documento**, nada aplicado no Supabase. Junta três fontes num destino único: o **Documento Mestre
 > v3.6** (cópia em `docs/arquitetura/`), o **dicionário de dados da Produção** (`docs/dicionario_de_dados.md` do repositório
-> `Alfredsan/chefe-paulista-producao`, autor DeepSeek, tag `base-2026-11-26`) e os **ADR-041 a ADR-055** do cofre. O ChatGPT
+> `Alfredsan/chefe-paulista-producao`, autor DeepSeek, tag `base-2026-11-26`) e os **ADR-041 a ADR-055 (cofre)**. O ChatGPT
 > audita antes de qualquer migration (GOV-01, seção 8). Ordem: Passo 2 (DeepSeek) → Fase 0 → migrations em homologação → ARQ-07.
+> Parecer do GOV-01 sobre este documento (02/12): `docs/arquitetura/ddl-alvo-parecer-gov01.md`. Contrato executável e testes pgTAP
+> (seção 9): `ddl-alvo-contrato.sql` e `ddl-alvo-testes.sql`, na mesma pasta, **fora de `supabase/migrations`**.
 
-Em conflito, vale o ADR mais novo; sem ADR, o dicionário (que já tem as decisões D1–D14 do ADR-048) vale sobre o v3.6, e o que o
+**Como os ADRs são citados aqui** (três séries diferentes, nomes parecidos):
+
+- **ADR 001 multi-loja (app)**: `docs/adr/001-multi-loja.md` deste repositório (papéis `dono` e `atendente`, cupons fora da leitura
+  pública). Cópia para leitura em `docs/decisoes/app-ADR-001-multi-loja.md` da Produção.
+- **ADR-048 (ex-ADR-001 da Produção)**: `docs/decisoes/ADR-001-decisoes-aprovadas.md` da Produção (decisões de dados D1–D14 e
+  P1–P7), renumerado no cofre. **Não trata de papéis nem de RLS.** As emendas de 02/12 estão no fim do próprio arquivo.
+- **ADR-0NN (cofre)**: os demais, só no cofre do Obsidian (`30 Decisões`).
+
+Em conflito, vale o ADR mais novo; sem ADR, o dicionário (que já tem as decisões D1–D14 do ADR-048 (ex-ADR-001 da Produção)) vale sobre o v3.6, e o que o
 app usa hoje continua até ter migração testada. Cada linha "Migração" é proposta.
 
 ## 1. Princípios
 
-- **Multi-loja:** toda tabela tem `loja_id uuid` (ADR 001, ARQ-02). A loja de hoje é `CP-MATRIZ` (P7 do ADR-048).
+- **Multi-loja:** toda tabela tem `loja_id uuid` (ADR 001 multi-loja (app), ARQ-02). A loja de hoje é `CP-MATRIZ` (P7 do ADR-048 (ex-ADR-001 da Produção)).
 - **Identidade:** `id uuid` interno + `codigo text` estável, `UNIQUE (loja_id, codigo)`. Os ids de texto do app (`combo-1`, ids das
   opções) viram `codigo`, ligados ao canônico pela `mapeamento_legado` com `sistema_origem = 'app'` (Passo 2).
-- **Dinheiro:** `numeric(10,2)` em repouso; **centavos inteiros** na cotação e no pagamento (ADR-042). Custos: `numeric(12,6)`.
+- **Dinheiro:** `numeric(10,2)` em repouso; **centavos inteiros** na cotação e no pagamento (ADR-042 (cofre)). Custos: `numeric(12,6)`.
 - **Esquemas:** as tabelas novas entram ao lado das atuais, em esquemas que a API **não expõe** (`catalogo`, `estoque`, `vendas`);
   o visitante lê só **views** de `public`. O app continua lendo as tabelas de hoje até a ponte (Passo 5), atrás de flag.
 - **Só acrescentar:** nenhuma tabela atual é apagada na migração; a troca de leitura é por view e flag, com a equivalência verde.
@@ -22,7 +32,7 @@ app usa hoje continua até ter migração testada. Cada linha "Migração" é pr
 
 ## 2. Canal web/WhatsApp
 
-**Decisão (02/12, ADR-041): canal novo, `WEB`** ("Cardápio digital: web e WhatsApp"), em `canais`, ao lado de `BALCAO`, `DELIVERY`,
+**Decisão (02/12, ADR-041 (cofre)): canal novo, `WEB`** ("Cardápio digital: web e WhatsApp"), em `canais`, ao lado de `BALCAO`, `DELIVERY`,
 `IFOOD_PROPRIO` e `IFOOD_PARCEIRO` do dicionário. Motivos:
 
 - O canal diz **onde** a venda nasce e **qual tabela de preço** vale; a **modalidade** (entrega ou retirada) é outro campo do pedido.
@@ -31,16 +41,16 @@ app usa hoje continua até ter migração testada. Cada linha "Migração" é pr
   pizzaria; hoje os dois copiam o preço do balcão, porque a planilha de origem não os separa.
 - Carga inicial: preço do `WEB` = **preço atual do app** (que é igual ao `DELIVERY` da planilha nos produtos conferidos, por exemplo os
   4 combos). Taxas do canal: plataforma 0; pagamento conforme InfinitePay; ficam em `canais`, nunca públicas.
-- O ADR-043 (até 3 sabores) e o ADR-041 (iFood à parte) passam a valer por `canal_id`. **Aprovado pelo Alfredo em 02/12** (ADR-041).
+- O ADR-043 (cofre) (até 3 sabores) e o ADR-041 (cofre) (iFood à parte) passam a valer por `canal_id`. **Aprovado pelo Alfredo em 02/12** (ADR-041 (cofre)).
 
 ## 3. Governança e loja
 
 | Tabela | Colunas principais | Origem | O que o app usa hoje | Migração |
 |---|---|---|---|---|
-| `lojas` | `id`, `codigo`, `nome`, `timezone`, `pedido_minimo`, `taxa_servico`, `atende_retirada`, `atende_delivery`, contatos, `ativo` | v3.6 (`lojas`) + dicionário (`codigo`, `timezone`) + ADR-046 (taxa de serviço) | `loja` (linha única, `id boolean`) | Uma linha `CP-MATRIZ` com os valores de `loja`; os horários únicos do v3.6 **não** entram (ADR-049) |
-| `membros_loja` | `loja_id`, `user_id`, `papel` (**`dono`, `atendente`**) | ADR 001 + ARQ-02 | `admins` (global) | Cada admin vira `dono` da `CP-MATRIZ`; `is_admin()` passa a olhar a loja. **Dono** edita cardápio, preços, horários, bairros, cupons e loja; **atendente** lê e atualiza os pedidos da loja e não edita cardápio nem preços (ADR 001). Os papéis `caixa`, `cozinha` e `motoboy` do dicionário são **etapa futura, com ADR próprio** (KDS e app do motoboy) |
-| `canais` | `loja_id`, `id` (`WEB`, `BALCAO`, `DELIVERY`, `IFOOD_PROPRIO`, `IFOOD_PARCEIRO`), taxas, `margem_minima_pct` | dicionário + ADR-041 + seção 2 | não tem | Carga do canônico + o `WEB` |
-| `horarios` | `loja_id`, `dia` 0–6, `posicao`, `inicio`, `fim` | app + ADR-049 | `horarios` | Ganha `loja_id` |
+| `lojas` | `id`, `codigo`, `nome`, `timezone`, `pedido_minimo`, `taxa_servico`, `atende_retirada`, `atende_delivery`, contatos, `ativo` | v3.6 (`lojas`) + dicionário (`codigo`, `timezone`) + ADR-046 (cofre) (taxa de serviço) | `loja` (linha única, `id boolean`) | Uma linha `CP-MATRIZ` com os valores de `loja`; os horários únicos do v3.6 **não** entram (ADR-049 (cofre)) |
+| `membros_loja` | `loja_id`, `user_id`, `papel` (**`dono`, `atendente`**, com CHECK), `ativo`; `UNIQUE (loja_id, user_id)` | ADR 001 multi-loja (app) + ARQ-02 | `admins` (global) | Cada admin vira `dono` da `CP-MATRIZ`; `is_admin()` passa a olhar a loja. **Dono** edita cardápio, preços, horários, bairros, cupons e loja; **atendente** lê e atualiza os pedidos da loja e não edita cardápio nem preços (ADR 001 multi-loja (app)). Os papéis `caixa`, `cozinha` e `motoboy` do dicionário são **etapa futura, com ADR próprio** (KDS e app do motoboy) |
+| `canais` | `loja_id`, `id` (`WEB`, `BALCAO`, `DELIVERY`, `IFOOD_PROPRIO`, `IFOOD_PARCEIRO`), taxas, `margem_minima_pct` | dicionário + ADR-041 (cofre) + seção 2 | não tem | Carga do canônico + o `WEB` |
+| `horarios` | `loja_id`, `dia` 0–6, `posicao`, `inicio`, `fim` | app + ADR-049 (cofre) | `horarios` | Ganha `loja_id` |
 | `parametros_custo` | `chave`, `valor`, `unidade`, vigência | dicionário (D13) | não tem | Carga do canônico |
 | `mapeamento_legado` | `entidade`, `sistema_origem`, `codigo_legado`, `id_canonico` | dicionário | não tem | Carga + linhas `sistema_origem = 'app'` (Passo 2) |
 
@@ -49,15 +59,15 @@ app usa hoje continua até ter migração testada. Cada linha "Migração" é pr
 | Tabela | Colunas principais | Origem | O que o app usa hoje | Migração |
 |---|---|---|---|---|
 | `categorias` | `codigo`, `titulo`, `blurb`, `ordem`, `tipo` (pizza, bebida, combo…) | app + ARQ-04 (`tipo`) | `categorias` | Ganha `loja_id`, `codigo` e `tipo` (no lugar do regex do título, ARQ-04) |
-| `produtos` | `codigo`, `nome`, `descricao`, `categoria_id`, `categoria_produto` (`pizza`, `borda`, `bebida`, `adicional`, `combo`), `tipo`, `max_sabores`, `ativo`, `esgotado`, `disponivel_estoque`, `ativo_ifood`, `status_comercial`, `imagem_id`, `tag` | dicionário (`produtos_base`) + app (vitrine) + v3.6 (`produtos_cardapio`) | `produtos` (preço no próprio produto) | Uma tabela só. Cada sabor do canônico é um produto `pizza`; o produto "Pizza Comum" do app vira uma entrada de vitrine (seção 4.1). Bordas e bebidas avulsas são produtos (ADR-050, ADR-051) |
+| `produtos` | `codigo`, `nome`, `descricao`, `categoria_id`, `categoria_produto` (`pizza`, `borda`, `bebida`, `adicional`, `combo`), `tipo`, `max_sabores`, `ativo`, `esgotado`, `disponivel_estoque`, `ativo_ifood`, `status_comercial`, `imagem_id`, `tag` | dicionário (`produtos_base`) + app (vitrine) + v3.6 (`produtos_cardapio`) | `produtos` (preço no próprio produto) | Uma tabela só. Cada sabor do canônico é um produto `pizza`; o produto "Pizza Comum" do app vira uma entrada de vitrine (seção 4.1). Bordas e bebidas avulsas são produtos (ADR-050 (cofre), ADR-051 (cofre)) |
 | `variacoes` | `id` (`BR`, `MD`, `GR`, `UN`), `fatias`, `fator_insumo`, `gramatura_disco`, `caixa_insumo_id` | dicionário (D1–D3, D12) + v3.6 (`produto_variacoes`) | o tamanho é um grupo de opções | Carga do canônico; as opções do grupo "Tamanho" apontam para a variação |
-| `precos_produto_canal` | `produto_id`, `variacao_id`, `canal_id`, `preco`, `status`, `excecao_aprovada`, vigência | dicionário (D6, D7) + ADR-041 | preço em `produtos.preco_base` e `opcoes.preco` | **Única fonte do preço da pizza** (seção 4.2): uma linha por sabor × variação no canal `WEB`, com o preço de hoje. Também guarda o preço fechado de cada combo e o de bebidas, bordas e adicionais. **P3 revogada** (ADR-050): bebida avulsa tem preço; o check `PENDENTE_PRECO` deixa de travar a venda avulsa |
-| `grupos_opcoes` | `codigo`, `produto_id`, `titulo`, `minimo`, `maximo`, `modelo_preco` (`max`, `sum`), `fracionado`, `posicao` | app + ADR-052 | `grupos_opcoes` | Ganha `loja_id`; `avg` sai do check (ADR-044) |
-| `opcoes` | `codigo`, `grupo_id`, `titulo`, `preco`, `esgotado`, `produto_ref_id` (sabor, borda, bebida), `variacao_id` | app + ADR-052 | `opcoes` | Ganha `loja_id`, `produto_ref_id` e `variacao_id`. **Opção do grupo "Tamanho": só escolhe a `variacao_id`, `preco` = 0.** Opção de sabor: `produto_ref_id` do sabor, `preco` = 0. Quando a opção aponta para um produto, o preço vem **só** de `precos_produto_canal` (seção 4.2); `opcoes.preco` vale só para adicional sem produto próprio |
-| `combos` | `produto_id`, `max_sabores`, `regra_preco` (`FECHADO`) | dicionário (D9) + ADR-046, ADR-055 | combo = produto com grupos | Carga; categorias de sabor podem se misturar (ADR-055) |
-| `combo_itens` | `combo_produto_id`, `grupo`, `tipo_componente`, `produto_id`, `quantidade`, `min_escolhas`, `max_escolhas` | dicionário | grupos do combo | Combos do app: até 2 sabores por pizza (não 4 da planilha, que é do iFood); borda como componente (ADR-051) |
-| `bairros` | `codigo`, `cidade`, `nome`, `taxa`, `polo_id`, `ativo`; **internos:** `repasse_entregador`, `custo_logistico` | app + ADR-045, ADR-054 + staging da Produção (`09_fretes_por_bairro.csv`: repasse ao entregador e custo fixo logístico) | `bairros` (10) | Ganha `loja_id` e `polo_id`; taxa só no polo. Repasse ao entregador e custo logístico **nunca são públicos**: a view pública `vw_bairros_web` mostra só `nome`, `cidade`, `taxa` (a do polo) e `ativo` |
-| `cupons` | `codigo`, `tipo` (`percentual`, `valor`, `frete`), `valor`, `ativo`, vigência | app + ADR-046 + SEG-02 | `cupons` com leitura pública | Sai da leitura pública; validação só por `validar_cupom` no servidor (SEG-02) |
+| `precos_produto_canal` | `produto_id`, `variacao_id`, `canal_id`, `preco`, `status`, `excecao_aprovada`, vigência | dicionário (D6, D7) + ADR-041 (cofre) | preço em `produtos.preco_base` e `opcoes.preco` | **Única fonte do preço da pizza** (seção 4.2): uma linha por sabor × variação no canal `WEB`, com o preço de hoje. **Um preço vigente só** por (loja, produto, variação, canal): restrição de exclusão sobre o período de vigência (o UNIQUE do dicionário, com `vigente_de`, deixava duas linhas abertas). Também guarda o preço fechado de cada combo e o de bebidas, bordas e adicionais. **P3 revogada** (ADR-050 (cofre)): bebida avulsa tem preço; o check `PENDENTE_PRECO` deixa de travar a venda avulsa |
+| `grupos_opcoes` | `codigo`, `produto_id`, `titulo`, `minimo`, `maximo`, `modelo_preco` (`max`, `sum`), `fracionado`, `posicao` | app + ADR-052 (cofre) | `grupos_opcoes` | Ganha `loja_id`; `avg` sai do check (ADR-044 (cofre)) |
+| `opcoes` | `codigo`, `grupo_id`, `titulo`, `preco`, `esgotado`, `produto_ref_id` (sabor, borda, bebida), `variacao_id` | app + ADR-052 (cofre) | `opcoes` | Ganha `loja_id`, `produto_ref_id` e `variacao_id`. **Opção do grupo "Tamanho": só escolhe a `variacao_id`, `preco` = 0.** Opção de sabor: `produto_ref_id` do sabor, `preco` = 0. Quando a opção aponta para um produto, o preço vem **só** de `precos_produto_canal` (seção 4.2); `opcoes.preco` vale só para adicional sem produto próprio |
+| `combos` | `produto_id`, `max_sabores`, `regra_preco` (`FECHADO`) | dicionário (D9) + ADR-046 (cofre), ADR-055 (cofre) | combo = produto com grupos | Carga; categorias de sabor podem se misturar (ADR-055 (cofre)) |
+| `combo_itens` | `combo_produto_id`, `grupo`, `tipo_componente`, `produto_id`, `quantidade`, `min_escolhas`, `max_escolhas` | dicionário | grupos do combo | Combos do app: até 2 sabores por pizza (não 4 da planilha, que é do iFood); borda como componente (ADR-051 (cofre)) |
+| `bairros` | `codigo`, `cidade`, `nome`, `taxa`, `polo_id`, `ativo`; **internos:** `repasse_entregador`, `custo_logistico` | app + ADR-045 (cofre), ADR-054 (cofre) + staging da Produção (`09_fretes_por_bairro.csv`: repasse ao entregador e custo fixo logístico) | `bairros` (10) | Ganha `loja_id` e `polo_id`; taxa só no polo. Repasse ao entregador e custo logístico **nunca são públicos**: a view pública `vw_bairros_web` mostra só `nome`, `cidade`, `taxa` (a do polo) e `ativo` |
+| `cupons` | `codigo`, `tipo` (`percentual`, `valor`, `frete`), `valor`, `ativo`, vigência | app + ADR-046 (cofre) + SEG-02 | `cupons` com leitura pública | Sai da leitura pública; validação só por `validar_cupom` no servidor (SEG-02) |
 
 ### 4.1 Vitrine × catálogo
 
@@ -73,19 +83,36 @@ estoque leem o produto real. A **view `vw_cardapio_web`** devolve o formato que 
 Para a cotação **nunca somar duas fontes**, o preço da pizza avulsa sai de um lugar só:
 
 - **Preço = `precos_produto_canal.preco` do canal `WEB`, para o sabor (`produto_id`) e a variação (`variacao_id`), pelo MAIOR entre os
-  sabores escolhidos** (ADR-044).
+  sabores escolhidos** (ADR-044 (cofre)).
 - A opção do grupo **"Tamanho" só escolhe a `variacao_id`**; não tem preço (`opcoes.preco` = 0). O `produtos.preco_base` da pizza de
   vitrine é 0. A opção de sabor também tem `preco` = 0: ela só aponta para o sabor.
 - Adicionais ("Quer turbinar?") e bordas somam por cima (`sum`), cada um pelo seu preço no canal `WEB`.
-- **Combo:** preço fechado do combo em `precos_produto_canal`; os sabores e bebidas escolhidos dentro dele não somam (ADR-046,
-  ADR-055).
+- **Combo:** preço fechado do combo em `precos_produto_canal`; os sabores e bebidas escolhidos dentro dele não somam (ADR-046 (cofre),
+  ADR-055 (cofre)).
 - Hoje o app põe o preço no grupo "Tamanho" (por exemplo, Pizza Comum: R$ 36, R$ 38 e R$ 48) e os sabores a R$ 0. Na migração, cada
   sabor da categoria recebe, em cada variação, o preço do tamanho correspondente de hoje.
 
-**Teste de equivalência (antes da carga, no Passo 4):** para **cada pizza avulsa e cada tamanho do app**, e para cada sabor do grupo,
+**Teste de equivalência (antes da carga, no Passo 4; já existe em forma executável, seção 9):** para **cada pizza avulsa e cada tamanho do app**, e para cada sabor do grupo,
 o preço novo (`precos_produto_canal` `WEB`, sabor × variação) é **igual** ao preço de hoje (`preco_base` + opção do tamanho). O mesmo
 para meio a meio (o maior dos dois sabores dá o valor de hoje) e para cada combo (preço fechado novo = `preco_base` de hoje).
 Qualquer diferença reprova a carga.
+
+### 4.3 Limite de sabores: uma tabela só
+
+O limite vale **por canal e por contexto** (pizza avulsa ou pizza dentro de combo). No banco é a tabela `limites_sabores`
+(`canal_id`, `contexto`, `max_sabores`); a cotação aplica o **menor** entre este teto e o `maximo` do grupo de sabores, e recusa com
+`SABORES_ACIMA_DO_LIMITE` quando passa do teto (ADR-043 (cofre)). Canal sem linha nesta tabela não aceita sabor nenhum.
+
+| Canal | Contexto | Teto | Hoje no cardápio | De onde vem |
+|---|---|---|---|---|
+| `WEB` (site e WhatsApp) | Pizza avulsa | **3** | Grupos com máximo **2** (24 grupos); o 3 é só o teto do canal, nada muda na tela | ADR-043 (cofre) e decisão de 02/12 registrada nele |
+| `WEB` | Combo | **2 por pizza** | 2 por pizza (Combos 1 a 3); categorias podem se misturar | ADR-043 (cofre), decisão de 02/12; mistura: ADR-055 (cofre) |
+| `IFOOD_PROPRIO`, `IFOOD_PARCEIRO` | Pizza avulsa e combo | **4** | Não vende pelo app (canal recusado na cotação) | ADR-043 (cofre); D10 e P6 do ADR-048 (ex-ADR-001 da Produção); iFood à parte: ADR-041 (cofre) |
+| `BALCAO`, `DELIVERY` | — | sem linha | Não vendem pelo app | Entram com ADR próprio, se um dia cotarem pelo banco |
+
+**Harmonização com o ADR-048 (ex-ADR-001 da Produção):** o D10 e a P6 ("1, 2, 3 ou 4 sabores") valem **só para o iFood**. A emenda está
+registrada no fim do próprio arquivo da Produção (seção "Emendas (ADR-048 no cofre)") e no ADR-048 do cofre. O "preço = maior sabor"
+do D10 vale para a pizza avulsa; no combo o preço é fechado (ADR-044 (cofre), ADR-055 (cofre)).
 
 ## 5. Custos, produção e estoque (nunca públicos)
 
@@ -102,14 +129,14 @@ Qualquer diferença reprova a carga.
 
 | Tabela | Colunas principais | Origem | O que o app usa hoje | Migração |
 |---|---|---|---|---|
-| `pedidos` | `id` (gerado **no servidor**), `canal_id`, `modalidade` (`ENTREGA`, `RETIRADA`), `bairro_id`, `endereco`, `agendado_para`, valores em centavos, `versao_dados`, `idempotency_key`, `status` | dicionário + v3.6 + ADR-042, P3e | não tem (pedido vai pelo WhatsApp) | Nova, na P3e. O dicionário gera o `id` no cliente (offline-first, que o app não tem): no destino, o servidor gera |
-| `pedido_itens` + `pedido_item_sabores` + `pedido_item_componentes` | item, `qtd_sabores` (limite por canal, ADR-043), preço unitário, componentes de combo | dicionário (D9, D10, P6) | linha do carrinho no navegador | Substituem `itens_pedido` com `sabor_1_id`…`sabor_3_id` e `total_partes` do v3.6 |
-| `pagamentos` | `metodo`, `valor_centavos`, `status`, `order_nsu`, `transaction_nsu`, `invoice_slug`, `idempotency_key` | dicionário + P3e | não tem | Nova, na P3e. Métodos: `PIX_ONLINE`, `CARTAO_ONLINE` (crédito até 12x, ADR-047), `PIX_ENTREGA`, `CARTAO_ENTREGA`, `DINHEIRO_ENTREGA`, `PICPAY_WHATSAPP` (ADR-053) |
+| `pedidos` | `id` (gerado **no servidor**), `canal_id`, `modalidade` (`ENTREGA`, `RETIRADA`), `bairro_id`, `endereco`, `agendado_para`, valores em centavos, `versao_dados`, `idempotency_key`, `status` | dicionário + v3.6 + ADR-042 (cofre), P3e | não tem (pedido vai pelo WhatsApp) | Nova, na P3e. O dicionário gera o `id` no cliente (offline-first, que o app não tem): no destino, o servidor gera |
+| `pedido_itens` + `pedido_item_sabores` + `pedido_item_componentes` | item, `qtd_sabores` (limite por canal, ADR-043 (cofre)), preço unitário, componentes de combo | dicionário (D9, D10, P6) | linha do carrinho no navegador | Substituem `itens_pedido` com `sabor_1_id`…`sabor_3_id` e `total_partes` do v3.6 |
+| `pagamentos` | `metodo`, `valor_centavos`, `status`, `order_nsu`, `transaction_nsu`, `invoice_slug`, `idempotency_key` | dicionário + P3e | não tem | Nova, na P3e. Métodos: `PIX_ONLINE`, `CARTAO_ONLINE` (crédito até 12x, ADR-047 (cofre)), `PIX_ENTREGA`, `CARTAO_ENTREGA`, `DINHEIRO_ENTREGA`, `PICPAY_WHATSAPP` (ADR-053 (cofre)) |
 | `webhook_eventos` | `evento_id` único, `payload`, `recebido_em` | v3.6 + P3e | não tem | Nova, na P3e: sem duplicata por `evento_id` |
 | `clientes`, `entregas`, `pedido_eventos` | PII, entrega, histórico | dicionário + v3.6 | não tem | Depois da P3e; PII só com papel autorizado (LGPD) |
 
-**Fora do destino agora:** `faixas_cep` (sai, ADR-045); `fidelidade_saldos`, `avaliacoes_clientes` e `rotinas_5s_anvisa` (v3.6, etapas
-futuras com ADR próprio); `adicionais_bordas` do v3.6 (substituída por produtos `borda` e `adicional`, ADR-051).
+**Fora do destino agora:** `faixas_cep` (sai, ADR-045 (cofre)); `fidelidade_saldos`, `avaliacoes_clientes` e `rotinas_5s_anvisa` (v3.6, etapas
+futuras com ADR próprio); `adicionais_bordas` do v3.6 (substituída por produtos `borda` e `adicional`, ADR-051 (cofre)).
 
 ## 7. RLS planejada
 
@@ -123,15 +150,20 @@ futuras com ADR próprio); `adicionais_bordas` do v3.6 (substituída por produto
 | **Custos**: `insumos` (colunas de custo), **fichas**, **fornecedores**, **`parametros_custo`**, produção, compras, estoque | **nunca** | **nunca** | não (cozinha e caixa são etapa futura, com ADR próprio) | tudo | tudo |
 | `mapeamento_legado` | não | não | não | tudo | tudo |
 | `pedidos`, `pedido_itens`, `pagamentos` | só por função do servidor | os próprios | a própria loja | tudo | tudo |
-| `fn_cotar_pedido`, `validar_cupom` | **não executa** | **não executa** | não executa | não executa | executa (ADR-042) |
+| `fn_cotar_pedido`, `validar_cupom` | **não executa** | **não executa** | não executa | não executa | executa (ADR-042 (cofre)) |
 
 - As tabelas-base ficam em esquemas **não expostos** pela API; o visitante só alcança as views de `public`, que já filtram
   `ativo`, `canal_id = 'WEB'` e a loja.
-- Papéis: só `dono` e `atendente` (ADR 001); `caixa`, `cozinha` e `motoboy` entram com ADR próprio (KDS e app do motoboy).
+- Papéis: só `dono` e `atendente` (ADR 001 multi-loja (app)); `caixa`, `cozinha` e `motoboy` entram com ADR próprio (KDS e app do motoboy).
 - Toda tabela tem `ENABLE ROW LEVEL SECURITY` e política por `loja_id` da `app_metadata`; nenhuma política `using (true)` (o padrão de
   hoje no cardápio não é copiado).
 - Testes pgTAP por papel (visitante, cliente, atendente, dono, dono de **outra** loja), um por linha da tabela acima; um teste confere
-  que nenhuma view pública tem coluna de custo, de repasse ou preço de outro canal.
+  que nenhuma view pública tem coluna de custo, de repasse ou preço de outro canal. Os de cupons, custos e bairros já existem
+  (seção 9).
+- **`vw_bairros_web` com `security_invoker = false` (explícito) e `security_barrier = true`:** o visitante não tem acesso ao esquema
+  nem à tabela `bairros`; a view é a única porta, com 4 colunas fixas. Com `security_invoker = true` seria preciso abrir a tabela ao
+  visitante (esquema, colunas e política), e um GRANT errado depois vazaria repasse e custo. O linter do Supabase avisa "security
+  definer view": o aviso é esperado e fica registrado.
 
 ## 8. Perguntas para a auditoria (GOV-01)
 
@@ -151,3 +183,31 @@ futuras com ADR próprio); `adicionais_bordas` do v3.6 (substituída por produto
 10. **Valores:** `numeric(10,2)` em repouso e centavos só na cotação e no pagamento, ou centavos (`bigint`) em todas as tabelas de venda?
 11. **RLS da seção 7:** falta alguma tabela? Com só `dono` e `atendente`, há algo que o atendente precise ler e não lê?
 12. **Preço da pizza (seção 4.2):** a regra de uma fonte só e o teste de equivalência bastam para a cotação nunca somar tamanho e sabor?
+
+## 9. Contrato executável (pedido do Alfredo em 02/12, depois do parecer do GOV-01)
+
+Dois arquivos nesta pasta, **fora de `supabase/migrations`** (nada os aplica por engano). Nunca rodam no projeto do Supabase; só num
+Postgres local descartável.
+
+- **`ddl-alvo-contrato.sql`:** esquema `catalogo` (não exposto), `membros_loja` com CHECK `dono`/`atendente`, `ativo` e
+  `UNIQUE (loja_id, user_id)`; `precos_produto_canal` com **um preço vigente só** (exclusão sobre a vigência);
+  `limites_sabores` (seção 4.3); `bairros`, `cupons`, `insumos`, `ficha_produto`, `fornecedores` e `parametros_custo` com RLS (só o
+  **dono ativo** da loja da linha lê e grava) e sem nenhum privilégio para o visitante; `vw_bairros_web`; e a
+  **`fn_cotar_pedido` na parte do preço dos itens**: um preço por sabor, de `precos_produto_canal` (`WEB`, sabor, variação), o maior
+  entre os sabores, sem ler `opcoes.preco` do tamanho e do sabor nem `produtos.preco_base`; preço fechado no combo; códigos novos
+  `PRECO_AUSENTE` e `PRECO_DUPLICADO`. Só o servidor executa (`service_role`).
+- **`ddl-alvo-testes.sql`:** 58 testes pgTAP. Visitante e atendente sem cupons e custos; visitante sem a tabela de bairros e sem as
+  colunas de repasse e custo; dono lê e grava (controle positivo); dono de outra loja, cliente sem papel e dono com `ativo = false`
+  não leem; papéis `caixa`, `cozinha` e `motoboy` recusados; segundo preço vigente recusado; **equivalência com o app em 631 casos**
+  gerados do `src/data/cardapio.json` (37 sabores × 3 tamanhos, todos os pares meio a meio, adicionais, 4 combos e 12 bebidas), com o
+  preço esperado calculado pela própria função do app (`linePrice`); maior sabor sem soma; 3 sabores aceitos e 4 recusados no `WEB`;
+  combo com teto de 2 por pizza; categorias misturadas na pizza avulsa; preço ausente e duplicado (sabor e combo).
+- **Resultado em 02/12/2026** (Postgres 16.16 em Docker, pgTAP do PGDG, container apagado no fim): **58 de 58 passaram**. Teste de
+  mutação: trocando "o maior" por "soma dos sabores", 5 testes falham; somando o preço da opção de tamanho, 1 falha.
+- **Diferença em relação ao Supabase:** num Postgres puro não existem os papéis `anon`, `authenticated` e `service_role` nem
+  `auth.uid()`/`auth.jwt()`; a seção 0 do contrato cria cópias iguais às do Supabase só quando faltam.
+- **Escolha que espera decisão (pergunta 2):** o contrato lê o papel em `membros_loja` (com `ativo`), e não da `app_metadata` do JWT
+  (seção 1). Assim, desligar um membro vale na consulta seguinte, sem esperar o token expirar.
+- **O que o contrato não cobre ainda:** frete, cupom, taxa de serviço e horário (o resto da ARQ-07), pedidos, pagamentos, estoque e a
+  `vw_cardapio_web`. A ligação das bebidas escolhidas no combo ("coca", "guarana") aos produtos `b4` e `b6` é do Passo 2
+  (`mapeamento_legado`).
