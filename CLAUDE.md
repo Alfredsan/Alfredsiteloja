@@ -6,10 +6,10 @@ Migração do site original em HTML para Next.js 15 + TypeScript + Tailwind, **s
 ## Onde está cada coisa
 
 - Plano e tarefas: `tasks/plan.md` e `tasks/todo.md` (siga a ordem; cada tarefa tem critérios de aceite).
-- Site original das regras de negócio: `SITE_ORIGEM\backup\fase-3\original\pizzaria-chefe-paulista.V,5.html`
+- HTML original, só como histórico (ADR-038, 02/12): `SITE_ORIGEM\backup\fase-3\original\pizzaria-chefe-paulista.V,5.html`
 (conferido pelo `SHA256SUMS.txt` da mesma pasta).
 - Referência visual: `SITE_ORIGEM\referencia\pizzaria-referencia.html` (trocada em 25/10 por PODE ATUALIZAR; hash no `CHANGELOG.md` da `referencia`).
-- Regras de negócio: `src/lib/` (pricing, checkout, hours, menu, carrinho, dados). Já provadas iguais ao original.
+- Regras de negócio: `src/lib/` (pricing, checkout, hours, menu, carrinho, dados). Seguem a v5, com o ADR-032 por cima (ADR-038); comparadas com a v5 pelo `npm run equivalencia`.
 - Dados: só `src/lib/dados.ts` (`carregarCardapio()`) lê o cardápio. No Sprint 4 passa a ler do Supabase.
 - Ferramentas de verificação: `Alfredsiteloja\tools` (repo `Alfredsiteloja-tools`, ignorado pelo git do app; ver `tools\README.md`).
 - Skills do projeto: `.claude/skills/` (pacote de engenharia; comece por `using-agent-skills`).
@@ -17,7 +17,7 @@ Migração do site original em HTML para Next.js 15 + TypeScript + Tailwind, **s
 ## Comandos
 
 - `npm test` · `npm run typecheck` · `npm run build` · `npm run dev` ([http://localhost:3000](http://localhost:3000))
-- Em `tools\`: `npm run verificar` = regras de negócio comparadas com o original + grade, cabeçalho, modal, carrinho e checkout comparados com a referência v5.
+- Em `tools\`: `npm run verificar` = regras de negócio comparadas com a v5 + grade, cabeçalho, modal, carrinho e checkout comparados com a referência v5.
 
 ## Regras (obrigatórias)
 
@@ -194,14 +194,14 @@ O ChatGPT é auditor externo de segurança e banco (aprovado pelo Alfredo em 28/
   - `pizzaria-referencia.html` = página baixada do Artifact em 25/10, mantida byte a byte (inclui invólucro na linha 1).
   - `pizzaria-referencia-local.html` = gerado por `npm run referencia` a partir dele; é o que o `verificar` usa. Nunca editar à mão.
 
-## Hierarquia das referências (decidida em 16/10)
+## Hierarquia das referências (decidida em 16/10; fonte das regras corrigida em 02/12, ADR-038)
 
 - **A v5 é a referência visual.** O site deve reproduzir o layout, os textos e os estados que ela mostra. A referência local (`referencia\pizzaria-referencia-local.html`, gerada por `npm run referencia`) é a cópia da v5 com os dados atuais do cardápio, e é ela que o `verificar` usa.
-- **O HTML original (`backup\fase-3\original\`) é a referência das regras de negócio** em `src/lib/` (preço, cupom, horário, mensagem do WhatsApp). Não é referência visual.
+- **A v5 também é a referência das regras de negócio** em `src/lib/` (preço, cupom, horário, mensagem do WhatsApp), **com o ADR-032 por cima** (pagamento, CEP, agendamento). Decisão do Alfredo em 11/10, confirmada em 02/12 (ADR-038): o texto de 16/10 apontava o HTML original, mas a ferramenta seguiu com a v5 desde 12/10. O HTML original (`backup\fase-3\original\`) fica só como **histórico**; a equivalência contra as duas fontes não é mais necessária.
 - **Mudar a v5 é decisão do Alfredo.** Só pelo PODE ATUALIZAR, e cada mudança fica registrada com o motivo.
 - **16/11: A v5 é o ponto de partida, não o estado final.** Melhorias, refatorações e desvios criativos são bem-vindos quando agregam valor. Cada desvio visual ou de comportamento entra por card aprovado pelo Alfredo ("OK <id>"), em branch própria, e fica registrado em "Divergências aceitas da v5" com o motivo. Desvio aprovado não exige PODE ATUALIZAR: a v5 não muda; o app é que passa a diferir dela de propósito.
 - **Estabilidade do que está no ar:** a `main` é a produção na Vercel. Nenhuma melhoria pode quebrar o que está publicado.
-- **Regras de negócio:** `src/lib` continua igual ao original. Mudar regra de negócio é decisão do Alfredo, com ADR e teste.
+- **Regras de negócio:** `src/lib` segue a v5, com o ADR-032 por cima. Mudar regra de negócio é decisão do Alfredo, com ADR e teste.
 - 25/10: v5 trocada por PODE ATUALIZAR (defeitos no carrinho da anterior).
 
 ## Revisão de design (Gemini): só ideias
