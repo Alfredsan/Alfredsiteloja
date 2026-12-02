@@ -26,6 +26,8 @@ interface CartDrawerProps {
   open: boolean;
   onClose: () => void;
   gatilhoRef?: RefObject<GatilhoCarrinho>;
+  /** DES-41b: verdadeiro quando o gatilho foi acionado pelo teclado; a gaveta consome o valor ao abrir. */
+  tecladoRef?: RefObject<boolean>;
   loja: Loja;
   bairros: Bairro[];
   cupons: Cupom[];
@@ -51,7 +53,7 @@ const MOLA_MACIA = { type: 'spring', stiffness: 220, damping: 28 } as const;
 const PAINEL = { type: 'spring', stiffness: 320, damping: 34 } as const;
 const CUPOM = { type: 'spring', stiffness: 400, damping: 20 } as const;
 
-export function CartDrawer({ open, onClose, gatilhoRef, loja, bairros, cupons, menu }: CartDrawerProps) {
+export function CartDrawer({ open, onClose, gatilhoRef, tecladoRef, loja, bairros, cupons, menu }: CartDrawerProps) {
   const { carrinho, adicionar, alterarQuantidade, remover, cupomPedido, pedirCupom, informarCupom } = useCart();
   const [step, setStep] = useState(0);
   const [modo, setModo] = useState<'delivery' | 'retirada'>('delivery');
@@ -173,6 +175,15 @@ export function CartDrawer({ open, onClose, gatilhoRef, loja, bairros, cupons, m
       alvo?.focus({ preventScroll: true });
     };
   }, [open, gatilhoRef]);
+
+  /* DES-41b: aberta pelo teclado (Enter ou Espaço no gatilho), o foco entra na gaveta: vai para o próprio painel "Seu pedido"
+     (`tabIndex={-1}`: recebe foco só por código, não vira parada do Tab), e o Tab seguinte cai no ✕. Pelo mouse ou toque, o foco
+     fica onde estava. Sem rolar a página. Ao fechar, a DES-41a devolve o foco ao gatilho (o painel está dentro da gaveta). */
+  useEffect(() => {
+    if (!open || !tecladoRef?.current) return;
+    tecladoRef.current = false;
+    painelRef.current?.focus({ preventScroll: true });
+  }, [open, tecladoRef]);
 
   /* DES-41c: Esc fecha a gaveta aberta (a v5 não fecha); o foco volta ao gatilho pelo efeito da DES-41a.
      Não fecha quando (1) a lista de bairros está aberta (o Esc é dela) ou (2) há outro diálogo por cima
@@ -299,12 +310,12 @@ export function CartDrawer({ open, onClose, gatilhoRef, loja, bairros, cupons, m
            transition={parado ? { duration: 0 } : { duration: 0.25 }}
            className={`fixed inset-0 z-40 bg-black/65 backdrop-blur-[2px] ${open ? '' : 'pointer-events-none'}`} />
       <motion.aside ref={painelRef} aria-label="Seu pedido" aria-hidden={!open}
-             inert={!open}
+             inert={!open} tabIndex={-1}
              initial={false}
              animate={{ x: open ? '0%' : '105%' }}
              transition={parado ? { duration: 0 } : PAINEL}
              style={teclado ? { top: teclado.topo, bottom: 'auto', height: teclado.altura } : undefined}
-             className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-line bg-bg shadow-card">
+             className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-line bg-bg shadow-card focus:outline-none">
         <header className={`relative z-10 shrink-0 overflow-hidden border-b border-line bg-bg px-5 ${parado ? '' : 'transition-[padding,box-shadow] duration-300'} ${
                   rolou ? 'pb-2.5 shadow-card' : 'pb-4'}`}
                 style={{ paddingTop: teclado ? '0.75rem' : `calc(${rolou ? '0.75rem' : '1.25rem'} + env(safe-area-inset-top, 0px))` }}>

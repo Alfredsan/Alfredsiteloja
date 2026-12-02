@@ -2,6 +2,7 @@
    - Cobre o ✕, o fundo, "Ver o cardápio" (carrinho vazio) e o passo final.
    - Não rouba o foco se ele já foi para outro lugar fora da gaveta.
    - Mouse e toque não mostram anel de foco (:focus-visible só com teclado).
+   - DES-41b: aberta pelo teclado (Enter ou Espaço no gatilho), o foco entra na gaveta; pelo mouse ou toque, não.
    Rodar: npm run test:e2e -- gaveta-foco */
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { abrirSite, abrirCard, montarNoModal, fecharPedido } from './passos';
@@ -31,6 +32,40 @@ function coletarAvisos(page: Page) {
 
 test.describe('desktop', () => {
   test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
+
+  /* DES-41b: aberta pelo teclado, o foco entra na gaveta (no painel "Seu pedido", que não vira parada do Tab). */
+  for (const tecla of ['Enter', 'Space']) {
+    test(`DES-41b: aberta pelo teclado (${tecla}), o foco vai para a gaveta e o Tab seguinte cai no ✕; 0 avisos`, async ({ page }) => {
+      await comLata(page);
+      const avisos = coletarAvisos(page);
+      await cabecalho(page).focus();
+      await page.keyboard.press(tecla);
+      await expect(fechar(page)).toBeVisible();
+      await expect(gavetaDe(page)).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(fechar(page)).toBeFocused();
+      expect(avisos).toEqual([]);
+    });
+  }
+
+  test('DES-41b: aberta pelo mouse, o foco não entra na gaveta', async ({ page }) => {
+    await comLata(page);
+    await cabecalho(page).click();
+    await expect(fechar(page)).toBeVisible();
+    await expect(cabecalho(page)).toBeFocused();
+    expect(await gavetaDe(page).evaluate((a) => a.contains(document.activeElement))).toBe(false);
+  });
+
+  test('DES-41b: o painel só recebe foco por código (tabindex -1), e a gaveta fechada segue sem foco', async ({ page }) => {
+    await comLata(page);
+    expect(await page.locator('aside[aria-label="Seu pedido"]').getAttribute('tabindex')).toBe('-1');
+    await cabecalho(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(gavetaDe(page)).toBeFocused();
+    await page.keyboard.press('Escape');
+    await esperarFechada(page);
+    await expect(cabecalho(page)).toBeFocused();
+  });
 
   test('teclado: abre pelo cabeçalho, fecha no ✕ com Enter e o foco volta com anel; nada focável na gaveta fechada; 0 avisos', async ({ page }) => {
     await comLata(page);
@@ -110,6 +145,14 @@ test.describe('celular', () => {
 
 test.describe('movimento reduzido', () => {
   test.use({ reducedMotion: 'reduce' });
+
+  test('DES-41b: celular, aberta pela barra flutuante com o teclado, o foco vai para a gaveta', async ({ page }) => {
+    await comLata(page);
+    await flutuante(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(fechar(page)).toBeVisible();
+    await expect(gavetaDe(page)).toBeFocused();
+  });
 
   test('a barra flutuante sai da tela ao abrir e, ao fechar, o foco vai para a nova barra', async ({ page }) => {
     await comLata(page);
