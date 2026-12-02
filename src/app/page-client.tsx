@@ -24,6 +24,8 @@ export function PageClient({ loja, bairros, cupons, menu }: PageClientProps) {
   const [cartOpen, setCartOpen] = useState(false);
   /* DES-41a: qual gatilho abriu a gaveta. Guarda o tipo, não o elemento: a barra flutuante sai do DOM enquanto a gaveta está aberta. */
   const gatilhoCarrinho = useRef<GatilhoCarrinho>('cabecalho');
+  /* DES-41b: a gaveta foi aberta pelo teclado? Um clique com `detail === 0` vem de Enter ou Espaço (mouse e toque dão 1 ou mais). */
+  const abertaPeloTeclado = useRef(false);
   /* TODO(P4): perfil e favoritos da v5 (ProfileSheet, FavoritosSheet). Até lá, o placeholder "Em breve". */
   const [perfilOpen, setPerfilOpen] = useState(false);
   const [favOpen, setFavOpen] = useState(false);
@@ -61,14 +63,14 @@ export function PageClient({ loja, bairros, cupons, menu }: PageClientProps) {
   return (
     <>
       <BarraProgresso />{/* v5 linha 6837: antes do cabeçalho. */}
-      <Header loja={loja} onCart={() => { gatilhoCarrinho.current = 'cabecalho'; setCartOpen(true); }} onPerfil={() => { setCartOpen(false); setFavOpen(false); setPerfilOpen(true); }} />
+      <Header loja={loja} onCart={(e) => { gatilhoCarrinho.current = 'cabecalho'; abertaPeloTeclado.current = e.detail === 0; setCartOpen(true); }} onPerfil={() => { setCartOpen(false); setFavOpen(false); setPerfilOpen(true); }} />
       {perfilOpen && <EmBreveSheet titulo="Meu perfil" onClose={() => setPerfilOpen(false)} />}
       {favOpen && <EmBreveSheet titulo="Favoritos" onClose={() => setFavOpen(false)} />}
       {/* Barra do carrinho no celular, acima da barra inferior (v5 linhas 6858–6869). */}
       <AnimatePresence>
         {count > 0 && !cartOpen && (
           <motion.button key="carrinho-flutuante" type="button" data-gatilho-carrinho="flutuante"
-                  onClick={() => { gatilhoCarrinho.current = 'flutuante'; setCartOpen(true); }}
+                  onClick={(e) => { gatilhoCarrinho.current = 'flutuante'; abertaPeloTeclado.current = e.detail === 0; setCartOpen(true); }}
                   initial={reduzido ? false : { y: 90, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={reduzido ? undefined : { y: 90, opacity: 0 }}
                   whileTap={reduzido ? undefined : { scale: 0.97 }} transition={MOLA_MACIA}
                   className="fixed inset-x-4 z-30 mx-auto flex max-w-md items-center justify-between gap-3 rounded-pill bg-accent px-5 py-3.5 font-display text-sm uppercase tracking-[.1em] text-bg shadow-card lg:hidden"
@@ -79,7 +81,7 @@ export function PageClient({ loja, bairros, cupons, menu }: PageClientProps) {
         )}
       </AnimatePresence>
       <BottomNav aba={abaAtual} onPick={escolherAba} />
-      <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} gatilhoRef={gatilhoCarrinho} loja={loja} bairros={bairros} cupons={cupons} menu={menu} />
+      <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} gatilhoRef={gatilhoCarrinho} tecladoRef={abertaPeloTeclado} loja={loja} bairros={bairros} cupons={cupons} menu={menu} />
     </>
   );
 }

@@ -21,7 +21,8 @@ const MOLA = { type: 'spring', stiffness: 380, damping: 30 } as const;
 
 interface HeaderProps {
   loja: Loja;
-  onCart: () => void;
+  /** Recebe o clique: `detail === 0` é Enter ou Espaço (DES-41b). */
+  onCart: (e: React.MouseEvent<HTMLButtonElement>) => void;
   /** Botão de conta (v5 linha 1277). Até a P4 abre o placeholder "Em breve". */
   onPerfil: () => void;
 }

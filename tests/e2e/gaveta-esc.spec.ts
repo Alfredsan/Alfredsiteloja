@@ -37,7 +37,7 @@ test.describe('desktop', () => {
     await cabecalho(page).focus();
     await page.keyboard.press('Enter');
     await expect(fechar(page)).toBeVisible();
-    await fechar(page).focus();            // foco dentro da gaveta (a DES-41b, que move o foco ao abrir, é outra tarefa)
+    await fechar(page).focus();            // foco no ✕, dentro da gaveta (a DES-41b já pôs o foco no painel ao abrir)
     await page.keyboard.press('Escape');
     await esperarFechada(page);
     await expect(cabecalho(page)).toBeFocused();
@@ -45,11 +45,12 @@ test.describe('desktop', () => {
     expect(avisos).toEqual([]);
   });
 
-  test('Esc com o foco ainda no gatilho (aberta pelo teclado, sem a DES-41b) também fecha', async ({ page }) => {
+  test('Esc logo depois de abrir pelo teclado (foco no painel, DES-41b) também fecha', async ({ page }) => {
     await comLata(page);
     await cabecalho(page).focus();
     await page.keyboard.press('Enter');
     await expect(fechar(page)).toBeVisible();
+    await expect(page.getByRole('complementary', { name: 'Seu pedido' })).toBeFocused();
     await page.keyboard.press('Escape');
     await esperarFechada(page);
     await expect(cabecalho(page)).toBeFocused();
