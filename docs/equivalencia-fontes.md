@@ -1,5 +1,9 @@
 # Equivalência das regras: v5 e HTML original
 
+> **02/12/2026, decisão do Alfredo (ADR-038):** equivalência = v5. As regras de negócio seguem a v5 com o ADR-032 por cima; o HTML
+> original fica como histórico. A comparação contra as duas fontes **não é mais necessária**: esta medição fica como registro. O
+> `CLAUDE.md` (hierarquia de 16/10) e o README do `tools` (PR #23) foram corrigidos.
+
 Medição de 30/11/2026, pedida pelo Alfredo: só leitura, sem mudar a ferramenta. O app usado foi o `4144fc1`; o `src/` é
 idêntico na `main` em `8dd3436`. **As regras de pagamento do ADR-032 prevalecem sobre as duas fontes.**
 
@@ -13,8 +17,8 @@ idêntico na `main` em `8dd3436`. **As regras de pagamento do ADR-032 prevalecem
 | 16/10 | O `CLAUDE.md` define o HTML original como referência das regras e a v5 como referência visual. A ferramenta **não volta** ao original | app, commit `649ce77` |
 | 13/11 | A ferramenta acompanha a v5 nova, com a parte do CEP neutralizada | `tools`, commit `ba7eeab` |
 
-O README do `tools` ainda diz que a comparação é com o original em `backup\`. Nenhum registro encontrado explica por
-que a ferramenta não mudou em 16/10. Qual fonte deve valer continua sendo decisão do Alfredo.
+O README do `tools` dizia que a comparação era com o original em `backup\` (corrigido no PR #23 do `tools`, 02/12). Nenhum registro
+encontrado explica por que a ferramenta não mudou em 16/10. Decidido em 02/12: vale a v5 (ADR-038).
 
 ## Como foi medido
 
