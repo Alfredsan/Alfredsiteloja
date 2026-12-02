@@ -27,8 +27,9 @@ app usa hoje continua até ter migração testada. Cada linha "Migração" é pr
 - **Esquemas:** as tabelas novas entram ao lado das atuais, em esquemas que a API **não expõe** (`catalogo`, `estoque`, `vendas`);
   o visitante lê só **views** de `public`. O app continua lendo as tabelas de hoje até a ponte (Passo 5), atrás de flag.
 - **Só acrescentar:** nenhuma tabela atual é apagada na migração; a troca de leitura é por view e flag, com a equivalência verde.
-- **Claims:** papel e loja do usuário vêm de `auth.jwt() -> 'app_metadata'` (que só o servidor grava), como no v3.6. O dicionário usa
-  claims no topo do JWT (`auth.jwt() ->> 'loja_id'`); ver a pergunta 2.
+- **Papel e loja do usuário:** lidos da tabela `membros_loja` (só `ativo`), pela `catalogo.fn_papel_na_loja`; do JWT vem só quem é o
+  usuário (`auth.uid()`). Sem claims na `app_metadata` (v3.6) nem no topo do JWT (dicionário). Decisão do Alfredo em 02/12
+  (ADR-056 (cofre)), resposta à pergunta 2.
 
 ## 2. Canal web/WhatsApp
 
@@ -169,6 +170,8 @@ futuras com ADR próprio); `adicionais_bordas` do v3.6 (substituída por produto
 
 1. **Canal `WEB` novo** (aprovado, seção 2): há risco em ter o mesmo preço em `WEB` e `DELIVERY` até a pizzaria separar?
 2. **Claims:** loja e papel em `app_metadata` (v3.6) ou no topo do JWT por hook (dicionário)? Qual é mais seguro com o Supabase Auth?
+   **Respondida (Alfredo, 02/12, ADR-056 (cofre)):** nenhum dos dois. O papel é lido da tabela `membros_loja` (só `ativo`): desligar
+   um membro vale na hora, enquanto um token com o papel pode ficar velho por até 1 h.
 3. **Esquemas não expostos** (`catalogo`, `estoque`, `vendas`) com views em `public`: as views devem ser `security_invoker`? Como evitar
    que uma view exponha coluna de custo por engano (teste automático das colunas de cada view pública)?
 4. **Vitrine × catálogo** (seção 4.1): manter os dois níveis com `opcoes.produto_ref_id` é sólido, ou é melhor gerar a vitrine a partir
@@ -195,7 +198,8 @@ Postgres local descartável.
   **dono ativo** da loja da linha lê e grava) e sem nenhum privilégio para o visitante; `vw_bairros_web`; e a
   **`fn_cotar_pedido` na parte do preço dos itens**: um preço por sabor, de `precos_produto_canal` (`WEB`, sabor, variação), o maior
   entre os sabores, sem ler `opcoes.preco` do tamanho e do sabor nem `produtos.preco_base`; preço fechado no combo; códigos novos
-  `PRECO_AUSENTE` e `PRECO_DUPLICADO`. Só o servidor executa (`service_role`).
+  `PRECO_AUSENTE` e `PRECO_DUPLICADO` (ratificados em 02/12, na lista fixa da ARQ-07; emenda ao ADR-042 (cofre)). Só o servidor
+  executa (`service_role`).
 - **`ddl-alvo-testes.sql`:** 58 testes pgTAP. Visitante e atendente sem cupons e custos; visitante sem a tabela de bairros e sem as
   colunas de repasse e custo; dono lê e grava (controle positivo); dono de outra loja, cliente sem papel e dono com `ativo = false`
   não leem; papéis `caixa`, `cozinha` e `motoboy` recusados; segundo preço vigente recusado; **equivalência com o app em 631 casos**
@@ -206,8 +210,8 @@ Postgres local descartável.
   mutação: trocando "o maior" por "soma dos sabores", 5 testes falham; somando o preço da opção de tamanho, 1 falha.
 - **Diferença em relação ao Supabase:** num Postgres puro não existem os papéis `anon`, `authenticated` e `service_role` nem
   `auth.uid()`/`auth.jwt()`; a seção 0 do contrato cria cópias iguais às do Supabase só quando faltam.
-- **Escolha que espera decisão (pergunta 2):** o contrato lê o papel em `membros_loja` (com `ativo`), e não da `app_metadata` do JWT
-  (seção 1). Assim, desligar um membro vale na consulta seguinte, sem esperar o token expirar.
+- **Decidido em 02/12 (pergunta 2, ADR-056 (cofre)):** o contrato lê o papel em `membros_loja` (com `ativo`), e não do JWT
+  (seção 1). Assim, desligar um membro vale na consulta seguinte, sem esperar o token expirar (até 1 h).
 - **O que o contrato não cobre ainda:** frete, cupom, taxa de serviço e horário (o resto da ARQ-07), pedidos, pagamentos, estoque e a
   `vw_cardapio_web`. A ligação das bebidas escolhidas no combo ("coca", "guarana") aos produtos `b4` e `b6` é do Passo 2
   (`mapeamento_legado`).
