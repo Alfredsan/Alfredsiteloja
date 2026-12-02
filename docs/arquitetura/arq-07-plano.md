@@ -3,7 +3,8 @@
 > **Autor do plano:** Claude Code · **Parecer GOV-01:** ChatGPT (emitido e assinado; decisões do Alfredo em 02/12/2026) ·
 > **Estado:** plano **sem implementação**. Nada foi criado no Supabase nem no app.
 > v1: PR #61 (`15cfd17`, rota do Next com as funções de `src/lib`). v2: 02/12/2026, depois do parecer.
-> Decisões: ADR-041 a ADR-047 no cofre (`30 Decisões`).
+> Decisões: ADR-041 a ADR-055 no cofre (`30 Decisões`). Parecer integral: `docs/arquitetura/arq-07-parecer-gov01.md` (auditou a v1,
+> `main` em `0117fa2`). DDL de destino: `docs/arquitetura/ddl-alvo.md`.
 
 ## 1. Objetivo
 
@@ -15,39 +16,33 @@ novo e o cliente confirma de novo.
 
 ## 2. Parecer GOV-01 e decisões
 
-O texto integral do parecer **não veio anexado a esta tarefa** (pendência 1, seção 9). Esta seção registra as decisões do Alfredo
-sobre ele, que valem como conclusão.
+O parecer do ChatGPT (02/12, texto integral em `arq-07-parecer-gov01.md`) auditou a **v1** deste plano. A divergência principal era
+arquitetural: a v1 punha a regra do preço em TypeScript (`src/lib`, rota do Next), e o Contrato v3.3 e o Mestre v3.6 põem a autoridade
+no PostgreSQL. **Isso foi aceito** e é a base da v2. O resto do parecer comparou o plano com o **DDL do v3.6** como se ele fosse o
+contrato vigente; nesses pontos o Alfredo decidiu de outro jeito, porque **o schema implantado é o antigo** (conferido por `count(*)`
+em 28/11, AUD-005) e **o v3.6 é adotado por etapas** (ADR-036): o que o produto usa e o v3.6 não tem continua, por emenda.
 
-**Aceito:**
-
-- A autoridade do preço fica **no banco**, numa função de cotação somente leitura chamada só pelo servidor (ADR-042). Substitui a
-  recomendação da v1 (rota do Next com as funções de `src/lib`).
-- Saída **em centavos**, conversão única e determinística; a soma das linhas fecha com o total.
-- A **SEG-02** vale já: validação restrita do cupom, sem enumerar códigos.
-- O **OBS-01** ganha a regra de que a reserva (`cardapio.json`) serve só para a vitrine.
-- Na **P3e**: idempotência, webhook sem duplicata, `payment_check` antes de "pago", limite de requisições distribuído.
-- **CMV, rateios, preço mínimo e canais iFood** (seção 2 do parecer) são assunto real, mas **não entram na ARQ-07**: card separado
-  de precificação (PRC-01), com a fórmula candidata como "proposta, não ratificada".
-
-**Corrigido, e por quê:**
-
-- **O schema implantado é o antigo** (`supabase/migrations/20261005120000_cardapio.sql`), não o do v3.6: conferido por `count(*)` em
-  28/11 (AUD-005). A função é criada **sobre o schema atual**, com contrato de entrada e saída que já serve ao v3.6 (ADR-042). A
-  SEG-02 também vale no schema atual, sem esperar o v3.6.
-- **O v3.6 é adotado por etapas** (ADR-036): o que ele não modela e o produto usa continua, por emenda (cupons, combos, taxa de
-  serviço: ADR-046; limite de sabores por canal: ADR-043; frete por bairro no lugar da faixa de CEP: ADR-045). As lacunas ficam no
-  card ARQ-09 ("Reconciliação v3.6 × produto real").
-- **Débito online:** o ADR-032 (D4, 30/11, regras definitivas) já decidiu: online é **só Pix e crédito até 12x**; débito não é
-  aceito online. O texto do Mestre v3.6 que fala em "Crédito/Débito via Webhook" é divergência registrada (ADR-047).
-
-**Decisões do Alfredo (02/12):** D1 cotação no Postgres (ADR-042); D2 sabores por canal (ADR-043); D3 mesma categoria e tamanho, vale
-o maior, `avg` sai (ADR-044); D4 taxa fixa por bairro, CEP identifica o bairro (ADR-045, ADR-016 adiado); D5 cupons, combos e taxa
-continuam (ADR-046); canais web/WhatsApp × iFood (ADR-041); `CARTAO_ONLINE` = crédito até 12x (ADR-047).
+| Ponto do parecer | Decisão | Por quê | ADR |
+|---|---|---|---|
+| Autoridade do cálculo: função PostgreSQL de cotação, sem efeito em estoque; a rota só valida e encaminha | **Aceito** | Regra crítica no banco (Contrato v3.3); a v1 tinha a regra em TypeScript | ADR-042 |
+| Credencial privilegiada só no servidor; nada de reserva (`cardapio.json`) para autorizar cobrança | **Aceito**, com o detalhe da credencial | A chave secreta fica num único módulo do servidor; `EXECUTE` só para o papel dela. Um papel próprio exigiria guardar o segredo que assina os JWT | ADR-042 |
+| Remover `avg`; vale o maior sabor | **Aceito** | Nenhum grupo usa `avg` hoje (24 grupos: 11 `max`, 13 `sum`); na pizza avulsa `avg` e maior dão o mesmo valor | ADR-044 |
+| Mapear grupos e opções do app para o v3.6 | **Corrigido:** o modelo de grupos e opções continua; o DDL de destino faz o mapeamento | O cardápio inteiro (pizza, tamanho, sabores, adicionais, combos, bebidas) usa esse modelo | ADR-052, `ddl-alvo.md` |
+| Fracionamento 1–3 (v3.6) × 1–4 (planilha) | **Decidido:** até 3 no web/WhatsApp, até 4 no iFood; no site os grupos continuam com 2 | O 4 vem do iFood (Pizzaria Marcetes) | ADR-041, ADR-043 |
+| Cupons: bloquear até existir no v3.6 | **Corrigido:** cupons continuam; a segurança (SEG-02) vale já, no schema atual | O produto usa cupons; esperar o v3.6 deixaria a leitura pública aberta | ADR-046 |
+| Entrega por `faixas_cep` em vez de `bairroId` | **Corrigido:** taxa fixa por bairro; o CEP identifica o bairro; vizinhos pagam a taxa do polo (`polo_id`) | É como a pizzaria cobra; a faixa de CEP sai do v3.6 | ADR-045, ADR-054 |
+| Taxa de serviço: excluir do cálculo | **Corrigido:** a taxa de serviço continua | O produto cobra R$ 0,99 por pedido | ADR-046 |
+| Horário: campos únicos do v3.6 | **Corrigido:** horários por dia continuam | A loja tem faixas por dia; o campo único não representa isso | ADR-049 |
+| Combos: não cotar sem tabela no v3.6 | **Corrigido:** combos continuam e são cotados; podem misturar categorias (preço fixo) | O produto vende 4 combos | ADR-046, ADR-055 |
+| Débito: não restringir sem decisão | **Corrigido:** a decisão já existe | O ADR-032 (30/11) já decidiu: online só Pix e crédito até 12x | ADR-032, ADR-047 |
+| Idempotência, `order_nsu` persistido, conflito para payload diferente, `evento_id`, valor confirmado = gravado, sem baixa de estoque | **Aceito**, na P3e | Previne cobrança duplicada e valor trocado | P3e (card) |
+| Ambiente de destino (schema antigo × v3.6) | **Decidido:** função e SEG-02 sobre o schema atual; o destino de longo prazo está no `ddl-alvo.md` | O site publicado não pode quebrar na transição | ADR-036, ADR-042 |
+| CMV, rateios, preço mínimo e taxas do iFood (seção 2 do parecer) | **Fora da ARQ-07:** card PRC-01, com a fórmula candidata como "proposta, não ratificada" | Não muda o preço do canal web | PRC-01 |
+| "ADR citado ausente" (ADR-001 da planilha) | **Resolvido:** renumerado para ADR-048 no cofre, autor DeepSeek, ratificado em 26/11 | Série única de ADR | ADR-048 |
 
 **Conferência da D3 (antes de registrar):** **nenhum grupo usa `avg`** (24 grupos e 278 opções no `cardapio.json` e no `seed.sql`:
 11 `max`, 13 `sum`). Nas pizzas avulsas todo sabor custa R$ 0,00 e o grupo só tem sabores da categoria do produto: `avg` e maior dão
-o mesmo valor em todos os casos; a tela não muda. **Ponto pendente:** os grupos de sabor dos Combos 1 a 3 misturam 4 categorias
-(sem efeito no preço, que é fechado; com efeito no que a tela aceita). Ver ADR-044 e a seção 9.
+o mesmo valor em todos os casos; a tela não muda. Os combos misturam 4 categorias, o que continua valendo (ADR-055).
 
 ## 3. O que existe hoje (lido do código, `main` em `76f2b5c`)
 
@@ -83,7 +78,7 @@ set search_path = pg_catalog, public;
 
 revoke execute on function public.fn_cotar_pedido(text, text, jsonb, text, text, text, timestamptz, timestamptz)
   from public, anon, authenticated;
--- grant execute só ao papel que o servidor usa (seção 5 e pendência 3)
+-- grant execute só ao papel da chave secreta do servidor (ADR-042)
 ```
 
 **Saída** (sempre `jsonb`, nunca exceção para recusa de negócio):
@@ -100,7 +95,7 @@ revoke execute on function public.fn_cotar_pedido(text, text, jsonb, text, text,
 - **Códigos de recusa estáveis** (contrato; mudar exige ADR): `ENTRADA_INVALIDA`, `LOJA_INVALIDA`, `CANAL_INVALIDO`,
   `QUANTIDADE_INVALIDA`, `PRODUTO_INEXISTENTE`, `PRODUTO_ESGOTADO`, `GRUPO_INVALIDO`, `OPCAO_INEXISTENTE`, `OPCAO_ESGOTADA`,
   `OPCAO_REPETIDA`, `SELECAO_INVALIDA` (mínimo/máximo do grupo), `SABORES_ACIMA_DO_LIMITE` (ADR-043), `CATEGORIAS_MISTURADAS`
-  (ADR-044), `MODELO_PRECO_INVALIDO` (grupo com `avg`), `MODALIDADE_INDISPONIVEL`, `BAIRRO_INVALIDO`, `CUPOM_INVALIDO` (um só código
+  (ADR-044; só pizza avulsa, ADR-055), `MODELO_PRECO_INVALIDO` (grupo com `avg`), `MODALIDADE_INDISPONIVEL`, `BAIRRO_INVALIDO`, `CUPOM_INVALIDO` (um só código
   para inexistente, inativo e frete na retirada: não deixa enumerar), `PEDIDO_MINIMO`, `LOJA_FECHADA`, `AGENDAMENTO_INVALIDO`.
 - **Centavos, uma vez só:** os preços do banco são `numeric(10,2)`, então `(preco * 100)::bigint` é exato; a conversão acontece
   **uma vez**, na leitura de cada preço, e toda a conta segue em inteiros. O único passo com fração é o **cupom percentual**:
@@ -124,7 +119,7 @@ revoke execute on function public.fn_cotar_pedido(text, text, jsonb, text, text,
 - **Supabase fora ou sem variável → 503** ("cotação indisponível"); a tela manda o cliente para o WhatsApp. O `cardapio.json`
   **nunca** serve para cotar.
 - **Logs:** só código de recusa, quantidade de itens, `total_centavos` e duração. Sem nome, telefone, endereço nem cupom digitado.
-- Limite de requisições: distribuído (no Supabase), antes de ligar a flag da P3e (pendência 4).
+- Limite de requisições distribuído (no Supabase): **30 cotações por minuto por IP**, antes de ligar a flag da P3e.
 
 ## 6. Arquivos que mudam (na implementação, não agora)
 
@@ -148,7 +143,7 @@ Nenhum teste existente é afrouxado. Mudar regra de `src/lib` exige ADR e teste.
 3. **Arredondamento:** cupom percentual com **empate de meio centavo** (ex.: 10% de 12.345 centavos), soma das linhas = subtotal,
    total = subtotal − desconto + frete + taxa, desconto nunca maior que o subtotal.
 4. **Entrada malformada:** `NaN`, infinito, string numérica, campos extras, JSON inválido, corpo acima do tamanho, tipos errados.
-5. **Sabores:** categorias diferentes recusadas (`CATEGORIAS_MISTURADAS`); **limite de 3** no canal web (4 recusado); maior preço;
+5. **Sabores:** categorias diferentes recusadas na pizza avulsa (`CATEGORIAS_MISTURADAS`) e aceitas nos combos (ADR-055); **limite de 3** no canal web (4 recusado); maior preço;
    grupo `avg` recusado.
 6. **Cupom:** percentual, valor e frete, com **pedido mínimo** (sobre o subtotal, antes do desconto); frete na retirada; inativo e
    inexistente com o **mesmo** código.
@@ -161,24 +156,22 @@ Nenhum teste existente é afrouxado. Mudar regra de `src/lib` exige ADR e teste.
 
 Os testes de gateway e webhook ficam na **P3e**.
 
-## 8. Ordem proposta
+## 8. Ordem proposta (decisão do Alfredo, 02/12)
 
-1. **Fase 0** (antes de qualquer implementação, porque a ARQ-07 agora cria migration): backup com **teste de restauração** e projeto
-   **`chefe-paulista-homolog`**, com credenciais separadas e trava contra migration no projeto principal.
-2. **ARQ-07 na homologação:** testes primeiro (seção 7), depois a função e a rota; equivalência verde; parecer GOV-01 sobre o diff.
-3. **SEG-02** (cupons fora da leitura pública, `validar_cupom` restrita), também na homologação primeiro.
-4. Produção só com OK do Alfredo. Depois, a P3e.
+1. **Passos 0 e 1** (Claude Code): repositório da Produção (`Alfredsan/chefe-paulista-producao`) e o DDL de destino (`ddl-alvo.md`).
+2. **Passo 2** (DeepSeek): completar o canônico (bebidas avulsas, bordas, "Turbine", bairros, cupons, horários, canal web).
+3. **Fase 0:** backup com **teste de restauração** e projeto **`chefe-paulista-homolog`**, com credenciais separadas e trava contra
+   migration no projeto principal.
+4. **Migrations em homologação**, depois a **ARQ-07** na homologação: testes primeiro (seção 7), depois a função e a rota;
+   equivalência verde; parecer GOV-01 sobre o diff.
+5. **SEG-02** (cupons fora da leitura pública, `validar_cupom` restrita), também na homologação primeiro.
+6. Produção só com OK do Alfredo. Depois, a P3e.
 
 A REF-01 (só app, sem banco) pode vir antes, em PR próprio.
 
-## 9. Pendências para o Alfredo
+## 9. Pendências
 
-1. **Texto integral do parecer:** não veio no prompt ("[cole aqui o parecer inteiro]"). Sem ele, a fórmula candidata da seção 2 do
-   parecer não foi copiada para a PRC-01.
-2. **Combos × D3:** aplicar "sem misturar categorias" aos Combos 1 a 3 (hoje 35 sabores de 4 categorias)? Não muda preço; muda o que a
-   tela aceita e exige saber a categoria de cada sabor do combo.
-3. **Credencial do servidor:** o PostgREST do Supabase só troca de papel por JWT (`anon`, `authenticated`, `service_role`). O menor
-   acesso é um papel próprio só com `EXECUTE` na função (exige JWT assinado no servidor); o mais simples é a `service_role` só no
-   servidor. Qual usar?
-4. **Limite de requisições distribuído:** tabela no Supabase (proposta da P3e) e qual limite por minuto.
-5. **3 sabores no site:** o limite do canal é 3, mas os grupos hoje têm máximo 2. Passar a oferecer 3 é mudança de cardápio.
+Decididas em 02/12: combos podem misturar categorias (ADR-055); credencial = chave secreta num único módulo do servidor, `EXECUTE`
+só para o papel dela (ADR-042); limites por IP: 30 cotações/min, 5 tentativas de cupom/min, 10 links de pagamento a cada 10 min (P3e);
+no site os grupos continuam com 2 sabores (ADR-043). Ainda em aberto: o canal `WEB` novo (`ddl-alvo.md`, seção 2) e as perguntas
+de auditoria do `ddl-alvo.md`.
