@@ -172,6 +172,20 @@ O ChatGPT é auditor externo de segurança e banco (aprovado pelo Alfredo em 28/
   e por quê. Cada achado aceito vira card (SEG, ARQ…) com a correção proposta.
 - A auditoria não substitui `npm test`, `typecheck`, `build` nem o `verificar`.
 
+## Codex: referência visual (GOV-02)
+
+O Codex é o responsável pela **referência visual** (decisão do Alfredo em 02/12).
+
+- **Agora:** edita o HTML da referência a partir de especificações do Alfredo, numa cópia de trabalho fora do repositório do app.
+  O Alfredo valida no navegador. A referência só troca no app pelo **PODE ATUALIZAR** (fluxo da seção "Referência v5"): o Claude Code
+  lê a versão nova, mostra o que mudou, registra o sha256 no `CHANGELOG.md` da `referencia` e roda `npm run referencia`.
+- **Não escreve no repositório do app** (`Alfredsiteloja`), nem no `tools`. Não cria branch, commit nem PR ali.
+- **Depois, só com OK do Alfredo:** pode fazer tarefas do app como o DeepSeek: branch própria numa **cópia separada** do repositório,
+  PR, revisão do diff pelo Claude Code e `verificar` antes do merge. O merge continua sendo do Alfredo (regra 10).
+- **Não é auditor de ADR:** esse papel é do ChatGPT (GOV-01). O que o Codex propõe é opinião e segue as regras deste arquivo.
+- Nunca recebe `.env`, chaves ou dados de clientes ou pedidos reais.
+- A configuração local dele (`.codex/`) fica fora do git (`.git/info/exclude`).
+
 ## Equipe de IAs e tarefas
 
 - A sequência de trabalho fica em `tarefas/` (ver `tarefas/README.md`). DeepSeek (OpenCode) faz as tarefas marcadas para ele; você faz as marcadas como Claude Code e revisa o diff das do DeepSeek.
