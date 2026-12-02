@@ -8,7 +8,8 @@ Migração do site original em HTML para Next.js 15 + TypeScript + Tailwind, **s
 - Plano e tarefas: `tasks/plan.md` e `tasks/todo.md` (siga a ordem; cada tarefa tem critérios de aceite).
 - HTML original, só como histórico (ADR-038, 02/12): `SITE_ORIGEM\backup\fase-3\original\pizzaria-chefe-paulista.V,5.html`
 (conferido pelo `SHA256SUMS.txt` da mesma pasta).
-- Referência visual: `SITE_ORIGEM\referencia\pizzaria-referencia.html` (trocada em 25/10 por PODE ATUALIZAR; hash no `CHANGELOG.md` da `referencia`).
+- Referência visual: `SITE_ORIGEM\referencia\pizzaria-referencia.html` (trocada em 25/10 por PODE ATUALIZAR; hash no `CHANGELOG.md` da `referencia`). É a régua do `verificar` para as telas que já existem.
+- Referência das features novas (P3d e P3e): `index-mapa.html` do repositório `test.referencia`, fixado no commit `b704cae` com SHA-256 `264afd54087a79e678d002b2ac1e87708b16b3e0dd635ce6a19df05f743ac132` (ADR-040, 02/12). Só leitura; não é copiado para este repositório. Falhas que o app não copia: ADR-039.
 - Regras de negócio: `src/lib/` (pricing, checkout, hours, menu, carrinho, dados). Seguem a v5, com o ADR-032 por cima (ADR-038); comparadas com a v5 pelo `npm run equivalencia`.
 - Dados: só `src/lib/dados.ts` (`carregarCardapio()`) lê o cardápio. No Sprint 4 passa a ler do Supabase.
 - Ferramentas de verificação: `Alfredsiteloja\tools` (repo `Alfredsiteloja-tools`, ignorado pelo git do app; ver `tools\README.md`).
@@ -198,12 +199,14 @@ O Codex é o responsável pela **referência visual** (decisão do Alfredo em 02
 - O Documento Mestre v3.6 e o Contrato de Governança v3.3 (em `docs/arquitetura/`, com os `CLAUDE_v3.6.md` e `AGENTS_v3.6.md` propostos) são o **destino** do projeto (decisão do Alfredo em 28/11, ADR-036).
 - A adoção é **por etapas**: cada item entra por ADR próprio, na ordem do plano de transição (`docs/arq-08-avaliacao-rascunhos.md`). Até lá, este `CLAUDE.md` e os ADRs vigentes regem o trabalho, e o site publicado não pode quebrar na transição.
 
-## Referência v5 (Artifact)
+## Referências: v5 (Artifact) e referências locais (ADR-040)
 
-- Fonte da referência v5: Artifact https://claude.ai/artifact/1Kpm4u8wMaMiLAQ4H472bt. Identifique sempre pelo link, nunca pelo nome (o nome pode mudar).
+- Fonte da referência v5 (a régua atual, baixada em 25/10): Artifact https://claude.ai/artifact/1Kpm4u8wMaMiLAQ4H472bt. É histórico: nenhuma referência nova vem mais de Artifact.
+- **Desde 02/12 (ADR-040), as referências são geradas localmente** no repositório `test.referencia` (`C:\Users\alfre\test.referencia`; versões antigas em `arquivados\`). Cada uma é identificada pelo **commit do `test.referencia` + caminho do arquivo + SHA-256 do arquivo**, nunca só pelo nome (o nome pode mudar). Antes de usar, confira que o SHA-256 do arquivo no commit (`git show <commit>:<arquivo>`) bate com o registrado.
+- O `test.referencia` é **somente leitura** para o Claude Code: não edita, não faz commit, não copia o HTML para este repositório. Quem edita a referência é o Codex (GOV-02), com validação do Alfredo. Antes de citar trecho de uma referência, confirmar que ele não tem token ou chave.
 - O Artifact e o arquivo da referência continuam **somente leitura**: nunca publicar, editar ou comentar no Artifact sem OK explícito do Alfredo.
-- **PODE ATUALIZAR serve só para trocar a régua** (baixar a versão nova do Artifact para o arquivo da referência). Não é o caminho para autorizar melhoria no app: melhoria entra por card aprovado ("OK <id>"), e a v5 não muda por causa dela (16/11).
-- Quando o Alfredo disser **PODE ATUALIZAR**: ler o Artifact pelo link, salvar em `SITE_ORIGEM\referencia\pizzaria-referencia.html`, mostrar o que mudou antes de sobrescrever, registrar o sha256 no `CHANGELOG.md` da `referencia` e rodar `npm run referencia`.
+- **PODE ATUALIZAR serve só para trocar a régua** (levar a versão nova, fixada por commit e SHA-256, para o arquivo da referência). Não é o caminho para autorizar melhoria no app: melhoria entra por card aprovado ("OK <id>"), e a v5 não muda por causa dela (16/11).
+- Quando o Alfredo disser **PODE ATUALIZAR**, ele informa o commit do `test.referencia` e o arquivo (ADR-040): ler o arquivo nesse commit, calcular e conferir o SHA-256, salvar em `SITE_ORIGEM\referencia\pizzaria-referencia.html`, mostrar o que mudou antes de sobrescrever, registrar o commit e o sha256 no `CHANGELOG.md` da `referencia` e rodar `npm run referencia`. Se a referência nova valer só para features novas (como o `index-mapa.html`, 02/12), **a régua não troca**: o commit e o SHA-256 ficam no ADR e no `CLAUDE.md`, sem mexer em `SITE_ORIGEM\referencia\`. A troca completa da régua para o `index-mapa.html` fica para um ADR futuro, quando o app tiver a P3d e a P3e.
 - `SITE_ORIGEM` é a variável do `.env.local` (lida por `scripts/site-origem.mjs`); hoje aponta para a pasta `SITE (2) INOVAÇÃO`. No `.env.local`, use barras invertidas (`\`); as ferramentas não aceitam `/`.
 - Os dois arquivos da referência:
   - `pizzaria-referencia.html` = página baixada do Artifact em 25/10, mantida byte a byte (inclui invólucro na linha 1).
