@@ -96,7 +96,9 @@ revoke execute on function public.fn_cotar_pedido(text, text, jsonb, text, text,
   `QUANTIDADE_INVALIDA`, `PRODUTO_INEXISTENTE`, `PRODUTO_ESGOTADO`, `GRUPO_INVALIDO`, `OPCAO_INEXISTENTE`, `OPCAO_ESGOTADA`,
   `OPCAO_REPETIDA`, `SELECAO_INVALIDA` (mínimo/máximo do grupo), `SABORES_ACIMA_DO_LIMITE` (ADR-043), `CATEGORIAS_MISTURADAS`
   (ADR-044; só pizza avulsa, ADR-055), `MODELO_PRECO_INVALIDO` (grupo com `avg`), `MODALIDADE_INDISPONIVEL`, `BAIRRO_INVALIDO`, `CUPOM_INVALIDO` (um só código
-  para inexistente, inativo e frete na retirada: não deixa enumerar), `PEDIDO_MINIMO`, `LOJA_FECHADA`, `AGENDAMENTO_INVALIDO`.
+  para inexistente, inativo e frete na retirada: não deixa enumerar), `PEDIDO_MINIMO`, `LOJA_FECHADA`, `AGENDAMENTO_INVALIDO`,
+  `PRECO_AUSENTE` (item sem preço vigente no canal) e `PRECO_DUPLICADO` (mais de um preço vigente; a função nunca escolhe um):
+  ratificados pelo Alfredo em 02/12, vindos do contrato do `ddl-alvo` (emenda ao ADR-042 do cofre).
 - **Centavos, uma vez só:** os preços do banco são `numeric(10,2)`, então `(preco * 100)::bigint` é exato; a conversão acontece
   **uma vez**, na leitura de cada preço, e toda a conta segue em inteiros. O único passo com fração é o **cupom percentual**:
   `desconto = (subtotal * pct + 50) / 100` em inteiros (meio centavo arredonda para cima), limitado ao subtotal. O cupom `valor` é
