@@ -7,7 +7,8 @@
 #   scripts/banco/supabase-alvo.sh <alvo> <ação> [--simular]
 #     alvo:  homolog   → HOMOLOG_DB_URL
 #            producao  → PROD_DB_URL
-#     ação:  list | repair | push | carga
+#     ação:  list | repair | push | carga | conferir
+#            conferir = supabase/conferencia/pos-aplicacao.sql (só leitura, READ ONLY + ROLLBACK), só na homologação
 #     --simular: só confere as travas e mostra o comando, com a conexão mascarada; não conecta em nada.
 #
 # Travas:
@@ -15,6 +16,7 @@
 #     CONFIRMO_REPAIR_PRODUCAO=rlwmeirtxlocznbpfvff no ambiente (confirmação própria, digitada na hora).
 #   - "homolog" com URL da produção: recusa sempre (alguém colou a conexão errada).
 #   - "producao push" e "producao carga": recusa sempre (só por ADR e OK do Alfredo, fora deste roteiro).
+#   - "producao conferir": recusa por enquanto (a conferência é da homologação; a da produção vem com o ADR do push).
 #   - Recusa se existir supabase/.temp/project-ref (projeto ligado): o roteiro não depende nem convive com link.
 #   - Nunca imprime a conexão; os comandos recebem a URL por variável de ambiente.
 # Nada aqui roda sem o OK explícito do Alfredo na mensagem (CLAUDE.md, regra do Supabase; supabase/reparo-historico.md).
@@ -27,7 +29,7 @@ ALVO="${1:-}"; ACAO="${2:-}"; SIMULAR="${3:-}"
 falha() { echo "RECUSADO: $*" >&2; exit 9; }
 
 case "$ALVO" in homolog) VAR=HOMOLOG_DB_URL ;; producao) VAR=PROD_DB_URL ;; *) falha "alvo deve ser homolog ou producao" ;; esac
-case "$ACAO" in list|repair|push|carga) ;; *) falha "ação deve ser list, repair, push ou carga" ;; esac
+case "$ACAO" in list|repair|push|carga|conferir) ;; *) falha "ação deve ser list, repair, push, carga ou conferir" ;; esac
 [ -e supabase/.temp/project-ref ] && falha "há um projeto ligado (supabase/.temp/project-ref); desfaça o link: este roteiro só usa conexão explícita"
 
 URL="$(python -I -c "
@@ -47,6 +49,7 @@ if [ "$ALVO" = producao ]; then
   [ $TEM_REF_PROD = 1 ] || falha "PROD_DB_URL não tem o ref da produção; confira a variável"
   case "$ACAO" in
     push|carga) falha "push e carga na produção não passam por este roteiro (só com ADR e OK do Alfredo)" ;;
+    conferir)   falha "conferir na produção ainda não passa por este roteiro (vem com o ADR do push da produção)" ;;
     list) ;;   # só leitura do histórico
     repair) [ "${CONFIRMO_REPAIR_PRODUCAO:-}" = "$REF_PRODUCAO" ] \
               || falha "repair na produção exige CONFIRMO_REPAIR_PRODUCAO=$REF_PRODUCAO no ambiente" ;;
@@ -61,6 +64,7 @@ case "$ALVO:$ACAO" in
   homolog:push)      CMD="$CLI db push --remote=\"\$DB_URL\"" ;;
   homolog:carga)     : "${STAGING_DIR:?defina STAGING_DIR com a pasta dos CSVs da staging (commit db5986f)}"
                      CMD="docker run --rm -e DB_URL -v \"$(pwd -W):/repo:ro\" -v \"$STAGING_DIR:/stg:ro\" postgres:17 psql \"\$DB_URL\" -X -v ON_ERROR_STOP=1 -1 -v dir=/stg -f /repo/supabase/carga/carga_staging.sql" ;;
+  homolog:conferir)  CMD="docker run --rm -e DB_URL -v \"$(pwd -W):/repo:ro\" postgres:17 psql \"\$DB_URL\" -X -At -v ON_ERROR_STOP=1 -f /repo/supabase/conferencia/pos-aplicacao.sql" ;;
 esac
 
 echo "alvo: $ALVO ($VAR, host $(python -I -c "from urllib.parse import urlsplit;import os;print(urlsplit(os.environ['DB_URL']).hostname)"))"

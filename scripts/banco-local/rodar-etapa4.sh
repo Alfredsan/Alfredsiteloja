@@ -20,6 +20,7 @@
 #   7) app: cardápio DEPOIS e comparação com o de ANTES
 #   8) cenário de falha: role já existente que quem roda a migration NÃO consegue corrigir → a migration da view falha
 #   8b) cenário de falha (parecer GOV-01): role já existente COM UM MEMBRO → a migration da view recusa antes de mexer
+#   9) gabarito local da conferência pós-aplicação (supabase/conferencia/pos-aplicacao.sql, só leitura)
 # =====================================================================================================================
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
@@ -157,4 +158,6 @@ docker exec $PG2 psql -U postgres -XAt -c "select '  view: '||coalesce((select p
   ||' · políticas da view no catalogo: '||(select count(*) from pg_policies where schemaname = 'catalogo' and policyname like '%view_publica')
   from pg_roles r where rolname = 'vw_bairros_web_dono'"
 
+echo "== 9) gabarito LOCAL da conferência pós-aplicação (supabase/conferencia/pos-aplicacao.sql; só leitura)"
+psqlq -At -f /repo/supabase/conferencia/pos-aplicacao.sql > "$SAIDA/conferencia-local.txt" 2>&1 && echo "  ok: $(wc -l < "$SAIDA/conferencia-local.txt") linhas em conferencia-local.txt" || { echo "  FALHOU"; tail -5 "$SAIDA/conferencia-local.txt"; }
 echo "== fim (containers apagados)"

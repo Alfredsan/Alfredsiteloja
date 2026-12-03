@@ -51,7 +51,60 @@ scripts/banco/supabase-alvo.sh homolog list              # as 5 da Fase 1 penden
 # depois da auditoria do GOV-01 e do OK:
 scripts/banco/supabase-alvo.sh homolog push              # aplica 20261203200001 … 005, em ordem
 STAGING_DIR=C:/caminho/da/staging-db5986f scripts/banco/supabase-alvo.sh homolog carga   # psql -1, uma transação
+scripts/banco/supabase-alvo.sh homolog conferir          # só leitura: checklist da seção abaixo
 ```
+
+### Conferência depois do push na homologação (parecer GOV-01, 03/12) — só escrito, não rodado
+
+Roda depois do `homolog push` (e de novo depois da `carga`), com o OK do Alfredo. `homolog conferir` executa
+`supabase/conferencia/pos-aplicacao.sql`: transação READ ONLY que termina em ROLLBACK e só lê o catálogo do Postgres.
+O **gabarito** é a mesma consulta no Postgres local (`rodar-etapa4.sh`, passo 9, arquivo `conferencia-local.txt`
+anexado ao PR). Guardar a saída da homologação e comparar linha a linha; qualquer diferença fora das esperadas abaixo
+para tudo e volta para o Alfredo.
+
+1. **Esquemas expostos pelo PostgREST: `catalogo` fora da lista.**
+   - Painel da homologação: Settings > API > *Exposed schemas* = só `public` e `graphql_public` (o padrão). **Não**
+     acrescentar `catalogo`: o site lê só `public.vw_bairros_web` e as tabelas do `public`.
+   - Pela API, com a chave pública da homologação (lida do `.env.homolog` do card do E2E, sem imprimir):
+     `curl -s -o /dev/null -w '%{http_code}' -H "apikey: $CHAVE" -H "Accept-Profile: catalogo" "$URL/rest/v1/lojas?select=id"`
+     tem de dar **406** (erro `PGRST106`, esquema não exposto). E `"$URL/rest/v1/vw_bairros_web?select=nome&limit=1"`
+     com `Accept-Profile: public` tem de dar 200.
+   - Linha `1` da conferência: `pgrst.db_schemas` no `authenticator` (no Supabase costuma vir "não definido"; o valor
+     de verdade é o do painel).
+2. **Grants efetivos de `anon` e `authenticated` em `catalogo` e `public`** (linhas `2a` a `2d`):
+   - `catalogo`: `anon` sem USAGE; `authenticated` com USAGE e nenhum CREATE. Nas tabelas, `anon` com `-` em todas e
+     RLS ligada (`rls=true`) em todas. `authenticated`, como no gabarito (desenho do contrato: a RLS só deixa passar o
+     **dono ativo** da loja da linha):
+     - nada (`-`): `canais`, `limites_sabores`, `lojas`, `mapeamento_legado`, `variacoes`;
+     - só SELECT: `membros_loja` (a própria linha), `movimentos_estoque` (razão só de acréscimo) e `vw_saldo_estoque`
+       (`security_invoker`, passa pela RLS do razão);
+     - SELECT, INSERT, UPDATE, DELETE: as outras 17 (`bairros`, `categorias`, `combo_itens`, `combos`, `cupons`,
+       `ficha_base`, `ficha_produto`, `fornecedores`, `grupos_opcoes`, `horarios`, `insumos`, `inventario_inicial`,
+       `opcoes`, `parametros_custo`, `precos_produto_canal`, `produtos`, `receitas_producao`);
+   - `public`: as mesmas linhas do gabarito para as 8 tabelas do cardápio (o que o app usa hoje não pode mudar);
+     `vw_bairros_web` com SELECT para `anon` e `authenticated` e nada mais;
+   - funções (`2c`): exatamente 4 linhas: `catalogo.fn_papel_na_loja(uuid)` e `salvar_loja(uuid,jsonb,jsonb)` só para
+     `authenticated`; `is_admin()` para os dois (já é assim na produção). `fn_cotar_pedido` para nenhum dos dois;
+   - privilégios padrão (`2d`): **nenhuma linha do `catalogo`** (nada de objeto futuro do `catalogo` para `anon` ou
+     `authenticated`). No `public`, as 6 do Supabase (`postgres` e `supabase_admin` dão tudo a `anon`, `authenticated`
+     e `service_role` em tabela, sequência e função novas): é por isso que cada migration que cria algo no `public`
+     faz `revoke all` antes do `grant` (a view, a `salvar_loja`, a `fn_cotar_pedido`). Linha a mais aqui é problema;
+3. **Dono e permissões da `vw_bairros_web` depois da migration** (linhas `3a` a `3d`):
+   - `3a`: dono `vw_bairros_web_dono`; opções `security_invoker=false,security_barrier=true`; ACL só com SELECT
+     (`r`) para `anon`, `authenticated` e `service_role`, além do dono;
+   - `3b`: tudo `false`, `connlimit=-1`, `validade=nenhuma`, `create_em_public=false`. A senha não aparece em
+     `pg_roles` (sempre `********`) e o `postgres` do Supabase não lê `pg_authid`; com `login=false` nenhuma senha serve.
+     A senha nula é conferida no pgTAP local;
+   - `3c`: no gabarito local, **0 vínculos**. **Diferença esperada no Supabase:** 1 vínculo, `postgres membro de
+     vw_bairros_web_dono (admin=true, inherit=false, set=false)`, que o Postgres 16+ cria sozinho quando um usuário
+     sem superusuário (o `postgres` do Supabase) cria a role. Com `inherit=false` e `set=false`, ele não herda nem
+     vira a role. Qualquer outro vínculo, ou esse com `inherit` ou `set` `true`, é problema;
+   - `3d`: SELECT só nas colunas `id, loja_id, nome, cidade, polo_id, taxa, ativo` de `catalogo.bairros` e
+     `id, ativo` de `catalogo.lojas`, `tabelas inteiras no catalogo = 0`, e as duas políticas `*_view_publica` (`ativo`).
+
+**Rodar a migration da view de novo** com a role já criada (por exemplo, criada à mão antes; uma falha no meio da migration desfaz o CREATE ROLE junto) recusa por causa
+desse vínculo automático do `postgres`: é o comportamento pedido no parecer (a migration não tira membro sozinha).
+Nesse caso, quem decide o `REVOKE` é o Alfredo.
 
 ## Produção (`chefe-paulista`, ref `rlwmeirtxlocznbpfvff`) — só o repair, com OK do Alfredo na hora
 
