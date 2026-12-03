@@ -6,7 +6,7 @@
 -- =====================================================================================================================
 begin;
 create extension if not exists pgtap;
-select plan(44);
+select plan(52);
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- A. Dono da vw_bairros_web: atributos acertados (o roteiro cria a role ANTES, com LOGIN, BYPASSRLS, CREATEDB e CREATE
@@ -121,6 +121,24 @@ select throws_ok($$select public.salvar_loja('00000000-0000-0000-0000-0000000000
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000e1","role":"authenticated"}';
 select throws_ok($$select public.salvar_loja('00000000-0000-0000-0000-0000000000f1', '[]'::jsonb, faixas) from t_entrada$$, '22023', null,
                  'dados que não são objeto: recusado');
+-- Campos obrigatórios: erro claro (22023), nunca nulo gravado nem queda no NOT NULL/CHECK da tabela
+select throws_ok($$select public.salvar_loja('00000000-0000-0000-0000-0000000000f1', dados - 'atende_salao', faixas) from t_entrada$$,
+                 '22023', 'campo inválido: atende_salao (precisa ser true ou false)', 'booleano faltando: recusado com o nome do campo');
+select throws_ok($$select public.salvar_loja('00000000-0000-0000-0000-0000000000f1', jsonb_set(dados, '{atende_delivery}', '"sim"'), faixas) from t_entrada$$,
+                 '22023', 'campo inválido: atende_delivery (precisa ser true ou false)', 'booleano como texto: recusado');
+select throws_ok($$select public.salvar_loja('00000000-0000-0000-0000-0000000000f1', jsonb_set(dados, '{pedido_minimo}', '"20"'), faixas) from t_entrada$$,
+                 '22023', 'campo inválido: pedido_minimo (precisa ser número maior ou igual a zero)', 'número como texto: recusado');
+select throws_ok($$select public.salvar_loja('00000000-0000-0000-0000-0000000000f1', jsonb_set(dados, '{taxa_servico}', '-1'), faixas) from t_entrada$$,
+                 '22023', 'campo inválido: taxa_servico (precisa ser número maior ou igual a zero)', 'número negativo: recusado');
+select throws_ok($$select public.salvar_loja('00000000-0000-0000-0000-0000000000f1', dados - 'taxa_servico', faixas) from t_entrada$$,
+                 '22023', 'campo inválido: taxa_servico (precisa ser número maior ou igual a zero)', 'número faltando: recusado');
+select throws_ok($$select public.salvar_loja('00000000-0000-0000-0000-0000000000f1', jsonb_set(dados, '{entrega_min}', '1.5'), faixas) from t_entrada$$,
+                 '22023', 'campo inválido: entrega_min (precisa ser minutos, inteiro de 0 a 9999)', 'minutos com fração: recusado');
+select throws_ok($$select public.salvar_loja('00000000-0000-0000-0000-0000000000f1', dados - 'retirada_max', faixas) from t_entrada$$,
+                 '22023', 'campo inválido: retirada_max (precisa ser minutos, inteiro de 0 a 9999)', 'minutos faltando: recusado');
+reset role;
+select isnt((select nome from public.loja), 'Loja Teste', 'as tentativas recusadas não gravaram nada');
+set local role authenticated;
 select lives_ok($$select public.salvar_loja('00000000-0000-0000-0000-0000000000f1', dados, faixas) from t_entrada$$,
                 'dono ativo da loja salva');
 reset role;
