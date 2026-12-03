@@ -19,6 +19,8 @@
 #   6) pgTAP da carga (supabase/tests/fase1_carga_test.sql)
 #   7) app: cardápio DEPOIS e comparação com o de ANTES
 #   8) cenário de falha: role já existente que quem roda a migration NÃO consegue corrigir → a migration da view falha
+#   8b) cenário de falha (parecer GOV-01): role já existente COM UM MEMBRO → a migration da view recusa antes de mexer
+#   9) gabarito local da conferência pós-aplicação (supabase/conferencia/pos-aplicacao.sql, só leitura)
 # =====================================================================================================================
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
@@ -46,6 +48,7 @@ restaurar() {  # $1 = container. Mesma base da homologação: public + cardápio
     psql -U postgres -Xq -c "delete from public.admins"'
 }
 
+echo "== commit testado: $(git -C "$RAIZ" rev-parse HEAD) · árvore $( [ -z "$(git -C "$RAIZ" status --porcelain --untracked-files=no)" ] && echo limpa || echo 'COM MUDANÇAS NÃO COMMITADAS' )"
 docker network create $REDE >/dev/null
 echo "== 0) restauração do backup de 03/12"
 subir_pg $PG; restaurar $PG
@@ -106,6 +109,18 @@ if diff -q "$SAIDA/digital-1.txt" "$SAIDA/digital-2.txt" >/dev/null; then
   echo "  IDEMPOTENTE: as $(wc -l < "$SAIDA/digital-1.txt") tabelas de catalogo e public têm contagem e conteúdo iguais depois da 1ª e da 2ª carga"
 else echo "  NÃO IDEMPOTENTE:"; diff "$SAIDA/digital-1.txt" "$SAIDA/digital-2.txt"; fi
 
+echo "== 5b) staging com ids diferentes para as mesmas linhas (1 preço e 1 fornecedor): a carga tem de PARAR sem duplicar"
+docker exec $PG bash -c 'rm -rf /tmp/stg-ids && cp -r /stg /tmp/stg-ids \
+  && sed -i "2s/^[^,]*/11111111-1111-5111-8111-111111111111/" /tmp/stg-ids/10_precos_produto_canal.csv \
+  && sed -i "2s/^[^,]*/22222222-2222-5222-8222-222222222222/" /tmp/stg-ids/04_fornecedores.csv'
+if psqlq -1 -v dir=/tmp/stg-ids -f /repo/supabase/carga/carga_staging.sql > "$SAIDA/carga-ids.txt" 2>&1; then
+  echo "  ERRO: a carga com ids trocados passou"
+else
+  echo "  recusada: $(grep -o 'carga parada:.*' "$SAIDA/carga-ids.txt" | head -1)"
+fi
+digital > "$SAIDA/digital-3.txt"
+diff -q "$SAIDA/digital-2.txt" "$SAIDA/digital-3.txt" >/dev/null && echo "  nada gravado: as 33 tabelas seguem iguais às da 2ª carga" || echo "  ERRO: algo mudou"
+
 echo "== 6) pgTAP da carga (supabase/tests/fase1_carga_test.sql)"
 psqlq -At -f /repo/supabase/tests/fase1_carga_test.sql > "$SAIDA/tap-carga.txt" 2>&1
 grep -E '^(not ok|# )' "$SAIDA/tap-carga.txt" | head -20
@@ -129,4 +144,20 @@ docker exec $PG2 psql -U postgres -X -q -c "grant all on schema catalogo, public
 docker exec $PG2 bash -c '{ echo "set role migrador;"; cat /repo/supabase/migrations/20261203200003_vw_bairros_web.sql; } | psql -U postgres -X -q -v ON_ERROR_STOP=1 -1 2>&1' | sed 's/^/  /'
 echo "  saída do psql: a migration $( docker exec $PG2 psql -U postgres -XAt -c "select case when to_regclass('public.vw_bairros_web') is null then 'NÃO criou a view (voltou atrás)' else 'criou a view' end" )"
 docker exec $PG2 psql -U postgres -XAt -c "select '  role continua: superuser='||rolsuper from pg_roles where rolname='vw_bairros_web_dono'"
+
+echo "== 8b) cenário de falha (parecer GOV-01): a role já existe, com um membro; quem roda a migration CONSEGUIRIA corrigi-la"
+docker exec -i $PG2 psql -U postgres -X -q -v ON_ERROR_STOP=1 <<'SQL'
+alter role vw_bairros_web_dono nosuperuser login;      -- atributo errado: se a migration chegasse ao ALTER, viraria NOLOGIN
+create role membro_preexistente nologin;
+grant vw_bairros_web_dono to membro_preexistente;
+SQL
+docker exec $PG2 bash -c 'psql -U postgres -X -q -v ON_ERROR_STOP=1 -1 -f /repo/supabase/migrations/20261203200003_vw_bairros_web.sql 2>&1' | sed 's/^/  /'
+docker exec $PG2 psql -U postgres -XAt -c "select '  view: '||coalesce((select pg_get_userbyid(relowner)::text from pg_class where oid = to_regclass('public.vw_bairros_web')), 'NÃO criada (voltou atrás)')
+  ||' · role: login='||rolcanlogin||' (o ALTER não ficou)'
+  ||' · membro_preexistente continua membro: '||exists(select 1 from pg_auth_members m join pg_roles u on u.oid = m.member where m.roleid = r.oid and u.rolname = 'membro_preexistente')
+  ||' · políticas da view no catalogo: '||(select count(*) from pg_policies where schemaname = 'catalogo' and policyname like '%view_publica')
+  from pg_roles r where rolname = 'vw_bairros_web_dono'"
+
+echo "== 9) gabarito LOCAL da conferência pós-aplicação (supabase/conferencia/pos-aplicacao.sql; só leitura)"
+psqlq -At -f /repo/supabase/conferencia/pos-aplicacao.sql > "$SAIDA/conferencia-local.txt" 2>&1 && echo "  ok: $(wc -l < "$SAIDA/conferencia-local.txt") linhas em conferencia-local.txt" || { echo "  FALHOU"; tail -5 "$SAIDA/conferencia-local.txt"; }
 echo "== fim (containers apagados)"

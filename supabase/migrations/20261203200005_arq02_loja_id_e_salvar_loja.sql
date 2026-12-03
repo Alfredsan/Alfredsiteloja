@@ -55,6 +55,25 @@ begin
   if faixas is not null and jsonb_typeof(faixas) <> 'array' then
     raise exception 'faixas de horário inválidas' using errcode = '22023';
   end if;
+  -- Campos obrigatórios com tipo certo: recusa com erro claro em vez de gravar nulo ou cair no NOT NULL/CHECK da tabela.
+  if exists (select 1 from unnest(array['atende_salao', 'atende_retirada', 'atende_delivery']) k
+              where jsonb_typeof(dados -> k) is distinct from 'boolean') then
+    raise exception 'campo inválido: % (precisa ser true ou false)',
+      (select string_agg(k, ', ') from unnest(array['atende_salao', 'atende_retirada', 'atende_delivery']) k
+        where jsonb_typeof(dados -> k) is distinct from 'boolean') using errcode = '22023';
+  end if;
+  if exists (select 1 from unnest(array['pedido_minimo', 'taxa_servico']) k
+              where case when jsonb_typeof(dados -> k) = 'number' then (dados ->> k)::numeric < 0 else true end) then
+    raise exception 'campo inválido: % (precisa ser número maior ou igual a zero)',
+      (select string_agg(k, ', ') from unnest(array['pedido_minimo', 'taxa_servico']) k
+        where case when jsonb_typeof(dados -> k) = 'number' then (dados ->> k)::numeric < 0 else true end) using errcode = '22023';
+  end if;
+  if exists (select 1 from unnest(array['entrega_min', 'entrega_max', 'retirada_min', 'retirada_max']) k
+              where jsonb_typeof(dados -> k) is distinct from 'number' or (dados ->> k) !~ '^[0-9]{1,4}$') then
+    raise exception 'campo inválido: % (precisa ser minutos, inteiro de 0 a 9999)',
+      (select string_agg(k, ', ') from unnest(array['entrega_min', 'entrega_max', 'retirada_min', 'retirada_max']) k
+        where jsonb_typeof(dados -> k) is distinct from 'number' or (dados ->> k) !~ '^[0-9]{1,4}$') using errcode = '22023';
+  end if;
 
   update public.loja set
     nome            = dados->>'nome',

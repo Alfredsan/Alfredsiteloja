@@ -32,3 +32,6 @@ tools/
 
 # Claude Code: permissões locais de cada máquina, não vão para o git
 .claude/settings.local.json
+
+# Pasta de trabalho do CLI do Supabase (guarda o projeto ligado, se alguém fizer link)
+supabase/.temp/

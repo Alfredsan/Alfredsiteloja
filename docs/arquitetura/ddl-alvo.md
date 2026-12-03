@@ -265,3 +265,23 @@ O Alfredo aceitou todos os achados de `ddl-alvo-parecer-gov01-r2.md`. O que mudo
   **103 de 103**. Mutação: limite de volta a 10 → 2 falhas (16 escolhas e o item mais longo do catálogo). Mutações: dono da view de volta ao
   `postgres` → 1 falha; FK simples no preço → 1 falha; sem o teto de 30 itens → 2 falhas; sem o filtro de bairro ativo **e** sem a
   RLS da role da view → 3 falhas (só sem o filtro, a RLS da role ainda segura: são duas camadas).
+
+## 10. Migrations reais da Fase 1 (etapa 4, 03/12; PR da etapa 4, sem aplicar)
+
+O contrato virou cinco migrations em `supabase/migrations/` (`20261203200001` a `…005`), mais a carga
+`supabase/carga/carga_staging.sql` e os testes `supabase/tests/fase1_*.sql`. Só acrescentam: o modelo novo fica no esquema
+`catalogo`, e o `public` de hoje ganha apenas `loja_id` anulável (ARQ-02, primeira parte). Nada aplicado antes da auditoria
+do GOV-01 e do OK do Alfredo; histórico, push e carga só pelo roteiro `scripts/banco/supabase-alvo.sh` (conexão explícita,
+nunca `supabase link`; `supabase/reparo-historico.md`).
+
+**Limite conhecido da fase de expandir (fica para a fase de contrair, com ADR e teste próprios):**
+
+- `public.horarios` tem chave primária `(dia, posicao)`, **sem a loja**. Com o `loja_id` acrescentado, a primeira loja
+  funciona, mas uma **segunda loja não consegue cadastrar o mesmo dia e posição** (a chave recusa). A `salvar_loja`
+  multi-loja já apaga e grava só os horários da loja dela; o que falta é a chave virar `(loja_id, dia, posicao)`
+  (`catalogo.horarios` já nasce com essa chave).
+- Pelo mesmo motivo, `public.loja` continua com a linha única (`id boolean` com `check (id)`): uma segunda loja não cabe
+  nela. O `loja_id` com `unique` só liga a linha de hoje à CP-MATRIZ.
+- `loja_id` continua anulável e as políticas do `public` continuam por `is_admin()`; `NOT NULL`, chaves com a loja e
+  políticas por loja entram juntos na fase de contrair.
+
