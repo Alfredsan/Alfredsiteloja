@@ -414,6 +414,18 @@ Segundo os cabeçalhos dos arquivos, a migration 4 e o `pendentes/arq03-passo2.s
 O resultado é coberto pelo seed atual, que já preenche as colunas novas. Histórico de migrations no Supabase:
 **não confirmado**.
 
+**Conferido em 03/12/2026** (backup da produção restaurado num Postgres local descartável e comparado com um banco criado só
+pelas migrations; fora do git, em `C:\projetos\backups-supabase\chefe-paulista-2026-12-03\`):
+
+- O schema `public` da produção é igual ao das migrations 1, 2 e 4 (tabelas, colunas, restrições, índices, 33 políticas,
+  permissões). A `is_admin()` difere só na quebra de linha.
+- **A `salvar_loja` (migration 3) não existe na produção, de propósito:** o ADR 001 multi-loja (16/10) decidiu que a versão de
+  loja única **não será aplicada** e que ela vem pela ARQ-02, já com `loja_id` (tarefa 006 e card 006 do KANBAN). Por isso o
+  **painel `/admin/loja` não salva** na produção até a migration multi-loja (com `loja_id` e papel `dono` por `membros_loja`)
+  ser aplicada.
+- Histórico do Supabase: `20261115062110 remote_schema` (foto do schema em 15/11, sem arquivo no repositório) e
+  `20261116112829` (migration 4). As migrations 1 e 2 foram aplicadas sem registro no histórico; card MIG-01.
+
 **Seed:** `supabase/seed.sql` é gerado de `src/data/cardapio.json` por `scripts/gerar-seed.mjs`, a cada `npm run dev` e
 `npm run build` (`predev` e `prebuild`). Não deve ser editado à mão. Só tem `insert`, numa transação (`begin` e
 `commit`), **sem `on conflict`**: serve para banco vazio e não repõe dados num banco já preenchido. Não inclui `admins`.
@@ -430,7 +442,7 @@ As contagens do seed e do JSON batem com as de produção na tabela acima.
   A barreira final é a RLS, mais a checagem dentro de `salvar_loja`.
 - **Cargos:** não há. Existe só "admin ou não", sem dono, atendente ou loja. O primeiro admin é inserido à mão no
   Supabase (comentário da migration 1).
-- **O que o painel edita hoje:** só a loja e os horários. Produtos, fotos, bairros e cupons ainda não têm tela
+- **O que o painel edita hoje:** só a loja e os horários (na produção, **não salva**: falta a `salvar_loja`, ver a seção (g)). Produtos, fotos, bairros e cupons ainda não têm tela
   (`src/app/admin/page.tsx`).
 - **Clientes (planejado, sem código):** login com Google pelo Supabase Auth, com favoritos e fidelidade (ADR-018).
   Perfil e favoritos abrem a folha "Em breve" (`page-client.tsx`).
