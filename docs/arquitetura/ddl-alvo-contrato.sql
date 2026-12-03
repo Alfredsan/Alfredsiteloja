@@ -393,7 +393,7 @@ grant select on public.vw_bairros_web to anon, authenticated, service_role;
 --      - até 16 seleções por item: SELECOES_DEMAIS (antes de olhar seleção por seleção); o máximo de cada grupo continua
 --        valendo (SELECAO_INVALIDA). Conta (cardapio.json = seed.sql, 02/12): o item com mais escolhas é o Combo 3, com
 --        8 (3 pizzas × 2 sabores + 2 refrigerantes); com uma borda por pizza como componente (ADR-051), 11. Pizza avulsa:
---        5 hoje, 7 com o teto de 3 sabores do WEB e a borda. Folga proposta: +5 (16), que cabe um combo de 4 pizzas com
+--        5 hoje, 7 com o teto de 3 sabores do WEB e a borda. Folga +5 (16), confirmada pelo Alfredo em 02/12, que cabe um combo de 4 pizzas com
 --        borda (4 × 3 + 2 = 14). Nunca abaixo do que um combo exige: o teste de catálogo confere.
 --
 --    Entrada p_itens: [{ "produto_id": "<codigo>", "quantidade": 1,

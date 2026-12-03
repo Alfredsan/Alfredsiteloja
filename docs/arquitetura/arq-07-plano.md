@@ -102,7 +102,7 @@ revoke execute on function public.fn_cotar_pedido(text, text, jsonb, text, text,
   `ITENS_DEMAIS` (mais de 30 itens) e `SELECOES_DEMAIS` (mais de 16 seleções num item): **ratificados pelo Alfredo em 02/12**
   (ADR-042 do cofre); quantidade acima de 20 continua `QUANTIDADE_INVALIDA`. São os números da rota (seção 5), repetidos na função
   para ela se proteger sozinha. O 16 é o máximo real do cardápio (Combo 3: 11 escolhas com uma borda por pizza) mais folga de 5
-  (proposta; conta no `ddl-alvo.md`, seção 9). **Pedido acima de 30 itens ou de 20 unidades vai pelo WhatsApp: a tela avisa**
+  (confirmada pelo Alfredo em 02/12; conta no `ddl-alvo.md`, seção 9). **Pedido acima de 30 itens ou de 20 unidades vai pelo WhatsApp: a tela avisa**
   (card ARQ-07).
 - **Centavos, uma vez só:** os preços do banco são `numeric(10,2)`, então `(preco * 100)::bigint` é exato; a conversão acontece
   **uma vez**, na leitura de cada preço, e toda a conta segue em inteiros. O único passo com fração é o **cupom percentual**:
@@ -117,7 +117,7 @@ revoke execute on function public.fn_cotar_pedido(text, text, jsonb, text, text,
 ## 5. A rota do Next (valida e chama; nunca recalcula)
 
 - `src/app/api/pedido/cotacao/route.ts` (novo), `POST`, `import 'server-only'`, `cache: 'no-store'`.
-- **Antes de chamar a função:** `Content-Type: application/json`; corpo com **tamanho máximo** (proposta: **32 KB**, lido com limite,
+- **Antes de chamar a função:** `Content-Type: application/json`; corpo com **tamanho máximo** (**32 KB**, aprovado pelo Alfredo em 02/12; lido com limite,
   não pelo cabeçalho; os 16 KB da v2 não cabem o pior carrinho real: 30 Combos 3 com bordas dão ~19,4 KB); JSON inválido → 400; esquema **estrito** (campo extra → 400; preço, total ou taxa no corpo → 400); números só
   inteiros finitos (`NaN`, infinito, string numérica e fração → 400); 1 a 30 itens, quantidade 1 a 20, até 16 seleções por item,
   cupom até 40 caracteres, ids até 64.

@@ -247,7 +247,7 @@ O Alfredo aceitou todos os achados de `ddl-alvo-parecer-gov01-r2.md`. O que mudo
 - **Limites da `fn_cotar_pedido`** (códigos ratificados em 02/12, ADR-042 (cofre)): até **30 itens** (`ITENS_DEMAIS`, aprovado;
   pedido maior vai pelo WhatsApp), quantidade de **1 a 20** (`QUANTIDADE_INVALIDA`, aprovado; antes era até 50), até **16
   seleções por item** (`SELECOES_DEMAIS`; o máximo de cada grupo continua com `SELECAO_INVALIDA`). O 16 é o máximo real mais folga:
-  Combo 3 com 8 escolhas hoje (3 pizzas × 2 sabores + 2 refrigerantes), 11 com uma borda por pizza; folga +5 (proposta), que cabe
+  Combo 3 com 8 escolhas hoje (3 pizzas × 2 sabores + 2 refrigerantes), 11 com uma borda por pizza; folga +5 (confirmada pelo Alfredo em 02/12), que cabe
   um combo de 4 pizzas com borda (14). Pizza avulsa: 5 hoje, 7 com o teto de 3 sabores do `WEB` e a borda. O `cardapio.json` e o
   `seed.sql` dão o mesmo máximo; um teste de catálogo impede que o limite fique abaixo do maior item. Item sem `produto_id` passa a ser `ENTRADA_INVALIDA` (antes escapava do teste de tipo).
   `p_agora` continua só para testes.
