@@ -121,7 +121,7 @@ do D10 vale para a pizza avulsa; no combo o preço é fechado (ADR-044 (cofre), 
 Para a carga do Passo 2 (conciliação do DeepSeek entre o app e a Produção):
 
 - **Frango com Cream Cheese** e **À Moda da Patroa** ganham código canônico, com ficha `PENDENTE_FICHA`.
-- **Nomes diferentes para o mesmo sabor** (Caleto's × Galetos e os outros dois pares da conciliação): é o mesmo sabor, um código só;
+- **Nomes diferentes para o mesmo sabor** ("Caleto's" × "Galetos", "Frango com Mussarela" × "Frango c/ Mussarela" e "À Moda do Freguês" × "À Moda do Freguês (6 ing.)"): é o mesmo sabor, um código só;
   **na tela vale o nome do app**.
 - **À Moda do Freguês** continua ativa no `WEB`, com ficha pendente: emenda à D11 do ADR-048 (ex-ADR-001 da Produção).
 - **"Turbine a sua pizza" e "Molhos"** são da referência, não do app: entram com status `FUTURO` e **sem preço `WEB` ativo**. O recurso
@@ -244,20 +244,24 @@ O Alfredo aceitou todos os achados de `ddl-alvo-parecer-gov01-r2.md`. O que mudo
   desativado sai. Dono: role `vw_bairros_web_dono` (sem login, sem `BYPASSRLS`, `SELECT` só nas colunas usadas, RLS própria). O
   `CREATE` em `public`, que o Postgres exige para trocar o dono, é dado e tirado na mesma hora.
 - **FKs compostas por loja** em preços, grupos, opções (inclusive `produto_ref_id`, que cobre os itens dos combos), fichas e polo.
-- **Limites da `fn_cotar_pedido`** (propostos; os mesmos números da rota na ARQ-07): até **30 itens** (`ITENS_DEMAIS`), até **10
-  seleções por item** (`SELECOES_DEMAIS`; o máximo de cada grupo continua com `SELECAO_INVALIDA`), quantidade de **1 a 20**
-  (`QUANTIDADE_INVALIDA`; antes era até 50). Item sem `produto_id` passa a ser `ENTRADA_INVALIDA` (antes escapava do teste de tipo).
+- **Limites da `fn_cotar_pedido`** (códigos ratificados em 02/12, ADR-042 (cofre)): até **30 itens** (`ITENS_DEMAIS`, aprovado;
+  pedido maior vai pelo WhatsApp), quantidade de **1 a 20** (`QUANTIDADE_INVALIDA`, aprovado; antes era até 50), até **16
+  seleções por item** (`SELECOES_DEMAIS`; o máximo de cada grupo continua com `SELECAO_INVALIDA`). O 16 é o máximo real mais folga:
+  Combo 3 com 8 escolhas hoje (3 pizzas × 2 sabores + 2 refrigerantes), 11 com uma borda por pizza; folga +5 (proposta), que cabe
+  um combo de 4 pizzas com borda (14). Pizza avulsa: 5 hoje, 7 com o teto de 3 sabores do `WEB` e a borda. O `cardapio.json` e o
+  `seed.sql` dão o mesmo máximo; um teste de catálogo impede que o limite fique abaixo do maior item. Item sem `produto_id` passa a ser `ENTRADA_INVALIDA` (antes escapava do teste de tipo).
   `p_agora` continua só para testes.
 - **Comentário do `security_barrier`** corrigido: evita reordenar predicados, não é controle de acesso.
 - **Testes de endpoint** (chave ausente ou inválida, chamada do navegador, resposta sem custo nem repasse) foram para a lista da
   ARQ-07 (`arq-07-plano.md`, seção 7), não para o contrato.
-- **Testes: 101** (eram 58). Novos: bairro desativado, vizinho de polo desativado, loja desativada, cada loja com os seus bairros;
+- **Testes: 103** (eram 58; 101 na revisão 2 e mais 2 da conta das escolhas, 02/12). Novos: bairro desativado, vizinho de polo desativado, loja desativada, cada loja com os seus bairros;
   dono da view e privilégios dela (não lê repasse nem custo; a RLS vale para ela); membro desligado entre duas chamadas; 10
   referências entre lojas (9 recusadas e 1 controle positivo); array de 10.000 itens, 30 e 31 itens, 10 e 11 seleções, dois
   tamanhos, quantidade 20 e 21, item que não é objeto, item sem produto, produto de outra loja; `p_agora` nulo, fuso da loja (São
   Paulo e Manaus) e limites exatos de início e fim da vigência.
 - **Testes antigos ajustados aos dados novos** (nenhum afrouxado): a leitura da view pelo visitante filtra `loja_id` da CP-MATRIZ;
   "dono de outra loja: 0 bairros" passou a "0 bairros da CP-MATRIZ", com um teste novo de que ele vê só o bairro da loja dele.
-- **Resultado em 02/12/2026** (Postgres 16 em Docker, container apagado no fim): **101 de 101**. Mutações: dono da view de volta ao
+- **Resultado em 02/12/2026** (Postgres 16 em Docker, container apagado no fim): **101 de 101**; com o limite de 16 escolhas,
+  **103 de 103**. Mutação: limite de volta a 10 → 2 falhas (16 escolhas e o item mais longo do catálogo). Mutações: dono da view de volta ao
   `postgres` → 1 falha; FK simples no preço → 1 falha; sem o teto de 30 itens → 2 falhas; sem o filtro de bairro ativo **e** sem a
   RLS da role da view → 3 falhas (só sem o filtro, a RLS da role ainda segura: são duas camadas).
