@@ -406,7 +406,8 @@ Edge Functions publicadas direto no painel: **não confirmado**.
 
 1. `20261005120000_cardapio.sql`: tabelas, índices, `is_admin()`, RLS e grants.
 2. `20261005130000_visitante_so_le.sql`: tira do `anon` a permissão de gravar e fecha `admins`.
-3. `20261009120000_salvar_loja.sql`: função `salvar_loja`.
+3. `20261009120000_salvar_loja.sql`: função `salvar_loja`. **Saiu de `supabase/migrations` em 03/12** (agora em
+   `docs/historico/`, com a nota do ADR 001): nunca foi aplicada e não deve ser.
 4. `20261116112829_arq03_passo1_colunas_imagem_id_nova_sem_fundo.sql`: duas colunas novas em `produtos` e em `opcoes`.
 
 Segundo os cabeçalhos dos arquivos, a migration 4 e o `pendentes/arq03-passo2.sql` (dados) foram aplicados em
