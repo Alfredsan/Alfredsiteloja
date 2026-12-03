@@ -1,3 +1,9 @@
+-- NÃO APLICAR. Arquivo histórico, tirado de supabase/migrations em 03/12/2026 (decisão do Alfredo), para nenhum
+-- `supabase db push` aplicá-lo. O ADR 001 multi-loja (docs/adr/001-multi-loja.md, 16/10) decidiu que esta salvar_loja
+-- de loja única não será aplicada: a versão multi-loja (com loja_id e papel `dono` lido de membros_loja) entra nas
+-- migrations da Fase 0/ARQ-02. Ela nunca existiu na produção (conferido no backup de 03/12; docs/arquitetura/estado-atual.md,
+-- seção g). Até lá, o painel /admin/loja não salva na produção. Card MIG-01.
+
 -- T19 — painel do dono grava a loja e os horários de uma vez só.
 -- Atualiza a linha única de `loja` e troca todas as faixas de `horarios` na
 -- mesma transação: se uma faixa estiver errada, nada é gravado (o site nunca
