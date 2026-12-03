@@ -265,3 +265,17 @@ O Alfredo aceitou todos os achados de `ddl-alvo-parecer-gov01-r2.md`. O que mudo
   **103 de 103**. Mutação: limite de volta a 10 → 2 falhas (16 escolhas e o item mais longo do catálogo). Mutações: dono da view de volta ao
   `postgres` → 1 falha; FK simples no preço → 1 falha; sem o teto de 30 itens → 2 falhas; sem o filtro de bairro ativo **e** sem a
   RLS da role da view → 3 falhas (só sem o filtro, a RLS da role ainda segura: são duas camadas).
+
+### Revisão 3 (03/12, terceiro parecer do GOV-01)
+
+Parecer integral em `ddl-alvo-parecer-gov01-r3.md`: os quatro bloqueios da revisão 2 foram dados como resolvidos; o GOV-01
+liberaria a preparação e a aplicação controlada de migrations numa homologação isolada, e **não** a aplicação deste contrato no
+Supabase. Dois pontos abertos, decididos pelo Alfredo em 03/12 (emenda 1 do ADR-054 (cofre)):
+
+- **Escopo da `vw_bairros_web`:** mostra os bairros ativos de **todas** as lojas ativas, com `loja_id`; o site filtra pela loja.
+  O contrato já faz isso; nada muda no SQL.
+- **Role `vw_bairros_web_dono` preexistente:** a migration real (não este contrato) cria a role se faltar e, mesmo que já exista,
+  acerta `NOLOGIN`, `NOSUPERUSER`, `NOBYPASSRLS` e tira o `CREATE` em `public`; se não conseguir, **falha** antes de transferir a view.
+- **Staging do DeepSeek:** aprovado com alertas (0 bloqueios, 9 V8 e 58 V9) e fichas pendentes; a carga desses itens não conta como
+  pronta para venda ou baixa de estoque até as fichas e os alertas serem resolvidos.
+
