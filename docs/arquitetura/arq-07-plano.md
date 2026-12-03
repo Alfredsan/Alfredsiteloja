@@ -99,6 +99,9 @@ revoke execute on function public.fn_cotar_pedido(text, text, jsonb, text, text,
   para inexistente, inativo e frete na retirada: não deixa enumerar), `PEDIDO_MINIMO`, `LOJA_FECHADA`, `AGENDAMENTO_INVALIDO`,
   `PRECO_AUSENTE` (item sem preço vigente no canal) e `PRECO_DUPLICADO` (mais de um preço vigente; a função nunca escolhe um):
   ratificados pelo Alfredo em 02/12, vindos do contrato do `ddl-alvo` (emenda ao ADR-042 do cofre).
+  **Propostos na revisão 2 do contrato (02/12), esperam o OK do Alfredo:** `ITENS_DEMAIS` (mais de 30 itens) e `SELECOES_DEMAIS`
+  (mais de 10 seleções num item); quantidade acima de 20 continua `QUANTIDADE_INVALIDA`. São os números da rota (seção 5), repetidos
+  na função para ela se proteger sozinha.
 - **Centavos, uma vez só:** os preços do banco são `numeric(10,2)`, então `(preco * 100)::bigint` é exato; a conversão acontece
   **uma vez**, na leitura de cada preço, e toda a conta segue em inteiros. O único passo com fração é o **cupom percentual**:
   `desconto = (subtotal * pct + 50) / 100` em inteiros (meio centavo arredonda para cima), limitado ao subtotal. O cupom `valor` é
@@ -155,6 +158,10 @@ Nenhum teste existente é afrouxado. Mudar regra de `src/lib` exige ADR e teste.
 9. **Falha do Supabase:** rota responde 503 e não lê o `cardapio.json`.
 10. **Segurança da função:** `anon` e `authenticated` não executam; `search_path` fixo; nenhuma escrita (teste que compara as
     tabelas antes e depois).
+11. **Endpoint (pedido do segundo parecer GOV-01, 02/12; fora do contrato SQL):** chave do servidor ausente → 503 sem chamar o banco;
+    chave inválida (o Supabase recusa) → 503, sem vazar a mensagem do banco; chamada direta do navegador ao Supabase com a chave
+    pública → a função recusa (`anon` não executa); resposta da rota sem custo, repasse, preço de outro canal nem campo que não esteja
+    no contrato (teste que compara as chaves da resposta com a lista permitida).
 
 Os testes de gateway e webhook ficam na **P3e**.
 

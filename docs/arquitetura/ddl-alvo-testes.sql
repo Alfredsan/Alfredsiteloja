@@ -7,6 +7,8 @@
 --
 -- Usuários fictícios (uuid de teste, sem dado pessoal):
 --   ...d1 = dono da CP-MATRIZ · ...a2 = atendente da CP-MATRIZ · ...d2 = dono da LOJA-B · ...c1 = cliente logado sem papel
+-- Revisão 2 (02/12/2026): seções F a I e testes novos em A e C, pedidos no segundo parecer GOV-01
+-- (docs/arquitetura/ddl-alvo-parecer-gov01-r2.md).
 -- =====================================================================================================================
 begin;
 create extension if not exists pgtap;
@@ -17,6 +19,7 @@ create extension if not exists pgtap;
 insert into catalogo.lojas (id, codigo, nome) values
   ('00000000-0000-0000-0000-0000000000a1', 'CP-MATRIZ', 'Pizzaria Chefe Paulista'),
   ('00000000-0000-0000-0000-0000000000b1', 'LOJA-B', 'Outra loja (teste)');
+insert into catalogo.lojas (id, codigo, nome, ativo) values ('00000000-0000-0000-0000-0000000000c9', 'LOJA-INATIVA', 'Loja desativada (teste)', false);
 
 insert into catalogo.canais (loja_id, id, nome) values
   ('00000000-0000-0000-0000-0000000000a1', 'WEB', 'Cardápio digital: web e WhatsApp'),
@@ -41,6 +44,13 @@ insert into catalogo.bairros (id, loja_id, codigo, cidade, nome, polo_id, taxa, 
   ('00000000-0000-0000-0000-00000000ba01', '00000000-0000-0000-0000-0000000000a1', 'polo', 'Cariacica', 'Bairro Polo', null, 5.00, 4.00, 1.50);
 insert into catalogo.bairros (loja_id, codigo, cidade, nome, polo_id, taxa, repasse_entregador, custo_logistico) values
   ('00000000-0000-0000-0000-0000000000a1', 'vizinho', 'Cariacica', 'Bairro Vizinho', '00000000-0000-0000-0000-00000000ba01', null, 4.50, 1.80);
+-- Revisão 2: polo desativado (com um vizinho ativo), bairro de outra loja e bairro de loja desativada
+insert into catalogo.bairros (id, loja_id, codigo, cidade, nome, polo_id, taxa, ativo) values
+  ('00000000-0000-0000-0000-00000000ba02', '00000000-0000-0000-0000-0000000000a1', 'polo-off', 'Cariacica', 'Polo Desligado', null, 8.00, false),
+  ('00000000-0000-0000-0000-00000000bb01', '00000000-0000-0000-0000-0000000000b1', 'b-polo', 'Vitória', 'Bairro da Loja B', null, 9.00, true),
+  ('00000000-0000-0000-0000-00000000bc01', '00000000-0000-0000-0000-0000000000c9', 'c-polo', 'Serra', 'Bairro da Loja Desativada', null, 6.00, true);
+insert into catalogo.bairros (loja_id, codigo, cidade, nome, polo_id, taxa) values
+  ('00000000-0000-0000-0000-0000000000a1', 'viz-off', 'Cariacica', 'Vizinho de Polo Desligado', '00000000-0000-0000-0000-00000000ba02', null);
 
 insert into catalogo.cupons (loja_id, codigo, tipo, valor) values ('00000000-0000-0000-0000-0000000000a1', 'TESTE10', 'percentual', 10);
 insert into catalogo.fornecedores (loja_id, nome) values ('00000000-0000-0000-0000-0000000000a1', 'Fornecedor de teste');
@@ -1210,7 +1220,7 @@ $$;
 create function pg_temp.comum(p_tam text, variadic p_sabores text[]) returns jsonb language sql as
 $$ select pg_temp.pizza('comum-g', 'gc-t', p_tam, 'gc-s', p_sabores) $$;
 
-select plan(58);
+select plan(101);
 
 -- =====================================================================================================================
 -- A. Visitante (anon): sem acesso a cupons, custos e tabela de bairros
@@ -1224,19 +1234,46 @@ select throws_ok('select * from catalogo.parametros_custo', '42501', null, 'anon
 select throws_ok('select * from catalogo.bairros',          '42501', null, 'anon: tabela de bairros recusada');
 select throws_ok('select repasse_entregador from public.vw_bairros_web', '42703', null, 'anon: view não tem repasse_entregador');
 select throws_ok('select custo_logistico from public.vw_bairros_web',    '42703', null, 'anon: view não tem custo_logistico');
-select results_eq('select nome, taxa from public.vw_bairros_web order by nome',
+select results_eq($$select nome, taxa from public.vw_bairros_web where loja_id = '00000000-0000-0000-0000-0000000000a1' order by nome$$,
                   $$values ('Bairro Polo'::text, 5.00::numeric), ('Bairro Vizinho', 5.00)$$,
                   'anon: lê a view; o vizinho paga a taxa do polo');
+select is_empty($$select 1 from public.vw_bairros_web where nome = 'Polo Desligado'$$, 'anon: bairro desativado fora da view');
+select is_empty($$select 1 from public.vw_bairros_web where nome = 'Vizinho de Polo Desligado'$$,
+                'anon: vizinho de polo desativado fora da view (não há taxa para mostrar)');
+select is_empty($$select 1 from public.vw_bairros_web where loja_id = '00000000-0000-0000-0000-0000000000c9'$$, 'anon: bairros de loja desativada fora da view');
+select results_eq($$select nome, taxa from public.vw_bairros_web where loja_id = '00000000-0000-0000-0000-0000000000b1'$$,
+                  $$values ('Bairro da Loja B'::text, 9.00::numeric)$$,
+                  'anon: filtrando pelo loja_id, cada loja vê só os bairros dela');
 select throws_ok($$select public.fn_cotar_pedido('CP-MATRIZ', 'WEB', '[]'::jsonb, null)$$, '42501', null, 'anon: não executa a cotação');
 reset role;
 
 select is(array(select column_name::text from information_schema.columns
                   where table_schema = 'public' and table_name = 'vw_bairros_web' order by ordinal_position),
-          array['nome', 'cidade', 'taxa', 'ativo'],
-          'vw_bairros_web tem só nome, cidade, taxa e ativo');
+          array['loja_id', 'nome', 'cidade', 'taxa', 'ativo'],
+          'vw_bairros_web tem só loja_id, nome, cidade, taxa e ativo');
 select is((select (reloptions @> array['security_invoker=false', 'security_barrier=true'])
              from pg_class where oid = 'public.vw_bairros_web'::regclass), true,
           'vw_bairros_web: security_invoker=false e security_barrier=true explícitos');
+
+-- Dono da view: role dedicada de privilégio mínimo (revisão 2)
+select is((select viewowner::text from pg_views where schemaname = 'public' and viewname = 'vw_bairros_web'),
+          'vw_bairros_web_dono', 'dono da vw_bairros_web é a role dedicada, não o postgres');
+select is((select rolcanlogin or rolbypassrls or rolsuper or rolcreaterole or rolcreatedb from pg_roles
+            where rolname = 'vw_bairros_web_dono'), false, 'role dona da view: sem login, sem BYPASSRLS, sem superusuário');
+select ok(not has_table_privilege('vw_bairros_web_dono', 'catalogo.bairros', 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE'),
+          'role dona da view: nenhum privilégio na tabela inteira de bairros (só por coluna)');
+select ok(not has_column_privilege('vw_bairros_web_dono', 'catalogo.bairros', 'repasse_entregador', 'SELECT'),
+          'role dona da view: sem SELECT em repasse_entregador');
+select ok(not has_column_privilege('vw_bairros_web_dono', 'catalogo.bairros', 'custo_logistico', 'SELECT'),
+          'role dona da view: sem SELECT em custo_logistico');
+select ok(not has_schema_privilege('vw_bairros_web_dono', 'public', 'CREATE'),
+          'role dona da view: ficou sem CREATE em public depois da troca de dono');
+set local role vw_bairros_web_dono;
+select throws_ok('select repasse_entregador from catalogo.bairros', '42501', null, 'role dona da view: não lê repasse_entregador');
+select throws_ok('select custo_logistico from catalogo.bairros',    '42501', null, 'role dona da view: não lê custo_logistico');
+select is((select count(*) from catalogo.bairros where not ativo), 0::bigint,
+          'role dona da view: a RLS vale para ela (não vê bairro desativado)');
+reset role;
 
 -- =====================================================================================================================
 -- B. Atendente da loja: não lê nem grava cupons, custos e bairros completos
@@ -1276,12 +1313,26 @@ do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000
 set local role authenticated;
 select is_empty('select * from catalogo.cupons',  'dono de outra loja: 0 cupons');
 select is_empty('select * from catalogo.insumos', 'dono de outra loja: 0 insumos');
-select is_empty('select * from catalogo.bairros', 'dono de outra loja: 0 bairros');
+select is_empty($$select * from catalogo.bairros where loja_id = '00000000-0000-0000-0000-0000000000a1'$$,
+                'dono de outra loja: 0 bairros da CP-MATRIZ');
+select results_eq('select nome from catalogo.bairros', $$values ('Bairro da Loja B'::text)$$,
+                  'dono de outra loja: vê só o bairro da loja dele (revisão 2)');
 reset role;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c1","role":"authenticated"}', true); end $$;
 set local role authenticated;
 select is_empty('select * from catalogo.cupons', 'cliente logado sem papel: 0 cupons');
 reset role;
+
+-- Membro desligado entre duas chamadas: a 1ª lê, a 2ª (mesmo token) já não lê (ADR-056, cofre)
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000d1","role":"authenticated"}', true); end $$;
+set local role authenticated;
+select isnt_empty('select * from catalogo.cupons', 'dono ativo, 1ª chamada: lê cupons');
+reset role;
+update catalogo.membros_loja set ativo = false where user_id = '00000000-0000-0000-0000-0000000000d1';
+set local role authenticated;
+select is_empty('select * from catalogo.cupons', 'mesmo token, 2ª chamada depois de desligado: 0 cupons');
+reset role;
+update catalogo.membros_loja set ativo = true where user_id = '00000000-0000-0000-0000-0000000000d1';
 
 -- Dono desligado (ativo = false) perde o acesso na hora
 update catalogo.membros_loja set ativo = false where user_id = '00000000-0000-0000-0000-0000000000d1';
@@ -1395,6 +1446,96 @@ select loja_id, id, 'UN', 'WEB', 1.00, 'CONFIRMADO', date '2026-12-02' from cata
 select is(pg_temp.cotar($$[{"produto_id":"combo-3","quantidade":1,"selecoes":[{"grupo_id":"c3-p1","opcao_id":"calabresa"},
           {"grupo_id":"c3-p2","opcao_id":"alho"},{"grupo_id":"c3-p3","opcao_id":"bauru"},{"grupo_id":"c3-b","opcao_id":"coca"},
           {"grupo_id":"c3-b","opcao_id":"guarana"}]}]$$) ->> 'codigo', 'PRECO_DUPLICADO', 'combo com dois preços vigentes: PRECO_DUPLICADO');
+
+-- =====================================================================================================================
+-- F. Integridade entre lojas (revisão 2): referência a linha de OUTRA loja falha na gravação (23503)
+-- =====================================================================================================================
+insert into catalogo.produtos (id, loja_id, codigo, nome, categoria_produto, vitrine) values
+  ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000b1', 'b-pizza', 'Pizza da loja B (teste)', 'pizza', true);
+insert into catalogo.grupos_opcoes (id, loja_id, produto_id, codigo, titulo, papel, minimo, maximo, modelo_preco) values
+  ('00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000e1', 'b-tam', 'Tamanho', 'tamanho', 1, 1, 'sum');
+select lives_ok($$insert into catalogo.opcoes (loja_id, grupo_id, codigo, titulo, variacao_id)
+                  values ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000e2', 'b-grande', 'Grande', 'GR')$$,
+                'LOJA-B: opção no próprio grupo aceita (controle positivo)');
+select throws_ok($$insert into catalogo.precos_produto_canal (loja_id, produto_id, variacao_id, canal_id, preco, status)
+                   select '00000000-0000-0000-0000-0000000000b1', id, 'GR', 'WEB', 10, 'CONFIRMADO' from catalogo.produtos where codigo = 'alho'$$,
+                 '23503', null, 'preço da LOJA-B para produto da CP-MATRIZ: recusado');
+select throws_ok($$insert into catalogo.grupos_opcoes (loja_id, produto_id, codigo, titulo, papel, minimo, maximo, modelo_preco)
+                   select '00000000-0000-0000-0000-0000000000b1', id, 'b-intruso', 'Intruso', 'tamanho', 1, 1, 'sum' from catalogo.produtos where codigo = 'comum-g'$$,
+                 '23503', null, 'grupo da LOJA-B em produto da CP-MATRIZ: recusado');
+select throws_ok($$insert into catalogo.opcoes (loja_id, grupo_id, codigo, titulo, variacao_id)
+                   values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000e2', 'intrusa', 'Intrusa', 'GR')$$,
+                 '23503', null, 'opção da CP-MATRIZ em grupo da LOJA-B: recusada');
+select throws_ok($$insert into catalogo.opcoes (loja_id, grupo_id, codigo, titulo, produto_ref_id)
+                   select '00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000e2', 'sabor-alheio', 'Sabor alheio', id
+                     from catalogo.produtos where codigo = 'calabresa'$$,
+                 '23503', null, 'opção da LOJA-B apontando para sabor da CP-MATRIZ: recusada');
+select throws_ok($$insert into catalogo.opcoes (loja_id, grupo_id, codigo, titulo, produto_ref_id)
+                   select g.loja_id, g.id, 'pizza-alheia', 'Pizza alheia', '00000000-0000-0000-0000-0000000000e1'
+                     from catalogo.grupos_opcoes g where g.codigo = 'c1-p1'$$,
+                 '23503', null, 'item de combo da CP-MATRIZ apontando para produto da LOJA-B: recusado');
+select throws_ok($$update catalogo.opcoes set produto_ref_id = '00000000-0000-0000-0000-0000000000e1' where codigo = 'calabresa'
+                     and grupo_id = (select id from catalogo.grupos_opcoes where codigo = 'gc-s')$$,
+                 '23503', null, 'trocar o sabor de uma opção para produto de outra loja: recusado');
+select throws_ok($$insert into catalogo.ficha_produto (loja_id, produto_id, variacao_id, insumo_id, quantidade)
+                   values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000e1', 'GR', '00000000-0000-0000-0000-00000000f001', 0.1)$$,
+                 '23503', null, 'ficha da CP-MATRIZ com produto da LOJA-B: recusada');
+select throws_ok($$insert into catalogo.ficha_produto (loja_id, produto_id, variacao_id, insumo_id, quantidade)
+                   values ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000e1', 'GR', '00000000-0000-0000-0000-00000000f001', 0.1)$$,
+                 '23503', null, 'ficha da LOJA-B com insumo da CP-MATRIZ: recusada');
+select throws_ok($$insert into catalogo.bairros (loja_id, codigo, cidade, nome, polo_id)
+                   values ('00000000-0000-0000-0000-0000000000b1', 'b-viz', 'Vitória', 'Vizinho com polo alheio', '00000000-0000-0000-0000-00000000ba01')$$,
+                 '23503', null, 'bairro da LOJA-B com polo da CP-MATRIZ: recusado');
+
+-- =====================================================================================================================
+-- G. Limites da cotação (revisão 2): até 30 itens, até 10 seleções por item, quantidade de 1 a 20
+-- =====================================================================================================================
+select is(pg_temp.cotar((select jsonb_agg(jsonb_build_object('produto_id', 'b1', 'quantidade', 1)) from generate_series(1, 10000)))
+          ->> 'codigo', 'ITENS_DEMAIS', 'array enorme (10.000 itens): ITENS_DEMAIS');
+select is(pg_temp.cotar((select jsonb_agg(jsonb_build_object('produto_id', 'b1', 'quantidade', 1)) from generate_series(1, 31)))
+          ->> 'codigo', 'ITENS_DEMAIS', '31 itens: ITENS_DEMAIS');
+select is(pg_temp.cotar((select jsonb_agg(jsonb_build_object('produto_id', 'b1', 'quantidade', 1)) from generate_series(1, 30)))
+          ->> 'subtotal_centavos', '21000', '30 itens (limite exato): aceito, 30 × 7,00');
+select is(pg_temp.cotar((select jsonb_build_array(jsonb_build_object('produto_id', 'comum-g', 'quantidade', 1, 'selecoes',
+          jsonb_agg(jsonb_build_object('grupo_id', 'gc-s', 'opcao_id', 'calabresa')))) from generate_series(1, 11))) ->> 'codigo',
+          'SELECOES_DEMAIS', '11 seleções num item: SELECOES_DEMAIS');
+select isnt(pg_temp.cotar((select jsonb_build_array(jsonb_build_object('produto_id', 'comum-g', 'quantidade', 1, 'selecoes',
+          jsonb_agg(jsonb_build_object('grupo_id', 'gc-s', 'opcao_id', 'calabresa')))) from generate_series(1, 10))) ->> 'codigo',
+          'SELECOES_DEMAIS', '10 seleções (limite exato): passa do limite de tamanho (e cai nas outras regras)');
+select is(pg_temp.cotar($$[{"produto_id":"comum-g","quantidade":1,"selecoes":[{"grupo_id":"gc-t","opcao_id":"grande"},
+          {"grupo_id":"gc-t","opcao_id":"media"},{"grupo_id":"gc-s","opcao_id":"calabresa"}]}]$$) ->> 'codigo', 'SELECAO_INVALIDA',
+          'dois tamanhos (acima do máximo 1 do grupo): SELECAO_INVALIDA');
+select is(pg_temp.cotar('[{"produto_id":"b1","quantidade":20}]') ->> 'subtotal_centavos', '14000', 'quantidade 20 (limite exato): aceita');
+select is(pg_temp.cotar('[{"produto_id":"b1","quantidade":21}]') ->> 'codigo', 'QUANTIDADE_INVALIDA', 'quantidade 21: QUANTIDADE_INVALIDA');
+select is(pg_temp.cotar('["b1"]') ->> 'codigo', 'ENTRADA_INVALIDA', 'item que não é objeto: ENTRADA_INVALIDA');
+select is(pg_temp.cotar('[{"produto_id":"b1","quantidade":1},{"quantidade":1}]') - 'ok',
+          '{"codigo":"ENTRADA_INVALIDA","indice":1}'::jsonb, 'segundo item sem produto_id: ENTRADA_INVALIDA no índice 1');
+select is(pg_temp.cotar('[{"produto_id":"b-pizza","quantidade":1}]') ->> 'codigo', 'PRODUTO_INEXISTENTE',
+          'produto de outra loja cotado na CP-MATRIZ: PRODUTO_INEXISTENTE');
+
+-- =====================================================================================================================
+-- H. Data da cotação (revisão 2): p_agora nulo, fuso da loja e limites exatos da vigência (início incluso, fim excluso)
+--    Bebida b1: 7,00 desde 01/12/2026. São Paulo em dezembro de 2026 = UTC-3.
+-- =====================================================================================================================
+select is(public.fn_cotar_pedido('CP-MATRIZ', 'WEB', '[{"produto_id":"b1","quantidade":1}]', null),
+          public.fn_cotar_pedido('CP-MATRIZ', 'WEB', '[{"produto_id":"b1","quantidade":1}]', now()),
+          'p_agora nulo: igual a cotar com o agora');
+select is(public.fn_cotar_pedido('CP-MATRIZ', 'WEB', '[{"produto_id":"b1","quantidade":1}]', '2026-12-01 02:59:59+00') ->> 'codigo',
+          'PRECO_AUSENTE', '30/11 23:59:59 em São Paulo (já 01/12 em UTC): ainda sem preço (vale o fuso da loja)');
+select is(public.fn_cotar_pedido('CP-MATRIZ', 'WEB', '[{"produto_id":"b1","quantidade":1}]', '2026-12-01 03:00:00+00') ->> 'subtotal_centavos',
+          '700', '01/12 00:00 em São Paulo: início da vigência incluído');
+update catalogo.lojas set timezone = 'America/Manaus' where codigo = 'CP-MATRIZ';
+select is(public.fn_cotar_pedido('CP-MATRIZ', 'WEB', '[{"produto_id":"b1","quantidade":1}]', '2026-12-01 03:00:00+00') ->> 'codigo',
+          'PRECO_AUSENTE', 'mesmo instante com a loja em Manaus (UTC-4): ainda 30/11, sem preço');
+update catalogo.lojas set timezone = 'America/Sao_Paulo' where codigo = 'CP-MATRIZ';
+update catalogo.precos_produto_canal set vigente_ate = date '2026-12-10'
+ where variacao_id = 'UN' and produto_id = (select id from catalogo.produtos where codigo = 'b1');
+insert into catalogo.precos_produto_canal (loja_id, produto_id, variacao_id, canal_id, preco, status, vigente_de)
+select loja_id, id, 'UN', 'WEB', 8.00, 'CONFIRMADO', date '2026-12-10' from catalogo.produtos where codigo = 'b1';
+select is(public.fn_cotar_pedido('CP-MATRIZ', 'WEB', '[{"produto_id":"b1","quantidade":1}]', '2026-12-10 02:59:59+00') ->> 'subtotal_centavos',
+          '700', '09/12 23:59:59 em São Paulo: ainda o preço antigo');
+select is(public.fn_cotar_pedido('CP-MATRIZ', 'WEB', '[{"produto_id":"b1","quantidade":1}]', '2026-12-10 03:00:00+00') ->> 'subtotal_centavos',
+          '800', '10/12 00:00 em São Paulo: fim do antigo excluído, preço novo');
 
 select * from finish();
 rollback;

@@ -4,7 +4,8 @@
 > v3.6** (cópia em `docs/arquitetura/`), o **dicionário de dados da Produção** (`docs/dicionario_de_dados.md` do repositório
 > `Alfredsan/chefe-paulista-producao`, autor DeepSeek, tag `base-2026-11-26`) e os **ADR-041 a ADR-055 (cofre)**. O ChatGPT
 > audita antes de qualquer migration (GOV-01, seção 8). Ordem: Passo 2 (DeepSeek) → Fase 0 → migrations em homologação → ARQ-07.
-> Parecer do GOV-01 sobre este documento (02/12): `docs/arquitetura/ddl-alvo-parecer-gov01.md`. Contrato executável e testes pgTAP
+> Pareceres do GOV-01 (02/12): sobre este documento, `docs/arquitetura/ddl-alvo-parecer-gov01.md`; sobre o contrato (revisão 2),
+> `ddl-alvo-parecer-gov01-r2.md`. Contrato executável e testes pgTAP
 > (seção 9): `ddl-alvo-contrato.sql` e `ddl-alvo-testes.sql`, na mesma pasta, **fora de `supabase/migrations`**.
 
 **Como os ADRs são citados aqui** (três séries diferentes, nomes parecidos):
@@ -67,7 +68,7 @@ app usa hoje continua até ter migração testada. Cada linha "Migração" é pr
 | `opcoes` | `codigo`, `grupo_id`, `titulo`, `preco`, `esgotado`, `produto_ref_id` (sabor, borda, bebida), `variacao_id` | app + ADR-052 (cofre) | `opcoes` | Ganha `loja_id`, `produto_ref_id` e `variacao_id`. **Opção do grupo "Tamanho": só escolhe a `variacao_id`, `preco` = 0.** Opção de sabor: `produto_ref_id` do sabor, `preco` = 0. Quando a opção aponta para um produto, o preço vem **só** de `precos_produto_canal` (seção 4.2); `opcoes.preco` vale só para adicional sem produto próprio |
 | `combos` | `produto_id`, `max_sabores`, `regra_preco` (`FECHADO`) | dicionário (D9) + ADR-046 (cofre), ADR-055 (cofre) | combo = produto com grupos | Carga; categorias de sabor podem se misturar (ADR-055 (cofre)) |
 | `combo_itens` | `combo_produto_id`, `grupo`, `tipo_componente`, `produto_id`, `quantidade`, `min_escolhas`, `max_escolhas` | dicionário | grupos do combo | Combos do app: até 2 sabores por pizza (não 4 da planilha, que é do iFood); borda como componente (ADR-051 (cofre)) |
-| `bairros` | `codigo`, `cidade`, `nome`, `taxa`, `polo_id`, `ativo`; **internos:** `repasse_entregador`, `custo_logistico` | app + ADR-045 (cofre), ADR-054 (cofre) + staging da Produção (`09_fretes_por_bairro.csv`: repasse ao entregador e custo fixo logístico) | `bairros` (10) | Ganha `loja_id` e `polo_id`; taxa só no polo. Repasse ao entregador e custo logístico **nunca são públicos**: a view pública `vw_bairros_web` mostra só `nome`, `cidade`, `taxa` (a do polo) e `ativo` |
+| `bairros` | `codigo`, `cidade`, `nome`, `taxa`, `polo_id` (bairro da **mesma loja**: FK composta), `ativo`; **internos:** `repasse_entregador`, `custo_logistico` | app + ADR-045 (cofre), ADR-054 (cofre) + staging da Produção (`09_fretes_por_bairro.csv`: repasse ao entregador e custo fixo logístico) | `bairros` (10) | Ganha `loja_id` e `polo_id`; taxa só no polo. Repasse ao entregador e custo logístico **nunca são públicos**: a view pública `vw_bairros_web` mostra só `nome`, `cidade`, `taxa` (a do polo) e `ativo` |
 | `cupons` | `codigo`, `tipo` (`percentual`, `valor`, `frete`), `valor`, `ativo`, vigência | app + ADR-046 (cofre) + SEG-02 | `cupons` com leitura pública | Sai da leitura pública; validação só por `validar_cupom` no servidor (SEG-02) |
 
 ### 4.1 Vitrine × catálogo
@@ -115,6 +116,19 @@ O limite vale **por canal e por contexto** (pizza avulsa ou pizza dentro de comb
 registrada no fim do próprio arquivo da Produção (seção "Emendas (ADR-048 no cofre)") e no ADR-048 do cofre. O "preço = maior sabor"
 do D10 vale para a pizza avulsa; no combo o preço é fechado (ADR-044 (cofre), ADR-055 (cofre)).
 
+### 4.4 Decisões de catálogo (Alfredo, 02/12; ADR-057 (cofre))
+
+Para a carga do Passo 2 (conciliação do DeepSeek entre o app e a Produção):
+
+- **Frango com Cream Cheese** e **À Moda da Patroa** ganham código canônico, com ficha `PENDENTE_FICHA`.
+- **Nomes diferentes para o mesmo sabor** (Caleto's × Galetos e os outros dois pares da conciliação): é o mesmo sabor, um código só;
+  **na tela vale o nome do app**.
+- **À Moda do Freguês** continua ativa no `WEB`, com ficha pendente: emenda à D11 do ADR-048 (ex-ADR-001 da Produção).
+- **"Turbine a sua pizza" e "Molhos"** são da referência, não do app: entram com status `FUTURO` e **sem preço `WEB` ativo**. O recurso
+  no app é o card CAT-02.
+- **Sem bairros-polo por enquanto:** `polo_id` vazio em todos; cada bairro tem a própria taxa.
+- **Borda avulsa:** o preço do balcão entra como `ESTIMATIVA` (status de `precos_produto_canal`) até a pizzaria confirmar.
+
 ## 5. Custos, produção e estoque (nunca públicos)
 
 | Tabela | Colunas principais | Origem | O que o app usa hoje | Migração |
@@ -144,7 +158,7 @@ futuras com ADR próprio); `adicionais_bordas` do v3.6 (substituída por produto
 | O quê | Visitante (`anon`) | Cliente logado | Atendente | Dono da loja | Servidor (chave secreta) |
 |---|---|---|---|---|---|
 | Cardápio **ativo do canal `WEB`** (`vw_cardapio_web`: categorias, produtos de vitrine, grupos, opções, preços `WEB`, variações) | lê | lê | lê | tudo | tudo |
-| `lojas` (colunas públicas), `horarios`, `vw_bairros_web` (só `nome`, `cidade`, `taxa` do polo e `ativo`) | lê | lê | lê | tudo | tudo |
+| `lojas` (colunas públicas), `horarios`, `vw_bairros_web` (só `loja_id`, `nome`, `cidade`, `taxa` do polo e `ativo`; só bairros ativos de lojas ativas) | lê | lê | lê | tudo | tudo |
 | `bairros` completos (`repasse_entregador`, `custo_logistico`, `polo_id`) | **nunca** | **nunca** | não | tudo | tudo |
 | `cupons` | **não** | **não** | não | tudo | `validar_cupom` |
 | Preços do **iFood** e de outros canais, `canais` (taxas e margens) | **nunca** | **nunca** | não | tudo | tudo |
@@ -156,15 +170,21 @@ futuras com ADR próprio); `adicionais_bordas` do v3.6 (substituída por produto
 - As tabelas-base ficam em esquemas **não expostos** pela API; o visitante só alcança as views de `public`, que já filtram
   `ativo`, `canal_id = 'WEB'` e a loja.
 - Papéis: só `dono` e `atendente` (ADR 001 multi-loja (app)); `caixa`, `cozinha` e `motoboy` entram com ADR próprio (KDS e app do motoboy).
-- Toda tabela tem `ENABLE ROW LEVEL SECURITY` e política por `loja_id` da `app_metadata`; nenhuma política `using (true)` (o padrão de
-  hoje no cardápio não é copiado).
+- Toda tabela tem `ENABLE ROW LEVEL SECURITY` e política por `loja_id`, com o papel lido de `membros_loja` (ADR-056 (cofre)); nenhuma
+  política `using (true)` (o padrão de hoje no cardápio não é copiado).
+- **Integridade entre lojas:** toda referência entre tabelas do catálogo (preço → produto, grupo → produto, opção → grupo e produto,
+  ficha → produto e insumo, bairro → polo) é FK composta `(loja_id, …)`: uma linha nunca aponta para outra loja. O combo é produto
+  com grupos e opções, então as mesmas FKs cobrem `combos` e `combo_itens`.
 - Testes pgTAP por papel (visitante, cliente, atendente, dono, dono de **outra** loja), um por linha da tabela acima; um teste confere
   que nenhuma view pública tem coluna de custo, de repasse ou preço de outro canal. Os de cupons, custos e bairros já existem
   (seção 9).
 - **`vw_bairros_web` com `security_invoker = false` (explícito) e `security_barrier = true`:** o visitante não tem acesso ao esquema
-  nem à tabela `bairros`; a view é a única porta, com 4 colunas fixas. Com `security_invoker = true` seria preciso abrir a tabela ao
-  visitante (esquema, colunas e política), e um GRANT errado depois vazaria repasse e custo. O linter do Supabase avisa "security
-  definer view": o aviso é esperado e fica registrado.
+  nem à tabela `bairros`; a view é a única porta, com 5 colunas fixas (`loja_id` para o cliente filtrar a loja dele). Com
+  `security_invoker = true` seria preciso abrir a tabela ao visitante (esquema, colunas e política), e um GRANT errado depois vazaria
+  repasse e custo. O linter do Supabase avisa "security definer view": o aviso é esperado e fica registrado.
+- **Dono da view:** role dedicada `vw_bairros_web_dono`, sem login, sem `BYPASSRLS`, sem superusuário, com `SELECT` só nas colunas que
+  a view usa e política RLS própria (só linhas ativas). Nunca o `postgres`. Só bairros ativos de lojas ativas; vizinho de polo
+  desativado sai da lista. O `security_barrier` só evita que o otimizador reordene predicados; não é controle de acesso.
 
 ## 8. Perguntas para a auditoria (GOV-01)
 
@@ -215,3 +235,29 @@ Postgres local descartável.
 - **O que o contrato não cobre ainda:** frete, cupom, taxa de serviço e horário (o resto da ARQ-07), pedidos, pagamentos, estoque e a
   `vw_cardapio_web`. A ligação das bebidas escolhidas no combo ("coca", "guarana") aos produtos `b4` e `b6` é do Passo 2
   (`mapeamento_legado`).
+
+### Revisão 2 (02/12, depois do segundo parecer do GOV-01)
+
+O Alfredo aceitou todos os achados de `ddl-alvo-parecer-gov01-r2.md`. O que mudou no contrato e nos testes:
+
+- **`vw_bairros_web`:** só bairros ativos de lojas ativas; `loja_id` na view; polo só da mesma loja (FK composta); vizinho de polo
+  desativado sai. Dono: role `vw_bairros_web_dono` (sem login, sem `BYPASSRLS`, `SELECT` só nas colunas usadas, RLS própria). O
+  `CREATE` em `public`, que o Postgres exige para trocar o dono, é dado e tirado na mesma hora.
+- **FKs compostas por loja** em preços, grupos, opções (inclusive `produto_ref_id`, que cobre os itens dos combos), fichas e polo.
+- **Limites da `fn_cotar_pedido`** (propostos; os mesmos números da rota na ARQ-07): até **30 itens** (`ITENS_DEMAIS`), até **10
+  seleções por item** (`SELECOES_DEMAIS`; o máximo de cada grupo continua com `SELECAO_INVALIDA`), quantidade de **1 a 20**
+  (`QUANTIDADE_INVALIDA`; antes era até 50). Item sem `produto_id` passa a ser `ENTRADA_INVALIDA` (antes escapava do teste de tipo).
+  `p_agora` continua só para testes.
+- **Comentário do `security_barrier`** corrigido: evita reordenar predicados, não é controle de acesso.
+- **Testes de endpoint** (chave ausente ou inválida, chamada do navegador, resposta sem custo nem repasse) foram para a lista da
+  ARQ-07 (`arq-07-plano.md`, seção 7), não para o contrato.
+- **Testes: 101** (eram 58). Novos: bairro desativado, vizinho de polo desativado, loja desativada, cada loja com os seus bairros;
+  dono da view e privilégios dela (não lê repasse nem custo; a RLS vale para ela); membro desligado entre duas chamadas; 10
+  referências entre lojas (9 recusadas e 1 controle positivo); array de 10.000 itens, 30 e 31 itens, 10 e 11 seleções, dois
+  tamanhos, quantidade 20 e 21, item que não é objeto, item sem produto, produto de outra loja; `p_agora` nulo, fuso da loja (São
+  Paulo e Manaus) e limites exatos de início e fim da vigência.
+- **Testes antigos ajustados aos dados novos** (nenhum afrouxado): a leitura da view pelo visitante filtra `loja_id` da CP-MATRIZ;
+  "dono de outra loja: 0 bairros" passou a "0 bairros da CP-MATRIZ", com um teste novo de que ele vê só o bairro da loja dele.
+- **Resultado em 02/12/2026** (Postgres 16 em Docker, container apagado no fim): **101 de 101**. Mutações: dono da view de volta ao
+  `postgres` → 1 falha; FK simples no preço → 1 falha; sem o teto de 30 itens → 2 falhas; sem o filtro de bairro ativo **e** sem a
+  RLS da role da view → 3 falhas (só sem o filtro, a RLS da role ainda segura: são duas camadas).

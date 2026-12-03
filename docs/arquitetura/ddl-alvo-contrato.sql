@@ -9,8 +9,12 @@
 --   a) membros_loja: papel com CHECK (dono, atendente), coluna ativo, UNIQUE (loja_id, user_id)       — seção 3, ADR 001 multi-loja (app)
 --   b) precos_produto_canal: no máximo UM preço vigente por (loja, produto, variação, canal)            — seção 4.2
 --   c) GRANT/REVOKE e RLS de cupons, custos (insumos, ficha_produto, fornecedores, parametros_custo) e bairros — seção 7
---   d) public.vw_bairros_web: só nome, cidade, taxa do polo e ativo                                     — seções 4 e 7
---   e) public.fn_cotar_pedido: a parte do PREÇO DOS ITENS (pizza, combo, bebida, adicional)             — seção 4.2, ADR-042 (cofre)
+--   d) public.vw_bairros_web: só bairros ativos de lojas ativas (loja_id, nome, cidade, taxa do polo, ativo), com dono
+--      dedicado de privilégio mínimo                                                                     — seções 4 e 7
+--   e) public.fn_cotar_pedido: a parte do PREÇO DOS ITENS (pizza, combo, bebida, adicional), com limites de tamanho
+--                                                                                                       — seção 4.2, ADR-042 (cofre)
+--   f) FKs compostas por loja: preço, grupo, opção, ficha e polo só apontam para linhas da MESMA loja
+-- Revisão 2 (02/12/2026): achados do segundo parecer GOV-01 (docs/arquitetura/ddl-alvo-parecer-gov01-r2.md).
 -- O resto do destino (pedidos, pagamentos, estoque, produção) não está aqui.
 -- =====================================================================================================================
 
@@ -139,7 +143,8 @@ create table catalogo.produtos (
   preco_base        numeric(10,2) not null default 0 constraint produtos_preco_base_zero check (preco_base = 0),
   ativo             boolean not null default true,
   esgotado          boolean not null default false,
-  unique (loja_id, codigo)
+  unique (loja_id, codigo),
+  unique (loja_id, id)                                     -- alvo das FKs compostas (f): referência só dentro da loja
 );
 
 -- (b) Um preço vigente só. O dicionário tem UNIQUE (loja, produto, variação, canal, vigente_de), que deixa duas linhas
@@ -148,7 +153,7 @@ create table catalogo.produtos (
 create table catalogo.precos_produto_canal (
   id          uuid primary key default gen_random_uuid(),
   loja_id     uuid not null,
-  produto_id  uuid not null references catalogo.produtos (id),
+  produto_id  uuid not null,
   variacao_id text not null references catalogo.variacoes (id),   -- 'UN' para combo, bebida e adicional de tamanho único
   canal_id    text not null,
   preco       numeric(10,2),
@@ -156,6 +161,7 @@ create table catalogo.precos_produto_canal (
   vigente_de  date not null default current_date,
   vigente_ate date check (vigente_ate > vigente_de),
   foreign key (loja_id, canal_id) references catalogo.canais (loja_id, id),
+  constraint precos_produto_mesma_loja foreign key (loja_id, produto_id) references catalogo.produtos (loja_id, id),
   constraint precos_preco_status_check check ((status = 'PENDENTE_PRECO' and preco is null)
                                            or (status <> 'PENDENTE_PRECO' and preco is not null and preco > 0)),
   constraint precos_um_vigente_por_chave exclude using gist (
@@ -167,7 +173,7 @@ create table catalogo.precos_produto_canal (
 create table catalogo.grupos_opcoes (
   id           uuid primary key default gen_random_uuid(),
   loja_id      uuid not null references catalogo.lojas (id),
-  produto_id   uuid not null references catalogo.produtos (id),
+  produto_id   uuid not null,
   codigo       text not null,
   titulo       text not null,
   -- O que a opção do grupo faz no preço (seção 4.2):
@@ -180,24 +186,31 @@ create table catalogo.grupos_opcoes (
   maximo       int  not null check (maximo >= minimo and maximo >= 1),
   modelo_preco text not null check (modelo_preco in ('max', 'sum')),   -- 'avg' sai (ADR-044, cofre)
   posicao      int  not null default 0,
-  unique (loja_id, codigo)
+  unique (loja_id, codigo),
+  unique (loja_id, id),
+  constraint grupos_produto_mesma_loja foreign key (loja_id, produto_id) references catalogo.produtos (loja_id, id)
 );
 
 create table catalogo.opcoes (
   id             uuid primary key default gen_random_uuid(),
   loja_id        uuid not null references catalogo.lojas (id),
-  grupo_id       uuid not null references catalogo.grupos_opcoes (id),
+  grupo_id       uuid not null,
   codigo         text not null,
   titulo         text not null,
-  produto_ref_id uuid references catalogo.produtos (id),   -- sabor, borda ou bebida do catálogo
+  produto_ref_id uuid,                                     -- sabor, borda ou bebida do catálogo (da mesma loja)
   variacao_id    text references catalogo.variacoes (id),  -- opção de tamanho
   -- Só um adicional SEM produto próprio tem preço aqui. Tamanho (variacao_id) e sabor (produto_ref_id) ficam 0.
   preco          numeric(10,2) not null default 0
                  constraint opcoes_preco_so_adicional_sem_produto
                  check (preco = 0 or (produto_ref_id is null and variacao_id is null)),
   esgotado       boolean not null default false,
-  unique (grupo_id, codigo)
+  unique (grupo_id, codigo),
+  constraint opcoes_grupo_mesma_loja foreign key (loja_id, grupo_id) references catalogo.grupos_opcoes (loja_id, id),
+  -- MATCH SIMPLE: com produto_ref_id nulo (tamanho, adicional sem produto) a FK não se aplica
+  constraint opcoes_produto_ref_mesma_loja foreign key (loja_id, produto_ref_id) references catalogo.produtos (loja_id, id)
 );
+-- Combos: no contrato, combo = produto (categoria 'combo') com grupos e opções; as tabelas combos e combo_itens do
+-- dicionário viram estes grupos (ddl-alvo, seção 4). As FKs acima já prendem o combo e os itens dele à mesma loja.
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 5. Bairros, cupons e custos (seção 7: nunca públicos)
@@ -208,12 +221,15 @@ create table catalogo.bairros (
   codigo             text not null,
   cidade             text not null,
   nome               text not null,
-  polo_id            uuid references catalogo.bairros (id),  -- vizinho paga a taxa do polo (ADR-045, ADR-054, cofre)
+  polo_id            uuid,                                   -- vizinho paga a taxa do polo (ADR-045, ADR-054, cofre)
   taxa               numeric(10,2),                          -- só no polo
   repasse_entregador numeric(10,2),                          -- interno
   custo_logistico    numeric(10,2),                          -- interno
   ativo              boolean not null default true,
   unique (loja_id, codigo),
+  unique (loja_id, id),
+  -- (f) o polo é sempre um bairro da MESMA loja (com polo_id nulo a FK não se aplica)
+  constraint bairros_polo_mesma_loja foreign key (loja_id, polo_id) references catalogo.bairros (loja_id, id),
   constraint bairros_taxa_so_no_polo check ((polo_id is null and taxa is not null) or (polo_id is not null and taxa is null))
 );
 
@@ -243,16 +259,19 @@ create table catalogo.insumos (
   preco_compra_ref numeric(12,6),
   custo_medio      numeric(12,6),
   status_custo     text not null default 'ESTIMATIVA_SEM_NF',
-  unique (loja_id, codigo)
+  unique (loja_id, codigo),
+  unique (loja_id, id)
 );
 
 create table catalogo.ficha_produto (
   id          uuid primary key default gen_random_uuid(),
   loja_id     uuid not null references catalogo.lojas (id),
-  produto_id  uuid not null references catalogo.produtos (id),
+  produto_id  uuid not null,
   variacao_id text not null references catalogo.variacoes (id),
-  insumo_id   uuid not null references catalogo.insumos (id),
-  quantidade  numeric(12,6) not null check (quantidade > 0)
+  insumo_id   uuid not null,
+  quantidade  numeric(12,6) not null check (quantidade > 0),
+  constraint ficha_produto_mesma_loja foreign key (loja_id, produto_id) references catalogo.produtos (loja_id, id),
+  constraint ficha_insumo_mesma_loja  foreign key (loja_id, insumo_id)  references catalogo.insumos (loja_id, id)
 );
 
 create table catalogo.parametros_custo (
@@ -269,7 +288,8 @@ create table catalogo.parametros_custo (
 --    - authenticated: privilégio de tabela só onde o dono edita; a RLS deixa passar só o DONO ATIVO da loja da linha.
 --      Atendente e dono de outra loja veem 0 linhas e não gravam (ADR 001 multi-loja: atendente não lê cupons nem custos).
 --    - service_role: tudo (servidor).
---    - Nenhuma política "using (true)". Toda tabela com RLS ligada.
+--    - Nenhuma política "using (true)". Toda tabela com RLS ligada. A única política fora do dono é a da role dona da
+--      vw_bairros_web (seção 7), só SELECT e só linhas ativas.
 -- ---------------------------------------------------------------------------------------------------------------------
 revoke all on all tables in schema catalogo from public, anon, authenticated;
 grant all on all tables in schema catalogo to service_role;
@@ -305,20 +325,49 @@ create policy membros_loja_propria on catalogo.membros_loja for select to authen
 --    Motivo: o visitante não tem USAGE em catalogo nem SELECT em catalogo.bairros, e é isso que impede ler repasse e custo.
 --    Com security_invoker = true a view só funcionaria abrindo a tabela-base ao anon (USAGE no esquema + SELECT por coluna +
 --    política RLS), o que põe a tabela de custos ao alcance direto do visitante; um GRANT errado depois vazaria as colunas
---    internas. Assim, a única porta é a lista fixa de 4 colunas abaixo, que o teste confere coluna a coluna.
---    security_barrier = true: nenhuma função do filtro de quem consulta roda antes do filtro da view.
+--    internas. Assim, a única porta é a lista fixa de colunas abaixo, que o teste confere coluna a coluna.
+--    Dono da view (revisão 2): role dedicada vw_bairros_web_dono, sem login, sem BYPASSRLS e sem superusuário, com SELECT
+--    só nas colunas que a view usa; nunca o postgres. Como ela não tem BYPASSRLS, a RLS das tabelas-base vale para ela:
+--    política própria, só SELECT, só linhas ativas. Mesmo que a view mude, essa role não consegue ler repasse nem custo.
+--    Escopo: só bairros ativos de lojas ativas; loja_id vai na view para o cliente filtrar a loja dele. Vizinho cujo polo
+--    está inativo sai da lista (não há taxa para mostrar). O polo é sempre da mesma loja (FK composta, seção 5).
+--    security_barrier = true: evita que o otimizador reordene predicados e rode uma função (do filtro de quem consulta)
+--    sobre linhas que a view descartaria. Não é controle de acesso: o acesso é decidido pelo dono e pelo filtro acima.
 --    Cuidado conhecido: o linter do Supabase avisa "security definer view"; o aviso é esperado aqui e fica registrado.
 -- ---------------------------------------------------------------------------------------------------------------------
+do $$
+begin
+  if not exists (select 1 from pg_roles where rolname = 'vw_bairros_web_dono') then
+    create role vw_bairros_web_dono nologin noinherit nosuperuser nobypassrls nocreatedb nocreaterole;
+  end if;
+end $$;
+grant usage on schema catalogo to vw_bairros_web_dono;
+grant select (id, loja_id, nome, cidade, polo_id, taxa, ativo) on catalogo.bairros to vw_bairros_web_dono;
+grant select (id, ativo) on catalogo.lojas to vw_bairros_web_dono;
+create policy bairros_view_publica on catalogo.bairros for select to vw_bairros_web_dono using (ativo);
+create policy lojas_view_publica   on catalogo.lojas   for select to vw_bairros_web_dono using (ativo);
+
 create view public.vw_bairros_web
 with (security_invoker = false, security_barrier = true)
 as
-select b.nome,
+select b.loja_id,
+       b.nome,
        b.cidade,
        coalesce(p.taxa, b.taxa) as taxa,                     -- taxa do polo (o vizinho herda)
        b.ativo
   from catalogo.bairros b
   join catalogo.lojas l on l.id = b.loja_id and l.ativo
-  left join catalogo.bairros p on p.id = b.polo_id;
+  left join catalogo.bairros p on p.loja_id = b.loja_id and p.id = b.polo_id and p.ativo
+ where b.ativo
+   and (b.polo_id is null or p.id is not null);
+
+-- Troca de dono: o Postgres exige que o novo dono possa criar no esquema da view. O CREATE em public é dado só para a
+-- troca e tirado logo depois (o teste confere que ficou sem). No Supabase, quem roda precisa ser membro da role.
+grant vw_bairros_web_dono to current_user;
+grant create on schema public to vw_bairros_web_dono;
+alter view public.vw_bairros_web owner to vw_bairros_web_dono;
+revoke create on schema public from vw_bairros_web_dono;
+revoke vw_bairros_web_dono from current_user;
 
 revoke all on public.vw_bairros_web from public;
 grant select on public.vw_bairros_web to anon, authenticated, service_role;
@@ -336,7 +385,12 @@ grant select on public.vw_bairros_web to anon, authenticated, service_role;
 --    Contrato parcial: esta assinatura cobre os itens. A da ARQ-07 acrescenta modalidade, bairro, cupom e agendamento
 --    (frete, desconto, taxa de serviço e horário), que somam por cima do subtotal daqui.
 --    Recusa de negócio sai como jsonb {ok:false, codigo, indice}, nunca como exceção. Códigos novos deste contrato:
---    PRECO_AUSENTE e PRECO_DUPLICADO (entram na lista estável da ARQ-07 com ADR).
+--    PRECO_AUSENTE e PRECO_DUPLICADO (ratificados em 02/12, emenda ao ADR-042 do cofre).
+--    Limites (revisão 2; os mesmos números da rota na ARQ-07, propostos, esperam o OK do Alfredo):
+--      - até 30 itens por cotação: ITENS_DEMAIS (sem indice; conferido antes de ler qualquer tabela)
+--      - até 10 seleções por item: SELECOES_DEMAIS (antes de olhar seleção por seleção); o máximo de cada grupo continua
+--        valendo (SELECAO_INVALIDA)
+--      - quantidade de 1 a 20 por item: QUANTIDADE_INVALIDA
 --
 --    Entrada p_itens: [{ "produto_id": "<codigo>", "quantidade": 1,
 --                        "selecoes": [{ "grupo_id": "<codigo do grupo>", "opcao_id": "<codigo da opção>" }] }]
@@ -345,7 +399,7 @@ create function public.fn_cotar_pedido(
   p_loja_id text,                    -- codigo da loja ('CP-MATRIZ')
   p_canal   text,                    -- 'WEB'; os outros canais são recusados por enquanto (ADR-041, cofre)
   p_itens   jsonb,
-  p_agora   timestamptz default null -- só para testes; a rota nunca preenche (null = now())
+  p_agora   timestamptz default null -- só para testes; a rota nunca preenche (null = now(), no fuso da loja)
 )
 returns jsonb
 language plpgsql
@@ -374,6 +428,9 @@ begin
   if p_itens is null or jsonb_typeof(p_itens) <> 'array' or jsonb_array_length(p_itens) = 0 then
     return jsonb_build_object('ok', false, 'codigo', 'ENTRADA_INVALIDA');
   end if;
+  if jsonb_array_length(p_itens) > 30 then
+    return jsonb_build_object('ok', false, 'codigo', 'ITENS_DEMAIS');
+  end if;
 
   select l.id, (coalesce(p_agora, now()) at time zone l.timezone)::date
     into v_loja_id, v_hoje
@@ -392,9 +449,14 @@ begin
     v_idx := v_idx + 1;
 
     if jsonb_typeof(v_item) <> 'object'
-       or jsonb_typeof(v_item -> 'produto_id') <> 'string'
-       or (v_item ? 'selecoes' and jsonb_typeof(v_item -> 'selecoes') <> 'array')
-       or exists (select 1 from jsonb_array_elements(coalesce(v_item -> 'selecoes', '[]')) s
+       or jsonb_typeof(v_item -> 'produto_id') is distinct from 'string'
+       or (v_item ? 'selecoes' and jsonb_typeof(v_item -> 'selecoes') <> 'array') then
+      return jsonb_build_object('ok', false, 'codigo', 'ENTRADA_INVALIDA', 'indice', v_idx);
+    end if;
+    if jsonb_array_length(coalesce(v_item -> 'selecoes', '[]')) > 10 then
+      return jsonb_build_object('ok', false, 'codigo', 'SELECOES_DEMAIS', 'indice', v_idx);
+    end if;
+    if exists (select 1 from jsonb_array_elements(coalesce(v_item -> 'selecoes', '[]')) s
                    where jsonb_typeof(s) <> 'object'
                       or jsonb_typeof(s -> 'grupo_id') is distinct from 'string'
                       or jsonb_typeof(s -> 'opcao_id') is distinct from 'string') then
@@ -403,7 +465,7 @@ begin
 
     if jsonb_typeof(v_item -> 'quantidade') is distinct from 'number'
        or (v_item ->> 'quantidade') !~ '^[0-9]+$'
-       or (v_item ->> 'quantidade')::numeric not between 1 and 50 then
+       or (v_item ->> 'quantidade')::numeric not between 1 and 20 then
       return jsonb_build_object('ok', false, 'codigo', 'QUANTIDADE_INVALIDA', 'indice', v_idx);
     end if;
     v_qtd := (v_item ->> 'quantidade')::int;
