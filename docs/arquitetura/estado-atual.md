@@ -583,7 +583,7 @@ tabelas do pagamento e a P3e entre as etapas 2 e 3.
 | **Avaliações** | não existem | `avaliacoes_clientes`, com aprovação prévia | **sem linha própria** (ADR-019 no cofre) |
 | **Favoritos** | folha "Em breve" | não aparecem no Mestre | **sem linha própria** (ADR-018 no cofre) |
 | **Segredos** | o site usa só a chave pública; a service role não é usada por nenhum código | `service_role` e InfinitePay só no servidor; nenhuma IA lê o `.env` (`CLAUDE_v3.6.md`) | itens 8 e 11 |
-| **Backup e homologação** | o repositório não tem rotina de backup nem teste de restauração. Segundo projeto Supabase: **não confirmado** | homologação citada na Fase 5 do Mestre; a Fase 0 é acréscimo do nosso plano | AUD-005, etapa 2 (Fase 0) |
+| **Backup e homologação** | **Fase 0 concluída em 03/12:** backup testado (fora do git) e homologação `chefe-paulista-homolog` com o `public` igual ao da produção, sem `auth` | homologação citada na Fase 5 do Mestre; a Fase 0 é acréscimo do nosso plano | AUD-005, etapa 2 (Fase 0) |
 | **PWA, offline e Realtime** | não há manifest, service worker, IndexedDB nem Realtime em `src/` | PWA com cardápio offline e Realtime | item 12 cobre os módulos novos, inclusive o offline; **PWA e Realtime sem linha própria** |
 | **KDS, motoboy, 5S e IA operacional** | não existem | módulos próprios | item 12, depois da etapa 4 |
 | **Governança e papéis das IAs** | `CLAUDE.md` da raiz e equipe atual | Mestre e Contrato no topo, papéis e prefixo próprios | itens 1, 5 e 6 |
