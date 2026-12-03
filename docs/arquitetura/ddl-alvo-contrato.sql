@@ -386,11 +386,15 @@ grant select on public.vw_bairros_web to anon, authenticated, service_role;
 --    (frete, desconto, taxa de serviço e horário), que somam por cima do subtotal daqui.
 --    Recusa de negócio sai como jsonb {ok:false, codigo, indice}, nunca como exceção. Códigos novos deste contrato:
 --    PRECO_AUSENTE e PRECO_DUPLICADO (ratificados em 02/12, emenda ao ADR-042 do cofre).
---    Limites (revisão 2; os mesmos números da rota na ARQ-07, propostos, esperam o OK do Alfredo):
---      - até 30 itens por cotação: ITENS_DEMAIS (sem indice; conferido antes de ler qualquer tabela)
---      - até 10 seleções por item: SELECOES_DEMAIS (antes de olhar seleção por seleção); o máximo de cada grupo continua
---        valendo (SELECAO_INVALIDA)
---      - quantidade de 1 a 20 por item: QUANTIDADE_INVALIDA
+--    Limites (revisão 2; códigos ITENS_DEMAIS e SELECOES_DEMAIS ratificados em 02/12, ADR-042 do cofre):
+--      - até 30 itens por cotação: ITENS_DEMAIS (sem indice; conferido antes de ler qualquer tabela). Aprovado; pedido maior
+--        vai pelo WhatsApp.
+--      - quantidade de 1 a 20 por item: QUANTIDADE_INVALIDA. Aprovado.
+--      - até 16 seleções por item: SELECOES_DEMAIS (antes de olhar seleção por seleção); o máximo de cada grupo continua
+--        valendo (SELECAO_INVALIDA). Conta (cardapio.json = seed.sql, 02/12): o item com mais escolhas é o Combo 3, com
+--        8 (3 pizzas × 2 sabores + 2 refrigerantes); com uma borda por pizza como componente (ADR-051), 11. Pizza avulsa:
+--        5 hoje, 7 com o teto de 3 sabores do WEB e a borda. Folga proposta: +5 (16), que cabe um combo de 4 pizzas com
+--        borda (4 × 3 + 2 = 14). Nunca abaixo do que um combo exige: o teste de catálogo confere.
 --
 --    Entrada p_itens: [{ "produto_id": "<codigo>", "quantidade": 1,
 --                        "selecoes": [{ "grupo_id": "<codigo do grupo>", "opcao_id": "<codigo da opção>" }] }]
@@ -453,7 +457,7 @@ begin
        or (v_item ? 'selecoes' and jsonb_typeof(v_item -> 'selecoes') <> 'array') then
       return jsonb_build_object('ok', false, 'codigo', 'ENTRADA_INVALIDA', 'indice', v_idx);
     end if;
-    if jsonb_array_length(coalesce(v_item -> 'selecoes', '[]')) > 10 then
+    if jsonb_array_length(coalesce(v_item -> 'selecoes', '[]')) > 16 then
       return jsonb_build_object('ok', false, 'codigo', 'SELECOES_DEMAIS', 'indice', v_idx);
     end if;
     if exists (select 1 from jsonb_array_elements(coalesce(v_item -> 'selecoes', '[]')) s

@@ -1220,7 +1220,7 @@ $$;
 create function pg_temp.comum(p_tam text, variadic p_sabores text[]) returns jsonb language sql as
 $$ select pg_temp.pizza('comum-g', 'gc-t', p_tam, 'gc-s', p_sabores) $$;
 
-select plan(101);
+select plan(103);
 
 -- =====================================================================================================================
 -- A. Visitante (anon): sem acesso a cupons, custos e tabela de bairros
@@ -1488,7 +1488,7 @@ select throws_ok($$insert into catalogo.bairros (loja_id, codigo, cidade, nome, 
                  '23503', null, 'bairro da LOJA-B com polo da CP-MATRIZ: recusado');
 
 -- =====================================================================================================================
--- G. Limites da cotação (revisão 2): até 30 itens, até 10 seleções por item, quantidade de 1 a 20
+-- G. Limites da cotação (revisão 2): até 30 itens, até 16 seleções por item, quantidade de 1 a 20
 -- =====================================================================================================================
 select is(pg_temp.cotar((select jsonb_agg(jsonb_build_object('produto_id', 'b1', 'quantidade', 1)) from generate_series(1, 10000)))
           ->> 'codigo', 'ITENS_DEMAIS', 'array enorme (10.000 itens): ITENS_DEMAIS');
@@ -1497,11 +1497,23 @@ select is(pg_temp.cotar((select jsonb_agg(jsonb_build_object('produto_id', 'b1',
 select is(pg_temp.cotar((select jsonb_agg(jsonb_build_object('produto_id', 'b1', 'quantidade', 1)) from generate_series(1, 30)))
           ->> 'subtotal_centavos', '21000', '30 itens (limite exato): aceito, 30 × 7,00');
 select is(pg_temp.cotar((select jsonb_build_array(jsonb_build_object('produto_id', 'comum-g', 'quantidade', 1, 'selecoes',
-          jsonb_agg(jsonb_build_object('grupo_id', 'gc-s', 'opcao_id', 'calabresa')))) from generate_series(1, 11))) ->> 'codigo',
-          'SELECOES_DEMAIS', '11 seleções num item: SELECOES_DEMAIS');
+          jsonb_agg(jsonb_build_object('grupo_id', 'gc-s', 'opcao_id', 'calabresa')))) from generate_series(1, 17))) ->> 'codigo',
+          'SELECOES_DEMAIS', '17 seleções num item: SELECOES_DEMAIS');
 select isnt(pg_temp.cotar((select jsonb_build_array(jsonb_build_object('produto_id', 'comum-g', 'quantidade', 1, 'selecoes',
-          jsonb_agg(jsonb_build_object('grupo_id', 'gc-s', 'opcao_id', 'calabresa')))) from generate_series(1, 10))) ->> 'codigo',
-          'SELECOES_DEMAIS', '10 seleções (limite exato): passa do limite de tamanho (e cai nas outras regras)');
+          jsonb_agg(jsonb_build_object('grupo_id', 'gc-s', 'opcao_id', 'calabresa')))) from generate_series(1, 16))) ->> 'codigo',
+          'SELECOES_DEMAIS', '16 seleções (limite exato): passa do limite de tamanho (e cai nas outras regras)');
+-- O limite nunca fica abaixo do que o catálogo exige: maior soma dos máximos dos grupos de um item, mais uma borda por
+-- pizza (grupo de sabor), como componente futuro (ADR-051). Hoje: Combo 3 = 8 + 3 = 11.
+select isnt(pg_temp.cotar((select jsonb_build_array(jsonb_build_object('produto_id', 'comum-g', 'quantidade', 1, 'selecoes',
+          jsonb_agg(jsonb_build_object('grupo_id', 'gc-s', 'opcao_id', 'calabresa'))))
+          from generate_series(1, (select max(n) from (select sum(g.maximo) + count(*) filter (where g.papel = 'sabor') as n
+                                                         from catalogo.grupos_opcoes g group by g.produto_id) x)::int))) ->> 'codigo',
+          'SELECOES_DEMAIS',
+          'a função aceita o número de escolhas do item mais longo do catálogo, com uma borda por pizza (Combo 3: 11)');
+select is((select max(n) from (select sum(g.maximo) + count(*) filter (where g.papel = 'sabor') as n
+                                 from catalogo.grupos_opcoes g join catalogo.produtos p on p.id = g.produto_id
+                                where p.codigo = 'combo-3' group by g.produto_id) x)::int, 11,
+          'conta do Combo 3 no catálogo de teste: 3 pizzas × 2 sabores + 2 refrigerantes + 3 bordas = 11');
 select is(pg_temp.cotar($$[{"produto_id":"comum-g","quantidade":1,"selecoes":[{"grupo_id":"gc-t","opcao_id":"grande"},
           {"grupo_id":"gc-t","opcao_id":"media"},{"grupo_id":"gc-s","opcao_id":"calabresa"}]}]$$) ->> 'codigo', 'SELECAO_INVALIDA',
           'dois tamanhos (acima do máximo 1 do grupo): SELECAO_INVALIDA');
