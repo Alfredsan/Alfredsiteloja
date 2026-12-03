@@ -6,7 +6,7 @@
 -- =====================================================================================================================
 begin;
 create extension if not exists pgtap;
-select plan(52);
+select plan(57);
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- A. Dono da vw_bairros_web: atributos acertados (o roteiro cria a role ANTES, com LOGIN, BYPASSRLS, CREATEDB e CREATE
@@ -160,6 +160,28 @@ select ok(has_function_privilege('service_role', 'public.fn_cotar_pedido(text, t
           'service_role executa a cotação');
 select ok(not has_function_privilege('authenticated', 'public.fn_cotar_pedido(text, text, jsonb, timestamptz)', 'EXECUTE'),
           'authenticated não executa a cotação');
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- F. Parecer GOV-01 (03/12): a role dona já existe e tem um MEMBRO. Rodar a migration 20261203200003 de novo tem de
+--    falhar logo no começo, sem trocar o dono da view, sem tirar o membro sozinha e sem deixar nada pela metade.
+--    Para provar o "nada pela metade", a role ganha antes um atributo errado (LOGIN): se a migration chegasse ao
+--    ALTER ROLE, ele voltaria a NOLOGIN. (O roteiro, no passo 8b, repete o cenário num banco sem a view.)
+-- ---------------------------------------------------------------------------------------------------------------------
+create role teste_membro_do_dono nologin;
+alter role vw_bairros_web_dono login;
+grant vw_bairros_web_dono to teste_membro_do_dono;
+\set migracao_view `cat /repo/supabase/migrations/20261203200003_vw_bairros_web.sql`
+select throws_like(:'migracao_view', 'vw_bairros_web_dono já existe e tem membro(s): teste_membro_do_dono%',
+                   'role preexistente com membro: a migration da view recusa, com o nome do membro no erro');
+select is((select pg_get_userbyid(relowner)::text from pg_class where oid = 'public.vw_bairros_web'::regclass), 'vw_bairros_web_dono',
+          'depois da recusa, a view continua com o mesmo dono');
+select is((select count(*)::int from pg_auth_members m join pg_roles d on d.oid = m.roleid join pg_roles u on u.oid = m.member
+            where d.rolname = 'vw_bairros_web_dono' and u.rolname = 'teste_membro_do_dono'), 1,
+          'depois da recusa, o membro continua lá (a migration não limpa sozinha)');
+select is((select rolcanlogin from pg_roles where rolname = 'vw_bairros_web_dono'), true,
+          'nada pela metade: o ALTER ROLE da migration não ficou (a role segue com o LOGIN de antes)');
+select is((select count(*)::int from pg_policies where schemaname = 'catalogo' and policyname in ('bairros_view_publica', 'lojas_view_publica')), 2,
+          'nada pela metade: as políticas da view não foram duplicadas nem apagadas');
 
 select * from finish();
 rollback;

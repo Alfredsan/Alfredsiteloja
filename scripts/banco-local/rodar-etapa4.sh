@@ -19,6 +19,7 @@
 #   6) pgTAP da carga (supabase/tests/fase1_carga_test.sql)
 #   7) app: cardápio DEPOIS e comparação com o de ANTES
 #   8) cenário de falha: role já existente que quem roda a migration NÃO consegue corrigir → a migration da view falha
+#   8b) cenário de falha (parecer GOV-01): role já existente COM UM MEMBRO → a migration da view recusa antes de mexer
 # =====================================================================================================================
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
@@ -46,6 +47,7 @@ restaurar() {  # $1 = container. Mesma base da homologação: public + cardápio
     psql -U postgres -Xq -c "delete from public.admins"'
 }
 
+echo "== commit testado: $(git -C "$RAIZ" rev-parse HEAD) · árvore $( [ -z "$(git -C "$RAIZ" status --porcelain --untracked-files=no)" ] && echo limpa || echo 'COM MUDANÇAS NÃO COMMITADAS' )"
 docker network create $REDE >/dev/null
 echo "== 0) restauração do backup de 03/12"
 subir_pg $PG; restaurar $PG
@@ -141,4 +143,18 @@ docker exec $PG2 psql -U postgres -X -q -c "grant all on schema catalogo, public
 docker exec $PG2 bash -c '{ echo "set role migrador;"; cat /repo/supabase/migrations/20261203200003_vw_bairros_web.sql; } | psql -U postgres -X -q -v ON_ERROR_STOP=1 -1 2>&1' | sed 's/^/  /'
 echo "  saída do psql: a migration $( docker exec $PG2 psql -U postgres -XAt -c "select case when to_regclass('public.vw_bairros_web') is null then 'NÃO criou a view (voltou atrás)' else 'criou a view' end" )"
 docker exec $PG2 psql -U postgres -XAt -c "select '  role continua: superuser='||rolsuper from pg_roles where rolname='vw_bairros_web_dono'"
+
+echo "== 8b) cenário de falha (parecer GOV-01): a role já existe, com um membro; quem roda a migration CONSEGUIRIA corrigi-la"
+docker exec -i $PG2 psql -U postgres -X -q -v ON_ERROR_STOP=1 <<'SQL'
+alter role vw_bairros_web_dono nosuperuser login;      -- atributo errado: se a migration chegasse ao ALTER, viraria NOLOGIN
+create role membro_preexistente nologin;
+grant vw_bairros_web_dono to membro_preexistente;
+SQL
+docker exec $PG2 bash -c 'psql -U postgres -X -q -v ON_ERROR_STOP=1 -1 -f /repo/supabase/migrations/20261203200003_vw_bairros_web.sql 2>&1' | sed 's/^/  /'
+docker exec $PG2 psql -U postgres -XAt -c "select '  view: '||coalesce((select pg_get_userbyid(relowner)::text from pg_class where oid = to_regclass('public.vw_bairros_web')), 'NÃO criada (voltou atrás)')
+  ||' · role: login='||rolcanlogin||' (o ALTER não ficou)'
+  ||' · membro_preexistente continua membro: '||exists(select 1 from pg_auth_members m join pg_roles u on u.oid = m.member where m.roleid = r.oid and u.rolname = 'membro_preexistente')
+  ||' · políticas da view no catalogo: '||(select count(*) from pg_policies where schemaname = 'catalogo' and policyname like '%view_publica')
+  from pg_roles r where rolname = 'vw_bairros_web_dono'"
+
 echo "== fim (containers apagados)"

@@ -10,6 +10,7 @@
 --
 -- Decisão do Alfredo (03/12, parecer GOV-01 r3): se a role JÁ EXISTIR, esta migration acerta os atributos dela
 -- (NOLOGIN, NOSUPERUSER, NOBYPASSRLS, sem CREATE em public) e FALHA se não conseguir, antes de entregar a view a ela.
+-- Parecer GOV-01 (03/12): se a role já existir com algum MEMBRO, a migration recusa antes de mexer em qualquer coisa.
 -- NÃO aplicar no Supabase sem o OK do Alfredo e sem a auditoria do ChatGPT (GOV-01).
 -- =====================================================================================================================
 
@@ -20,7 +21,19 @@ begin
   if not exists (select 1 from pg_roles where rolname = 'vw_bairros_web_dono') then
     create role vw_bairros_web_dono nologin noinherit nosuperuser nobypassrls nocreatedb nocreaterole noreplication;
   else
-    -- Já existe: força os atributos. Sem permissão para isso, o ALTER dá erro e a migration inteira volta atrás.
+    -- Já existe e alguém é MEMBRO dela (pg_auth_members.roleid = a role): esse membro poderia virar a dona da view
+    -- (SET ROLE) ou herdar os grants que esta migration dá a ela. Parecer GOV-01 de 03/12, decisão do Alfredo: recusa
+    -- ANTES de mexer em qualquer coisa e NÃO tira o membro sozinha (quem decide é uma pessoa).
+    -- Obs.: no Supabase (PG 16+), quem CRIA a role sem ser superusuário (o postgres) vira membro dela automaticamente,
+    -- com ADMIN e sem INHERIT/SET. Isso acontece no ramo do CREATE acima, não é "preexistente" e não passa por aqui;
+    -- mas, se a migration rodar de novo com a role já criada, esse vínculo é preexistente e também recusa.
+    if exists (select 1 from pg_auth_members m join pg_roles d on d.oid = m.roleid where d.rolname = 'vw_bairros_web_dono') then
+      raise exception 'vw_bairros_web_dono já existe e tem membro(s): %. A migration não remove membros sozinha: confira quem são, tire com REVOKE vw_bairros_web_dono FROM <role> e rode de novo',
+        (select string_agg(format('%s (admin=%s, inherit=%s, set=%s)', u.rolname, m.admin_option, m.inherit_option, m.set_option), ', ' order by u.rolname)
+           from pg_auth_members m join pg_roles d on d.oid = m.roleid join pg_roles u on u.oid = m.member
+          where d.rolname = 'vw_bairros_web_dono');
+    end if;
+    -- Força os atributos. Sem permissão para isso, o ALTER dá erro e a migration inteira volta atrás.
     alter role vw_bairros_web_dono nologin noinherit nosuperuser nobypassrls nocreatedb nocreaterole noreplication
       password null connection limit -1;
   end if;
