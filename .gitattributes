@@ -13,3 +13,6 @@
 
 # Ganchos do git rodam no sh (WSL/Git Bash): sempre LF; com CRLF o "#!/bin/sh" quebra
 .githooks/post-* text eol=lf
+
+# Scripts de shell rodam no Git Bash/Linux: sempre LF (CRLF quebra o bash).
+*.sh text eol=lf
