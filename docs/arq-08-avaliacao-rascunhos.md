@@ -36,6 +36,12 @@ Alfredo, e nada é aplicado no Supabase (produção ou homologação) sem OK exp
 1. ARQ-07: preço recalculado no servidor, antes do pagamento.
 2. Fase 0: backup com teste de restauração, projeto de homologação `chefe-paulista-homolog`, credenciais separadas e
    trava contra migration no projeto principal.
+   **Concluída em 03/12/2026 (Alfredo):** backup da produção (roles, schema e dados, MANIFEST com SHA-256, fora do git)
+   restaurado num Postgres local descartável com as contagens e as 33 políticas certas; homologação
+   `chefe-paulista-homolog` com o `public` igual ao da produção (catálogo comparado: 0 diferenças), só os dados do
+   cardápio e um admin de teste próprio, sem nada do `auth` da produção; nenhuma integração (GitHub, Actions, Vercel)
+   aplica migration no merge (conferido pelo Alfredo); `salvar_loja` fora de `supabase/migrations` (PR #71). Falta
+   só separar as credenciais do E2E (proposta de `.env.homolog`).
 3. Schema multi-loja e cargos na homologação.
 4. Migração da produção.
 
