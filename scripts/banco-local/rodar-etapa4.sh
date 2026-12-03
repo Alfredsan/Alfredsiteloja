@@ -106,6 +106,18 @@ if diff -q "$SAIDA/digital-1.txt" "$SAIDA/digital-2.txt" >/dev/null; then
   echo "  IDEMPOTENTE: as $(wc -l < "$SAIDA/digital-1.txt") tabelas de catalogo e public têm contagem e conteúdo iguais depois da 1ª e da 2ª carga"
 else echo "  NÃO IDEMPOTENTE:"; diff "$SAIDA/digital-1.txt" "$SAIDA/digital-2.txt"; fi
 
+echo "== 5b) staging com ids diferentes para as mesmas linhas (1 preço e 1 fornecedor): a carga tem de PARAR sem duplicar"
+docker exec $PG bash -c 'rm -rf /tmp/stg-ids && cp -r /stg /tmp/stg-ids \
+  && sed -i "2s/^[^,]*/11111111-1111-5111-8111-111111111111/" /tmp/stg-ids/10_precos_produto_canal.csv \
+  && sed -i "2s/^[^,]*/22222222-2222-5222-8222-222222222222/" /tmp/stg-ids/04_fornecedores.csv'
+if psqlq -1 -v dir=/tmp/stg-ids -f /repo/supabase/carga/carga_staging.sql > "$SAIDA/carga-ids.txt" 2>&1; then
+  echo "  ERRO: a carga com ids trocados passou"
+else
+  echo "  recusada: $(grep -o 'carga parada:.*' "$SAIDA/carga-ids.txt" | head -1)"
+fi
+digital > "$SAIDA/digital-3.txt"
+diff -q "$SAIDA/digital-2.txt" "$SAIDA/digital-3.txt" >/dev/null && echo "  nada gravado: as 33 tabelas seguem iguais às da 2ª carga" || echo "  ERRO: algo mudou"
+
 echo "== 6) pgTAP da carga (supabase/tests/fase1_carga_test.sql)"
 psqlq -At -f /repo/supabase/tests/fase1_carga_test.sql > "$SAIDA/tap-carga.txt" 2>&1
 grep -E '^(not ok|# )' "$SAIDA/tap-carga.txt" | head -20

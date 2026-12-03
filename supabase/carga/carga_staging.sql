@@ -13,8 +13,10 @@
 --   - opcoes: upsert por (grupo_id, codigo). O código da opção é único no GRUPO, não na loja (a staging tem 49 códigos
 --     repetidos entre grupos, ex.: o mesmo sabor no grupo de cada combo).
 --   - Sem código: upsert pela chave natural (canais, variacoes, limites_sabores, horarios, combos, mapeamento_legado,
---     inventario_inicial) ou pelo id estável da staging (uuid v5, sempre o mesmo para a mesma linha: precos, fichas,
---     combo_itens, receitas_producao, fornecedores, parametros_custo).
+--     inventario_inicial) ou pelo id estável da staging (uuid v5 derivado dos códigos, igual nas rodadas 737d5d8,
+--     a72a79a e db5986f: precos, fichas, combo_itens, receitas_producao, fornecedores, parametros_custo).
+--   - Trava (seção 2): id NOVO para uma chave natural ou código que já existe no banco, ou chave repetida na própria
+--     staging, PARA a carga (nada é gravado), em vez de criar uma segunda linha.
 -- Estoque: só por movimentação. insumos não tem saldo; a carga RECUSA estoque_atual diferente de zero e transforma cada
 --   linha de inventario_inicial num movimento 'INVENTARIO_INICIAL' com chave de idempotência (a staging de db5986f tem 0
 --   linhas de inventário: nenhum movimento é criado).
@@ -104,6 +106,72 @@ begin
   -- A loja já cadastrada com outro id quebraria as FKs da staging: para, em vez de remendar.
   if exists (select 1 from catalogo.lojas l join s_lojas s on s.codigo = l.codigo where l.id <> s.id::uuid) then
     raise exception 'a loja CP-MATRIZ já existe no catálogo com outro id';
+  end if;
+end $$;
+
+-- Ids x chaves naturais. Os ids da staging são uuid v5 derivados dos códigos (scripts/ingest/common.py, uid()) e foram
+-- iguais nas rodadas 737d5d8, a72a79a e db5986f; por isso as tabelas sem código fazem upsert pelo id. Mesmo assim, se
+-- uma rodada futura trouxer um id NOVO para uma linha que já existe (mesma chave natural), o upsert pelo id criaria uma
+-- segunda linha. Esta trava PARA a carga nesse caso (e também se a própria staging repetir uma chave natural).
+create temp table s_conflitos (tabela text, chave text) on commit drop;
+insert into s_conflitos
+-- (a) staging repete a chave natural
+select 'precos_produto_canal (staging repetida)', format('%s/%s/%s/%s', produto_id, variacao_id, canal_id, vigente_de)
+  from s_precos group by loja_id, produto_id, variacao_id, canal_id, vigente_de having count(*) > 1
+union all select 'fornecedores (staging repetida)', nome from s_fornecedores group by loja_id, nome having count(*) > 1
+union all select 'ficha_produto (staging repetida)', format('%s/%s/%s/%s', produto_id, variacao_id, insumo_id, tipo_aplicacao)
+  from s_ficha_produto group by loja_id, produto_id, variacao_id, insumo_id, tipo_aplicacao having count(*) > 1
+union all select 'ficha_base (staging repetida)', format('%s/%s/%s', variacao_id, insumo_id, tipo_aplicacao)
+  from s_ficha_base group by loja_id, variacao_id, insumo_id, tipo_aplicacao having count(*) > 1
+union all select 'combo_itens (staging repetida)', format('%s/%s/%s', combo_produto_id, grupo, tipo_componente)
+  from s_combo_itens group by loja_id, combo_produto_id, grupo, tipo_componente having count(*) > 1
+union all select 'receitas_producao (staging repetida)', format('%s/%s/%s', insumo_produzido_id, insumo_id, vigente_de)
+  from s_receitas group by loja_id, insumo_produzido_id, insumo_id, vigente_de having count(*) > 1
+union all select 'parametros_custo (staging repetida)', format('%s/%s', chave, vigente_de)
+  from s_parametros group by loja_id, chave, vigente_de having count(*) > 1
+-- (b) a linha já existe no banco com OUTRO id (pela chave natural, ou pelo código)
+union all select 'precos_produto_canal', format('%s/%s/%s/%s', s.produto_id, s.variacao_id, s.canal_id, s.vigente_de)
+  from s_precos s join catalogo.precos_produto_canal t
+    on t.loja_id = s.loja_id::uuid and t.produto_id = s.produto_id::uuid and t.variacao_id = s.variacao_id
+   and t.canal_id = s.canal_id and t.vigente_de = s.vigente_de::date
+ where t.id <> s.id::uuid
+union all select 'fornecedores', s.nome from s_fornecedores s join catalogo.fornecedores t
+    on t.loja_id = s.loja_id::uuid and t.nome = s.nome where t.id <> s.id::uuid
+union all select 'ficha_produto', format('%s/%s/%s', s.produto_id, s.variacao_id, s.insumo_id) from s_ficha_produto s
+  join catalogo.ficha_produto t on t.loja_id = s.loja_id::uuid and t.produto_id = s.produto_id::uuid and t.variacao_id = s.variacao_id
+   and t.insumo_id = s.insumo_id::uuid and t.tipo_aplicacao is not distinct from nullif(s.tipo_aplicacao, '')
+ where t.id <> s.id::uuid
+union all select 'ficha_base', format('%s/%s', s.variacao_id, s.insumo_id) from s_ficha_base s
+  join catalogo.ficha_base t on t.loja_id = s.loja_id::uuid and t.variacao_id = s.variacao_id and t.insumo_id = s.insumo_id::uuid
+   and t.tipo_aplicacao is not distinct from nullif(s.tipo_aplicacao, '')
+ where t.id <> s.id::uuid
+union all select 'combo_itens', format('%s/%s', s.combo_produto_id, s.grupo) from s_combo_itens s
+  join catalogo.combo_itens t on t.loja_id = s.loja_id::uuid and t.combo_produto_id = s.combo_produto_id::uuid
+   and t.grupo = s.grupo and t.tipo_componente = s.tipo_componente
+ where t.id <> s.id::uuid
+union all select 'receitas_producao', format('%s/%s', s.insumo_produzido_id, s.insumo_id) from s_receitas s
+  join catalogo.receitas_producao t on t.loja_id = s.loja_id::uuid and t.insumo_produzido_id = s.insumo_produzido_id::uuid
+   and t.insumo_id = s.insumo_id::uuid and t.vigente_de is not distinct from nullif(s.vigente_de, '')::date
+ where t.id <> s.id::uuid
+union all select 'parametros_custo', s.chave from s_parametros s
+  join catalogo.parametros_custo t on t.loja_id = s.loja_id::uuid and t.chave = s.chave
+   and t.vigente_de is not distinct from nullif(s.vigente_de, '')::date
+ where t.id <> s.id::uuid
+union all select 'produtos', s.codigo from s_produtos s join catalogo.produtos t on t.loja_id = s.loja_id::uuid and t.codigo = s.codigo where t.id <> s.id::uuid
+union all select 'insumos', s.codigo from s_insumos s join catalogo.insumos t on t.loja_id = s.loja_id::uuid and t.codigo = s.codigo where t.id <> s.id::uuid
+union all select 'grupos_opcoes', s.codigo from s_grupos s join catalogo.grupos_opcoes t on t.loja_id = s.loja_id::uuid and t.codigo = s.codigo where t.id <> s.id::uuid
+union all select 'opcoes', s.codigo from s_opcoes s join catalogo.opcoes t on t.grupo_id = s.grupo_id::uuid and t.codigo = s.codigo where t.id <> s.id::uuid
+union all select 'bairros', s.codigo from s_bairros s join catalogo.bairros t on t.loja_id = s.loja_id::uuid and t.codigo = s.codigo where t.id <> s.id::uuid
+union all select 'cupons', s.codigo from s_cupons s join catalogo.cupons t on t.loja_id = s.loja_id::uuid and t.codigo = s.codigo where t.id <> s.id::uuid
+union all select 'categorias', s.codigo from s_categorias s join catalogo.categorias t on t.loja_id = s.loja_id::uuid and t.codigo = s.codigo where t.id <> s.id::uuid;
+
+do $$
+begin
+  if exists (select 1 from s_conflitos) then
+    raise exception 'carga parada: % linha(s) com id novo para uma chave que já existe (ou chave repetida na staging), ex.: %',
+      (select count(*) from s_conflitos),
+      (select string_agg(tabela || ' ' || chave, '; ') from (select * from s_conflitos limit 3) x)
+      using hint = 'nada foi gravado; confira a geração dos ids da staging antes de carregar';
   end if;
 end $$;
 
