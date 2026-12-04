@@ -133,8 +133,8 @@ test('peso, na Lista: 0 fotos no carregamento; ao rolar a faixa, no máximo 12 f
 });
 
 /* Altura do esqueleto (página sem JavaScript = o HTML do servidor) contra a da seção pronta, na mesma largura. */
-test('peso, no Barril do desktop: 0 fotos no carregamento; ao abrir o Barril, no máximo 12 fotos e 0,6 MB', async ({ browser }) => {
-  const ctx = await browser.newContext({ ...DESKTOP, baseURL: 'http://localhost:3000' });
+test('peso, no Barril do desktop: 0 fotos no carregamento; ao abrir o Barril, no máximo 12 fotos e 0,6 MB', async ({ browser, baseURL }) => {
+  const ctx = await browser.newContext({ ...DESKTOP, baseURL });
   const page = await ctx.newPage();
   const baixadas = new Map<string, number>();
   page.on('response', async (r) => {
@@ -161,9 +161,9 @@ test('peso, no Barril do desktop: 0 fotos no carregamento; ao abrir o Barril, no
 });
 
 for (const [nome, largura, altura] of [['celular', 412, 915], ['desktop', 1280, 800]] as const) {
-  test(`esqueleto com a mesma altura da seção pronta (${nome}, ${largura} px)`, async ({ browser }) => {
+  test(`esqueleto com a mesma altura da seção pronta (${nome}, ${largura} px)`, async ({ browser, baseURL }) => {
     const medir = async (comJs: boolean) => {
-      const ctx = await browser.newContext({ viewport: { width: largura, height: altura }, javaScriptEnabled: comJs, baseURL: 'http://localhost:3000' });
+      const ctx = await browser.newContext({ viewport: { width: largura, height: altura }, javaScriptEnabled: comJs, baseURL });
       const page = await ctx.newPage();
       await page.goto('/');
       if (comJs) {

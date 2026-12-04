@@ -16,6 +16,7 @@
     "start": "next start",
     "test": "tsx --test tests/*.test.ts",
     "test:e2e": "playwright test",
+    "test:e2e:homolog": "node scripts/e2e-homolog.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

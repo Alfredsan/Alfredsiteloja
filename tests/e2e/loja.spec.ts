@@ -54,9 +54,9 @@ test('links: telefone, WhatsApp (wa.me) e Instagram, em outra aba e com rel noop
   await expect(ig).toHaveAttribute('rel', /noopener/);
 });
 
-test('pílula de status: a altura é reservada no servidor e o CLS da seção é ~0', async ({ browser }) => {
+test('pílula de status: a altura é reservada no servidor e o CLS da seção é ~0', async ({ browser, baseURL }) => {
   const altura = async (js: boolean) => {
-    const ctx = await browser.newContext({ ...DESKTOP, javaScriptEnabled: js, baseURL: 'http://localhost:3000' });
+    const ctx = await browser.newContext({ ...DESKTOP, javaScriptEnabled: js, baseURL });
     const page = await ctx.newPage();
     if (js) await page.clock.install({ time: SABADO_15H });
     await page.goto('/');
@@ -100,8 +100,8 @@ test('deslocamento de layout (CLS) da seção A loja perto de zero', async ({ pa
 });
 
 for (const reduzido of [false, true]) {
-  test(`movimento ${reduzido ? 'reduzido: sem o ponto animate-ping e a seta fica parada no hover' : 'normal: o ponto da pílula "aberta" pulsa e a seta desliza no hover'}`, async ({ browser }) => {
-    const ctx = await browser.newContext({ ...DESKTOP, reducedMotion: reduzido ? 'reduce' : 'no-preference', baseURL: 'http://localhost:3000' });
+  test(`movimento ${reduzido ? 'reduzido: sem o ponto animate-ping e a seta fica parada no hover' : 'normal: o ponto da pílula "aberta" pulsa e a seta desliza no hover'}`, async ({ browser, baseURL }) => {
+    const ctx = await browser.newContext({ ...DESKTOP, reducedMotion: reduzido ? 'reduce' : 'no-preference', baseURL });
     const page = await ctx.newPage();
     await abrirLoja(page, SABADO_20H);
     const loja = page.locator(LOJA);

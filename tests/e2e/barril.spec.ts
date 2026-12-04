@@ -37,8 +37,8 @@ test('celular: abre no Barril 3D, com título, subtítulo, aria-label e 12 garra
   expect(await contador(page)).toBe('1');
 });
 
-test('desktop: abre na Lista, o Barril 3D está a um clique e dá para voltar', async ({ browser }) => {
-  const ctx = await browser.newContext({ ...DESKTOP, baseURL: 'http://localhost:3000' });
+test('desktop: abre na Lista, o Barril 3D está a um clique e dá para voltar', async ({ browser, baseURL }) => {
+  const ctx = await browser.newContext({ ...DESKTOP, baseURL });
   const page = await ctx.newPage();
   await abrirSite(page);
   await page.locator(SECAO).scrollIntoViewIfNeeded();
