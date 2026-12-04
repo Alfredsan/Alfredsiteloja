@@ -17,9 +17,25 @@ Tudo passa por `scripts/banco/supabase-alvo.sh <alvo> <ação>`, que:
   da produção, que exige `CONFIRMO_REPAIR_PRODUCAO=rlwmeirtxlocznbpfvff` no ambiente. Push e carga na produção são
   recusados sempre;
 - recusa `homolog` com a URL da produção colada por engano;
-- aceita `--simular`: confere as travas e mostra o comando com a conexão como variável, sem conectar.
+- **exige `HOMOLOG_REF` no `.env.local`** para qualquer ação na homologação (parecer GOV-01 sobre o #74, 04/12):
+  não vazio, 20 letras minúsculas, diferente do ref da produção e igual ao ref conhecido da homologação
+  (`lyxlfhoajxqsdxodlqph`, `chefe-paulista-homolog`, fixado no próprio script);
+- **recusa a URL da homologação que não aponte para esse ref**: só passa o host `db.<ref>.supabase.co` com usuário
+  `postgres`, ou um host `*.pooler.supabase.com` com usuário `postgres.<ref>`. O ref só na senha, no banco ou num
+  pedaço do host não serve. A URL da produção passa pela mesma regra, com o ref dela;
+- **antes de escrever** (`repair`, `push`, `carga`): imprime o alvo (ref, host, usuário, porta e banco; nunca a
+  senha) e o que está pendente, por consulta só de leitura (`db push --dry-run` no push; `migration list` no repair e
+  na carga). Depois pede que se **digite o ref do alvo**. Qualquer outra resposta, ou nenhuma, cancela sem escrever;
+- **sem `eval`**: cada comando é um array executado com argumentos diretos. `DB_URL` e `STAGING_DIR` chegam como um
+  argumento só e nunca são lidos como sintaxe de shell. No `docker`, a URL vai só pelo ambiente (`-e DB_URL`);
+- aceita `--simular`: confere as travas e mostra os comandos com a conexão como `<DB_URL>`, sem conectar.
 
-O próprio CLI v3 ainda pede confirmação no terminal antes de escrever no histórico ("Confirmation required").
+Testes das travas: `scripts/banco/testar-supabase-alvo.sh` (34 casos, TAP). Não conecta em nada: usa `npx` e
+`docker` falsos que só gravam os argumentos recebidos. Inclui URL e `STAGING_DIR` com espaço, aspas, `;`, `$(...)` e
+crase; nada disso é executado.
+
+O próprio CLI v3 ainda pede confirmação no terminal antes de escrever no histórico ("Confirmation required"). O
+roteiro apaga `SUPABASE_YES` do ambiente para essa confirmação não ser pulada.
 
 **Estado em 03/12:** o CLI do Supabase não está instalado nesta máquina (nem no PATH, nem como dependência do projeto) e
 **não há projeto ligado** (não existe `supabase/.temp/project-ref` no app nem na Produção). O roteiro chama
@@ -44,6 +60,10 @@ Sem o acerto, um push tentaria reaplicar as duas de outubro (tabelas que já exi
 
 Montada em 03/12 a partir do backup, **sem** o CLI: o histórico dela está vazio.
 
+Antes do primeiro comando, o Alfredo acrescenta ao `.env.local` a linha `HOMOLOG_REF=lyxlfhoajxqsdxodlqph` (o ref não
+é segredo; sem ela, o roteiro recusa toda ação na homologação). Cada ação de escrita mostra o alvo e o pendente e pede
+o ref digitado.
+
 ```sh
 scripts/banco/supabase-alvo.sh homolog list              # guardar a saída
 scripts/banco/supabase-alvo.sh homolog repair            # applied: 20261005120000 20261005130000 20261116112829
@@ -65,10 +85,14 @@ para tudo e volta para o Alfredo.
 1. **Esquemas expostos pelo PostgREST: `catalogo` fora da lista.**
    - Painel da homologação: Settings > API > *Exposed schemas* = só `public` e `graphql_public` (o padrão). **Não**
      acrescentar `catalogo`: o site lê só `public.vw_bairros_web` e as tabelas do `public`.
-   - Pela API, com a chave pública da homologação (lida do `.env.homolog` do card do E2E, sem imprimir):
-     `curl -s -o /dev/null -w '%{http_code}' -H "apikey: $CHAVE" -H "Accept-Profile: catalogo" "$URL/rest/v1/lojas?select=id"`
-     tem de dar **406** (erro `PGRST106`, esquema não exposto). E `"$URL/rest/v1/vw_bairros_web?select=nome&limit=1"`
-     com `Accept-Profile: public` tem de dar 200.
+   - Pela API, com a chave pública da homologação (lida do `.env.homolog` do card do E2E, sem imprimir). A chamada
+     mostra o **corpo** da resposta e o status, para confirmar o código do erro, e não só o número:
+     `curl -s -w '\nHTTP %{http_code}\n' -H "apikey: $CHAVE" -H "Accept-Profile: catalogo" "$URL/rest/v1/lojas?select=id"`
+     tem de dar `HTTP 406` **e** um corpo JSON com `"code":"PGRST106"` (esquema não exposto; a mensagem lista os
+     esquemas expostos, e `catalogo` não pode estar entre eles). Um 406 com outro código, ou sem corpo, não vale:
+     parar e levar ao Alfredo. Guardar o corpo junto com a saída da conferência.
+     E `curl -s -w '\nHTTP %{http_code}\n' -H "apikey: $CHAVE" -H "Accept-Profile: public" "$URL/rest/v1/vw_bairros_web?select=nome&limit=1"`
+     tem de dar `HTTP 200` com um array JSON (uma linha, só com `nome`).
    - Linha `1` da conferência: `pgrst.db_schemas` no `authenticator` (no Supabase costuma vir "não definido"; o valor
      de verdade é o do painel).
 2. **Grants efetivos de `anon` e `authenticated` em `catalogo` e `public`** (linhas `2a` a `2d`):
@@ -95,16 +119,38 @@ para tudo e volta para o Alfredo.
    - `3b`: tudo `false`, `connlimit=-1`, `validade=nenhuma`, `create_em_public=false`. A senha não aparece em
      `pg_roles` (sempre `********`) e o `postgres` do Supabase não lê `pg_authid`; com `login=false` nenhuma senha serve.
      A senha nula é conferida no pgTAP local;
-   - `3c`: no gabarito local, **0 vínculos**. **Diferença esperada no Supabase:** 1 vínculo, `postgres membro de
-     vw_bairros_web_dono (admin=true, inherit=false, set=false)`, que o Postgres 16+ cria sozinho quando um usuário
-     sem superusuário (o `postgres` do Supabase) cria a role. Com `inherit=false` e `set=false`, ele não herda nem
-     vira a role. Qualquer outro vínculo, ou esse com `inherit` ou `set` `true`, é problema;
+   - `3c` e `3e`: **esperado: 0 vínculos e nenhum membro** (`3c total de vínculos = 0`, `3e total de membros = 0`,
+     nenhuma linha `3e membro:`), e `3e dono da public.vw_bairros_web = vw_bairros_web_dono`. É o que a migration
+     deixa: ela se faz membro (`GRANT vw_bairros_web_dono TO current_user`) só para trocar o dono da view e termina com
+     `REVOKE vw_bairros_web_dono FROM current_user`. O pgTAP local confere os 0 vínculos;
    - `3d`: SELECT só nas colunas `id, loja_id, nome, cidade, polo_id, taxa, ativo` de `catalogo.bairros` e
      `id, ativo` de `catalogo.lojas`, `tabelas inteiras no catalogo = 0`, e as duas políticas `*_view_publica` (`ativo`).
 
-**Rodar a migration da view de novo** com a role já criada (por exemplo, criada à mão antes; uma falha no meio da migration desfaz o CREATE ROLE junto) recusa por causa
-desse vínculo automático do `postgres`: é o comportamento pedido no parecer (a migration não tira membro sozinha).
-Nesse caso, quem decide o `REVOKE` é o Alfredo.
+#### Risco a conferir na homologação: vínculo automático de quem cria a role (não presumido)
+
+O "0 vínculos" acima foi medido com a migration rodada por **superusuário** (o Postgres local). No Supabase, quem roda
+é o `postgres`, que **não** é superusuário. No Postgres 16+, quando um usuário com CREATEROLE e sem superusuário cria
+uma role, o banco o torna membro dela sozinho, com ADMIN; esse vínculo é concedido pelo superusuário de bootstrap. O
+`REVOKE ... FROM current_user` da migration tira só o vínculo que **ela** deu, não esse.
+
+Medido no Postgres 17 local (roteiro, passo 8c: a mesma migration rodada por um usuário CREATEROLE sem superusuário):
+sobra **1 vínculo**, `migrador membro (concedido por postgres, admin=t, inherit=f, set=f)`. Com `inherit=f` e
+`set=f`, esse membro não herda os privilégios da role nem vira ela, mas continua com ADMIN sobre ela.
+
+Não se sabe se o Supabase gerenciado faz igual (versão, `createrole_self_grant`, quem é o superusuário de bootstrap
+lá). **Por isso não se presume nada:**
+
+- se a homologação der `3e total de membros = 0`: igual ao esperado, segue;
+- se der **1 membro** `postgres (concedido por supabase_admin ou outro superusuário, admin=t, inherit=f, set=f)`:
+  é o risco acima confirmado. **Parar e levar ao Alfredo**, com a saída de `3c` e `3e`. Não tirar o vínculo por conta
+  própria: o `postgres` provavelmente nem consegue (o vínculo foi dado por um superusuário), e decidir se ele é
+  aceitável (é o que deixa o `postgres` administrar a role depois) é decisão do Alfredo, com ADR;
+- qualquer outra linha `3e membro:`, ou um vínculo com `inherit=t` ou `set=t`: problema. Parar.
+
+Consequência para **rodar a migration da view de novo** com a role já criada (por exemplo, criada à mão antes; uma
+falha no meio da migration desfaz o CREATE ROLE junto): se esse vínculo existir, a migration o vê como membro
+preexistente e **recusa**. É o comportamento pedido no parecer (a migration não tira membro sozinha); quem decide o
+`REVOKE` é o Alfredo.
 
 ## Produção (`chefe-paulista`, ref `rlwmeirtxlocznbpfvff`) — só o repair, com OK do Alfredo na hora
 

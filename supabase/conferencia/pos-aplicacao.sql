@@ -1,6 +1,6 @@
 -- =====================================================================================================================
 -- Conferência DEPOIS de aplicar as migrations da Fase 1 (20261203200001 a …005) — SÓ LEITURA.
--- Parecer GOV-01 de 03/12, item 2. Checklist e resultado esperado: supabase/reparo-historico.md, seção "Conferência
+-- Parecer GOV-01 de 03/12, item 2; seção 3e pelo parecer sobre o #74 (04/12). Checklist e resultado esperado: supabase/reparo-historico.md, seção "Conferência
 -- depois do push na homologação".
 --
 -- Onde roda:
@@ -87,5 +87,16 @@ select format('3d tabela inteira: %s.%s %s', table_schema, table_name, privilege
 select '3d tabelas inteiras no catalogo = ' || count(*) from information_schema.table_privileges where grantee = 'vw_bairros_web_dono' and table_schema = 'catalogo';
 select format('3d política %s.%s %s para %s: %s', schemaname, tablename, policyname, array_to_string(roles, ','), qual)
   from pg_policies where 'vw_bairros_web_dono' = any (roles) order by 1;
+
+\echo == 3e. Depois da migration (GOV-01 sobre o #74): MEMBROS da vw_bairros_web_dono e dono da view.
+\echo     Esperado: nenhum membro (a migration termina com REVOKE vw_bairros_web_dono FROM current_user) e dono = vw_bairros_web_dono.
+\echo     Qualquer linha "3e membro" é desvio: parar e levar ao Alfredo (ver reparo-historico.md, risco do criador sem superusuário).
+select format('3e membro: %s (concedido por %s, admin=%s, inherit=%s, set=%s)', u.rolname, pg_get_userbyid(m.grantor),
+              m.admin_option, m.inherit_option, m.set_option)
+  from pg_auth_members m join pg_roles u on u.oid = m.member
+ where m.roleid = 'vw_bairros_web_dono'::regrole
+ order by 1;
+select '3e total de membros = ' || count(*) from pg_auth_members m where m.roleid = 'vw_bairros_web_dono'::regrole;
+select '3e dono da public.vw_bairros_web = ' || pg_get_userbyid(c.relowner) from pg_class c where c.oid = 'public.vw_bairros_web'::regclass;
 
 rollback;

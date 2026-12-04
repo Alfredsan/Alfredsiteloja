@@ -20,6 +20,7 @@
 #   7) app: cardápio DEPOIS e comparação com o de ANTES
 #   8) cenário de falha: role já existente que quem roda a migration NÃO consegue corrigir → a migration da view falha
 #   8b) cenário de falha (parecer GOV-01): role já existente COM UM MEMBRO → a migration da view recusa antes de mexer
+#   8c) risco a conferir (GOV-01 sobre o #74): a migration da view rodada por quem NÃO é superusuário → vínculos que sobram
 #   9) gabarito local da conferência pós-aplicação (supabase/conferencia/pos-aplicacao.sql, só leitura)
 # =====================================================================================================================
 set -uo pipefail
@@ -157,6 +158,26 @@ docker exec $PG2 psql -U postgres -XAt -c "select '  view: '||coalesce((select p
   ||' · membro_preexistente continua membro: '||exists(select 1 from pg_auth_members m join pg_roles u on u.oid = m.member where m.roleid = r.oid and u.rolname = 'membro_preexistente')
   ||' · políticas da view no catalogo: '||(select count(*) from pg_policies where schemaname = 'catalogo' and policyname like '%view_publica')
   from pg_roles r where rolname = 'vw_bairros_web_dono'"
+
+echo "== 8c) risco a conferir na homologação (GOV-01 sobre o #74): a migration rodada por quem NÃO é superusuário"
+echo "   (como o postgres do Supabase: CREATEROLE, sem superusuário). Quantos vínculos da vw_bairros_web_dono sobram?"
+docker exec -i $PG2 psql -U postgres -X -q -v ON_ERROR_STOP=1 <<'SQL'
+drop role membro_preexistente;
+drop role vw_bairros_web_dono;                               -- os cenários 8 e 8b voltaram atrás; ela não é dona de nada
+-- Como no Supabase, quem roda a migration é dono dos esquemas e das tabelas que ela toca (cria a view em public,
+-- repassa CREATE em public, dá grant e cria política em catalogo.bairros e catalogo.lojas).
+alter schema catalogo owner to migrador;
+alter schema public   owner to migrador;
+alter table catalogo.bairros owner to migrador;
+alter table catalogo.lojas   owner to migrador;
+SQL
+docker exec $PG2 bash -c '{ echo "set role migrador;"; cat /repo/supabase/migrations/20261203200003_vw_bairros_web.sql; } | psql -U postgres -X -q -v ON_ERROR_STOP=1 -1 2>&1' | sed 's/^/  /'
+docker exec $PG2 psql -U postgres -XAt -c "select '  view: dono='||coalesce((select pg_get_userbyid(relowner)::text from pg_class where oid = to_regclass('public.vw_bairros_web')), 'NÃO criada')
+  ||' · vínculos da vw_bairros_web_dono depois da migration: '||(select count(*) from pg_auth_members m where m.roleid = r.oid or m.member = r.oid)
+  ||coalesce(' · '||(select string_agg(format('%s membro (concedido por %s, admin=%s, inherit=%s, set=%s)', pg_get_userbyid(m.member), pg_get_userbyid(m.grantor),
+                       m.admin_option, m.inherit_option, m.set_option), '; ') from pg_auth_members m where m.roleid = r.oid), '')
+  from pg_roles r where rolname = 'vw_bairros_web_dono'"
+echo "   (rodada como superusuário, passo 3, a mesma migration deixa 0 vínculos: ver 3c/3e no passo 9)"
 
 echo "== 9) gabarito LOCAL da conferência pós-aplicação (supabase/conferencia/pos-aplicacao.sql; só leitura)"
 psqlq -At -f /repo/supabase/conferencia/pos-aplicacao.sql > "$SAIDA/conferencia-local.txt" 2>&1 && echo "  ok: $(wc -l < "$SAIDA/conferencia-local.txt") linhas em conferencia-local.txt" || { echo "  FALHOU"; tail -5 "$SAIDA/conferencia-local.txt"; }
