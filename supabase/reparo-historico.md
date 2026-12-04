@@ -74,9 +74,16 @@ STAGING_DIR=C:/caminho/da/staging-db5986f scripts/banco/supabase-alvo.sh homolog
 scripts/banco/supabase-alvo.sh homolog conferir          # só leitura: checklist da seção abaixo
 ```
 
-### Conferência depois do push na homologação (parecer GOV-01, 03/12) — só escrito, não rodado
+### Conferência depois do push na homologação (parecer GOV-01, 03/12; rodada na homologação em 04/12)
 
-Roda depois do `homolog push` (e de novo depois da `carga`), com o OK do Alfredo. `homolog conferir` executa
+**Quando rodar (ADR-060, 04/12):** depois de **qualquer mudança de privilégios** (migration, GRANT/REVOKE, role nova ou
+alterada, vínculo de role, política RLS, troca de dono, mudança dos esquemas expostos no painel) e **antes de cada
+liberação** (antes de passar de uma etapa à seguinte, de pôr no ar uma rota ou tela que leia o banco e de levar
+qualquer coisa da homologação para a produção). Em especial: depois do `homolog push` e de novo depois da `carga`.
+A conferência é **detectiva**: ela não impede que alguém mude um privilégio, só acusa depois. Por isso tem de rodar
+nesses momentos, e um `3e FALHOU` (ou qualquer diferença do esperado) para a liberação até o Alfredo decidir.
+
+Roda com o OK do Alfredo. `homolog conferir` executa
 `supabase/conferencia/pos-aplicacao.sql`: transação READ ONLY que termina em ROLLBACK e só lê o catálogo do Postgres.
 O **gabarito** é a mesma consulta no Postgres local (`rodar-etapa4.sh`, passo 9, arquivo `conferencia-local.txt`
 anexado ao PR). Guardar a saída da homologação e comparar linha a linha; qualquer diferença fora das esperadas abaixo
@@ -128,8 +135,9 @@ para tudo e volta para o Alfredo.
      `3e dono da public.vw_bairros_web = vw_bairros_web_dono` e a linha
      `3e veredito: OK (Supabase: só o vínculo aceito no ADR-060, …)`. É o vínculo automático do criador sem superusuário
      (seção abaixo), medido na homologação e aceito. A seção 3e é uma **trava**: com qualquer outro membro, outro
-     concedente, `admin=f`, `inherit=t`, `set=t`, sem o membro, com a role membro de outra role ou com outro dono da
-     view, ela imprime `3e FALHOU (…)` e a conferência para com erro (saída diferente de 0). Nesse caso: não tirar nada,
+     concedente, `admin=f`, `inherit=t`, `set=t`, sem o membro, com a role membro de outra role, com `anon` ou
+     `authenticated` membro dela (direta ou indiretamente, por qualquer cadeia de roles: `pg_has_role(…, 'MEMBER')`;
+     linhas `3e anon …` e `3e authenticated … = f`) ou com outro dono da view, ela imprime `3e FALHOU (…)` e a conferência para com erro (saída diferente de 0). Nesse caso: não tirar nada,
      levar ao Alfredo. "Supabase" = o superusuário de bootstrap (oid 10) é `supabase_admin`;
    - `3c` e `3e` **no Postgres local do roteiro** (bootstrap `postgres`, migration rodada por superusuário): 0 vínculos e
      nenhum membro, `3e veredito: OK (bootstrap postgres: nenhum membro; …)`. A migration se faz membro

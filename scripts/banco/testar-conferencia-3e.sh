@@ -10,7 +10,7 @@
 #   2) Cluster "Supabase": superusuário de bootstrap = supabase_admin; postgres é CREATEROLE sem superusuário e cria a
 #      role, e o Postgres 16+ dá a ele o vínculo automático (concedido por supabase_admin, admin=t, inherit=f, set=f),
 #      igual ao que a homologação mostrou em 04/12. Passa só com exatamente esse membro; a role não pode ser membro de
-#      nada; dono da view = vw_bairros_web_dono. (Outro concedente sozinho não dá para montar: o Postgres registra toda
+#      nada; anon e authenticated não são membros dela, nem indiretamente; dono da view = vw_bairros_web_dono. (Outro concedente sozinho não dá para montar: o Postgres registra toda
 #      concessão de superusuário em nome do de bootstrap. A regra compara o concedente mesmo assim.)
 # Uso (Git Bash, com o Docker ligado): scripts/banco/testar-conferencia-3e.sh → TAP; sai 0 só se tudo passar.
 # =====================================================================================================================
@@ -118,6 +118,36 @@ estado_aceito; SA <<<'grant outra to vw_bairros_web_dono;'
 caso "$S" postgres falha "Supabase: vw_bairros_web_dono membro de outra role"
 estado_aceito; SA <<<'alter view public.vw_bairros_web owner to outra;'
 caso "$S" postgres falha "Supabase: dono da view diferente"
+estado_aceito; SA <<<'grant vw_bairros_web_dono to anon;'
+caso "$S" postgres falha "Supabase: anon membro direto"
+estado_aceito; SA <<<'grant outra to authenticated; grant vw_bairros_web_dono to outra;'
+caso "$S" postgres falha "Supabase: authenticated membro indireto (por outra role)"
+# Pelo próprio postgres: os membros da vw_bairros_web_dono ficam iguais ao aceito, só a regra de anon/authenticated
+# acusa. Aqui (como no Supabase) o postgres é membro de anon e authenticated, e o Postgres não aceita vínculo circular;
+# por isso o caso tira antes esse vínculo, monta o indireto e depois devolve tudo.
+for r in authenticated anon; do
+  estado_aceito; SA <<<"revoke outra from authenticated; revoke $r from postgres cascade; grant postgres to $r;"
+  caso "$S" postgres falha "Supabase: $r membro indireto pelo próprio postgres (membros da role iguais ao aceito)"
+  SA <<<"revoke postgres from $r; grant $r to postgres with admin true, inherit false, set false;"
+done
+
+# ADR-060: o que o ADMIN do postgres permite e o que ele não consegue. A conferência é detectiva: não impede, acusa.
+estado_aceito; sql "$S" postgres <<<'revoke vw_bairros_web_dono from postgres;' 2>/dev/null
+resto="$(docker exec -e PGPASSWORD=teste "$S" psql -h 127.0.0.1 -U supabase_admin -d postgres -X -At -c \
+  "select count(*) from pg_auth_members m where m.roleid = 'vw_bairros_web_dono'::regrole and m.member = 'postgres'::regrole
+      and m.grantor = 'supabase_admin'::regrole")"
+[ "$resto" = 1 ] && ok "ADR-060: o postgres NÃO consegue tirar sozinho o vínculo automático (o REVOKE dele não remove a concessão do supabase_admin)" \
+                 || nok "ADR-060: o postgres tirou o vínculo automático" "$resto"
+caso "$S" postgres passa "ADR-060: depois da tentativa do postgres, o estado continua o aceito"
+sql "$S" postgres <<<'grant vw_bairros_web_dono to postgres with set true, inherit true;' \
+  && ok "ADR-060: com o ADMIN, o postgres consegue se conceder SET e INHERIT" \
+  || nok "ADR-060: o postgres não conseguiu se conceder SET e INHERIT"
+caso "$S" postgres falha "ADR-060: postgres se concedeu SET e INHERIT: a trava acusa"
+estado_aceito; sql "$S" postgres <<<'grant vw_bairros_web_dono to outra;' \
+  && ok "ADR-060: com o ADMIN, o postgres consegue conceder a role a outra role" \
+  || nok "ADR-060: o postgres não conseguiu conceder a role a outra role"
+caso "$S" postgres falha "ADR-060: postgres concedeu a role a outra role: a trava acusa"
+
 estado_aceito
 caso "$S" postgres passa "Supabase: de volta ao estado aceito, passa de novo"
 
