@@ -200,6 +200,48 @@ scripts/banco/supabase-alvo.sh producao list             # local e remoto iguais
 `repair` só escreve na tabela de histórico; não cria, não altera e não apaga nenhum objeto do banco. Push e carga na
 produção ficam fora deste roteiro (o roteiro recusa): entram depois da homologação, com ADR e OK próprios.
 
+### Checklist da produção para push e carga (achados da etapa B na homologação, 04/12; decisões do Alfredo)
+
+Vale quando o push e a carga da produção forem liberados (ADR e OK próprios; hoje o roteiro recusa). Registro no
+ADR-061 do cofre.
+
+1. **Privilégios padrão: a homologação não é igual à produção (seção `2d`).** Os privilégios padrão dos objetos que o
+   `postgres` criar no `public` são mais restritos na homologação (04/12) do que na produção (backup de 03/12,
+   reproduzido no gabarito local):
+
+   | objeto novo do `postgres` no `public` | homologação | produção (gabarito local) |
+   |---|---|---|
+   | sequência (`S`) | só `postgres` | `postgres`, `anon`, `authenticated`, `service_role` (`rwU`) |
+   | função (`f`) | só `postgres` | `postgres`, `anon`, `authenticated`, `service_role` (`X`) |
+   | tabela (`r`) | `anon`, `authenticated`, `service_role` só `Dxtm` | os três com tudo (`arwdDxtm`) |
+
+   As linhas do `supabase_admin` são iguais nos dois. Consequência: uma migration que **dependa** do privilégio padrão
+   passaria na homologação com menos acesso do que terá na produção. Por isso:
+   - **Regra: toda migration faz `REVOKE` explícito antes do `GRANT`** em cada objeto que cria no `public` (e no
+     `catalogo`): `revoke all on <objeto> from public, anon, authenticated` (e `service_role`, quando ele também não deve
+     ter tudo) e só depois o `grant` do que precisa. As cinco da Fase 1 já fazem: esquema, tabelas e `fn_papel_na_loja`
+     do `catalogo` (001 e 002), a view (003), a `fn_cotar_pedido` (004) e a `salvar_loja` (005). Migration nova sem
+     isso não passa na revisão;
+   - **a seção `2d` do `pos-aplicacao.sql` entra no checklist da produção:** rodar a conferência na produção antes do
+     push (só leitura, para registrar as linhas `2d` de lá) e depois; as linhas `2d` da produção têm de bater com o
+     gabarito local, e as de objetos que a migration criou, com o `2b`/`2c` esperados (nada além do `grant` explícito).
+2. **A carga escreve no `public` (primeira escrita em tabelas do `public`).** Além do `catalogo`, a
+   `carga_staging.sql` preenche `loja_id` em **8 tabelas do `public`** (`loja`, `horarios`, `categorias`, `produtos`,
+   `grupos_opcoes`, `opcoes`, `bairros`, `cupons`), só onde está nulo (`update public.<t> set loja_id = … where loja_id is
+   null`). Na homologação: contagens iguais, o cardápio do app igual ao de antes (mesmo SHA-256), `admins` intocada.
+   **Na produção isso pede atenção própria:** são as tabelas que o site no ar lê. Antes da carga: backup com teste de
+   restauração do dia, e o cardápio do app registrado (como na homologação); depois: o cardápio do app comparado (tem de
+   ser igual) e a impressão digital do `public` (só o `loja_id` muda). A carga roda numa transação só (`psql -1`): se
+   falhar, nada fica.
+3. **Regra do "maior dos dois" só provada com dados sintéticos.** Nos dados WEB de 04/12, sabores da mesma categoria
+   têm o mesmo preço em cada tamanho, então a cotação real só mostrou "sem somar" (56,00 com dois sabores de 56,00). O
+   "vale o maior" com preços diferentes está provado no pgTAP do contrato (`docs/arquitetura/ddl-alvo-testes.sql`,
+   meio a meio de 48,00 e 50,00 dá 50,00). Repetir com dados reais: card TEST-5.
+4. **`categoria_sabor` dos sabores novos do ADR-057 (achado 1, 04/12).** Vieram em minúsculas (`tradicionais`,
+   `especiais`…), diferentes dos demais sabores do mesmo grupo (`Pizzas Tradicionais`…), e a cotação recusa a meia a meia
+   entre eles (`CATEGORIAS_MISTURADAS`; por exemplo Atum + Frango com Cream Cheese). Correção na origem pelo DeepSeek;
+   a staging nova volta à homologação (carga de novo, com OK próprio) antes de qualquer carga na produção.
+
 ## O que NÃO fazer
 
 - `supabase link`, `supabase db push`, `db reset` ou `migration repair` direto, fora do roteiro.
