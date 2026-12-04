@@ -1,6 +1,6 @@
 -- =====================================================================================================================
 -- Conferência DEPOIS de aplicar as migrations da Fase 1 (20261203200001 a …005) — SÓ LEITURA.
--- Parecer GOV-01 de 03/12, item 2; seção 3e pelo parecer sobre o #74 (04/12). Checklist e resultado esperado: supabase/reparo-historico.md, seção "Conferência
+-- Parecer GOV-01 de 03/12, item 2; seção 3e pelo parecer sobre o #74 (04/12), com a trava do vínculo aceito no ADR-060 (04/12; teste: scripts/banco/testar-conferencia-3e.sh). Checklist e resultado esperado: supabase/reparo-historico.md, seção "Conferência
 -- depois do push na homologação".
 --
 -- Onde roda:
@@ -88,9 +88,14 @@ select '3d tabelas inteiras no catalogo = ' || count(*) from information_schema.
 select format('3d política %s.%s %s para %s: %s', schemaname, tablename, policyname, array_to_string(roles, ','), qual)
   from pg_policies where 'vw_bairros_web_dono' = any (roles) order by 1;
 
-\echo == 3e. Depois da migration (GOV-01 sobre o #74): MEMBROS da vw_bairros_web_dono e dono da view.
-\echo     Esperado: nenhum membro (a migration termina com REVOKE vw_bairros_web_dono FROM current_user) e dono = vw_bairros_web_dono.
-\echo     Qualquer linha "3e membro" é desvio: parar e levar ao Alfredo (ver reparo-historico.md, risco do criador sem superusuário).
+\echo == 3e. Depois da migration: MEMBROS da vw_bairros_web_dono, de que ela é membro, e dono da view. TRAVA (ADR-060, 04/12):
+\echo     - no Supabase (o superusuário de bootstrap, oid 10, é supabase_admin): exatamente 1 membro, postgres concedido por supabase_admin com
+\echo       admin=t, inherit=f, set=f (vínculo automático de quem cria a role sem ser superusuário, aceito pelo Alfredo);
+\echo     - fora do Supabase (Postgres local do roteiro: bootstrap postgres, migration rodada por superusuário; o roles.sql
+\echo       da produção cria uma role supabase_admin, que não é a de bootstrap): nenhum membro;
+\echo     - nos dois: a role não é membro de nada, anon e authenticated não são membros dela (nem direta nem
+\echo       indiretamente, por qualquer cadeia de roles) e o dono da view é vw_bairros_web_dono.
+\echo     Qualquer outra coisa: "3e FALHOU" e a conferência para com erro (não tirar nada: levar ao Alfredo).
 select format('3e membro: %s (concedido por %s, admin=%s, inherit=%s, set=%s)', u.rolname, pg_get_userbyid(m.grantor),
               m.admin_option, m.inherit_option, m.set_option)
   from pg_auth_members m join pg_roles u on u.oid = m.member
@@ -98,5 +103,38 @@ select format('3e membro: %s (concedido por %s, admin=%s, inherit=%s, set=%s)', 
  order by 1;
 select '3e total de membros = ' || count(*) from pg_auth_members m where m.roleid = 'vw_bairros_web_dono'::regrole;
 select '3e dono da public.vw_bairros_web = ' || pg_get_userbyid(c.relowner) from pg_class c where c.oid = 'public.vw_bairros_web'::regclass;
+select format('3e %s membro da vw_bairros_web_dono (direto ou indireto) = %s', r.rolname,
+              pg_has_role(r.oid, 'vw_bairros_web_dono'::regrole, 'MEMBER'))
+  from pg_roles r where r.rolname in ('anon', 'authenticated') order by 1;
+do $$
+declare
+  no_supabase constant boolean := pg_get_userbyid(10) = 'supabase_admin';   -- oid 10 = superusuário de bootstrap
+  esperado    constant text    := case when no_supabase then 'postgres/supabase_admin/t/f/f' else '' end;
+  achado text;
+  grupos text;
+  publico text;
+  dono   text;
+begin
+  select coalesce(string_agg(format('%s/%s/%s/%s/%s', u.rolname, pg_get_userbyid(m.grantor), m.admin_option,
+                                    m.inherit_option, m.set_option), ' ; ' order by u.rolname, m.grantor), '')
+    into achado
+    from pg_auth_members m join pg_roles u on u.oid = m.member
+   where m.roleid = 'vw_bairros_web_dono'::regrole;
+  select coalesce(string_agg(m.roleid::regrole::text, ', ' order by m.roleid::regrole::text), '')
+    into grupos from pg_auth_members m where m.member = 'vw_bairros_web_dono'::regrole;
+  -- anon e authenticated: MEMBER cobre a participação direta e a indireta (qualquer cadeia), com ou sem INHERIT/SET
+  select coalesce(string_agg(r.rolname, ', ' order by r.rolname), '') into publico
+    from pg_roles r
+   where r.rolname in ('anon', 'authenticated') and pg_has_role(r.oid, 'vw_bairros_web_dono'::regrole, 'MEMBER');
+  select pg_get_userbyid(c.relowner) into dono from pg_class c where c.oid = 'public.vw_bairros_web'::regclass;
+  if achado <> esperado or grupos <> '' or publico <> '' or dono <> 'vw_bairros_web_dono' then
+    raise exception '3e FALHOU (%): membros [%] (esperado [%]); membro de [%] (esperado []); anon/authenticated membros [%] (esperado []); dono da view % (esperado vw_bairros_web_dono)',
+      case when no_supabase then 'Supabase' else 'bootstrap ' || pg_get_userbyid(10) end, achado, esperado, grupos, publico, dono;
+  end if;
+end $$;
+select '3e veredito: OK (' || case when pg_get_userbyid(10) = 'supabase_admin'
+         then 'Supabase: só o vínculo aceito no ADR-060, postgres por supabase_admin, admin=t, inherit=f, set=f'
+         else 'bootstrap ' || pg_get_userbyid(10) || ': nenhum membro' end
+       || '; anon e authenticated não são membros; dono da view = vw_bairros_web_dono)';
 
 rollback;

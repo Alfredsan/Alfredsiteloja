@@ -74,9 +74,16 @@ STAGING_DIR=C:/caminho/da/staging-db5986f scripts/banco/supabase-alvo.sh homolog
 scripts/banco/supabase-alvo.sh homolog conferir          # só leitura: checklist da seção abaixo
 ```
 
-### Conferência depois do push na homologação (parecer GOV-01, 03/12) — só escrito, não rodado
+### Conferência depois do push na homologação (parecer GOV-01, 03/12; rodada na homologação em 04/12)
 
-Roda depois do `homolog push` (e de novo depois da `carga`), com o OK do Alfredo. `homolog conferir` executa
+**Quando rodar (ADR-060, 04/12):** depois de **qualquer mudança de privilégios** (migration, GRANT/REVOKE, role nova ou
+alterada, vínculo de role, política RLS, troca de dono, mudança dos esquemas expostos no painel) e **antes de cada
+liberação** (antes de passar de uma etapa à seguinte, de pôr no ar uma rota ou tela que leia o banco e de levar
+qualquer coisa da homologação para a produção). Em especial: depois do `homolog push` e de novo depois da `carga`.
+A conferência é **detectiva**: ela não impede que alguém mude um privilégio, só acusa depois. Por isso tem de rodar
+nesses momentos, e um `3e FALHOU` (ou qualquer diferença do esperado) para a liberação até o Alfredo decidir.
+
+Roda com o OK do Alfredo. `homolog conferir` executa
 `supabase/conferencia/pos-aplicacao.sql`: transação READ ONLY que termina em ROLLBACK e só lê o catálogo do Postgres.
 O **gabarito** é a mesma consulta no Postgres local (`rodar-etapa4.sh`, passo 9, arquivo `conferencia-local.txt`
 anexado ao PR). Guardar a saída da homologação e comparar linha a linha; qualquer diferença fora das esperadas abaixo
@@ -92,7 +99,10 @@ para tudo e volta para o Alfredo.
      esquemas expostos, e `catalogo` não pode estar entre eles). Um 406 com outro código, ou sem corpo, não vale:
      parar e levar ao Alfredo. Guardar o corpo junto com a saída da conferência.
      E `curl -s -w '\nHTTP %{http_code}\n' -H "apikey: $CHAVE" -H "Accept-Profile: public" "$URL/rest/v1/vw_bairros_web?select=nome&limit=1"`
-     tem de dar `HTTP 200` com um array JSON (uma linha, só com `nome`).
+     tem de dar `HTTP 200` com um array JSON (uma linha, só com `nome`). **Antes da carga** o `catalogo` está vazio e o
+     array vem `[]` (homologação, 04/12: `Content-Range: */0`). Nesse caso, as colunas da view são conferidas no
+     catálogo do Postgres (só leitura; esperado `loja_id, nome, cidade, taxa, ativo`) e pedindo `repasse_entregador` e
+     `custo_logistico` pela API, que tem de dar `HTTP 400` com `"code":"42703"` (coluna não existe).
    - Linha `1` da conferência: `pgrst.db_schemas` no `authenticator` (no Supabase costuma vir "não definido"; o valor
      de verdade é o do painel).
 2. **Grants efetivos de `anon` e `authenticated` em `catalogo` e `public`** (linhas `2a` a `2d`):
@@ -119,14 +129,31 @@ para tudo e volta para o Alfredo.
    - `3b`: tudo `false`, `connlimit=-1`, `validade=nenhuma`, `create_em_public=false`. A senha não aparece em
      `pg_roles` (sempre `********`) e o `postgres` do Supabase não lê `pg_authid`; com `login=false` nenhuma senha serve.
      A senha nula é conferida no pgTAP local;
-   - `3c` e `3e`: **esperado: 0 vínculos e nenhum membro** (`3c total de vínculos = 0`, `3e total de membros = 0`,
-     nenhuma linha `3e membro:`), e `3e dono da public.vw_bairros_web = vw_bairros_web_dono`. É o que a migration
-     deixa: ela se faz membro (`GRANT vw_bairros_web_dono TO current_user`) só para trocar o dono da view e termina com
-     `REVOKE vw_bairros_web_dono FROM current_user`. O pgTAP local confere os 0 vínculos;
+   - `3c` e `3e` **no Supabase** (homologação e produção; ADR-060, decisão do Alfredo em 04/12): **exatamente 1 vínculo**,
+     `3c postgres membro de vw_bairros_web_dono (admin=t, inherit=f, set=f)`, `3c total de vínculos = 1`,
+     `3e membro: postgres (concedido por supabase_admin, admin=t, inherit=f, set=f)`, `3e total de membros = 1`,
+     `3e dono da public.vw_bairros_web = vw_bairros_web_dono` e a linha
+     `3e veredito: OK (Supabase: só o vínculo aceito no ADR-060, …)`. É o vínculo automático do criador sem superusuário
+     (seção abaixo), medido na homologação e aceito. A seção 3e é uma **trava**: com qualquer outro membro, outro
+     concedente, `admin=f`, `inherit=t`, `set=t`, sem o membro, com a role membro de outra role, com `anon` ou
+     `authenticated` membro dela (direta ou indiretamente, por qualquer cadeia de roles: `pg_has_role(…, 'MEMBER')`;
+     linhas `3e anon …` e `3e authenticated … = f`) ou com outro dono da view, ela imprime `3e FALHOU (…)` e a conferência para com erro (saída diferente de 0). Nesse caso: não tirar nada,
+     levar ao Alfredo. "Supabase" = o superusuário de bootstrap (oid 10) é `supabase_admin`;
+   - `3c` e `3e` **no Postgres local do roteiro** (bootstrap `postgres`, migration rodada por superusuário): 0 vínculos e
+     nenhum membro, `3e veredito: OK (bootstrap postgres: nenhum membro; …)`. A migration se faz membro
+     (`GRANT vw_bairros_web_dono TO current_user`) só para trocar o dono da view e termina com
+     `REVOKE vw_bairros_web_dono FROM current_user`; o pgTAP local confere os 0 vínculos. A trava tem teste próprio:
+     `scripts/banco/testar-conferencia-3e.sh` (Postgres descartável; simula o Supabase com `supabase_admin` de bootstrap e
+     `postgres` CREATEROLE, e o vínculo nasce sozinho igual ao da homologação);
    - `3d`: SELECT só nas colunas `id, loja_id, nome, cidade, polo_id, taxa, ativo` de `catalogo.bairros` e
      `id, ativo` de `catalogo.lojas`, `tabelas inteiras no catalogo = 0`, e as duas políticas `*_view_publica` (`ativo`).
 
-#### Risco a conferir na homologação: vínculo automático de quem cria a role (não presumido)
+#### Vínculo automático de quem cria a role: confirmado na homologação e aceito (ADR-060, 04/12)
+
+**Resultado (04/12):** a conferência da homologação mostrou exatamente
+`3e membro: postgres (concedido por supabase_admin, admin=t, inherit=f, set=f)`. O Alfredo **aceitou** esse vínculo,
+com a condição de a conferência esperar exatamente isso e falhar com qualquer outra coisa (seção `3e` acima). O texto
+abaixo é o registro de antes da medição.
 
 O "0 vínculos" acima foi medido com a migration rodada por **superusuário** (o Postgres local). No Supabase, quem roda
 é o `postgres`, que **não** é superusuário. No Postgres 16+, quando um usuário com CREATEROLE e sem superusuário cria
@@ -144,13 +171,21 @@ lá). **Por isso não se presume nada:**
 - se der **1 membro** `postgres (concedido por supabase_admin ou outro superusuário, admin=t, inherit=f, set=f)`:
   é o risco acima confirmado. **Parar e levar ao Alfredo**, com a saída de `3c` e `3e`. Não tirar o vínculo por conta
   própria: o `postgres` provavelmente nem consegue (o vínculo foi dado por um superusuário), e decidir se ele é
-  aceitável (é o que deixa o `postgres` administrar a role depois) é decisão do Alfredo, com ADR;
+  aceitável (é o que deixa o `postgres` administrar a role depois) é decisão do Alfredo, com ADR (foi o que aconteceu:
+  ADR-060);
 - qualquer outra linha `3e membro:`, ou um vínculo com `inherit=t` ou `set=t`: problema. Parar.
 
 Consequência para **rodar a migration da view de novo** com a role já criada (por exemplo, criada à mão antes; uma
 falha no meio da migration desfaz o CREATE ROLE junto): se esse vínculo existir, a migration o vê como membro
 preexistente e **recusa**. É o comportamento pedido no parecer (a migration não tira membro sozinha); quem decide o
-`REVOKE` é o Alfredo.
+`REVOKE` é o Alfredo. **Com o vínculo aceito (ADR-060), isso vale sempre na homologação:** a 20261203200003 já está
+aplicada lá e **recusa reexecução** enquanto a role existir (o `postgres` conta como membro preexistente). Reaplicar a
+view exige decisão nova do Alfredo (tirar o vínculo, ou apagar a role e a view antes), nunca improviso.
+
+**Na produção**, a mesma migration, rodada pelo `postgres` do Supabase, deve criar a role com o **mesmo estado
+esperado** (1 membro, `postgres` concedido por `supabase_admin`, `admin=t, inherit=f, set=f`). Isso é presumido pela
+homologação, **não confirmado**: confirmar pela conferência (`3e veredito: OK`) quando a produção chegar a essa etapa,
+com OK próprio do Alfredo. Se a produção der outra coisa, a trava falha e a decisão volta ao Alfredo.
 
 ## Produção (`chefe-paulista`, ref `rlwmeirtxlocznbpfvff`) — só o repair, com OK do Alfredo na hora
 
