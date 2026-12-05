@@ -24,6 +24,7 @@
    Ambiente (opcional): E2E_HOMOLOG_KDBX (padrão D:\Senhas.kdbx), E2E_HOMOLOG_ENTRADA (padrão "Supabase Homologação"),
    E2E_HOMOLOG_CLI (padrão o keepassxc-cli do KeePassXC; um .mjs roda com o node: só para o teste, com Notes falsas).
    Teste das travas: tests/e2e-homolog-travas.test.ts (npm test).
+   TEST-8: antes e depois da rodada, avisa (sem abrir nem apagar) se há trace.zip de teste que digita a senha do admin.
    ===================================================================================================================== */
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -181,6 +182,35 @@ function lerKeePass() {
   }
 }
 
+/* TEST-8: o trace.zip guarda cada `fill` com o valor digitado. O "dono entra" (admin.spec.ts) digita a senha do admin e
+   roda com o trace desligado, mas pode sobrar trace de rodada antiga, ou de um teste novo que digite a senha. Esta
+   função só LISTA (não abre o zip, não apaga): pastas de resultado de teste com senha que tenham trace.zip. */
+const PASTA_COM_SENHA = /^admin-dono-|dono-entra/i;   // admin-dono.spec.ts (e o nome antigo, de antes do TEST-8)
+export function tracesComSenha(raiz = RAIZ) {
+  const achados = [];
+  const andar = (dir, nivel) => {
+    if (nivel > 3 || !fs.existsSync(dir)) return;
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (!e.isDirectory()) continue;
+      const sub = path.join(dir, e.name);
+      if (PASTA_COM_SENHA.test(e.name) && fs.existsSync(path.join(sub, 'trace.zip'))) {
+        achados.push(path.relative(raiz, path.join(sub, 'trace.zip')));
+      }
+      andar(sub, nivel + 1);
+    }
+  };
+  andar(path.join(raiz, 'test-results'), 0);
+  return achados.sort();
+}
+
+function avisarTracesComSenha(quando) {
+  const achados = tracesComSenha();
+  if (!achados.length) return;
+  console.warn(`AVISO (${quando}): ${achados.length} trace.zip de teste que digita a senha do admin (a senha fica em claro ` +
+    'dentro dele). Não anexe nem envie; apague quando não precisar mais (nada foi apagado):');
+  for (const a of achados) console.warn(`  - ${a}`);
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const soTravas = args[0] === '--so-travas';
@@ -194,12 +224,13 @@ async function main() {
   console.log(`Chaves do .env.local anuladas (vazias) para o servidor: ${anuladas.join(', ') || '(nenhuma)'}`);
   console.log(`Login do admin: ${vars.E2E_ADMIN_EMAIL ? 'definido' : 'ausente (o teste do admin fica pulado)'}`);
   if (soTravas) { console.log('travas ok (--so-travas: nada foi iniciado)'); return; }
+  avisarTracesComSenha('antes da rodada');
 
   fs.rmSync(path.join(RAIZ, '.next-homolog'), { recursive: true, force: true });   // cópia limpa: a conferência lê dela
   const cliPw = createRequire(import.meta.url).resolve('@playwright/test/cli');
   const filho = spawn(process.execPath, [cliPw, 'test', '-c', 'playwright.homolog.config.ts', ...args],
     { cwd: RAIZ, env, stdio: 'inherit', shell: false });
-  filho.on('close', (codigo) => { process.exitCode = codigo ?? 1; });
+  filho.on('close', (codigo) => { process.exitCode = codigo ?? 1; avisarTracesComSenha('depois da rodada'); });
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -211,3 +211,31 @@ test('nenhum teste E2E fixa endereço com porta (senão, na homologação, ele i
     .filter((a) => /(localhost|127\.0\.0\.1|\[::1\]):\d+/.test(fs.readFileSync(path.join(dir, a), 'utf8')));
   assert.deepEqual(fixos, [], 'use o baseURL do Playwright (fixture baseURL ou caminho relativo)');
 });
+
+/* TEST-8: trace com a senha do admin. */
+test('TEST-8: todo spec E2E que lê E2E_ADMIN_SENHA desliga o trace (test.use({ trace: \'off\' }))', () => {
+  const dir = path.resolve('tests/e2e');
+  const semTraceOff = fs.readdirSync(dir).filter((a) => a.endsWith('.ts'))
+    .filter((a) => { const t = fs.readFileSync(path.join(dir, a), 'utf8'); return /process\.env(\.E2E_ADMIN_SENHA|\[['"]E2E_ADMIN_SENHA['"]\])/.test(t) && !/test\.use\(\{\s*trace:\s*'off'\s*\}\)/.test(t); });
+  assert.deepEqual(semTraceOff, [], 'o trace.zip guarda o valor de cada fill, inclusive a senha');
+});
+test('TEST-8: tracesComSenha lista só trace.zip de pasta de teste com senha, sem abrir nem apagar', async () => {
+  const { tracesComSenha } = await import(pathToFileURL(path.join(TMP, 'scripts/e2e-homolog.mjs')).href);
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'traces-'));
+  const criar = (rel: string, zip = true) => {
+    fs.mkdirSync(path.join(raiz, rel), { recursive: true });
+    if (zip) fs.writeFileSync(path.join(raiz, rel, 'trace.zip'), 'zip falso');
+  };
+  assert.deepEqual(tracesComSenha(raiz), []);   // sem test-results
+  criar('test-results/admin-dono-entra-vê-o-painel-e-sai-celular');
+  criar('test-results/homolog/admin-dono-dono-entra-vê-o-painel-e-sai-celular');
+  criar('test-results/homolog/admin-dono-sem-trace', false);
+  criar('test-results/homolog/gaveta-arrastar-pouco-celular');
+  const achados = tracesComSenha(raiz);
+  assert.deepEqual(achados, [
+    path.join('test-results', 'admin-dono-entra-vê-o-painel-e-sai-celular', 'trace.zip'),
+    path.join('test-results', 'homolog', 'admin-dono-dono-entra-vê-o-painel-e-sai-celular', 'trace.zip'),
+  ].sort());
+  for (const a of achados) assert.ok(fs.existsSync(path.join(raiz, a)), 'não pode apagar');
+  fs.rmSync(raiz, { recursive: true, force: true });
+});
