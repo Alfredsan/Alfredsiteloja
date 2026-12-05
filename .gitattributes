@@ -16,3 +16,6 @@
 
 # Scripts de shell rodam no Git Bash/Linux: sempre LF (CRLF quebra o bash).
 *.sh text eol=lf
+
+# Correções de banco (supabase-alvo.sh homolog corrigir): o SHA-256 registrado é do arquivo com LF.
+supabase/correcoes/* text eol=lf
