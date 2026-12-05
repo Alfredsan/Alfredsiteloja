@@ -5,6 +5,7 @@
 > v1: PR #61 (`15cfd17`, rota do Next com as funções de `src/lib`). v2: 02/12/2026, depois do parecer.
 > Decisões: ADR-041 a ADR-055 no cofre (`30 Decisões`). Parecer integral: `docs/arquitetura/arq-07-parecer-gov01.md` (auditou a v1,
 > `main` em `0117fa2`). DDL de destino: `docs/arquitetura/ddl-alvo.md`.
+> **Integração no app (05/12):** `docs/arquitetura/arq-07-integracao-app.md` (plano, sem código).
 
 ## 1. Objetivo
 
