@@ -5,11 +5,18 @@
 #
 # Uso (Git Bash; pode ser chamado de qualquer pasta, trabalha na raiz do repositório):
 #   scripts/banco/supabase-alvo.sh <alvo> <ação> [--simular]
+#   scripts/banco/supabase-alvo.sh homolog corrigir supabase/correcoes/<AAAAMMDD_nome>.sql [--simular]
 #     alvo:  homolog   → HOMOLOG_DB_URL (+ HOMOLOG_REF obrigatório)
 #            producao  → PROD_DB_URL
 #     ação:  list | repair | push | carga | conferir
 #            list e conferir só leem; repair, push e carga escrevem (mostram o alvo e o pendente e pedem confirmação)
 #            conferir = supabase/conferencia/pos-aplicacao.sql (READ ONLY + ROLLBACK), só na homologação
+#            corrigir = script de correção de deriva (ADR-064 do cofre, card SEG-03), só na homologação; escreve:
+#              - só arquivo supabase/correcoes/<AAAAMMDD_nome>.sql, regular (não link), caminho relativo à raiz;
+#              - SHA-256 igual ao registrado em supabase/correcoes/SHA256SUMS (registro muda só por PR revisado);
+#              - roda uma CÓPIA conferida do arquivo (o que roda é o que foi conferido), com psql -v ON_ERROR_STOP=1 e
+#                SEM -1 (o script abre e fecha a própria transação e termina com asserções);
+#              - ref digitado antes; depois, o conferir completo. "producao corrigir" é recusado sempre.
 #     --simular: só confere as travas e mostra os comandos, com a conexão mascarada; não conecta em nada.
 #
 # Travas (parecer GOV-01 sobre o #74, 04/12):
@@ -36,12 +43,15 @@ cd "$(dirname "$0")/../.."
 REF_PRODUCAO=rlwmeirtxlocznbpfvff
 REF_HOMOLOG_CONHECIDO=lyxlfhoajxqsdxodlqph   # chefe-paulista-homolog (us-west-2), conferido na lista de projetos em 04/12
 CLI=(npx --yes supabase@3.5.0)               # versão fixa do CLI (nada de "latest" mexendo no comportamento)
-ALVO="${1:-}"; ACAO="${2:-}"; SIMULAR="${3:-}"
+ALVO="${1:-}"; ACAO="${2:-}"
+if [ "$ACAO" = corrigir ]; then ARQ="${3:-}"; SIMULAR="${4:-}"; EXTRA="${5:-}"; else ARQ=""; SIMULAR="${3:-}"; EXTRA="${4:-}"; fi
 falha() { echo "RECUSADO: $*" >&2; exit 9; }
 
 case "$ALVO" in homolog) VAR=HOMOLOG_DB_URL ;; producao) VAR=PROD_DB_URL ;; *) falha "alvo deve ser homolog ou producao" ;; esac
-case "$ACAO" in list|repair|push|carga|conferir) ;; *) falha "ação deve ser list, repair, push, carga ou conferir" ;; esac
-case "$SIMULAR" in ""|--simular) ;; *) falha "terceiro argumento só pode ser --simular" ;; esac
+case "$ACAO" in list|repair|push|carga|conferir|corrigir) ;; *) falha "ação deve ser list, repair, push, carga, conferir ou corrigir" ;; esac
+case "$SIMULAR" in ""|--simular) ;; *) falha "depois da ação (e do arquivo, no corrigir) só pode vir --simular" ;; esac
+[ -z "$EXTRA" ] || falha "argumentos demais"
+[ "$ALVO:$ACAO" = producao:corrigir ] && falha "corrigir na produção não passa por este roteiro (só homologação; ADR-064)"
 [ -e supabase/.temp/project-ref ] && falha "há um projeto ligado (supabase/.temp/project-ref); desfaça o link: este roteiro só usa conexão explícita"
 [ -f .env.local ] || falha ".env.local não encontrado na raiz do repositório"
 
@@ -99,6 +109,7 @@ if [ "$ALVO" = producao ]; then
   case "$ACAO" in
     push|carga) falha "push e carga na produção não passam por este roteiro (só com ADR e OK do Alfredo)" ;;
     conferir)   falha "conferir na produção ainda não passa por este roteiro (vem com o ADR do push da produção)" ;;
+    corrigir)   falha "corrigir na produção não passa por este roteiro (só homologação; ADR-064)" ;;
     list) ;;   # só leitura do histórico
     repair) [ "${CONFIRMO_REPAIR_PRODUCAO:-}" = "$REF_PRODUCAO" ] \
               || falha "repair na produção exige CONFIRMO_REPAIR_PRODUCAO=$REF_PRODUCAO no ambiente" ;;
@@ -134,6 +145,37 @@ case "$ALVO:$ACAO" in
     C1=(docker run --rm -e DB_URL -v "$RAIZ_W:/repo:ro" postgres:17
         "${PSQL_NO_DOCKER[@]}" -X -At -v ON_ERROR_STOP=1 -f /repo/supabase/conferencia/pos-aplicacao.sql)
     PASSOS=(C1) ;;
+  homolog:corrigir)
+    [[ "$ARQ" =~ ^supabase/correcoes/[0-9]{8}_[a-z0-9_]+\.sql$ ]] \
+      || falha "corrigir aceita só supabase/correcoes/<AAAAMMDD_nome>.sql (caminho relativo à raiz do repositório)"
+    [ ! -L "$ARQ" ] && [ ! -L supabase/correcoes ] || falha "o arquivo de correção (ou a pasta) é um link"
+    [ -f "$ARQ" ] || falha "arquivo de correção não encontrado: $ARQ"
+    NOME="${ARQ##*/}"
+    [ -f supabase/correcoes/SHA256SUMS ] || falha "supabase/correcoes/SHA256SUMS não existe (o hash tem de estar registrado)"
+    REGISTRADO="$(python -I -c '
+import re, sys
+nome, achados = sys.argv[1], []
+for l in open("supabase/correcoes/SHA256SUMS", encoding="utf-8"):
+    m = re.match(r"^([0-9a-f]{64}) [ *](\S+)\s*$", l)
+    if m and m[2] == nome: achados.append(m[1])
+print(achados[0] if len(achados) == 1 else ("DUPLICADO" if achados else ""), end="")' "$NOME")"
+    [ -n "$REGISTRADO" ] || falha "$NOME não está registrado em supabase/correcoes/SHA256SUMS"
+    [ "$REGISTRADO" != DUPLICADO ] || falha "$NOME aparece mais de uma vez em supabase/correcoes/SHA256SUMS"
+    # Roda uma cópia: o hash é o da cópia, e é ela que vai para o psql (nada muda entre conferir e rodar).
+    COPIA_DIR="$(mktemp -d)"; trap 'rm -rf "$COPIA_DIR"' EXIT
+    cp "$ARQ" "$COPIA_DIR/$NOME"
+    COPIA_W="$(cygpath -m "$COPIA_DIR" 2>/dev/null || echo "$COPIA_DIR")"   # o python do Windows não abre /tmp/...
+    HASH="$(python -I -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest(), end="")' "$COPIA_W/$NOME")"
+    if [ "$HASH" != "$REGISTRADO" ]; then
+      # (o grep do Git Bash ignora o CR do fim de linha; por isso a comparação com o arquivo sem CR)
+      cmp -s "$COPIA_DIR/$NOME" <(tr -d '\r' < "$COPIA_DIR/$NOME") || falha "SHA-256 de $NOME não confere com o registrado (o arquivo tem CRLF; o registrado é do arquivo com LF)"
+      falha "SHA-256 de $NOME não confere com o registrado em supabase/correcoes/SHA256SUMS"
+    fi
+    C1=(docker run --rm -e DB_URL -v "$COPIA_W:/correcao:ro" postgres:17
+        "${PSQL_NO_DOCKER[@]}" -X -v ON_ERROR_STOP=1 -f "/correcao/$NOME")
+    C2=(docker run --rm -e DB_URL -v "$RAIZ_W:/repo:ro" postgres:17
+        "${PSQL_NO_DOCKER[@]}" -X -At -v ON_ERROR_STOP=1 -f /repo/supabase/conferencia/pos-aplicacao.sql)
+    PASSOS=(C1 C2) ;;
 esac
 
 # Mostra um comando com cada argumento entre aspas de shell e a URL trocada por <DB_URL> (a senha nunca sai).
@@ -147,8 +189,17 @@ rodar_passos() { local n; for n in "${PASSOS[@]}"; do local -n arr="$n"; "${arr[
 echo "alvo: $ALVO · ref $REF · conexão $FORMA · host $HOST · usuário $USUARIO · porta ${PORTA:-padrão} · banco ${BANCO:-padrão} (senha não exibida)"
 echo "comandos:"; for n in "${PASSOS[@]}"; do declare -n arr="$n"; mostrar "${arr[@]}"; done
 
-ESCREVE=0; case "$ACAO" in repair|push|carga) ESCREVE=1 ;; esac
-if [ $ESCREVE = 1 ]; then
+ESCREVE=0; case "$ACAO" in repair|push|carga|corrigir) ESCREVE=1 ;; esac
+if [ $ESCREVE = 1 ] && [ "$ACAO" = corrigir ]; then
+  echo "correção: $ARQ · SHA-256 $HASH (= registrado em supabase/correcoes/SHA256SUMS) · psql ON_ERROR_STOP=1, sem -1; depois, conferir"
+  echo "cabeçalho do script:"; sed -n '/^--/!q;p' "$COPIA_DIR/$NOME" | sed 's/^/  /'
+  if [ "$SIMULAR" = --simular ]; then
+    echo "SIMULAÇÃO: travas ok; aqui pediria que se digitasse '$REF'. Nada foi executado."; exit 0
+  fi
+  printf 'Para escrever em %s (%s), digite o ref do alvo: ' "$ALVO" "$REF"
+  RESPOSTA=""; read -r RESPOSTA || true
+  [ "$RESPOSTA" = "$REF" ] || falha "confirmação não confere; nada foi escrito"
+elif [ $ESCREVE = 1 ]; then
   # O que está pendente, por consulta só de leitura, antes de pedir a confirmação.
   if [ "$ACAO" = push ]; then
     L=("${CLI[@]}" db push --dry-run "--remote=$DB_URL")

@@ -5,6 +5,8 @@
 # PATH, que só gravam os argumentos que receberam (um por linha, entre < >). Confere:
 #   - as travas do HOMOLOG_REF e da forma da URL (direta e pooler), da produção e do projeto ligado;
 #   - a confirmação antes de escrever (ref errado ou vazio cancela; o pendente é listado antes);
+#   - o corrigir (ADR-064): só homologação, só supabase/correcoes/, hash registrado (e o da cópia que roda), ref digitado,
+#     psql com ON_ERROR_STOP=1 e sem -1, conferir depois, nenhum segredo na saída;
 #   - que DB_URL e STAGING_DIR com espaço, aspas, ponto e vírgula e $(...) chegam como UM argumento, como texto,
 #     e que nada deles é executado.
 # Uso (Git Bash): scripts/banco/testar-supabase-alvo.sh      → imprime TAP e sai com 0 só se tudo passar.
@@ -21,6 +23,7 @@ for f in npx docker; do
   cat > "$BIN/$f" <<EOF
 #!/usr/bin/env bash
 { echo "== $f"; for a in "\$@"; do printf '<%s>\n' "\$a"; done; echo "SUPABASE_YES=\${SUPABASE_YES-ausente}"; } >> "$LOG"
+for a in "\$@"; do case "\$a" in *:/correcao:ro) d="\${a%:/correcao:ro}"; for x in "\$d"/*; do echo "HASH_COPIA=\$(sha256sum "\$x" | cut -c1-64)"; done >> "$LOG" ;; esac; done
 EOF
   chmod +x "$BIN/$f"
 done
@@ -162,6 +165,89 @@ rodar "" homolog list
 if [ $CODIGO = 0 ] && log_tem "--remote=postgresql://postgres.$H:p;touch $MARCA;q@$POOLER:5432/postgres"; then
   ok "list com ';touch …;' na senha: chega como texto num argumento só"
 else nok "list com ';' na senha" "$SAIDA / $(cat "$LOG")"; fi
+
+# ---- corrigir (ADR-064, SEG-03): só homologação, só supabase/correcoes/, hash registrado, ref digitado ------------
+CORR="$REPO/supabase/correcoes"; mkdir -p "$CORR" "$REPO/supabase/conferencia"
+NOME_C=20261204_teste_correcao.sql
+printf -- '-- correção de teste (falsa)\n-- segunda linha do cabeçalho\nbegin;\nselect 1;\ncommit;\n' > "$CORR/$NOME_C"
+registrar() { (cd "$CORR" && sha256sum "$NOME_C" > SHA256SUMS); }
+registrar
+HASH_C="$(cd "$CORR" && sha256sum "$NOME_C" | cut -c1-64)"
+env_local "HOMOLOG_REF=$H" "HOMOLOG_DB_URL=$URL_POOLER"
+ARQ_C="supabase/correcoes/$NOME_C"
+
+env_local "PROD_DB_URL=postgresql://postgres.$P:x@aws-0-sa-east-1.pooler.supabase.com:5432/postgres"
+espera_recusa "corrigir na produção: recusa" "corrigir na produção" producao corrigir "$ARQ_C"
+env_local "HOMOLOG_REF=$P" "HOMOLOG_DB_URL=$URL_DIRETA"
+espera_recusa "corrigir com HOMOLOG_REF da produção: recusa" "HOMOLOG_REF é o ref da PRODUÇÃO" homolog corrigir "$ARQ_C"
+env_local "HOMOLOG_REF=$H" "HOMOLOG_DB_URL=$URL_POOLER"
+
+cp "$CORR/$NOME_C" "$REPO/supabase/migrations/$NOME_C"
+cp "$CORR/$NOME_C" "$TMP/$NOME_C"
+espera_recusa "corrigir com arquivo fora de supabase/correcoes/: recusa" "corrigir aceita só" homolog corrigir "supabase/migrations/$NOME_C"
+espera_recusa "corrigir com ../ no caminho: recusa" "corrigir aceita só" homolog corrigir "supabase/correcoes/../migrations/$NOME_C"
+espera_recusa "corrigir com caminho absoluto: recusa" "corrigir aceita só" homolog corrigir "$TMP/$NOME_C"
+espera_recusa "corrigir sem arquivo: recusa" "corrigir aceita só" homolog corrigir
+espera_recusa "corrigir com nome fora da forma: recusa" "corrigir aceita só" homolog corrigir "supabase/correcoes/teste.sql"
+espera_recusa "corrigir com arquivo que não existe: recusa" "não encontrado" homolog corrigir "supabase/correcoes/20261204_nao_existe.sql"
+espera_recusa "corrigir com argumento a mais: recusa" "argumentos demais" homolog corrigir "$ARQ_C" --simular extra
+
+cp "$CORR/$NOME_C" "$CORR/20261204_sem_registro.sql"
+espera_recusa "corrigir com arquivo não registrado no SHA256SUMS: recusa" "não está registrado" homolog corrigir "supabase/correcoes/20261204_sem_registro.sql"
+rm -f "$CORR/20261204_sem_registro.sql"
+
+printf '%s *%s\n%s *%s\n' "$HASH_C" "$NOME_C" "$HASH_C" "$NOME_C" > "$CORR/SHA256SUMS"
+espera_recusa "corrigir com o arquivo registrado duas vezes: recusa" "mais de uma vez" homolog corrigir "$ARQ_C"
+rm -f "$CORR/SHA256SUMS"
+espera_recusa "corrigir sem SHA256SUMS: recusa" "SHA256SUMS não existe" homolog corrigir "$ARQ_C"
+registrar
+
+printf -- '-- correção de teste (falsa)\nrevoke all on schema public from public;\n' > "$CORR/$NOME_C.novo"
+cp "$CORR/$NOME_C" "$CORR/$NOME_C.orig"; cp "$CORR/$NOME_C.novo" "$CORR/$NOME_C"
+espera_recusa "corrigir com arquivo alterado depois do registro (hash diferente): recusa" "não confere com o registrado" homolog corrigir "$ARQ_C"
+sed 's/$/\r/' "$CORR/$NOME_C.orig" > "$CORR/$NOME_C"
+espera_recusa "corrigir com o mesmo arquivo em CRLF: recusa e diz que é CRLF" "o arquivo tem CRLF" homolog corrigir "$ARQ_C"
+cp "$CORR/$NOME_C.orig" "$CORR/$NOME_C"; rm -f "$CORR/$NOME_C.orig" "$CORR/$NOME_C.novo"
+
+if ln -s "$CORR/$NOME_C" "$CORR/20261204_link.sql" 2>/dev/null && [ -L "$CORR/20261204_link.sql" ]; then
+  printf '%s *%s\n' "$HASH_C" 20261204_link.sql >> "$CORR/SHA256SUMS"
+  espera_recusa "corrigir com link simbólico: recusa" "é um link" homolog corrigir "supabase/correcoes/20261204_link.sql"
+  rm -f "$CORR/20261204_link.sql"; registrar
+else
+  rm -f "$CORR/20261204_link.sql"; ok "corrigir com link simbólico: # SKIP este sistema não cria link simbólico"
+fi
+
+rodar "$H" homolog corrigir "$ARQ_C" --simular
+if [ $CODIGO = 0 ] && [ ! -s "$LOG" ] && grep -qF "SIMULAÇÃO" <<<"$SAIDA" && grep -qF "SHA-256 $HASH_C" <<<"$SAIDA" \
+   && grep -qF "segunda linha do cabeçalho" <<<"$SAIDA" && ! grep -qF "a b'c" <<<"$SAIDA"; then
+  ok "corrigir --simular: mostra arquivo, hash e cabeçalho; não chama nada; senha fora da saída"
+else nok "corrigir --simular" "$SAIDA / $(cat "$LOG")"; fi
+
+rodar "errado" homolog corrigir "$ARQ_C"
+if [ $CODIGO = 9 ] && grep -qF "confirmação não confere" <<<"$SAIDA" && [ ! -s "$LOG" ]; then
+  ok "corrigir com ref errado: cancela antes de qualquer comando"
+else nok "corrigir com ref errado" "$SAIDA / $(cat "$LOG")"; fi
+rodar "" homolog corrigir "$ARQ_C"
+if [ $CODIGO = 9 ] && grep -qF "confirmação não confere" <<<"$SAIDA" && [ ! -s "$LOG" ]; then
+  ok "corrigir sem ref digitado (stdin vazio): cancela"
+else nok "corrigir sem ref digitado" "$SAIDA / $(cat "$LOG")"; fi
+rodar "$P" homolog corrigir "$ARQ_C"
+if [ $CODIGO = 9 ] && grep -qF "confirmação não confere" <<<"$SAIDA" && [ ! -s "$LOG" ]; then
+  ok "corrigir digitando o ref da produção: cancela"
+else nok "corrigir digitando o ref da produção" "$SAIDA / $(cat "$LOG")"; fi
+
+rodar "$H" homolog corrigir "$ARQ_C"
+PRIMEIRO="$(awk '/^== docker/{n++} n==1' "$LOG")"; SEGUNDO="$(awk '/^== docker/{n++} n==2' "$LOG")"
+if [ $CODIGO = 0 ] && [ "$(grep -c '^== docker' "$LOG")" = 2 ] \
+   && grep -qxF -- "<-f>" <<<"$PRIMEIRO" && grep -qxF -- "</correcao/$NOME_C>" <<<"$PRIMEIRO" \
+   && grep -qxF -- "<ON_ERROR_STOP=1>" <<<"$PRIMEIRO" && ! grep -qxF -- "<-1>" <<<"$PRIMEIRO" \
+   && grep -qxF -- "HASH_COPIA=$HASH_C" <<<"$PRIMEIRO" \
+   && grep -qxF -- "</repo/supabase/conferencia/pos-aplicacao.sql>" <<<"$SEGUNDO" && ! grep -q "^== npx" "$LOG"; then
+  ok "corrigir confirmado: roda a cópia conferida (mesmo hash) com ON_ERROR_STOP=1 e sem -1, depois o conferir"
+else nok "corrigir confirmado" "$SAIDA / $(cat "$LOG")"; fi
+if ! log_tem "$URL_POOLER" && ! grep -qF "a b'c" <<<"$SAIDA" && ! grep -qF "a b'c" "$LOG" && log_tem "DB_URL"; then
+  ok "corrigir: URL só pelo ambiente (-e DB_URL); senha nem na saída nem nos argumentos"
+else nok "corrigir: segredo vazou" "$SAIDA / $(cat "$LOG")"; fi
 
 # ---- nada foi injetado ------------------------------------------------------------------------------------------
 if [ ! -e "$TMP/$MARCA" ] && [ ! -e "$REPO/$MARCA" ]; then ok "nenhum trecho de DB_URL ou STAGING_DIR foi executado como shell"
