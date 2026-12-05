@@ -6,7 +6,8 @@
 #   - as travas do HOMOLOG_REF e da forma da URL (direta e pooler), da produção e do projeto ligado;
 #   - a confirmação antes de escrever (ref errado ou vazio cancela; o pendente é listado antes);
 #   - o corrigir (ADR-064): só homologação, só supabase/correcoes/, hash registrado (e o da cópia que roda), ref digitado,
-#     psql com ON_ERROR_STOP=1 e sem -1, conferir depois, nenhum segredo na saída;
+#     psql com ON_ERROR_STOP=1 e sem -1, conferir depois, nenhum segredo na saída; e o git (parecer sobre o #80): só
+#     no ramo main, HEAD igual ao origin/main, árvore limpa, arquivo no git; registro com commit, hashes, ref e códigos;
 #   - que DB_URL e STAGING_DIR com espaço, aspas, ponto e vírgula e $(...) chegam como UM argumento, como texto,
 #     e que nada deles é executado.
 # Uso (Git Bash): scripts/banco/testar-supabase-alvo.sh      → imprime TAP e sai com 0 só se tudo passar.
@@ -23,7 +24,9 @@ for f in npx docker; do
   cat > "$BIN/$f" <<EOF
 #!/usr/bin/env bash
 { echo "== $f"; for a in "\$@"; do printf '<%s>\n' "\$a"; done; echo "SUPABASE_YES=\${SUPABASE_YES-ausente}"; } >> "$LOG"
-for a in "\$@"; do case "\$a" in *:/correcao:ro) d="\${a%:/correcao:ro}"; for x in "\$d"/*; do echo "HASH_COPIA=\$(sha256sum "\$x" | cut -c1-64)"; done >> "$LOG" ;; esac; done
+for a in "\$@"; do case "\$a" in *:/correcao:ro) d="\${a%:/correcao:ro}"; for x in "\$d"/*; do echo "HASH_COPIA=\$(sha256sum "\$x" | cut -c1-64)"; done >> "$LOG"; [ "\${FALHA_CORRECAO:-}" = 1 ] && exit 3 ;; esac; done
+for a in "\$@"; do [ "\$a" = /repo/supabase/conferencia/pos-aplicacao.sql ] && echo "conferencia falsa ok"; done
+exit 0
 EOF
   chmod +x "$BIN/$f"
 done
@@ -217,11 +220,53 @@ else
   rm -f "$CORR/20261204_link.sql"; ok "corrigir com link simbólico: # SKIP este sistema não cria link simbólico"
 fi
 
+# ---- corrigir: o git (ramo main, HEAD = origin/main, árvore limpa, arquivo no git) e o registro ------------------
+# A cópia do repositório vira um repositório git com um "origin" local (bare); .env.local fica no .gitignore, como no real.
+export REGISTRO_CORRECOES="$TMP/evidencias/registro-correcoes.log"; mkdir -p "$TMP/evidencias"
+ORIGEM_GIT="$(cygpath -m "$TMP/origem.git" 2>/dev/null || echo "$TMP/origem.git")"
+G() { (cd "$REPO" && git -c user.name=teste -c user.email=teste@exemplo.invalid "$@") >/dev/null 2>&1; }
+printf '.env.local\n' > "$REPO/.gitignore"
+git init -q --bare -b main "$ORIGEM_GIT"
+G init -q -b main; G config core.autocrlf false; G add -A; G commit -q -m base; G remote add origin "$ORIGEM_GIT"; G push -q origin main
+COMMIT_T="$(cd "$REPO" && git rev-parse HEAD)"
+
 rodar "$H" homolog corrigir "$ARQ_C" --simular
 if [ $CODIGO = 0 ] && [ ! -s "$LOG" ] && grep -qF "SIMULAÇÃO" <<<"$SAIDA" && grep -qF "SHA-256 $HASH_C" <<<"$SAIDA" \
-   && grep -qF "segunda linha do cabeçalho" <<<"$SAIDA" && ! grep -qF "a b'c" <<<"$SAIDA"; then
-  ok "corrigir --simular: mostra arquivo, hash e cabeçalho; não chama nada; senha fora da saída"
+   && grep -qF "segunda linha do cabeçalho" <<<"$SAIDA" && ! grep -qF "a b'c" <<<"$SAIDA" \
+   && grep -qF "commit $COMMIT_T (= origin/main)" <<<"$SAIDA" && [ ! -e "$REGISTRO_CORRECOES" ]; then
+  ok "corrigir --simular: mostra arquivo, hash, cabeçalho e commit; não chama nada nem grava registro; senha fora da saída"
 else nok "corrigir --simular" "$SAIDA / $(cat "$LOG")"; fi
+
+echo "mudou" >> "$REPO/supabase/migrations/$NOME_C"
+espera_recusa "corrigir com arquivo rastreado modificado (árvore suja): recusa" "a árvore não está limpa" homolog corrigir "$ARQ_C"
+G checkout -- "supabase/migrations/$NOME_C"
+echo x > "$REPO/solto.txt"
+espera_recusa "corrigir com arquivo fora do git (árvore suja): recusa" "a árvore não está limpa" homolog corrigir "$ARQ_C"
+rm -f "$REPO/solto.txt"
+G checkout -q -b outro
+espera_recusa "corrigir fora do ramo main: recusa" "exige o ramo main (atual: outro)" homolog corrigir "$ARQ_C"
+G checkout -q main; G branch -q -D outro
+G checkout -q --detach
+espera_recusa "corrigir com HEAD destacado: recusa" "HEAD destacado" homolog corrigir "$ARQ_C"
+G checkout -q main
+G commit -q --allow-empty -m "local sem push"
+espera_recusa "corrigir com commit local que não está no origin/main: recusa" "difere do origin/main" homolog corrigir "$ARQ_C"
+G reset -q --hard origin/main
+OUTRO="$(cygpath -m "$TMP/outro-clone" 2>/dev/null || echo "$TMP/outro-clone")"; git clone -q -b main "$ORIGEM_GIT" "$OUTRO" >/dev/null 2>&1
+(cd "$OUTRO" && git -c user.name=t -c user.email=t@exemplo.invalid commit -q --allow-empty -m "de outro lugar" && git push -q origin main) >/dev/null 2>&1
+espera_recusa "corrigir com o origin/main à frente (o fetch traz; HEAD ficou para trás): recusa" "difere do origin/main" homolog corrigir "$ARQ_C"
+G pull -q --ff-only origin main; COMMIT_T="$(cd "$REPO" && git rev-parse HEAD)"
+G remote set-url origin "$TMP/nao-existe.git"
+espera_recusa "corrigir sem conseguir atualizar o origin/main (fetch falha): recusa" "não deu para atualizar o origin/main" homolog corrigir "$ARQ_C"
+G remote set-url origin "$ORIGEM_GIT"
+NOME_I=20261204_ignorado.sql
+cp "$CORR/$NOME_C" "$CORR/$NOME_I"; (cd "$CORR" && sha256sum "$NOME_I" >> SHA256SUMS)
+printf 'supabase/correcoes/%s\n' "$NOME_I" >> "$REPO/.gitignore"
+G add -A; G commit -q -m "ignorado"; G push -q origin main
+espera_recusa "corrigir com arquivo registrado mas fora do git (no .gitignore): recusa" "têm de estar no git" homolog corrigir "supabase/correcoes/$NOME_I"
+COMMIT_T="$(cd "$REPO" && git rev-parse HEAD)"
+REGISTRO_CORRECOES="$TMP/sem-pasta/registro.log" espera_recusa "corrigir sem pasta gravável para o registro: recusa antes do ref" \
+  "não dá para gravar o registro" homolog corrigir "$ARQ_C"
 
 rodar "errado" homolog corrigir "$ARQ_C"
 if [ $CODIGO = 9 ] && grep -qF "confirmação não confere" <<<"$SAIDA" && [ ! -s "$LOG" ]; then
@@ -236,6 +281,13 @@ if [ $CODIGO = 9 ] && grep -qF "confirmação não confere" <<<"$SAIDA" && [ ! -
   ok "corrigir digitando o ref da produção: cancela"
 else nok "corrigir digitando o ref da produção" "$SAIDA / $(cat "$LOG")"; fi
 
+FALHA_CORRECAO=1 rodar "$H" homolog corrigir "$ARQ_C"
+if [ $CODIGO = 3 ] && [ "$(grep -c '^== docker' "$LOG")" = 1 ] && grep -qF "A CORREÇÃO FALHOU (código 3)" <<<"$SAIDA" \
+   && grep -qF "correção código=3" "$REGISTRO_CORRECOES" && ! grep -qF "conferir código" "$REGISTRO_CORRECOES"; then
+  ok "corrigir com a correção falhando: para com o código do psql, não roda o conferir, registra o código"
+else nok "corrigir com a correção falhando" "$SAIDA / $(cat "$LOG") / $(cat "$REGISTRO_CORRECOES" 2>&1)"; fi
+rm -f "$REGISTRO_CORRECOES" "$TMP/evidencias"/conferir-*.txt
+
 rodar "$H" homolog corrigir "$ARQ_C"
 PRIMEIRO="$(awk '/^== docker/{n++} n==1' "$LOG")"; SEGUNDO="$(awk '/^== docker/{n++} n==2' "$LOG")"
 if [ $CODIGO = 0 ] && [ "$(grep -c '^== docker' "$LOG")" = 2 ] \
@@ -245,6 +297,16 @@ if [ $CODIGO = 0 ] && [ "$(grep -c '^== docker' "$LOG")" = 2 ] \
    && grep -qxF -- "</repo/supabase/conferencia/pos-aplicacao.sql>" <<<"$SEGUNDO" && ! grep -q "^== npx" "$LOG"; then
   ok "corrigir confirmado: roda a cópia conferida (mesmo hash) com ON_ERROR_STOP=1 e sem -1, depois o conferir"
 else nok "corrigir confirmado" "$SAIDA / $(cat "$LOG")"; fi
+HASH_W="$(sha256sum "$REPO/scripts/banco/supabase-alvo.sh" | cut -c1-64)"
+CONF_ARQ="$(ls "$TMP/evidencias"/conferir-*.txt 2>/dev/null | head -1)"
+if grep -qE "^[0-9]{8}T[0-9]{6}Z início alvo=homolog ref_digitado=$H commit=$COMMIT_T arquivo=$ARQ_C sha256=$HASH_C wrapper_sha256=$HASH_W\$" "$REGISTRO_CORRECOES" \
+   && grep -qF "correção código=0" "$REGISTRO_CORRECOES" && grep -qF "conferir código=0" "$REGISTRO_CORRECOES" \
+   && [ -n "$CONF_ARQ" ] && grep -qxF "conferencia falsa ok" "$CONF_ARQ" \
+   && grep -qF "sha256=$(sha256sum "$CONF_ARQ" | cut -c1-64)" "$REGISTRO_CORRECOES" \
+   && grep -qF "E2E DA HOMOLOGAÇÃO CONTINUA BLOQUEADO" <<<"$SAIDA" && grep -qF "commit $COMMIT_T" <<<"$SAIDA" \
+   && ! grep -qF "a b'c" "$REGISTRO_CORRECOES" && ! grep -qF "$POOLER" "$REGISTRO_CORRECOES"; then
+  ok "corrigir confirmado: registra commit, SHA-256 do script e do wrapper, ref digitado, códigos e a saída do conferir; E2E segue bloqueado"
+else nok "corrigir: registro" "$SAIDA / $(cat "$REGISTRO_CORRECOES" 2>&1)"; fi
 if ! log_tem "$URL_POOLER" && ! grep -qF "a b'c" <<<"$SAIDA" && ! grep -qF "a b'c" "$LOG" && log_tem "DB_URL"; then
   ok "corrigir: URL só pelo ambiente (-e DB_URL); senha nem na saída nem nos argumentos"
 else nok "corrigir: segredo vazou" "$SAIDA / $(cat "$LOG")"; fi

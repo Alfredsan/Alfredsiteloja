@@ -17,6 +17,14 @@
 #              - roda uma CÓPIA conferida do arquivo (o que roda é o que foi conferido), com psql -v ON_ERROR_STOP=1 e
 #                SEM -1 (o script abre e fecha a própria transação e termina com asserções);
 #              - ref digitado antes; depois, o conferir completo. "producao corrigir" é recusado sempre.
+#              - git (parecer do ChatGPT sobre o #80): só no ramo main, com HEAD igual ao origin/main (depois de um
+#                git fetch) e árvore limpa (nada modificado nem fora do git; o que estiver no .gitignore não conta);
+#                o arquivo e o SHA256SUMS têm de estar no git. Qualquer divergência recusa.
+#              - imprime e registra (REGISTRO_CORRECOES; padrão abaixo, fora do repositório) commit, SHA-256 do script
+#                e do wrapper, ref digitado, código de saída da correção e do conferir; a saída do conferir vai para
+#                um arquivo ao lado do registro. Sem registro gravável, recusa antes de pedir o ref.
+#              - depois do conferir, o E2E continua bloqueado até a saída ser comparada com a referência (ação deriva,
+#                SEG-03); se divergir, parar.
 #     --simular: só confere as travas e mostra os comandos, com a conexão mascarada; não conecta em nada.
 #
 # Travas (parecer GOV-01 sobre o #74, 04/12):
@@ -43,6 +51,7 @@ cd "$(dirname "$0")/../.."
 REF_PRODUCAO=rlwmeirtxlocznbpfvff
 REF_HOMOLOG_CONHECIDO=lyxlfhoajxqsdxodlqph   # chefe-paulista-homolog (us-west-2), conferido na lista de projetos em 04/12
 CLI=(npx --yes supabase@3.5.0)               # versão fixa do CLI (nada de "latest" mexendo no comportamento)
+REGISTRO_PADRAO=/c/projetos/backups-supabase/registro-correcoes.log   # fora do repositório (a árvore fica limpa)
 ALVO="${1:-}"; ACAO="${2:-}"
 if [ "$ACAO" = corrigir ]; then ARQ="${3:-}"; SIMULAR="${4:-}"; EXTRA="${5:-}"; else ARQ=""; SIMULAR="${3:-}"; EXTRA="${4:-}"; fi
 falha() { echo "RECUSADO: $*" >&2; exit 9; }
@@ -171,6 +180,22 @@ print(achados[0] if len(achados) == 1 else ("DUPLICADO" if achados else ""), end
       cmp -s "$COPIA_DIR/$NOME" <(tr -d '\r' < "$COPIA_DIR/$NOME") || falha "SHA-256 de $NOME não confere com o registrado (o arquivo tem CRLF; o registrado é do arquivo com LF)"
       falha "SHA-256 de $NOME não confere com o registrado em supabase/correcoes/SHA256SUMS"
     fi
+    # Estado do git: o que roda é exatamente o que está no origin/main.
+    git rev-parse --is-inside-work-tree >/dev/null 2>&1 || falha "corrigir exige o repositório git (não achei .git na raiz)"
+    RAMO="$(git symbolic-ref --quiet --short HEAD 2>/dev/null)" || falha "HEAD destacado; corrigir exige o ramo main"
+    [ "$RAMO" = main ] || falha "corrigir exige o ramo main (atual: $RAMO)"
+    git fetch --quiet origin main 2>/dev/null || falha "não deu para atualizar o origin/main (git fetch origin main); sem isso não há como conferir o commit"
+    COMMIT="$(git rev-parse HEAD)"; COMMIT_ORIGEM="$(git rev-parse --verify --quiet origin/main)" || falha "origin/main não existe"
+    [ "$COMMIT" = "$COMMIT_ORIGEM" ] || falha "HEAD ($COMMIT) difere do origin/main ($COMMIT_ORIGEM); corrigir só roda o que já está no origin/main"
+    SUJO="$(git status --porcelain --untracked-files=all)"
+    [ -z "$SUJO" ] || falha "a árvore não está limpa (modificado ou fora do git; o .gitignore não conta): $(head -5 <<<"$SUJO" | tr '\n' ' ')"
+    git ls-files --error-unmatch -- "$ARQ" supabase/correcoes/SHA256SUMS >/dev/null 2>&1 \
+      || falha "$ARQ e supabase/correcoes/SHA256SUMS têm de estar no git"
+    HASH_WRAPPER="$(sha256sum scripts/banco/supabase-alvo.sh | cut -c1-64)"
+    REGISTRO="${REGISTRO_CORRECOES:-$REGISTRO_PADRAO}"
+    DIR_REGISTRO="$(dirname "$REGISTRO")"
+    [ -d "$DIR_REGISTRO" ] && [ -w "$DIR_REGISTRO" ] && { [ ! -e "$REGISTRO" ] || [ -w "$REGISTRO" ]; } \
+      || falha "não dá para gravar o registro em $REGISTRO (pasta inexistente ou sem escrita; REGISTRO_CORRECOES muda o caminho)"
     C1=(docker run --rm -e DB_URL -v "$COPIA_W:/correcao:ro" postgres:17
         "${PSQL_NO_DOCKER[@]}" -X -v ON_ERROR_STOP=1 -f "/correcao/$NOME")
     C2=(docker run --rm -e DB_URL -v "$RAIZ_W:/repo:ro" postgres:17
@@ -192,6 +217,8 @@ echo "comandos:"; for n in "${PASSOS[@]}"; do declare -n arr="$n"; mostrar "${ar
 ESCREVE=0; case "$ACAO" in repair|push|carga|corrigir) ESCREVE=1 ;; esac
 if [ $ESCREVE = 1 ] && [ "$ACAO" = corrigir ]; then
   echo "correção: $ARQ · SHA-256 $HASH (= registrado em supabase/correcoes/SHA256SUMS) · psql ON_ERROR_STOP=1, sem -1; depois, conferir"
+  echo "git: ramo main · commit $COMMIT (= origin/main) · árvore limpa · wrapper SHA-256 $HASH_WRAPPER"
+  echo "registro: $REGISTRO"
   echo "cabeçalho do script:"; sed -n '/^--/!q;p' "$COPIA_DIR/$NOME" | sed 's/^/  /'
   if [ "$SIMULAR" = --simular ]; then
     echo "SIMULAÇÃO: travas ok; aqui pediria que se digitasse '$REF'. Nada foi executado."; exit 0
@@ -199,6 +226,22 @@ if [ $ESCREVE = 1 ] && [ "$ACAO" = corrigir ]; then
   printf 'Para escrever em %s (%s), digite o ref do alvo: ' "$ALVO" "$REF"
   RESPOSTA=""; read -r RESPOSTA || true
   [ "$RESPOSTA" = "$REF" ] || falha "confirmação não confere; nada foi escrito"
+  # Registro (uma linha por evento, sem segredo) e execução passo a passo: o código de cada passo vai para o registro.
+  QUANDO="$(date -u +%Y%m%dT%H%M%SZ)"
+  registrar() { printf '%s %s\n' "$QUANDO" "$*" >> "$REGISTRO" || falha "não deu para gravar em $REGISTRO"; echo "registro: $QUANDO $*"; }
+  registrar "início alvo=$ALVO ref_digitado=$RESPOSTA commit=$COMMIT arquivo=$ARQ sha256=$HASH wrapper_sha256=$HASH_WRAPPER"
+  set +e; "${C1[@]}"; RC1=$?; set -e
+  registrar "correção código=$RC1"
+  if [ $RC1 != 0 ]; then
+    echo "A CORREÇÃO FALHOU (código $RC1): a transação voltou. Não rode o conferir nem o E2E; traga o erro inteiro." >&2
+    exit $RC1
+  fi
+  SAIDA_CONFERIR="$DIR_REGISTRO/conferir-$QUANDO.txt"
+  set +e; "${C2[@]}" > "$SAIDA_CONFERIR"; RC2=$?; set -e
+  cat "$SAIDA_CONFERIR"
+  registrar "conferir código=$RC2 saída=$SAIDA_CONFERIR sha256=$(sha256sum "$SAIDA_CONFERIR" | cut -c1-64)"
+  echo "E2E DA HOMOLOGAÇÃO CONTINUA BLOQUEADO: compare $SAIDA_CONFERIR com a referência (ação deriva, SEG-03). Se divergir, pare."
+  exit $RC2
 elif [ $ESCREVE = 1 ]; then
   # O que está pendente, por consulta só de leitura, antes de pedir a confirmação.
   if [ "$ACAO" = push ]; then
