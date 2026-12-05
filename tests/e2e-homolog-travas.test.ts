@@ -1,7 +1,10 @@
 /* TEST-4: travas do scripts/e2e-homolog.mjs (E2E contra a homologação). NÃO conecta em nada e não sobe servidor:
    roda uma cópia do script numa pasta temporária, com --so-travas, um keepassxc-cli FALSO (um .mjs que imprime Notes
    falsas) e um .env.local falso com valores "da produção". Confere cada recusa, o caminho que passa e que nenhum valor
-   secreto falso aparece na saída (stdout e stderr), em caso nenhum. */
+   secreto falso aparece na saída (stdout e stderr), em caso nenhum.
+   A consulta /auth/v1/settings (a homologação aceita a chave?) também é falsa: o processo do script sobe com
+   --import de um fetch falso que faz o papel do gateway (200 só para a chave "da homologação"; 401 para as outras) e
+   recusa qualquer outro endereço. Nada sai para a rede. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -37,6 +40,24 @@ fs.writeFileSync(CLI, [
   "process.stdout.write(fs.readFileSync(process.env.FALSO_NOTAS, 'utf8'));",
 ].join('\n'));
 
+// fetch falso (gateway da homologação): 200 com o formato do Auth só para FETCH_CHAVE_ACEITA; 401 "Invalid API key" para
+// as outras; FETCH_FALSO força um caso (rede, 500, 200 sem o formato do Auth). Grava URL e cabeçalhos (sem valor) no log.
+const FETCH_FALSO = path.join(TMP, 'fetch-falso.mjs');
+fs.writeFileSync(FETCH_FALSO, [
+  "import fs from 'node:fs';",
+  'globalThis.fetch = async (url, opcoes = {}) => {',
+  '  const h = opcoes.headers ?? {};',
+  "  if (process.env.FETCH_LOG) fs.appendFileSync(process.env.FETCH_LOG, JSON.stringify({ url: String(url), cabecalhos: Object.keys(h).sort(), chaveCerta: h.apikey === process.env.FETCH_CHAVE_ACEITA, redirect: opcoes.redirect ?? null }) + '\\n');",
+  "  if (!String(url).endsWith('/auth/v1/settings')) throw new Error('fetch falso: endereço inesperado');",
+  '  const modo = process.env.FETCH_FALSO ?? "";',
+  "  if (modo === 'rede') throw new TypeError('fetch failed');",
+  "  if (modo === '500') return new Response('erro', { status: 500 });",
+  "  if (modo === '200-sem-auth') return new Response('<html>ok</html>', { status: 200 });",
+  "  if (h.apikey !== process.env.FETCH_CHAVE_ACEITA) return new Response(JSON.stringify({ message: 'Invalid API key' }), { status: 401, headers: { 'content-type': 'application/json' } });",
+  "  return new Response(JSON.stringify({ external: { email: true }, disable_signup: true }), { status: 200, headers: { 'content-type': 'application/json' } });",
+  '};',
+].join('\n'));
+
 const NOTAS_OK: Record<string, string> = {
   HOMOLOG_REF: H, NEXT_PUBLIC_SUPABASE_URL: URL_OK, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: CHAVE,
   E2E_ADMIN_EMAIL: EMAIL, E2E_ADMIN_SENHA: SENHA,
@@ -46,8 +67,8 @@ function rodar(notas: Record<string, string> | string, extra: Record<string, str
   const arq = path.join(TMP, `notas-${++n}.txt`);
   fs.writeFileSync(arq, typeof notas === 'string' ? notas : Object.entries(notas).map(([k, v]) => `${k}=${v}`).join('\n'));
   const env = { PATH: process.env.PATH ?? '', SystemRoot: process.env.SystemRoot ?? '',
-    E2E_HOMOLOG_CLI: CLI, FALSO_NOTAS: arq, ...extra } as unknown as NodeJS.ProcessEnv;
-  const r = spawnSync(process.execPath, [path.join(TMP, 'scripts/e2e-homolog.mjs'), '--so-travas'],
+    E2E_HOMOLOG_CLI: CLI, FALSO_NOTAS: arq, FETCH_CHAVE_ACEITA: CHAVE, ...extra } as unknown as NodeJS.ProcessEnv;
+  const r = spawnSync(process.execPath, ['--import', pathToFileURL(FETCH_FALSO).href, path.join(TMP, 'scripts/e2e-homolog.mjs'), '--so-travas'],
     { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   const saida = `${r.stdout}${r.stderr}`;
   for (const s of NAO_PODE_VAZAR) assert.ok(!saida.includes(s), `vazou um valor secreto falso na saída: ${saida}`);
@@ -74,7 +95,8 @@ test('passa com as Notes certas; anula as chaves do .env.local (só nomes na sa�
 });
 test('passa com JWT anon da homologação e sem login do admin', () => {
   const { E2E_ADMIN_EMAIL: _e, E2E_ADMIN_SENHA: _s, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: _k, ...resto } = NOTAS_OK;
-  const r = rodar({ ...resto, NEXT_PUBLIC_SUPABASE_ANON_KEY: jwt({ role: 'anon', ref: H }) });
+  const chave = jwt({ role: 'anon', ref: H });   // o gateway falso aceita esta (a da homologação, neste teste)
+  const r = rodar({ ...resto, NEXT_PUBLIC_SUPABASE_ANON_KEY: chave }, { FETCH_CHAVE_ACEITA: chave });
   passa(r);
   assert.match(r.saida, /teste do admin fica pulado/);
 });
@@ -117,6 +139,48 @@ test('recusa o ref da produção herdado do ambiente numa variável qualquer', (
   recusa(rodar(NOTAS_OK, { QUALQUER_COISA: `https://${P}.supabase.co` }), /PRODUÇÃO.*QUALQUER_COISA/));
 test('recusa quando o keepassxc-cli falha, sem mostrar a saída dele', () => recusa(rodar(NOTAS_OK, { FALSO_SAIDA: '1' }), /keepassxc-cli falhou \(saída 1\)/));
 test('recusa quando o keepassxc-cli não existe', () => recusa(rodar(NOTAS_OK, { E2E_HOMOLOG_CLI: path.join(TMP, 'nao-existe.exe') }), /não encontrado/));
+
+// ---- a homologação aceita a chave? (/auth/v1/settings, respostas falsas) ------------------------------------------
+const CHAVE_OUTRO_PROJETO = 'sb_publishable_OUTROprojetoFALSA456';
+const CHAVE_INVALIDA = 'sb_publishable_INVALIDAfalsa000';
+const NAO_VAZAR_CHAVES = [CHAVE_OUTRO_PROJETO, CHAVE_INVALIDA];
+const semVazar = (r: ReturnType<typeof rodar>) => { for (const c of NAO_VAZAR_CHAVES) assert.ok(!r.saida.includes(c), `vazou a chave: ${r.saida}`); return r; };
+
+test('chave viva: consulta só GET <URL>/auth/v1/settings, com a chave no apikey, sem seguir redirecionamento', () => {
+  const log = path.join(TMP, 'fetch-1.log');
+  passa(rodar(NOTAS_OK, { FETCH_LOG: log }));
+  const chamadas = fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  assert.equal(chamadas.length, 1);
+  assert.equal(chamadas[0].url, `${URL_OK}/auth/v1/settings`);
+  assert.deepEqual(chamadas[0].cabecalhos, ['Accept', 'apikey']);
+  assert.equal(chamadas[0].chaveCerta, true);
+  assert.equal(chamadas[0].redirect, 'error');
+});
+test('chave viva: recusa chave pública de OUTRO projeto (401 do gateway), sem mostrar a chave', () =>
+  recusa(semVazar(rodar({ ...NOTAS_OK, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: CHAVE_OUTRO_PROJETO })), /não aceita a chave pública.*401/));
+test('chave viva: recusa chave inválida (401), sem mostrar a chave', () =>
+  recusa(semVazar(rodar({ ...NOTAS_OK, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: CHAVE_INVALIDA })), /não aceita a chave pública.*401/));
+test('chave viva: recusa quando a rede falha', () => recusa(rodar(NOTAS_OK, { FETCH_FALSO: 'rede' }), /não deu para consultar/));
+test('chave viva: recusa resposta diferente de 200', () => recusa(rodar(NOTAS_OK, { FETCH_FALSO: '500' }), /respondeu 500/));
+test('chave viva: recusa 200 sem o formato do Auth', () => recusa(rodar(NOTAS_OK, { FETCH_FALSO: '200-sem-auth' }), /sem o formato do Auth/));
+test('chave viva: com a porta ocupada, recusa antes de consultar a rede', async () => {
+  const srv = net.createServer();
+  await new Promise<void>((ok) => srv.listen(3100, '127.0.0.1', () => ok()));
+  try {
+    const log = path.join(TMP, 'fetch-porta.log');
+    recusa(rodar(NOTAS_OK, { FETCH_LOG: log }), /porta 3100 está ocupada/);
+    assert.ok(!fs.existsSync(log), 'consultou a rede com a porta ocupada');
+  } finally { await new Promise<void>((ok) => srv.close(() => ok())); }
+});
+test('conferirChaveViva (direto): 200 com "external" passa; 401, 403, JSON sem "external" e exceção recusam', async () => {
+  const { conferirChaveViva } = await import(pathToFileURL(path.join(TMP, 'scripts/e2e-homolog.mjs')).href);
+  const resp = (status: number, corpo: string) => async () => new Response(corpo, { status });
+  await conferirChaveViva(URL_OK + '/', CHAVE, resp(200, '{"external":{}}'));
+  for (const [buscar, motivo] of [
+    [resp(401, '{"message":"Invalid API key"}'), /401/], [resp(403, '{}'), /respondeu 403/],
+    [resp(200, '{"outra":1}'), /formato do Auth/], [async () => { throw new Error('x'); }, /não deu para consultar/],
+  ] as const) await assert.rejects(conferirChaveViva(URL_OK, CHAVE, buscar), motivo);
+});
 
 test('recusa com a porta 3100 ocupada', async () => {
   const srv = net.createServer();

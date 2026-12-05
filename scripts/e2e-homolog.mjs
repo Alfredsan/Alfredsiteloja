@@ -12,6 +12,8 @@
      - o ref da produção não pode aparecer em NENHUM valor (nem das Notes, nem do ambiente que vai para o servidor);
      - a URL tem de ser exatamente https://<HOMOLOG_REF>.supabase.co (sem usuário, porta, caminho ou consulta);
      - a chave tem de ser pública: sb_publishable_… ou JWT com role=anon e ref da homologação;
+     - a homologação tem de aceitar a chave: GET /auth/v1/settings com ela responde 200 no formato do Auth (antes de
+       subir o servidor; 401 = chave de outro projeto ou inválida);
      - a porta 3100 tem de estar livre (não reaproveita servidor: um `next dev` antigo poderia estar na produção).
    O servidor recebe as variáveis no ambiente do processo. O Next não troca variável já definida pelo .env.local, e as
    outras chaves do .env.local (as da produção) vão vazias, para o Next não carregá-las.
@@ -122,6 +124,30 @@ export function montarAmbiente(herdado, vars) {
   return { env, anuladas };
 }
 
+/** A chave é aceita pela homologação? Uma leitura só, sem dado: GET /auth/v1/settings com a chave no apikey.
+    O formato da chave não basta (sb_publishable_… não traz o ref; uma de outro projeto ou revogada passaria e o servidor
+    só levaria 401 "Invalid API key" do gateway em toda consulta, como em 04/12). Tem de responder 200 com o formato do
+    Auth (campo "external"); qualquer outra coisa recusa. Nunca imprime a chave nem o corpo da resposta. */
+export async function conferirChaveViva(url, chave, buscar = globalThis.fetch) {
+  const alvo = `${String(url).replace(/\/+$/, '')}/auth/v1/settings`;
+  let resp;
+  try {
+    resp = await buscar(alvo, { headers: { apikey: chave, Accept: 'application/json' }, redirect: 'error',
+      signal: AbortSignal.timeout(10000) });
+  } catch {
+    recusa(`não deu para consultar ${HOMOLOG_REF}.supabase.co/auth/v1/settings (rede, redirecionamento ou tempo esgotado)`);
+  }
+  if (resp.status === 401) {
+    recusa('a homologação não aceita a chave pública das Notes (401 em /auth/v1/settings: chave de outro projeto, revogada ou inválida)');
+  }
+  if (resp.status !== 200) recusa(`/auth/v1/settings da homologação respondeu ${resp.status} (esperado 200)`);
+  let corpo = null;
+  try { corpo = await resp.json(); } catch { /* corpo que não é JSON: recusa abaixo */ }
+  if (!corpo || typeof corpo !== 'object' || !Object.hasOwn(corpo, 'external')) {
+    recusa('/auth/v1/settings respondeu 200 sem o formato do Auth do Supabase');
+  }
+}
+
 function portaLivre(porta) {
   const conecta = (host) => new Promise((ok) => {
     const s = net.connect({ port: porta, host });
@@ -161,8 +187,9 @@ async function main() {
   const vars = conferirNotas(lerNotas(lerKeePass()));
   const { env, anuladas } = montarAmbiente(process.env, vars);
   if (!(await portaLivre(PORTA))) recusa(`a porta ${PORTA} está ocupada (o E2E da homologação não reaproveita servidor)`);
+  await conferirChaveViva(vars.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
 
-  console.log(`Travas ok: host ${HOMOLOG_REF}.supabase.co, chave pública, porta ${PORTA} livre.`);
+  console.log(`Travas ok: host ${HOMOLOG_REF}.supabase.co, chave pública aceita pela homologação (/auth/v1/settings 200), porta ${PORTA} livre.`);
   console.log(`Variáveis das Notes passadas ao servidor: ${Object.keys(vars).sort().join(', ')}`);
   console.log(`Chaves do .env.local anuladas (vazias) para o servidor: ${anuladas.join(', ') || '(nenhuma)'}`);
   console.log(`Login do admin: ${vars.E2E_ADMIN_EMAIL ? 'definido' : 'ausente (o teste do admin fica pulado)'}`);
