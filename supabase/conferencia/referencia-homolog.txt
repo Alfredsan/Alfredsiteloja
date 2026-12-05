@@ -1,0 +1,118 @@
+== 1. Esquemas que o PostgREST expõe (no Supabase, o valor de verdade fica no painel: Settings > API > Exposed schemas)
+1 authenticator pgrst.db_schemas = (não definido no banco; conferir no painel e pela chamada HTTP do checklist)
+== 2a. Esquemas: USAGE e CREATE de anon e authenticated
+2a catalogo  anon          usage=f create=f
+2a catalogo  authenticated usage=t create=f
+2a public    anon          usage=t create=f
+2a public    authenticated usage=t create=f
+== 2b. Tabelas e views: privilégio efetivo (tabela inteira; "col:" = só em algumas colunas) e RLS
+2b catalogo  bairros                      r rls=true anon          -
+2b catalogo  bairros                      r rls=true authenticated SELECT,INSERT,UPDATE,DELETE
+2b catalogo  canais                       r rls=true anon          -
+2b catalogo  canais                       r rls=true authenticated -
+2b catalogo  categorias                   r rls=true anon          -
+2b catalogo  categorias                   r rls=true authenticated SELECT,INSERT,UPDATE,DELETE
+2b catalogo  combo_itens                  r rls=true anon          -
+2b catalogo  combo_itens                  r rls=true authenticated SELECT,INSERT,UPDATE,DELETE
+2b catalogo  combos                       r rls=true anon          -
+2b catalogo  combos                       r rls=true authenticated SELECT,INSERT,UPDATE,DELETE
+2b catalogo  cupons                       r rls=true anon          -
+2b catalogo  cupons                       r rls=true authenticated SELECT,INSERT,UPDATE,DELETE
+2b catalogo  ficha_base                   r rls=true anon          -
+2b catalogo  ficha_base                   r rls=true authenticated SELECT,INSERT,UPDATE,DELETE
+2b catalogo  ficha_produto                r rls=true anon          -
+2b catalogo  ficha_produto                r rls=true authenticated SELECT,INSERT,UPDATE,DELETE
+2b catalogo  fornecedores                 r rls=true anon          -
+2b catalogo  fornecedores                 r rls=true authenticated SELECT,INSERT,UPDATE,DELETE
+2b catalogo  grupos_opcoes                r rls=true anon          -
+2b catalogo  grupos_opcoes                r rls=true authenticated SELECT,INSERT,UPDATE,DELETE
+2b catalogo  horarios                     r rls=true anon          -
+2b catalogo  horarios                     r rls=true authenticated SELECT,INSERT,UPDATE,DELETE
+2b catalogo  insumos                      r rls=true anon          -
+2b catalogo  insumos                      r rls=true authenticated SELECT,INSERT,UPDATE,DELETE
+2b catalogo  inventario_inicial           r rls=true anon          -
+2b catalogo  inventario_inicial           r rls=true authenticated SELECT,INSERT,UPDATE,DELETE
+2b catalogo  limites_sabores              r rls=true anon          -
+2b catalogo  limites_sabores              r rls=true authenticated -
+2b catalogo  lojas                        r rls=true anon          -
+2b catalogo  lojas                        r rls=true authenticated -
+2b catalogo  mapeamento_legado            r rls=true anon          -
+2b catalogo  mapeamento_legado            r rls=true authenticated -
+2b catalogo  membros_loja                 r rls=true anon          -
+2b catalogo  membros_loja                 r rls=true authenticated SELECT
+2b catalogo  movimentos_estoque           r rls=true anon          -
+2b catalogo  movimentos_estoque           r rls=true authenticated SELECT
+2b catalogo  opcoes                       r rls=true anon          -
+2b catalogo  opcoes                       r rls=true authenticated SELECT,INSERT,UPDATE,DELETE
+2b catalogo  parametros_custo             r rls=true anon          -
+2b catalogo  parametros_custo             r rls=true authenticated SELECT,INSERT,UPDATE,DELETE
+2b catalogo  precos_produto_canal         r rls=true anon          -
+2b catalogo  precos_produto_canal         r rls=true authenticated SELECT,INSERT,UPDATE,DELETE
+2b catalogo  produtos                     r rls=true anon          -
+2b catalogo  produtos                     r rls=true authenticated SELECT,INSERT,UPDATE,DELETE
+2b catalogo  receitas_producao            r rls=true anon          -
+2b catalogo  receitas_producao            r rls=true authenticated SELECT,INSERT,UPDATE,DELETE
+2b catalogo  variacoes                    r rls=true anon          -
+2b catalogo  variacoes                    r rls=true authenticated -
+2b catalogo  vw_saldo_estoque             v rls=- anon          -
+2b catalogo  vw_saldo_estoque             v rls=- authenticated SELECT
+2b public    admins                       r rls=true anon          -
+2b public    admins                       r rls=true authenticated SELECT
+2b public    bairros                      r rls=true anon          SELECT
+2b public    bairros                      r rls=true authenticated SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER
+2b public    categorias                   r rls=true anon          SELECT
+2b public    categorias                   r rls=true authenticated SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER
+2b public    cupons                       r rls=true anon          SELECT
+2b public    cupons                       r rls=true authenticated SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER
+2b public    grupos_opcoes                r rls=true anon          SELECT
+2b public    grupos_opcoes                r rls=true authenticated SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER
+2b public    horarios                     r rls=true anon          SELECT
+2b public    horarios                     r rls=true authenticated SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER
+2b public    loja                         r rls=true anon          SELECT
+2b public    loja                         r rls=true authenticated SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER
+2b public    opcoes                       r rls=true anon          SELECT
+2b public    opcoes                       r rls=true authenticated SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER
+2b public    produtos                     r rls=true anon          SELECT
+2b public    produtos                     r rls=true authenticated SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER
+2b public    vw_bairros_web               v rls=- anon          SELECT
+2b public    vw_bairros_web               v rls=- authenticated SELECT
+== 2c. Funções que anon e authenticated executam (public e catalogo)
+2c catalogo  catalogo.fn_papel_na_loja(uuid)               authenticated
+2c public    is_admin()                                    anon         
+2c public    is_admin()                                    authenticated
+2c public    salvar_loja(uuid,jsonb,jsonb)                 authenticated
+== 2d. Privilégios padrão (objetos FUTUROS) em public e catalogo
+2d public    dono=postgres tipo=S acl={postgres=rwU/postgres}
+2d public    dono=postgres tipo=f acl={postgres=X/postgres}
+2d public    dono=postgres tipo=r acl={postgres=arwdDxtm/postgres,anon=Dxtm/postgres,authenticated=Dxtm/postgres,service_role=Dxtm/postgres}
+2d public    dono=supabase_admin tipo=S acl={postgres=rwU/supabase_admin,anon=rwU/supabase_admin,authenticated=rwU/supabase_admin,service_role=rwU/supabase_admin}
+2d public    dono=supabase_admin tipo=f acl={postgres=X/supabase_admin,anon=X/supabase_admin,authenticated=X/supabase_admin,service_role=X/supabase_admin}
+2d public    dono=supabase_admin tipo=r acl={postgres=arwdDxtm/supabase_admin,anon=arwdDxtm/supabase_admin,authenticated=arwdDxtm/supabase_admin,service_role=arwdDxtm/supabase_admin}
+== 3a. vw_bairros_web: dono, opções e ACL
+3a dono=vw_bairros_web_dono opcoes=security_invoker=false,security_barrier=true acl={vw_bairros_web_dono=arwdDxtm/vw_bairros_web_dono,anon=r/vw_bairros_web_dono,authenticated=r/vw_bairros_web_dono,service_role=r/vw_bairros_web_dono}
+== 3b. vw_bairros_web_dono: atributos e CREATE em public (a senha não aparece em pg_roles, que sempre mostra ********;
+no Supabase o postgres não lê pg_authid. login=f já impede o uso de qualquer senha. Local: o pgTAP confere a senha nula)
+3b login=f super=f bypassrls=f createdb=f createrole=f replication=f inherit=f connlimit=-1 validade=nenhuma create_em_public=f
+== 3c. vw_bairros_web_dono: de quem é membro e quem é membro dela
+3c postgres membro de vw_bairros_web_dono (admin=t, inherit=f, set=f)
+3c total de vínculos = 1
+== 3d. vw_bairros_web_dono: o que ela lê no catalogo (colunas) e as políticas dela (a própria view, de que é dona, fica fora)
+3d catalogo.bairros: ativo:SELECT cidade:SELECT id:SELECT loja_id:SELECT nome:SELECT polo_id:SELECT taxa:SELECT
+3d catalogo.lojas: ativo:SELECT id:SELECT
+3d tabelas inteiras no catalogo = 0
+3d política catalogo.bairros bairros_view_publica para vw_bairros_web_dono: ativo
+3d política catalogo.lojas lojas_view_publica para vw_bairros_web_dono: ativo
+== 3e. Depois da migration: MEMBROS da vw_bairros_web_dono, de que ela é membro, e dono da view. TRAVA (ADR-060, 04/12):
+- no Supabase (o superusuário de bootstrap, oid 10, é supabase_admin): exatamente 1 membro, postgres concedido por supabase_admin com
+admin=t, inherit=f, set=f (vínculo automático de quem cria a role sem ser superusuário, aceito pelo Alfredo);
+- fora do Supabase (Postgres local do roteiro: bootstrap postgres, migration rodada por superusuário; o roles.sql
+da produção cria uma role supabase_admin, que não é a de bootstrap): nenhum membro;
+- nos dois: a role não é membro de nada, anon e authenticated não são membros dela (nem direta nem
+indiretamente, por qualquer cadeia de roles) e o dono da view é vw_bairros_web_dono.
+Qualquer outra coisa: "3e FALHOU" e a conferência para com erro (não tirar nada: levar ao Alfredo).
+3e membro: postgres (concedido por supabase_admin, admin=t, inherit=f, set=f)
+3e total de membros = 1
+3e dono da public.vw_bairros_web = vw_bairros_web_dono
+3e anon membro da vw_bairros_web_dono (direto ou indireto) = f
+3e authenticated membro da vw_bairros_web_dono (direto ou indireto) = f
+3e veredito: OK (Supabase: só o vínculo aceito no ADR-060, postgres por supabase_admin, admin=t, inherit=f, set=f; anon e authenticated não são membros; dono da view = vw_bairros_web_dono)
