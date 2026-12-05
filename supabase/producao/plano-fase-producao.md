@@ -170,6 +170,13 @@ staging 298343d  MANIFEST e7c860ae…  (SHA-256 completo e lista de arquivos: <p
     - **API:** chamada HTTP de leitura com a chave pública pedindo o perfil `catalogo` (`Accept-Profile: catalogo`):
       tem de dar **406 com `PGRST106`**, como na homologação. Na produção, antes do push, o `catalogo` nem existe; a
       chamada repete-se depois do push.
+    - **GraphQL** (`pg_graphql`, achado da deriva de 04/12, ADR-064 do cofre): a extensão está instalada? em que
+      versão e schema (`pg_extension`)? `anon` e `authenticated` têm `USAGE` no `graphql_public` e `EXECUTE` em
+      `graphql_public.graphql(...)`? `pg_graphql` reflete os schemas em que a role tem `USAGE` e as tabelas em que tem
+      `SELECT`, então, se ela estiver ligada, qualquer privilégio do `anon` no `catalogo` vira exposição pelo
+      `/graphql/v1`, independentemente do `pgrst.db_schemas`. Pela API: `POST /graphql/v1` com a chave pública e uma
+      introspecção (`__schema { types { name } }`), só leitura: tem de responder "pg_graphql extension is not enabled"
+      **ou** não listar nenhum tipo do `catalogo` (na homologação, em 04/12: extensão desligada). Nos três lados.
 11. As seções `1`, `2a`–`2d` do `conferencia/pos-aplicacao.sql`.
 12. **Impressão digital** do `public`, em duas versões: a linha inteira e **sem `loja_id`** (`to_jsonb(t) - 'loja_id'`).
     A coluna só nasce com o push (200005, nas 8 tabelas), então a impressão com a linha inteira muda no push e na
@@ -213,11 +220,20 @@ Fase 1** (o que a homologação não representava):
 | `btree_gist` existente | Aceita, mas registrada: muda a volta atrás (não remover). |
 | Histórico de migrations diferente do previsto no MIG-01 | **Bloqueia.** |
 | Schemas expostos diferentes entre SQL, painel e API, ou `catalogo` sem `406 PGRST106` depois do push | **Bloqueia.** |
+| `pg_graphql` ligado em um lado e desligado em outro | Não bloqueia sozinho; registrado, e a introspecção do `/graphql/v1` passa a ser conferida em toda etapa. |
+| Algum tipo do `catalogo` na introspecção do `/graphql/v1` com a chave pública | **Bloqueia.** |
 | Collation ou versão maior diferente da homologação | Não bloqueia sozinha; a impressão digital do `catalogo` deixa de ser comparável com a da homologação e a prova passa a ser só por contagem e pelas cotações. |
 
 Uma diferença que não está na tabela **bloqueia** até ser classificada pelo Alfredo.
 
 ## 5. Passos da fase (cada um com OK separado do Alfredo, nesta ordem)
+
+**Toda etapa começa pela ação `deriva`** (ADR-064 do cofre; desenho no card SEG-03): roda o `conferir` só de leitura e
+compara com a saída de referência versionada daquele alvo. Qualquer diferença **para a etapa** antes de ela começar,
+e vai ao Alfredo com o diff. A referência só muda por PR (o PR que muda o contrato traz a referência nova); nunca se
+atualiza a referência para aceitar uma deriva. Na produção, a primeira referência é gerada pelo inventário da etapa 1 e
+entra no repositório por PR; até lá, a `deriva` da produção não existe e a fase não passa da etapa 2.
+Nenhuma alteração direta no banco (SQL Editor, `psql` à mão, painel de tabelas) acontece em etapa nenhuma.
 
 **Congelamento de escrita**, do início da etapa 3 até o fim da etapa 9:
 - **loja fechada** (site sem pedido; se o site não grava pedido no banco, registrar isso);
@@ -229,7 +245,7 @@ Uma diferença que não está na tabela **bloqueia** até ser classificada pelo 
 
 | Etapa | O que | Quem roda | Prova esperada |
 |---|---|---|---|
-| 1 | **Inventário só de leitura** (pode rodar antes da decisão (e), com OK na hora) | Claude Code | Três lados comparados pela seção 4.4; diferenças registradas no cofre (critério 3). |
+| 1 | **Inventário só de leitura** (pode rodar antes da decisão (e), com OK na hora) | Claude Code | `deriva` da homologação limpa (referência dela); três lados comparados pela seção 4.4; diferenças registradas no cofre (critério 3); a saída da produção vira a proposta de referência da `deriva` da produção (PR). |
 | 2 | **Backup do dia com restauração testada** | Claude Code (`backup` só lê) | Ver seção 7. Restaurado num Postgres 17 descartável; inventário do restaurado = inventário da produção (mesmos hashes de seção). Cardápio do app lido da produção pela chave pública, SHA-256 registrado. |
 | 3 | **Início do congelamento + inventário de novo** | Alfredo congela; Claude Code lê | Hashes iguais aos da etapa 1 (ou diferenças da tabela 4.4 aceitas). |
 | 4 | **MIG-01: repair do histórico** | Alfredo (duas confirmações) | `applied 20261005120000 20261005130000` e `reverted 20261115062110`. Só a tabela do histórico muda. |
