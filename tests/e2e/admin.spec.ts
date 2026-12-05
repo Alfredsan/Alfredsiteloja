@@ -29,8 +29,18 @@ test('dono entra, vê o painel e sai', async ({ page }) => {
   await page.locator('#senha').fill(senha!);
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page).toHaveURL(/\/admin$/);
-  await expect(page.getByText('Pizzaria Chefe Paulista')).toBeVisible();
-  await expect(page.getByText(`Entrou como ${email}`)).toBeVisible();
+  // Desde a T19 o painel usa o CabecalhoAdmin: "Administração", o e-mail da sessão
+  // no subtítulo e as abas. Antes, o teste procurava "Pizzaria Chefe Paulista", que só
+  // sobrou no título da aba (e passava pelo anunciador de rotas do Next), e
+  // "Entrou como …", que saiu do painel.
+  // o <header> está dentro do <main>, então não tem o papel "banner"
+  const cabecalho = page.locator('header', { hasText: 'Administração' });
+  await expect(cabecalho).toBeVisible();
+  await expect(cabecalho).toContainText(email!);
+  await expect(page.getByRole('navigation', { name: 'Seções do painel' }).getByRole('link', { name: 'Resumo' }))
+    .toHaveAttribute('aria-current', 'page');
+  // só o admin vê o resumo; fora de `admins` a página mostra "Sem acesso"
+  await expect(page.getByText('Categorias', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Sair' }).click();
   await expect(page).toHaveURL(/\/admin\/login$/);
   await page.goto('/admin');
