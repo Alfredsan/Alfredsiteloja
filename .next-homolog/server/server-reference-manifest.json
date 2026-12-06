@@ -1,0 +1,42 @@
+{
+  "node": {
+    "00ee895e80dbbac15cc4f6b0e4a70990cccf0dbca0": {
+      "workers": {
+        "app/admin/login/page": {
+          "moduleId": "(action-browser)/./node_modules/next/dist/build/webpack/loaders/next-flight-action-entry-loader.js?actions=%5B%5B%22C%3A%5C%5CProjetos.Sites%5C%5CAlfredsiteloja%5C%5Csrc%5C%5Capp%5C%5Cadmin%5C%5Cacoes.ts%22%2C%5B%7B%22id%22%3A%2200ee895e80dbbac15cc4f6b0e4a70990cccf0dbca0%22%2C%22exportedName%22%3A%22sair%22%2C%22filename%22%3A%22..%2FC%3A%5C%5CProjetos.Sites%5C%5CAlfredsiteloja%5C%5Csrc%5C%5Capp%5C%5Cadmin%5C%5Cacoes.ts%22%7D%2C%7B%22id%22%3A%226007f398bfb0116a9180a4d1cf391e8088f9e42486%22%2C%22exportedName%22%3A%22entrar%22%2C%22filename%22%3A%22..%2FC%3A%5C%5CProjetos.Sites%5C%5CAlfredsiteloja%5C%5Csrc%5C%5Capp%5C%5Cadmin%5C%5Cacoes.ts%22%7D%5D%5D%5D&__client_imported__=true!",
+          "async": false
+        },
+        "app/admin/page": {
+          "moduleId": "(rsc)/./node_modules/next/dist/build/webpack/loaders/next-flight-action-entry-loader.js?actions=%5B%5B%22C%3A%5C%5CProjetos.Sites%5C%5CAlfredsiteloja%5C%5Csrc%5C%5Capp%5C%5Cadmin%5C%5Cacoes.ts%22%2C%5B%7B%22id%22%3A%2200ee895e80dbbac15cc4f6b0e4a70990cccf0dbca0%22%2C%22exportedName%22%3A%22sair%22%2C%22filename%22%3A%22..%2FC%3A%5C%5CProjetos.Sites%5C%5CAlfredsiteloja%5C%5Csrc%5C%5Capp%5C%5Cadmin%5C%5Cacoes.ts%22%7D%2C%7B%22id%22%3A%226007f398bfb0116a9180a4d1cf391e8088f9e42486%22%2C%22exportedName%22%3A%22entrar%22%2C%22filename%22%3A%22..%2FC%3A%5C%5CProjetos.Sites%5C%5CAlfredsiteloja%5C%5Csrc%5C%5Capp%5C%5Cadmin%5C%5Cacoes.ts%22%7D%5D%5D%5D&__client_imported__=!",
+          "async": false
+        }
+      },
+      "layer": {
+        "app/admin/login/page": "action-browser",
+        "app/admin/page": "rsc"
+      },
+      "filename": "../C:\\Projetos.Sites\\Alfredsiteloja\\src\\app\\admin\\acoes.ts",
+      "exportedName": "sair"
+    },
+    "6007f398bfb0116a9180a4d1cf391e8088f9e42486": {
+      "workers": {
+        "app/admin/login/page": {
+          "moduleId": "(action-browser)/./node_modules/next/dist/build/webpack/loaders/next-flight-action-entry-loader.js?actions=%5B%5B%22C%3A%5C%5CProjetos.Sites%5C%5CAlfredsiteloja%5C%5Csrc%5C%5Capp%5C%5Cadmin%5C%5Cacoes.ts%22%2C%5B%7B%22id%22%3A%2200ee895e80dbbac15cc4f6b0e4a70990cccf0dbca0%22%2C%22exportedName%22%3A%22sair%22%2C%22filename%22%3A%22..%2FC%3A%5C%5CProjetos.Sites%5C%5CAlfredsiteloja%5C%5Csrc%5C%5Capp%5C%5Cadmin%5C%5Cacoes.ts%22%7D%2C%7B%22id%22%3A%226007f398bfb0116a9180a4d1cf391e8088f9e42486%22%2C%22exportedName%22%3A%22entrar%22%2C%22filename%22%3A%22..%2FC%3A%5C%5CProjetos.Sites%5C%5CAlfredsiteloja%5C%5Csrc%5C%5Capp%5C%5Cadmin%5C%5Cacoes.ts%22%7D%5D%5D%5D&__client_imported__=true!",
+          "async": false
+        },
+        "app/admin/page": {
+          "moduleId": "(rsc)/./node_modules/next/dist/build/webpack/loaders/next-flight-action-entry-loader.js?actions=%5B%5B%22C%3A%5C%5CProjetos.Sites%5C%5CAlfredsiteloja%5C%5Csrc%5C%5Capp%5C%5Cadmin%5C%5Cacoes.ts%22%2C%5B%7B%22id%22%3A%2200ee895e80dbbac15cc4f6b0e4a70990cccf0dbca0%22%2C%22exportedName%22%3A%22sair%22%2C%22filename%22%3A%22..%2FC%3A%5C%5CProjetos.Sites%5C%5CAlfredsiteloja%5C%5Csrc%5C%5Capp%5C%5Cadmin%5C%5Cacoes.ts%22%7D%2C%7B%22id%22%3A%226007f398bfb0116a9180a4d1cf391e8088f9e42486%22%2C%22exportedName%22%3A%22entrar%22%2C%22filename%22%3A%22..%2FC%3A%5C%5CProjetos.Sites%5C%5CAlfredsiteloja%5C%5Csrc%5C%5Capp%5C%5Cadmin%5C%5Cacoes.ts%22%7D%5D%5D%5D&__client_imported__=!",
+          "async": false
+        }
+      },
+      "layer": {
+        "app/admin/login/page": "action-browser",
+        "app/admin/page": "rsc"
+      },
+      "filename": "../C:\\Projetos.Sites\\Alfredsiteloja\\src\\app\\admin\\acoes.ts",
+      "exportedName": "entrar"
+    }
+  },
+  "edge": {},
+  "encryptionKey": "03UsYbTBFrD52c3AQ/ASTjG/0iJVV6D9uaNXOEvIIG8="
+}
