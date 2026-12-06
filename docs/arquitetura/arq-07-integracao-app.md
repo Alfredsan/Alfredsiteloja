@@ -1,7 +1,9 @@
 # ARQ-07: integração da cotação no app (plano, sem código)
 
 > **Autor:** Claude Code. **Estado:** plano, **nada implementado**. 05/12/2026, pedido pelo Alfredo depois do fechamento da Fase 1 na
-> homologação (ADR-065 do cofre).
+> homologação (ADR-065 do cofre). **Revisão de 06/12:** parecer do ChatGPT (GOV-01) e decisões D1–D6 do Alfredo aplicados (seção 11);
+> D2 restrita (seção 4.1), D3 sem códigos de cupom em leitura pública, teste de vazamento com chave-canário (seção 8.1), limite de
+> requisições pelo IP da plataforma (seção 3.1), paridade como artefato fechado (seção 8.2) e critérios PROD-01 atualizados (seção 10).
 > **Parte de:** `docs/arquitetura/arq-07-plano.md` (v2, com o parecer GOV-01), `ddl-alvo.md` e o que foi provado na homologação
 > (`lyxlfhoajxqsdxodlqph`).
 > **Produção:** nada aqui toca a produção. A fase de produção do banco (PROD-01) só começa depois dos critérios da seção 10.
@@ -13,8 +15,10 @@
    cupom, a taxa de serviço, o pedido mínimo e o horário. O app faz **uma chamada só**.
 3. O "Enviar no WhatsApp" passa a cotar antes de abrir o WhatsApp. Se o total do servidor for diferente do da tela, o cliente vê o
    total novo e confirma de novo.
-4. O cardápio passa a ler do `catalogo` **por fatias**, cada uma com chave liga/desliga no servidor e volta atrás testada. O `public`
-   continua lá, intacto, até a última fatia (expandir e depois contrair).
+4. O cardápio passa a ler do `catalogo` **por fatias**, cada uma com chave liga/desliga no servidor e volta atrás testada. As tabelas
+   do `public` continuam existindo e servindo de reserva até a contração (fatia 9), **mas não ficam intocadas**: a carga da Fase 1
+   preenche `loja_id` em 8 delas, a SEG-02 tira a leitura pública dos cupons e as views novas nascem no `public`. Nenhuma fatia
+   apaga tabela ou coluna do `public` (expandir e depois contrair). *(Frase corrigida em 06/12: a versão anterior dizia "intacto".)*
 5. A chave secreta do Supabase fica **só no servidor**, num único arquivo. Nunca no navegador, nunca no `.env.local` e nunca na
    prévia da Vercel apontando para a produção.
 
@@ -48,7 +52,8 @@
 
 ## 2. A função que o app chama: `fn_cotar_pedido_web` (migration nova)
 
-**Proposta (D1):** uma função nova, que **não muda** a `fn_cotar_pedido` já aplicada e auditada:
+**D1 decidida (Alfredo, 06/12): sim.** Uma função nova, na **migration `20261203200006`**, que **não muda** a `fn_cotar_pedido` já
+aplicada e auditada:
 
 ```sql
 -- Proposta, não aplicada. Primeiro em Postgres local (pgTAP), depois na homologação, pelo wrapper.
@@ -60,8 +65,29 @@ public.fn_cotar_pedido_web(
   p_agendamento  timestamptz,  -- null = agora
   p_agora        timestamptz default null  -- só testes; a rota nunca preenche
 ) returns jsonb
--- security definer, search_path fixo, stable; EXECUTE só para service_role (igual à fn_cotar_pedido)
+-- security definer, stable; search_path especificado (abaixo); EXECUTE só para service_role
 ```
+
+**Regras da migration 200006 (decisão D1 e parecer GOV-01, 06/12):**
+- **`search_path` especificado e testado:** `set search_path = pg_catalog, catalogo, public, pg_temp`, com **`pg_temp` por último**
+  (sem ele explícito no fim, o Postgres o procura primeiro e uma tabela temporária com o mesmo nome sequestraria a leitura). Todo
+  objeto citado no corpo é qualificado pelo schema mesmo assim. O pgTAP prova: `proconfig` igual ao texto acima, e uma tabela
+  temporária `pg_temp.precos_produto_canal` (ou `cupons`) criada pela sessão que chama **não** muda o resultado.
+- **Dono sem `LOGIN` e sem `BYPASSRLS`:** role dedicada (`fn_cotacao_web_dono`, `NOLOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS
+  NOCREATEDB NOCREATEROLE NOREPLICATION`), no padrão da `vw_bairros_web_dono` (ADR-060): a migration recusa se a role já existir
+  com membro; recebe só `USAGE` no `catalogo`, `SELECT` nas colunas que a função lê, políticas RLS de leitura próprias e `EXECUTE`
+  na `fn_cotar_pedido`; o vínculo automático do criador entra na trava `3e` como no ADR-060.
+- **`REVOKE` e `GRANT` na mesma transação:** `revoke all on function … from public, anon, authenticated` e `grant execute … to
+  service_role` na mesma migration (uma transação), **antes** do `commit`, para não existir janela com o `EXECUTE` padrão de
+  `PUBLIC`. O pgTAP confere `has_function_privilege` para `public`, `anon`, `authenticated` (falso) e `service_role` (verdadeiro).
+- **Sem idempotência:** a função só lê (`stable`, nenhuma escrita; o pgTAP compara as tabelas antes e depois), então não há chave
+  de idempotência. Repetir a cotação dá o mesmo resultado para os mesmos dados.
+- **`versao_dados`:** SHA-256 (hex) do JSON canônico de **tudo** o que pode mudar o total, lido na mesma transação da cotação:
+  preços `WEB` vigentes (produto, variação, valor, vigência, status), fichas do que foi pedido (produtos, grupos e opções: ativo,
+  esgotado, limites de sabores e seleções), cupons (código só dentro do hash, nunca na resposta), frete (bairros, polos, taxas,
+  ativo), horários e agendamento (faixas, fuso) e a taxa de serviço e o mínimo da loja. Ordem fixa (`order by` das chaves, `collate
+  "C"`). Rejeitado: `max(atualizado_em)`, que não vê remoção nem mudança sem gatilho. O pgTAP prova que mudar **cada** uma dessas
+  fontes muda a `versao_dados`, e que mudar algo de fora (por exemplo, um custo) não muda.
 
 O que ela faz, nesta ordem:
 1. **Fixa a loja e o canal:** `CP-MATRIZ` e `WEB`. O app não escolhe nenhum dos dois, e isso fecha um parâmetro a menos para
@@ -93,8 +119,8 @@ duas idas ao banco, a regra do frete e do cupom em TypeScript (contra o ADR-042)
 | Peça | Arquivo (novo) | Regra |
 |---|---|---|
 | Cliente com a chave secreta | `src/lib/servidor/supabaseSecreto.ts` | `import 'server-only'`; **único** arquivo que lê `SUPABASE_SECRET_KEY`; exporta só `cotarPedido(entrada)`, que chama o RPC `fn_cotar_pedido_web` com `p_agora` sempre nulo; sem sessão, sem cookie, `cache: 'no-store'` |
-| Rota | `src/app/api/pedido/cotacao/route.ts` | `POST`; valida o corpo como na seção 5 do `arq-07-plano.md` (32 KB lidos com limite, esquema estrito, inteiros finitos, preço, total ou taxa no corpo → 400); chama `cotarPedido`; responde 200 (`ok: true`), 422 (`ok: false` + código), 503 (sem chave, rede ou erro do banco: "cotação indisponível", sem vazar a mensagem do banco), 429 (limite por IP) |
-| Limite por IP | tabela e função no Supabase (seção 5 do plano v2) | 30 cotações por minuto por IP, antes da P3e |
+| Rota | `src/app/api/pedido/cotacao/route.ts` | `POST`; **primeiro o limite por IP** (seção 3.1); depois valida o corpo como na seção 5 do `arq-07-plano.md` (32 KB lidos com limite, esquema estrito, inteiros finitos, preço, total ou taxa no corpo → 400); chama `cotarPedido`; responde 200 (`ok: true`), 422 (`ok: false` + código de negócio), 429 (limite), e para as falhas, **só** pela tabela de classificação da seção 4.1 (503 só para indisponibilidade transitória comprovada; o resto é 500 que bloqueia), sem vazar a mensagem do banco |
+| Limite por IP | seção 3.1 | 30 cotações por minuto por IP, atômico, **antes** de qualquer chamada ao banco da cotação |
 | Chave liga/desliga | `src/lib/servidor/flags.ts` | lê `COTACAO_MODO` e `CARDAPIO_FONTE` (seção 6), **sem** `NEXT_PUBLIC_` |
 
 - **Travas no código:**
@@ -102,6 +128,26 @@ duas idas ao banco, a regra do frete e do cupom em TypeScript (contra o ADR-042)
   - outro procura o **prefixo e o valor** da chave em `.next/static/**` depois do `build` e falha se achar.
 - **Logs** só com o código de recusa, a quantidade de itens, o `total_centavos`, a duração e o modo da flag. Sem nome, telefone,
   endereço nem cupom digitado.
+
+### 3.1 Limite de requisições pelo IP da plataforma
+
+- **De onde vem o IP (documentação da Vercel, `docs/headers/request-headers`, conferida em 06/12):** a Vercel **sobrescreve** o
+  `x-forwarded-for` e não repassa IPs externos, para impedir falsificação; o `x-real-ip` é igual a ele; e o
+  **`x-vercel-forwarded-for`** é igual também, mas continua confiável mesmo se houver um proxy na frente da Vercel (o
+  `x-forwarded-for` poderia ser sobrescrito por esse proxy). **Decisão:** a chave do limite é o `x-vercel-forwarded-for`
+  (primeiro endereço da lista); se ele faltar no ambiente da Vercel, a rota **recusa** (500 bloqueante, log de alerta), em vez de
+  cair num cabeçalho que o cliente controla. Fora da Vercel (dev e E2E locais), um IP fixo de teste, nunca um cabeçalho do pedido.
+- **Onde e como, em ordem de preferência:**
+  1. **Regra de limite do firewall da Vercel** (WAF, rate limit por IP no caminho `/api/pedido/cotacao`): roda na plataforma, antes
+     da função e antes do banco, e o contador é dela (atômico). A disponibilidade no plano do projeto é conferida pelo Alfredo no
+     painel antes da fatia 0; a configuração fica registrada no card, e a regra não sai do ar sem PR.
+  2. Se o plano não tiver a regra: **contador atômico no Postgres**, numa função própria só de `service_role` que faz um único
+     `insert … on conflict (ip_hash, janela) do update set n = n + 1 returning n` (uma instrução, sem corrida de "ler e depois
+     escrever"), com o IP guardado só como hash com sal do servidor (LGPD) e as janelas velhas apagadas pela própria função. A rota
+     chama o limite **antes** de validar o corpo e antes da `fn_cotar_pedido_web`; estourou = 429 sem chamar a cotação. Falha do
+     limitador = classificada pela seção 4.1 (nunca libera sem limite).
+- **Teste:** 31 chamadas em um minuto do mesmo IP → a 31ª é 429 e a cotação **não** foi chamada (contador do `cotarPedido` falso);
+  cabeçalho `x-forwarded-for` forjado pelo cliente não muda o balde.
 
 ## 4. O que muda no fluxo do pedido e no total mostrado
 
@@ -122,12 +168,37 @@ duas idas ao banco, a regra do frete e do cupom em TypeScript (contra o ADR-042)
    desde que a página abriu). A tela troca para os valores do servidor, e o cliente toca de novo.
    - Na segunda vez, se o total continuar igual ao confirmado, segue.
 5. **Recusa (422):** mensagem por código (seção 7), no item do `indice` quando houver. O WhatsApp não abre.
-6. **503 (cotação fora):**
-   - no modo `aviso`, segue como hoje (total da tela), com a linha "total sujeito a confirmação da loja" na mensagem e um log;
-   - no modo `obrigatoria` (necessário para a P3e), o pagamento online não sai, e o WhatsApp sai **sem total**, com "a loja confirma
-     o total".
-   - Ninguém fica sem conseguir pedir.
+6. **Falha da cotação:** só pela tabela de classificação da seção 4.1 (D2 restrita):
+   - **indisponibilidade transitória comprovada** (503), no modo `aviso`: o pedido pelo WhatsApp segue, mas o total da tela
+     **nunca aparece como confirmado**: a mensagem diz "valor estimado — a loja confirma o total" e a gaveta mostra "Estimativa"
+     no lugar de "Total"; log de alerta;
+   - no modo `obrigatoria` (necessário para a P3e), mesmo a transitória **bloqueia o pagamento online**; o WhatsApp sai **sem
+     total**, com "a loja confirma o total";
+   - **qualquer outra falha** (500 bloqueante) **bloqueia o envio** em todos os modos: "Não deu para conferir o pedido agora.
+     Tente de novo em instantes ou fale com a loja." e o botão "Falar com a loja" abre o WhatsApp **sem itens e sem total** (só
+     uma saudação), para não sair um pedido com preço não conferido.
 7. O **"Copiar mensagem"** segue a mesma regra: copia depois da cotação, com o total do servidor.
+
+### 4.1 Tabela de classificação das falhas (D2 restrita, 06/12)
+
+Substitui o "503 amplo" da versão de 05/12. **Na dúvida, bloqueia.** A classificação é feita no servidor, por lista fechada; tudo o
+que não está na linha "transitória" é bloqueante.
+
+| Situação (como se reconhece) | Classe | Resposta da rota | No cliente |
+|---|---|---|---|
+| Tempo esgotado na chamada ao Supabase (5 s), conexão recusada ou derrubada (`ECONNRESET`, `ECONNREFUSED`, `ETIMEDOUT`, `UND_ERR_*` do `fetch`) | **Transitória** | 503 `COTACAO_INDISPONIVEL`, `Retry-After: 30` | Modo `aviso`: segue com "valor estimado", nunca "confirmado". Modo `obrigatoria`: só WhatsApp sem total. |
+| Gateway do Supabase com 502, 503 ou 504 (resposta sem corpo do PostgREST) | **Transitória** | idem | idem |
+| Postgres `57P01`/`57P03` (servidor reiniciando), `53300` (conexões esgotadas), `40001`/`40P01` (conflito; uma nova tentativa no servidor antes) | **Transitória** | idem | idem |
+| Chave secreta ou URL ausente, chave recusada (401/403), ref diferente do esperado | Configuração | 500 `COTACAO_BLOQUEADA` | **Bloqueia o envio.** Log de alerta. |
+| Função inexistente ou assinatura diferente (`PGRST202`, `42883`), schema não exposto (`PGRST106`), coluna ou tabela ausente (`42703`, `42P01`) | Schema | 500 `COTACAO_BLOQUEADA` | **Bloqueia.** |
+| Sem permissão (`42501`, `PGRST301`), RLS negando | Permissão | 500 `COTACAO_BLOQUEADA` | **Bloqueia.** |
+| `PRECO_AUSENTE`, `PRECO_DUPLICADO` ou qualquer outro erro de preço; resposta fora do esquema esperado (campo faltando, total que não fecha com as linhas, centavos não inteiros) | Preço | 422 com o código (os dois primeiros) ou 500 `COTACAO_BLOQUEADA` (resposta inválida) | **Bloqueia.** Nunca usa o preço da tela no lugar. |
+| Falha do limitador de requisições (seção 3.1) que não seja tempo esgotado ou conexão | Configuração | 500 `COTACAO_BLOQUEADA` | **Bloqueia.** |
+| Qualquer erro não listado acima (inclusive exceção do próprio código) | Desconhecido | 500 `COTACAO_BLOQUEADA` | **Bloqueia.** |
+
+- A mensagem do banco **nunca** vai para o cliente; o log guarda só a classe, o código (`SQLSTATE`/`PGRST…`) e a duração.
+- Os unitários da rota cobrem **cada linha** da tabela, com o `cotarPedido` falso devolvendo o erro daquela linha, e provam que o
+  cliente recebe exatamente o status e o código previstos.
 
 **Testes existentes que mudam:**
 - `tests/e2e/passos.ts` lê o `href` do link "Enviar no WhatsApp" sem clicar. Com o botão, esse passo passa a interceptar a
@@ -141,12 +212,21 @@ duas idas ao banco, a regra do frete e do cupom em TypeScript (contra o ADR-042)
   (OBS-01).
 - O `catalogo` **não é exposto** pela API (406 `PGRST106`), e deve continuar assim.
 
-**Proposta:** views de leitura no `public`, no padrão da `vw_bairros_web` (ADR-060):
-- dono dedicado sem `BYPASSRLS`, só colunas da vitrine, só itens ativos e só o preço `WEB` vigente;
+**D3 decidida (Alfredo, 06/12): sim.** Views de leitura no `public`, **todas** no padrão do ADR-060 (como a `vw_bairros_web`):
+- dono dedicado por view, `NOLOGIN` e sem `BYPASSRLS`, só colunas da vitrine, só itens ativos e só o preço `WEB` vigente;
+  `security_invoker = false` e `security_barrier = true`, como a `vw_bairros_web`;
 - nenhum custo, repasse ou preço de outro canal;
-- `SELECT` para `anon` e `authenticated`;
+- `REVOKE` de tudo e `SELECT` para `anon` e `authenticated` na mesma migration;
+- **toda view nova entra na conferência** (`pos-aplicacao.sql`, seções `2d` e `3e`, com o dono e o vínculo do criador conferidos
+  como no ADR-060) **e na referência da `deriva`** (por PR, junto com a migration);
 - exemplos: `vw_categorias_web`, `vw_produtos_web` (com `preco_a_partir` já calculado pela regra da função), `vw_grupos_web`,
-  `vw_opcoes_web`, `vw_cupons_web` (só o que a tela precisa; ver SEG-02) e `vw_loja_web`.
+  `vw_opcoes_web` e `vw_loja_web`.
+
+**Cupons (D3 + SEG-02):** **não existe view pública de cupons com código.** Uma `vw_cupons_web`, se existir, não expõe código, não
+lista cupons e não permite enumeração (nada de "existe o cupom X?"); no máximo um booleano "a loja tem cupom ativo", se a tela
+precisar dele. A **validação do cupom fica só na cotação do servidor** (`fn_cotar_pedido_web`): cupom inexistente, inativo, vencido
+ou de modalidade errada dá o **mesmo** `CUPOM_INVALIDO`, com o mesmo tempo de resposta, e o limite por IP (seção 3.1) segura a
+tentativa em massa.
 
 **No app:** `src/lib/cardapioCatalogo.ts` (novo) lê as views e monta o **mesmo tipo `Cardapio`** do `cardapio.json`. Nenhum
 componente muda. O `carregarCardapio()` escolhe a fonte pela flag `CARDAPIO_FONTE` (seção 6).
@@ -169,7 +249,7 @@ banco = 503).
 | 0 | Função, rota e views na homologação; flags `desligada` e `public` | pgTAP local verde; E2E da homologação 127/127 + os novos | Nada a voltar: não muda a tela |
 | 1. Sombra | `COTACAO_MODO=sombra`: o botão segue como hoje, e a cotação roda em paralelo, sem bloquear; o servidor registra igual ou diferente | Uma semana sem diferença entre tela e servidor (log só com códigos e totais) | Flag `desligada` |
 | 2. Bairros | `CARDAPIO_FONTE=catalogo:bairros` (`vw_bairros_web`, já existente) | Equivalência dos 10 bairros; frete igual | Flag `public` |
-| 3. Cupons | Vem com a **SEG-02**: a lista de cupons sai da leitura pública, e a validação passa à cotação | Cupom inativo não aparece em lugar nenhum; mesmo código para inexistente e inativo | Flag e migration de volta testada |
+| 3. Cupons | Vem com a **SEG-02**: a lista de cupons sai da leitura pública, e a validação passa só à cotação do servidor | Nenhum código de cupom em leitura pública (API, GraphQL, HTML); mesmo `CUPOM_INVALIDO` para inexistente, inativo e vencido; 429 na tentativa em massa | Flag e migration de volta testada |
 | 4. Bebidas e produtos simples | Variação `UN` | Equivalência de preço e esgotado | Flag |
 | 5. Pizzas | Sabores e tamanhos pelo `catalogo` ("o maior dos sabores") | Equivalência em todos os pares de sabores do mesmo tamanho | Flag |
 | 6. Combos | Preço fechado | Equivalência dos 4 combos, com e sem bordas | Flag |
@@ -198,6 +278,11 @@ banco = 503).
   - **Por quê:** em 05/12 um link da homologação levou a uma prévia da Vercel que falava com a produção (ADR-064). Com a chave
     secreta, a mesma confusão viraria cotação com a chave da produção num endereço de teste.
   - **Pré-requisito:** separar as variáveis da Preview (card novo, abaixo).
+-   - **Segredo de Preview só em branches confiáveis:** a chave secreta da homologação entra no Preview **presa a branches
+    confiáveis** (variável de Preview com branch específica na Vercel, por exemplo as branches criadas pelo Alfredo e pelo Claude
+    Code), nunca em "todas as branches de Preview". Branch de outra origem (DeepSeek, Codex, fork) builda **sem** a chave: a cotação
+    fica `desligada` lá. A proteção de fork da Vercel continua ligada (PR de fork não recebe variáveis sem autorização). Card
+    VERCEL-ENV.
 - **No `.env.local`: nunca.** O `npm run dev` lê o `.env.local`, que aponta para a produção (TEST-6). Sem chave secreta ali, a cotação
   local fica 503, e é o esperado. Para usar a cotação localmente:
   - o `npm run dev:homolog` (DEV-HOMOLOG) e o `npm run test:e2e:homolog` leem do KeePassXC, em memória;
@@ -248,6 +333,33 @@ banco = 503).
 | Chamada direta ao RPC com a chave pública | Recusa (`anon` não executa) |
 | Código servido ao navegador | Sem `sb_secret_` e sem o valor da chave (estende o `conferir-ref.ts`) |
 
+### 8.1 Teste de vazamento com chave-canário
+
+A chave secreta não pode aparecer em lugar nenhum fora do processo do servidor. Prova com um **valor-canário**: uma chave falsa com o
+formato real (`sb_secret_` + sufixo aleatório gerado no teste), posta em `SUPABASE_SECRET_KEY` num build e numa execução de teste
+(a cotação usa o `cotarPedido` falso; o canário nunca é uma chave válida). Depois, procura o canário (o valor inteiro **e** o
+sufixo sozinho) em:
+- **HTML e RSC:** as páginas servidas (`/`, `/admin/login`) e o payload RSC (`text/x-component`, cabeçalho `RSC: 1`);
+- **respostas da API:** `/api/pedido/cotacao` em todos os status (200, 400, 422, 429, 500, 503), corpo e cabeçalhos;
+- **compilado e sourcemaps:** `.next/static/**`, `.next/server/**` (fora do módulo do servidor esperado) e todo `*.map`;
+- **logs:** a saída do servidor durante o teste (stdout e stderr) e o log estruturado;
+- **artefatos de CI e E2E:** relatório do Playwright, traces, vídeos, capturas, `test-results/` e o que o CI publicaria.
+Achou em qualquer lugar = teste vermelho. Roda no CI (com o canário, sem chave real) e no `test:e2e:homolog`.
+
+### 8.2 Paridade com o cálculo atual: artefato fechado
+
+A paridade TypeScript (`public`, cálculo atual) × cotação nova (`catalogo`) não é uma amostra: é um **artefato** versionado,
+gerado por script e revisado no PR, com:
+- **conjunto e contagem:** a lista de todos os casos, o total de casos e a **versão do cardápio** (SHA-256 do `Cardapio` montado e a
+  `versao_dados` da cotação) em que foi gerado;
+- **comparação em centavos**, caso a caso: TypeScript, servidor e diferença;
+- **cobertura completa:** todos os produtos; todos os tamanhos; todos os pares de sabores do mesmo tamanho e categoria, **nas duas
+  ordens**; os combos (com e sem borda); borda; adicionais; cupom (os três tipos, inclusive o meio centavo); frete (cada bairro, polo
+  e retirada); taxa de serviço; pedido mínimo (abaixo, igual, acima); arredondamento;
+- **diferenças intencionais registradas:** cada diferença aceita tem a regra e o ADR (exemplo: "maior dos dois sabores", ADR-044),
+  numa lista fechada; uma diferença fora da lista reprova;
+- o artefato muda só por PR, e uma mudança de cardápio gera um artefato novo antes de ligar a fatia.
+
 **`PRECO_AUSENTE`, `PRECO_DUPLICADO` e `CATEGORIAS_MISTURADAS` no E2E:**
 - os dois primeiros dependem de **dados quebrados**, e criar isso na homologação seria escrita fora do processo (ADR-064). Ficam no
   pgTAP local e no unitário da tela, que recebe o 422 falso e mostra a mensagem;
@@ -266,43 +378,61 @@ banco = 503).
 | `ITENS_DEMAIS`, `QUANTIDADE_INVALIDA`, `SELECOES_DEMAIS` | Pedido grande | "Pedidos com mais de 30 itens ou 20 unidades de um item são feitos direto com a loja." e botão "Falar com a loja" (WhatsApp sem total) | A tela já confere antes de chamar |
 | `PEDIDO_MINIMO`, `BAIRRO_INVALIDO`, `MODALIDADE_INDISPONIVEL`, `LOJA_FECHADA`, `AGENDAMENTO_INVALIDO`, `CUPOM_INVALIDO` | Regras da loja | As mensagens que a tela já tem para esses casos | Log comum |
 | `ENTRADA_INVALIDA`, `LOJA_INVALIDA`, `CANAL_INVALIDO`, 400 | Defeito do app ou adulteração | "Não deu para conferir o pedido. Recarregue a página." | Log de alerta |
-| 503, 429 | Infra ou limite | Seção 4, passo 6; 429 = "Muitas tentativas, aguarde um minuto." | Log |
+| 503 (transitória), 500 (bloqueante), 429 | Infra, configuração ou limite | Seção 4, passo 6, e tabela 4.1; 429 = "Muitas tentativas, aguarde um minuto." | Log com a classe |
 
 As mensagens são texto novo na gaveta. A tela segue o porte da gaveta, e texto novo entra por card aprovado (regra da hierarquia).
 
 ## 10. Critérios para liberar a fase de produção (PROD-01)
 
 A PROD-01 (plano no PR #78, ADR-062) **só começa** quando tudo isto estiver cumprido na homologação:
-1. `fn_cotar_pedido_web`, rota e views mergeadas.
-   - pgTAP local verde, equivalência verde e auditoria GOV-01 do diff.
+1. `fn_cotar_pedido_web` (200006), rota e views mergeadas.
+   - pgTAP local verde (inclusive `search_path` com `pg_temp` por último, dono sem `LOGIN`/`BYPASSRLS`, `REVOKE`/`GRANT` e
+     `versao_dados`), **paridade fechada** (8.2) verde e auditoria GOV-01 do diff.
    - Aplicadas na homologação pelo wrapper, com `conferir` igual à referência nova, por PR.
+   - **Lista fechada de migrations** da produção no `producao.sh`: versões, **ordem, quantidade e hashes** (sai o "exatamente 5
+     migrations" do plano de 04/12; a lista inclui a 200006 e a migration da decisão sobre a `vw_bairros_web` existente, ADR-067).
 2. **Ação `deriva` implementada** (hoje só desenho, PR #83) e rodada no começo de cada etapa.
 3. **Fatias 0 a 7** ligadas numa prévia da Vercel **apontando para a homologação** (seção 7), com E2E verde, inclusive os da seção 8,
    e uma semana do modo `sombra` sem diferença.
 4. **Volta atrás ensaiada:** flag de volta e Instant Rollback, os dois testados na prévia.
-5. **Chave secreta:** a da homologação girada depois dos testes. As travas de código e de bundle verdes. A Preview da Vercel separada
-   da produção.
+5. **Chave secreta:** a da homologação girada depois dos testes. As travas de código e de bundle verdes, e o **teste de vazamento
+   com chave-canário** (8.1) verde. A Preview da Vercel separada da produção, com o segredo limitado a branches confiáveis
+   (VERCEL-ENV).
 6. **TEST-6 resolvido:** o `npm run test:e2e` não roda mais contra a produção sem alvo explícito.
 7. **SEG-02 pronta na homologação:** cupons fora da leitura pública.
-8. **Inventário da produção**, só de leitura, feito e comparado (ADR-062), e a **pergunta do backup da plataforma respondida**.
-9. **OK do Alfredo** para a PROD-01, por escrito.
+8. **Inventário da produção**, só de leitura, feito e comparado (ADR-062). Backup: a pergunta foi respondida em 06/12 (**não há
+   backup da plataforma**, ADR-066); no lugar, **dump lógico com ensaio de restauração aprovado** (plano PROD-01, seção 7).
+9. **Erros internos com evidência de bloqueio:** para cada linha bloqueante da tabela 4.1 (configuração, schema, permissão, preço,
+   desconhecido), um teste que prova que o envio foi **bloqueado** (o WhatsApp não abriu com itens e total, e o pagamento online não
+   saiu), com a evidência guardada.
+10. **Artefatos de E2E sem credenciais:** relatórios, traces, vídeos e capturas da homologação varridos (canário e chaves reais por
+    prefixo), sem senha do painel (TEST-8) e sem chave secreta.
+11. **Gates separados, cada um com OK próprio do Alfredo, nesta ordem:**
+    - **deploy** do código da cotação na Production com `COTACAO_MODO=desligada` (nada muda para o cliente);
+    - **chave de produção:** criar a `sb_secret_` da produção e pô-la só na Production (Sensitive), depois da PROD-01 aplicada;
+    - **modo obrigatório:** `COTACAO_MODO=obrigatoria` na Production, só depois das fatias e da semana em `aviso`.
+12. **OK do Alfredo** para a PROD-01, por escrito.
 
 ## 11. Decisões pedidas ao Alfredo
 
-| # | Pergunta | Recomendação |
+Decididas pelo Alfredo em 06/12, depois do parecer do ChatGPT (GOV-01):
+
+| # | Pergunta | Decisão (06/12) |
 |---|---|---|
-| D1 | Função nova `fn_cotar_pedido_web` (tradução de ids + frete, cupom, taxa e horário), sem mexer na `fn_cotar_pedido`? | Sim (seção 2) |
-| D2 | Cotação fora (503) no modo `aviso`: o pedido pelo WhatsApp segue com "total sujeito a confirmação"? | Sim; ninguém fica sem pedir |
-| D3 | Cardápio do `catalogo` por views no `public`, com dono dedicado (padrão `vw_bairros_web`), e não lido pelo servidor com a chave secreta? | Views (privilégio mínimo; a vitrine não precisa da chave secreta) |
-| D4 | Ordem das fatias da seção 6 | Como está; cupons junto com a SEG-02 |
-| D5 | Separar as variáveis da Preview da Vercel (homologação) da Production (produção) antes de qualquer chave secreta | Sim; card novo (VERCEL-ENV), antes da fatia 0 |
-| D6 | Texto das mensagens de erro (seção 9) | Card de texto/design, aprovado como os outros |
+| D1 | Função nova `fn_cotar_pedido_web` (tradução de ids + frete, cupom, taxa e horário), sem mexer na `fn_cotar_pedido`? | **Sim**: migration 200006 com pgTAP; `search_path` especificado e testado, `pg_temp` por último; dono sem `LOGIN` e sem `BYPASSRLS`; `REVOKE` de `PUBLIC`/`anon`/`authenticated` na mesma transação do `GRANT` à `service_role`; `versao_dados` cobrindo preços, fichas, cupons, frete e horário; sem idempotência (só lê). Seção 2. |
+| D2 | Cotação fora no modo `aviso`: o pedido pelo WhatsApp segue? | **Sim, restrito**: só indisponibilidade transitória comprovada aciona o aviso; configuração, schema, permissão, erro desconhecido e qualquer erro de preço bloqueiam o envio; na falha permitida o total da tela nunca aparece como confirmado. O 503 amplo vira a tabela de classificação. Seções 4 e 4.1. |
+| D3 | Cardápio do `catalogo` por views no `public`, com dono dedicado? | **Sim**: todas as views seguem o ADR-060 e entram na conferência e na `deriva`; nenhuma view expõe códigos de cupom nem permite enumeração; a validação do cupom fica só na cotação do servidor. Seção 5. |
+| D4 | Ordem das fatias da seção 6 | **Sim**, como está; cupons junto com a SEG-02. |
+| D5 | Separar as variáveis da Preview da Vercel (homologação) da Production (produção) antes de qualquer chave secreta | **Sim**; o Alfredo executa o passo a passo na Vercel e avisa; o Claude Code registra no ADR-064 e confere os logs da homologação. Card VERCEL-ENV. |
+| D6 | Texto das mensagens de erro (seção 9) | **Sim**: card de texto/design, aprovado como os outros. |
 
 ## 12. PRs previstos (cada um sem merge até o OK)
 
-1. Card VERCEL-ENV (só documento) e decisões D1 a D6 registradas.
-2. `fn_cotar_pedido_web` + pgTAP local + equivalência (migration **não aplicada**) → GOV-01 → aplicar na homologação pelo wrapper.
-3. `supabaseSecreto.ts` + rota + unitários + travas de código e de bundle (flag `desligada`).
+1. Card VERCEL-ENV (só documento) e decisões D1 a D6 registradas (este PR, revisão de 06/12).
+2. Migration 200006 `fn_cotar_pedido_web` + pgTAP local + paridade fechada (8.2) (migration **não aplicada**) → GOV-01 → aplicar na
+   homologação pelo wrapper.
+3. `supabaseSecreto.ts` + rota + tabela de classificação (4.1) + limite por IP (3.1) + unitários + travas de código e de bundle +
+   teste de vazamento com chave-canário (8.1) (flag `desligada`).
 4. Lançador: entrada "servidor" do KeePassXC com as travas da seção 7; DEV-HOMOLOG junto.
 5. Botão de envio com cotação (modos `sombra`/`aviso`), `passos.ts` adaptado (regra 3, avisado), E2E da seção 8.
 6. Views do `catalogo` + `cardapioCatalogo.ts` + equivalência por fatia; uma fatia por PR.
@@ -312,4 +442,6 @@ A PROD-01 (plano no PR #78, ADR-062) **só começa** quando tudo isto estiver cu
 - **A tela e o banco divergirem num caso que a equivalência não cobriu.** Mitigação: o modo `sombra` antes de qualquer bloqueio.
 - **Popup bloqueado no celular.** Mitigação: `location.assign` e um E2E no perfil de celular.
 - **A chave secreta escapar para o navegador.** Mitigação: um só arquivo, `server-only` e a varredura do bundle.
-- **Uma prévia falar com a produção.** Mitigação: D5.
+- **Uma prévia falar com a produção.** Mitigação: D5 (VERCEL-ENV) e segredo de Preview só em branches confiáveis.
+- **Um erro interno virar pedido com preço não conferido.** Mitigação: D2 restrita (tabela 4.1, na dúvida bloqueia) e o critério 9
+  da seção 10.
