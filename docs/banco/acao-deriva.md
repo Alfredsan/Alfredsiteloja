@@ -1,9 +1,19 @@
 # Ação `deriva` do `supabase-alvo.sh`: desenho para implementar (SEG-03, ADR-064)
 
-Estado: **desenho, não implementado**. Versão 3, de 07/12/2026, com o parecer v2 do ChatGPT (GOV-01) sobre o PR #83 (a v2, de
-06/12, aplicou o primeiro parecer). A
+Estado: **desenho, não implementado**. Versão 4, de 07/12/2026, com o parecer v3 do ChatGPT (GOV-01) sobre o PR #83. A v3, do
+mesmo dia, aplicou o parecer v2, e a v2, de 06/12, o primeiro. A
 implementação vem em PR próprio, com os testes da seção 10, e só entra com o OK do Alfredo. Nada aqui escreve no banco: a
 `deriva` é só leitura.
+
+**O que mudou da v3 para a v4 (parecer v3 do ChatGPT, 07/12):**
+- seção 2.1: **critérios objetivos** de V1 a V8, cada um com o gabarito e a regra de comparação (inclusive V2, V6 e V7). A
+  V8 inclui a conferência do painel da seção 2;
+- seção 2.1: validação do gate endurecida. O wrapper **recalcula** o hash do arquivo de evidência, a linha tem de ser da
+  mesma fase, alvo e commit, e gate duplicado ou `ERRO` recusam. `nao_se_aplica` só vale com a decisão prevista no PR;
+- seção 9: o `mkdir` só impede concorrência **na mesma máquina**, e o congelamento manual é o controle para os outros
+  casos. Trava abandonada depois de encerramento abrupto **falha fechada**, exige resolução registrada e nunca é removida
+  automaticamente;
+- seção 10: T28 ampliado, T17 alinhado ao `--first-parent` e teste novo T29 (trava abandonada).
 
 **O que mudou da v2 para a v3 (parecer v2 do ChatGPT, 07/12):**
 - seção 2.1: as verificações independentes viram **gate obrigatório por fase**, com resultado, data, alvo e evidência;
@@ -68,27 +78,47 @@ ele mede, e nada mais.
 ### 2.1 Gate obrigatório por fase: as verificações independentes
 
 Enquanto a ampliação da seção 3 não entra, cada ponto da tabela "não cobre" que tenha verificação independente vira um
-**gate obrigatório** de cada fase (cada `push`, `carga`, `corrigir` e cada etapa da PROD-01), **antes** da escrita:
+**gate obrigatório** de cada fase (cada `push`, `carga`, `corrigir` e cada etapa da PROD-01), **antes** da escrita.
 
-| # | Verificação | Como (só leitura, reproduzível) |
-|---|---|---|
-| V1 | Políticas RLS de `public` e `catalogo` | consulta versionada a `pg_policies` (`pg_get_expr`, papéis ordenados, `collate "C"`), comparada com o gabarito local das migrations |
-| V2 | `relrowsecurity`/`relforcerowsecurity` | consulta a `pg_class` |
-| V3 | Funções: dono, `prosecdef`, `proconfig`, `proacl` | consulta a `pg_proc` |
-| V4 | ACL completa de `public` e `catalogo` com concedente e *grant option* | retrato do SEG-03 v2 nos dois esquemas |
-| V5 | **Cada view do ADR-060:** dono, `reloptions` (`security_invoker`, `security_barrier`), SHA-256 do `pg_get_viewdef(oid, true)` e ACL explodida | consulta versionada (a mesma que vira a seção 4f), comparada com o gabarito local |
-| V6 | Sequências | `pg_class` + `has_sequence_privilege` |
-| V7 | Papéis e vínculos | `pg_roles` + `pg_auth_members` |
-| V8 | Esquemas expostos e `pg_graphql` | `catalogo` → 406 `PGRST106`; introspecção `/graphql/v1` sem tipo do `catalogo` |
+**Critério objetivo de cada verificação (v4).** Toda verificação tem:
+- uma **consulta versionada** (`supabase/conferencia/gates/V<n>.sql` ou `V8.sh`), com saída ordenada por `collate "C"`;
+- um **gabarito versionado** por alvo (`supabase/conferencia/gates/V<n>-gabarito-<alvo>.txt`, com hash no `SHA256SUMS`),
+  que só muda por PR, como a referência (seção 8);
+- uma **regra de comparação** fixa.
+
+`ok` só quando a regra passa. Qualquer diferença dá `DIFERENTE`, e falha de execução ou de comparação dá `ERRO`.
+
+| # | Verificação | Gabarito (de onde vem o esperado) | Comparação (quando é `ok`) |
+|---|---|---|---|
+| V1 | Políticas RLS de `public` e `catalogo`: esquema, tabela, nome, permissiva ou restritiva, comando, papéis ordenados, `pg_get_expr` do `USING` e do `WITH CHECK` | Saída da mesma consulta no Postgres local com as migrations do `origin/main` aplicadas, gerada e revisada no PR | Saída do alvo **idêntica byte a byte** ao gabarito (`diff` código 0). Política a mais, a menos ou com texto diferente = `DIFERENTE` |
+| V2 | `relrowsecurity` e `relforcerowsecurity` de **toda** tabela de `public` e `catalogo` | Idem V1 (Postgres local) | Idêntica byte a byte, **e** a regra fixa: toda tabela (`relkind` `r` ou `p`) de `public` e `catalogo` tem `relrowsecurity = true`. Uma tabela com RLS desligada dá `DIFERENTE` mesmo que o gabarito esteja errado |
+| V3 | Funções de `public` e `catalogo`: assinatura, dono, `prosecdef`, `provolatile`, `proconfig`, `proacl` explodido | Idem V1 | Idêntica byte a byte, **e** a regra fixa: toda `SECURITY DEFINER` tem `search_path` em `proconfig` terminando em `pg_temp` ou vazio, e nenhuma tem `EXECUTE` para `PUBLIC` sem estar na lista do gabarito |
+| V4 | ACL completa de `public` e `catalogo`: `nspacl` e `relacl` explodidos (concedente, beneficiário, privilégio, `is_grantable`) | Retrato do alvo aprovado no último PR de referência (o `aclexplode` do SEG-03 v2), porque o concedente depende da plataforma e o local não o reproduz | Idêntica byte a byte |
+| V5 | **Cada view do ADR-060** (lista fechada na consulta): dono, `reloptions`, SHA-256 do `pg_get_viewdef(oid, true)`, ACL explodida | Idem V1 para a definição e o dono; ACL como na V4 | Idêntica byte a byte, **e** a regra fixa: `security_invoker=false`, `security_barrier=true`, dono = a role dedicada da view, `NOLOGIN` e sem `BYPASSRLS` |
+| V6 | Sequências de `public` e `catalogo`: dono, `relacl` explodido, `has_sequence_privilege` de `anon` e `authenticated` (`USAGE`, `SELECT`, `UPDATE`) | Retrato do alvo aprovado no último PR (como V4) | Idêntica byte a byte, **e** a regra fixa: `anon` e `authenticated` sem nenhum dos três privilégios em sequência do `catalogo` |
+| V7 | Papéis e vínculos: para cada role **não** listada em `gates/roles-plataforma.txt` (a lista fechada das roles internas do Supabase, versionada) e para `anon`, `authenticated`, `service_role`, `authenticator` e `postgres`: `rolsuper`, `rolbypassrls`, `rolcanlogin`, `rolinherit`, `rolcreaterole`, `rolcreatedb`, `rolreplication`, e os vínculos (`pg_auth_members`: membro, papel, `admin_option`) | Retrato do alvo aprovado no último PR | Idêntica byte a byte. **Role nova** fora da lista da plataforma e fora do gabarito = `DIFERENTE` |
+| V8 | Esquemas expostos, `pg_graphql` e **a conferência do painel da seção 2** | Gabarito do alvo: respostas HTTP esperadas e a **ficha do painel** esperada (`V8-painel-<alvo>.txt`) | Todas as condições: (1) `GET /rest/v1/<tabela>` com `Accept-Profile: catalogo` e a chave pública dá **406** com `code = PGRST106`; (2) introspecção `/graphql/v1` com a chave pública não tem nenhum tipo da lista fechada do `catalogo`; (3) **ficha do painel** (Settings → API e Database) preenchida pelo Alfredo na fase, com data UTC: esquemas expostos, *Data API* ligada ou não, restrições de rede e SSL obrigatório. A ficha tem de ser **idêntica** ao gabarito, e a captura de tela vai como evidência, com hash |
 
 - **Registro da fase** (o mesmo `REGISTRO_CORRECOES`), uma linha por verificação:
-  `<UTC> gate fase=<push|carga|corrigir|PROD-etapa-N> alvo=<alvo> verificacao=<V1…V8> resultado=ok|DIFERENTE|ERRO commit=<HEAD> consulta_sha256=<sha> evidencia=<arquivo> evidencia_sha256=<sha>`.
-- **Falta de linha, resultado diferente de `ok` ou evidência sem hash = a fase não começa.** Não existe "pular" um gate; um
-  ponto que não se aplica a um alvo é registrado como `resultado=nao_se_aplica` com o motivo, e isso é decidido por PR.
-- As consultas ficam versionadas (`supabase/conferencia/gates/V*.sql`) e entram no hash conferido pelo wrapper. Quando a
-  ampliação da seção 3 cobrir uma delas, o gate dela sai **no mesmo PR** que a põe na referência.
-- A V5 tem o resultado gravado **no registro da fase** (dono, `reloptions`, hash da definição e hash da ACL por view), não só
-  "ok", para a próxima fase comparar.
+  `<UTC> gate fase=<push|carga|corrigir|PROD-etapa-N> alvo=<alvo> verificacao=<V1…V8> resultado=ok|DIFERENTE|ERRO|nao_se_aplica commit=<HEAD> consulta_sha256=<sha> gabarito_sha256=<sha> evidencia=<arquivo> evidencia_sha256=<sha> [decisao=<PR #N>]`.
+- **Validação do gate pelo wrapper (v4), antes da escrita.** Recusa (9), e nada é escrito, se qualquer um destes falhar:
+  1. existe **exatamente uma** linha por verificação V1 a V8 para **esta** fase. Duas linhas da mesma verificação na
+     mesma fase (gate duplicado) recusam, mesmo que as duas digam `ok`;
+  2. `fase`, `alvo` e `commit` da linha são **iguais** aos da execução atual. Linha de outra fase, de outro alvo ou de
+     outro commit não vale;
+  3. `resultado=ok`. `DIFERENTE` **e `ERRO`** recusam;
+  4. o arquivo de `evidencia` existe, é arquivo regular (não link), fica na pasta do registro, e o wrapper
+     **recalcula** o SHA-256 dele, que tem de bater com o `evidencia_sha256` da linha. Hash diferente ou arquivo
+     inexistente recusam;
+  5. `consulta_sha256` e `gabarito_sha256` batem com os arquivos do `origin/main` (que já entram no hash conferido pelo
+     wrapper);
+  6. **`nao_se_aplica`** só vale se a verificação e o alvo estiverem em `supabase/conferencia/gates/nao-se-aplica.txt`,
+     versionado, com o número do PR que decidiu (o campo `decisao=` da linha tem de ser esse PR). Sem a entrada no
+     arquivo, `nao_se_aplica` recusa igual a `DIFERENTE`.
+- Não existe "pular" um gate.
+- Quando a ampliação da seção 3 cobrir uma verificação, o gate dela sai **no mesmo PR** que a põe na referência.
+- A V5 tem o resultado gravado **no registro da fase** (dono, `reloptions`, hash da definição e hash da ACL por view),
+  não só "ok", para a próxima fase comparar.
 
 ## 3. Ampliação da conferência (PR separado, com linha de base nova)
 
@@ -237,7 +267,19 @@ sucesso:** um roteiro só segue com o código 0 **e** com a linha `resultado=nen
      do Supabase nem no SQL Editor, nenhum outro agente com acesso de escrita, nenhum CI ou automação escrevendo, nenhum
      deploy em andamento;
    - **exclusividade do operador:** uma fase por vez, por um operador só. O wrapper pega uma trava local (diretório criado com
-     `mkdir`, atômico) ao lado do registro e recusa (9) se ela existir; ela sai no fim, inclusive em erro;
+     `mkdir`, atômico) ao lado do registro e recusa (9) se ela existir. Dentro dela, grava um arquivo `dono` com a hora UTC,
+     o PID, a máquina e a fase. A trava sai no fim, inclusive em erro tratado (`trap … EXIT INT TERM`);
+   - **limite declarado (v4):** o `mkdir` só impede duas execuções **na mesma máquina** e na mesma pasta de registro. Não
+     vê outra máquina, outro clone, alguém no painel do Supabase, um CI ou outro agente. **Para esses casos, o controle
+     é o congelamento manual** acima, anotado no registro. A trava não substitui o congelamento;
+   - **trava abandonada (v4):** se o wrapper morrer sem passar pelo `trap` (finalização do processo, queda de energia,
+     terminal fechado), a trava fica. A próxima execução **falha fechada**: recusa (9), mostra o conteúdo do `dono` e não
+     a remove. **Nunca há remoção automática**, nem por idade nem por PID morto. Para liberar, o Alfredo:
+     1. confere o que a execução abandonada fez, pelo registro e pela `deriva`;
+     2. grava uma linha de resolução, `<UTC> trava resolvida fase=<…> dono=<conteúdo do dono> motivo=<texto> deriva=<arquivo
+        da deriva feita depois>`;
+     3. remove a trava com o subcomando `supabase-alvo.sh homolog liberar-trava`, que só remove se a linha de resolução da
+        mesma trava existir e se a `deriva` citada nela der `nenhuma`. Esse subcomando pede o ref digitado.
    - **conferência logo depois da escrita** (passo 5), sem nada no meio: é ela que pega uma mudança que entrou na janela.
    - Se a segunda deriva der diferente da primeira, ou houver qualquer erro, não escreve.
 4. A escrita (`push` ou carga).
@@ -297,7 +339,7 @@ sequência é a do `push` acima: pré, ref, deriva de novo, escrita, pós.
 | T14 | lançador do E2E: sem ficha, ficha vencida (31 min), ficha de outro commit, de outra referência, sem a linha do registro, linha com `resultado=DERIVA`, ficha já `.usada` | recusa em todos; ficha certa = segue e marca `.usada` |
 | T15 | nenhum segredo (senha da URL, chave) na saída, no registro, na ficha ou nos argumentos | passa |
 | **T16** | **Referência alterada não mascara deriva:** num commit local (não no `origin/main`) a referência é trocada pelo estado com deriva | 9 (HEAD ≠ `origin/main`); com a referência alterada só na árvore, 9 (árvore suja); nunca 0 |
-| **T17** | **Referência anterior num commit de atualização:** repositório temporário com dois commits que mudam a referência; o estado = anterior | a pré-condição acha a anterior pelo `git log -2` e o `SHA256SUMS` daquele commit; segue. Com o `SHA256SUMS` antigo adulterado: 9 |
+| **T17** | **Referência anterior num commit de atualização:** repositório temporário com dois commits da `main` que mudam a referência; o estado = anterior | a pré-condição acha a anterior pelo `git log --first-parent` (seção 8) e o `SHA256SUMS` daquele commit; segue. Com o `SHA256SUMS` antigo adulterado: 9 |
 | **T18** | **Erro do diff nunca vira sucesso:** `diff` falso sai com 2; `sha256sum` falso falha; `grep` da normalização falha com 2 | **exatamente 11** nos três casos (nunca o código da ferramenta), registro com `resultado=ERRO`, nunca "nenhuma", e nenhuma ficha do E2E |
 | **T19** | Travas de repositório: branch ≠ `main`, HEAD ≠ `origin/main`, arquivo não rastreado, arquivo modificado | 9, docker não chamado |
 | **T20** | `push`: a segunda deriva (depois do ref) dá diferente da primeira (psql falso muda a saída entre as chamadas) | não escreve; código 10; o `supabase db push` falso não é chamado |
@@ -308,7 +350,8 @@ sequência é a do `push` acima: pré, ref, deriva de novo, escrita, pós.
 | **T25** | `git fetch` falso falha (rede ou autenticação); e `origin/main` local desatualizado (o `ls-remote` falso devolve outro commit) | 9 nos dois, docker não chamado |
 | **T26** | **Referência anterior com o formato real de merge:** repositório temporário com a `main` recebendo dois PRs por merge `--no-ff` (mensagem "Merge pull request #N …") que mudam a referência, um deles com um commit interno na branch que tem um `SHA256SUMS` de rascunho; e um terceiro PR por *squash* | a anterior é a do segundo commit do `--first-parent` da `main`, com o `SHA256SUMS` daquele merge; o commit interno nunca é escolhido; no caso do squash, idem |
 | **T27** | **Ficha usada ao mesmo tempo:** dois lançadores falsos disputam a mesma ficha em paralelo (50 repetições) | em cada repetição, **no máximo um** segue; o outro recusa; sobra só a `.usada` |
-| **T28** | **Gate por fase:** falta a linha de uma verificação V1–V8, ou ela tem `resultado=DIFERENTE`, ou a evidência não tem hash | a fase não começa (9), nada é escrito |
+| **T28** | **Gate por fase**, um subcaso por linha (v4): (a) falta a linha de uma verificação V1–V8; (b) `resultado=DIFERENTE`; (c) `resultado=ERRO`; (d) evidência sem hash na linha; (e) **hash de evidência incorreto** (o arquivo foi alterado depois do registro: o wrapper recalcula e não bate); (f) **evidência inexistente** ou link; (g) linha de **outro alvo**; (h) de **outra fase**; (i) de **outro commit**; (j) **gate duplicado** (duas linhas da mesma verificação na mesma fase, inclusive duas `ok`); (k) `nao_se_aplica` **sem** entrada no `nao-se-aplica.txt` ou com `decisao=` de outro PR; (l) `consulta_sha256` ou `gabarito_sha256` diferente do `origin/main`. Controle: as oito linhas certas, com evidências íntegras, e um `nao_se_aplica` previsto no arquivo com o PR certo | (a) a (l): a fase não começa (9), nada é escrito, e o `push`, a `carga` ou o `corrigir` falso não é chamado. Controle: segue |
+| **T29** | **Trava abandonada** (v4): o wrapper é morto com `kill -9` no meio de um `push` simulado, depois da trava e antes do `trap`; nova execução; depois `liberar-trava` sem linha de resolução, com linha de resolução mas `deriva` com diferença, e com linha e `deriva` `nenhuma` | a nova execução recusa (9), mostra o `dono` e **não** remove a trava (nem por idade nem por PID morto); `liberar-trava` recusa nos dois primeiros casos e só remove no terceiro, com a linha no registro |
 
 ## 11. Fora do escopo
 
