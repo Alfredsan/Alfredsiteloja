@@ -224,11 +224,12 @@ duas idas ao banco, a regra do frete e do cupom em TypeScript (contra o ADR-042)
   - **Falha do próprio limitador** (banco fora, tempo estourado, erro inesperado): mesmo tratamento do estouro. A rota
     responde 429 com o motivo `LIMITE_INDISPONIVEL`, registra no log com a classe, **não** chama a cotação, e o pedido
     segue como estimativa. A cotação nunca roda sem passar pelo limitador.
-  - **O bloqueio rígido continua só para erro de dados e de preço:** os códigos de negócio da seção 9 (422) e os erros
-    de preço da tabela 4.1.
-  - **Ponto para o Alfredo confirmar:** a D2 (06/12) também bloqueia por erro de **configuração, schema ou permissão**
-    da cotação (500). A D7 trata só do limitador e, por isso, este texto **não** muda a D2. Se a frase "bloqueio rígido só
-    para erro de dados e de preço" valer também para esses casos, a tabela 4.1 muda, por decisão própria.
+  - **No caminho do limitador, só erro de dados e de preço bloqueia:** os códigos de negócio da seção 9 (422) e os erros
+    de preço da tabela 4.1. O estouro e a falha do próprio limitador nunca bloqueiam.
+  - **A D2 NÃO muda (confirmado pelo Alfredo em 07/12, noite).** A frase "bloqueio rígido só para erro de dados e de
+    preço" fala **só do limitador**. Na cotação, erro de **configuração, schema, permissão ou desconhecido** (500)
+    **continua BLOQUEANDO o envio**, como na tabela 4.1. O aviso com "Estimativa" vale para dois casos: o limitador
+    (estouro ou falha) e a indisponibilidade transitória comprovada da tabela 4.1.
 - **Regra de firewall da plataforma:** é camada **extra e opcional**, quando a hospedagem oferecer. Não substitui o contador.
 
 #### 3.1.2 Risco residual: saturação do caminho até o banco (registrado pela D7, 07/12)
@@ -376,7 +377,9 @@ Vale quando nenhuma hospedagem tiver um cabeçalho de IP aprovado no teste de fa
 
 ### 4.1 Tabela de classificação das falhas (D2 restrita, 06/12)
 
-Substitui o "503 amplo" da versão de 05/12. **Na dúvida, bloqueia.** A classificação é feita no servidor, por lista fechada; tudo o
+Substitui o "503 amplo" da versão de 05/12. **Na dúvida, bloqueia.** (07/12, noite: o Alfredo confirmou que a D7 **não**
+mexe nesta tabela. O limitador tem regra própria, seção 3.1; configuração, schema, permissão e erro desconhecido seguem
+bloqueantes.) A classificação é feita no servidor, por lista fechada; tudo o
 que não está na linha "transitória" é bloqueante.
 
 | Situação (como se reconhece) | Classe | Resposta da rota | No cliente |
@@ -644,12 +647,12 @@ Decididas pelo Alfredo em 06/12, depois do parecer do ChatGPT (GOV-01):
 | # | Pergunta | Decisão (06/12) |
 |---|---|---|
 | D1 | Função nova `fn_cotar_pedido_web` (tradução de ids + frete, cupom, taxa e horário), sem mexer na `fn_cotar_pedido`? | **Sim**: migration 200006 com pgTAP; `search_path` especificado e testado, `pg_temp` por último; dono sem `LOGIN` e sem `BYPASSRLS`; `REVOKE` de `PUBLIC`/`anon`/`authenticated` na mesma transação do `GRANT` à `service_role`; `versao_dados` cobrindo preços, fichas, cupons, frete e horário; sem idempotência (só lê). Seção 2. |
-| D2 | Cotação fora no modo `aviso`: o pedido pelo WhatsApp segue? | **Sim, restrito**: só indisponibilidade transitória comprovada aciona o aviso; configuração, schema, permissão, erro desconhecido e qualquer erro de preço bloqueiam o envio; na falha permitida o total da tela nunca aparece como confirmado. O 503 amplo vira a tabela de classificação. Seções 4 e 4.1. |
+| D2 | Cotação fora no modo `aviso`: o pedido pelo WhatsApp segue? | **Sim, restrito**: só indisponibilidade transitória comprovada aciona o aviso; configuração, schema, permissão, erro desconhecido e qualquer erro de preço bloqueiam o envio (**reconfirmado em 07/12: a D7 não muda isso**); na falha permitida o total da tela nunca aparece como confirmado. O 503 amplo vira a tabela de classificação. Seções 4 e 4.1. |
 | D3 | Cardápio do `catalogo` por views no `public`, com dono dedicado? | **Sim**: todas as views seguem o ADR-060 e entram na conferência e na `deriva`; nenhuma view expõe códigos de cupom nem permite enumeração; a validação do cupom fica só na cotação do servidor. Seção 5. |
 | D4 | Ordem das fatias da seção 6 | **Sim**, como está; cupons junto com a SEG-02. |
 | D5 | Separar as variáveis da Preview da Vercel (homologação) da Production (produção) antes de qualquer chave secreta | **Sim**; o Alfredo executa o passo a passo na Vercel e avisa; o Claude Code registra no ADR-064 e confere os logs da homologação. Card VERCEL-ENV. |
 | D6 | Texto das mensagens de erro (seção 9) | **Sim**: card de texto/design, aprovado como os outros. |
-| D7 | O que acontece quando o limitador estoura (ou falha)? | **Aprovada (07/12): o limitador NUNCA impede o pedido.** A cotação não é chamada, o app volta ao aviso com o total marcado como "Estimativa", e o pedido segue pelo WhatsApp, onde uma pessoa confirma. O bloqueio rígido fica só para erro de dados e de preço. Junto: limpeza dos contadores a cada chamada, com limite de tempo, sem `pg_cron`; teste com baldes esparsos; risco residual de saturação no Hobby registrado (3.1.2). Seções 3.1, 3.1.1 e 9. Falta confirmar se a D2 muda (seção 3.1, "Ponto para o Alfredo confirmar"). |
+| D7 | O que acontece quando o limitador estoura (ou falha)? | **Aprovada (07/12): o limitador NUNCA impede o pedido.** A cotação não é chamada, o app volta ao aviso com o total marcado como "Estimativa", e o pedido segue pelo WhatsApp, onde uma pessoa confirma. O bloqueio rígido fica só para erro de dados e de preço. Junto: limpeza dos contadores a cada chamada, com limite de tempo, sem `pg_cron`; teste com baldes esparsos; risco residual de saturação no Hobby registrado (3.1.2). Seções 3.1, 3.1.1 e 9. **A D2 não muda** (confirmado em 07/12, noite): a frase vale só para o limitador; erro de configuração, schema, permissão ou desconhecido na cotação continua bloqueando o envio (tabela 4.1). |
 
 Decisão de 07/12 (Alfredo), já aplicada:
 - nenhum cabeçalho de IP é usado sem um teste de falsificação aprovado;
