@@ -1,8 +1,19 @@
 # Ação `deriva` do `supabase-alvo.sh`: desenho para implementar (SEG-03, ADR-064)
 
-Estado: **desenho, não implementado**. Versão 2, de 06/12/2026, com o parecer do ChatGPT (GOV-01) sobre o PR #83. A
+Estado: **desenho, não implementado**. Versão 3, de 07/12/2026, com o parecer v2 do ChatGPT (GOV-01) sobre o PR #83 (a v2, de
+06/12, aplicou o primeiro parecer). A
 implementação vem em PR próprio, com os testes da seção 10, e só entra com o OK do Alfredo. Nada aqui escreve no banco: a
 `deriva` é só leitura.
+
+**O que mudou da v2 para a v3 (parecer v2 do ChatGPT, 07/12):**
+- seção 2.1: as verificações independentes viram **gate obrigatório por fase**, com resultado, data, alvo e evidência;
+- seção 3: a ACL completa (4d) cobre também o `public` (esquema e relações, com concedente e *grant option*), e a seção nova 4f
+  verifica de forma reproduzível dono, `reloptions`, definição e ACL de **cada** view do ADR-060;
+- seção 5: o `origin` tem de ser a URL oficial, o `fetch` tem de dar certo e o `origin/main` local tem de bater com o remoto;
+- seção 8: a referência anterior é achada pelo formato **real** de merge do repositório (`--first-parent` da `main`);
+- seção 9: "fecha a janela" vira "**reduz a janela; não oferece atomicidade**", com congelamento de outros escritores,
+  exclusividade do operador e conferência logo depois da escrita; a ficha do E2E é reivindicada por renomeação atômica;
+- seção 10: T18 exige exatamente o código 11; testes novos T23 a T28.
 
 **O que mudou da v1 para a v2:**
 - seção 2: o escopo real e o que a ação **não** cobre;
@@ -36,12 +47,13 @@ ele mede, e nada mais.
 | 3a–3e | `vw_bairros_web` (dono, opções, ACL) e a role `vw_bairros_web_dono` (atributos, vínculos, privilégios, políticas que a citam, veredito) |
 
 **Não cobre** (cada ponto com a verificação independente que vale até a ampliação da seção 3):
-| Ponto fora | Risco | Verificação independente, hoje |
+| Ponto fora | Risco | Verificação independente, hoje (gate da seção 2.1) |
 |---|---|---|
 | **Definição das políticas RLS** (`pg_policies`: comando, papéis, `USING`, `WITH CHECK`, permissiva ou restritiva), exceto as que citam a `vw_bairros_web_dono` | Política trocada para `using (true)` não muda a seção 2b | Consulta só de leitura a `pg_policies` comparada com as migrations; pgTAP local das políticas |
 | **FORCE RLS** (`relforcerowsecurity`) | O dono da tabela passa pela RLS | Leitura de `pg_class` |
 | **Funções:** dono, `SECURITY DEFINER`, `search_path` (`proconfig`) e ACL completa (`proacl`), inclusive `service_role` | Uma `SECURITY DEFINER` sem `search_path` fixo, ou com dono trocado, não muda a 2c | Leitura de `pg_proc`; pgTAP da `fn_cotar_pedido` (`search_path` fixo, `EXECUTE` só `service_role`) |
-| **ACL completa do `catalogo`** com concedente (*grantor*) e *grant option* (`relacl`, `nspacl` em aclitems) | A 2b mostra o efeito, não quem concedeu nem se pode repassar (`WITH GRANT OPTION`) | O retrato do script de correção v2 do SEG-03 (aclitem com grantor e grant option) |
+| **ACL completa do `public` e do `catalogo`** com concedente (*grantor*) e *grant option* (`nspacl` do esquema e `relacl` de cada relação, em aclitems) | A 2b mostra o efeito, não quem concedeu nem se pode repassar (`WITH GRANT OPTION`) | O retrato do script de correção v2 do SEG-03 (aclitem com grantor e grant option), rodado nos **dois** esquemas |
+| **Views do ADR-060 além do que a 3a–3e mede** (hoje só a `vw_bairros_web`; depois, as views novas da cotação, PR #87): definição | View trocada por outra definição com o mesmo dono e a mesma ACL | Verificação reproduzível da seção 2.1, item V5 |
 | **Sequências** (`relkind = 'S'`: `USAGE`, `SELECT`, `UPDATE`) | A 2b exclui sequências | Leitura de `pg_class` + `has_sequence_privilege` |
 | Papéis além de `anon` e `authenticated` (`service_role`, `authenticator`, `postgres`, membros) | Privilégio a mais para outro papel | Leitura de `pg_roles` e `pg_auth_members` |
 | Outros esquemas (`auth`, `storage`, `graphql_public`, `extensions`, `realtime`, `supabase_migrations`) | Deriva fora de `public`/`catalogo` | Advisors do Supabase (segurança e desempenho), só leitura |
@@ -53,6 +65,31 @@ ele mede, e nada mais.
 | Chaves de API (revogação, chave nova) | Chave antiga ainda válida | Painel (API Keys) |
 | **Dados** (contagens do cardápio) | Fora do propósito | Conferências da carga |
 
+### 2.1 Gate obrigatório por fase: as verificações independentes
+
+Enquanto a ampliação da seção 3 não entra, cada ponto da tabela "não cobre" que tenha verificação independente vira um
+**gate obrigatório** de cada fase (cada `push`, `carga`, `corrigir` e cada etapa da PROD-01), **antes** da escrita:
+
+| # | Verificação | Como (só leitura, reproduzível) |
+|---|---|---|
+| V1 | Políticas RLS de `public` e `catalogo` | consulta versionada a `pg_policies` (`pg_get_expr`, papéis ordenados, `collate "C"`), comparada com o gabarito local das migrations |
+| V2 | `relrowsecurity`/`relforcerowsecurity` | consulta a `pg_class` |
+| V3 | Funções: dono, `prosecdef`, `proconfig`, `proacl` | consulta a `pg_proc` |
+| V4 | ACL completa de `public` e `catalogo` com concedente e *grant option* | retrato do SEG-03 v2 nos dois esquemas |
+| V5 | **Cada view do ADR-060:** dono, `reloptions` (`security_invoker`, `security_barrier`), SHA-256 do `pg_get_viewdef(oid, true)` e ACL explodida | consulta versionada (a mesma que vira a seção 4f), comparada com o gabarito local |
+| V6 | Sequências | `pg_class` + `has_sequence_privilege` |
+| V7 | Papéis e vínculos | `pg_roles` + `pg_auth_members` |
+| V8 | Esquemas expostos e `pg_graphql` | `catalogo` → 406 `PGRST106`; introspecção `/graphql/v1` sem tipo do `catalogo` |
+
+- **Registro da fase** (o mesmo `REGISTRO_CORRECOES`), uma linha por verificação:
+  `<UTC> gate fase=<push|carga|corrigir|PROD-etapa-N> alvo=<alvo> verificacao=<V1…V8> resultado=ok|DIFERENTE|ERRO commit=<HEAD> consulta_sha256=<sha> evidencia=<arquivo> evidencia_sha256=<sha>`.
+- **Falta de linha, resultado diferente de `ok` ou evidência sem hash = a fase não começa.** Não existe "pular" um gate; um
+  ponto que não se aplica a um alvo é registrado como `resultado=nao_se_aplica` com o motivo, e isso é decidido por PR.
+- As consultas ficam versionadas (`supabase/conferencia/gates/V*.sql`) e entram no hash conferido pelo wrapper. Quando a
+  ampliação da seção 3 cobrir uma delas, o gate dela sai **no mesmo PR** que a põe na referência.
+- A V5 tem o resultado gravado **no registro da fase** (dono, `reloptions`, hash da definição e hash da ACL por view), não só
+  "ok", para a próxima fase comparar.
+
 ## 3. Ampliação da conferência (PR separado, com linha de base nova)
 
 Não entra neste desenho nem no PR da implementação da `deriva`. Vem num **PR próprio**, que muda o `pos-aplicacao.sql` e,
@@ -63,8 +100,9 @@ por isso, a referência (seção 8). Seções novas, todas só leitura e com `or
 | 4a | Políticas RLS de `public` e `catalogo`: esquema, tabela, nome, permissiva ou restritiva, comando, papéis (ordenados), `pg_get_expr` do `USING` e do `WITH CHECK` |
 | 4b | `relrowsecurity` e `relforcerowsecurity` de toda tabela de `public` e `catalogo` |
 | 4c | Funções de `public` e `catalogo`: assinatura, dono, `prosecdef`, `provolatile`, `proconfig` (com o `search_path`) e `proacl` |
-| 4d | ACL completa do `catalogo`: `nspacl` do esquema e `relacl` de cada relação, em aclitems explodidos (`aclexplode`: concedente, beneficiário, privilégio, `is_grantable`) |
+| 4d | ACL completa de **`public` e `catalogo`**: `nspacl` de cada esquema e `relacl` de cada relação, em aclitems explodidos (`aclexplode`: concedente, beneficiário, privilégio, `is_grantable`) |
 | 4e | Sequências de `public` e `catalogo`: dono, `relacl` explodido e `has_sequence_privilege` de `anon`/`authenticated` (`USAGE`, `SELECT`, `UPDATE`) |
+| 4f | **Cada view do ADR-060** (lista fechada na própria consulta: hoje `vw_bairros_web`; depois as da cotação): dono, `reloptions`, SHA-256 do `pg_get_viewdef(oid, true)` e ACL explodida. View nova do padrão entra na lista **no mesmo PR** da migration que a cria |
 
 **Como entra a linha de base nova:**
 1. Rodar no Postgres local do roteiro: gera o gabarito.
@@ -109,6 +147,13 @@ scripts/banco/supabase-alvo.sh homolog deriva [--simular] [--para-e2e]
   - **árvore limpa:** `git status --porcelain` vazio, sem arquivo modificado, novo ou não rastreado;
   - **por quê:** referência e conferência de uma branch local ou de um commit não revisado poderiam esconder uma deriva. Só
     vale o que está no `origin/main`.
+- **Novo na v3, o `origin` é o oficial e está em dia:**
+  - `git remote get-url origin` é **exatamente** `https://github.com/Alfredsan/Alfredsiteloja.git` (constante no script; um
+    `origin` apontando para outro repositório, um espelho local ou um fork = recusa 9);
+  - o `git fetch origin main` tem de **dar certo** (código 0). Falha de rede ou de autenticação = recusa 9, nunca "segue com
+    o `origin/main` que já estava aqui";
+  - depois do fetch, `git ls-remote origin refs/heads/main` tem de ser igual ao `git rev-parse origin/main` (o `origin/main`
+    local não pode estar desatualizado em relação ao remoto).
 
 ## 6. Passos, em ordem (qualquer recusa dá código 9, antes de conectar)
 
@@ -152,9 +197,17 @@ sucesso:** um roteiro só segue com o código 0 **e** com a linha `resultado=nen
 
 - **PR que muda o contrato** (migration, carga que mexe em privilégio, correção que não volta à referência, ampliação da
   conferência): traz a referência nova, gerada no Postgres local e conferida na homologação depois da aplicação.
-- **Antes de aplicar,** a homologação está no estado da **referência anterior**. O wrapper a pega no git:
-  - o último commit que mudou `referencia-<alvo>.txt` antes do HEAD (`git log -2 --format=%H -- <arquivo>`);
-  - `git show <commit>:<arquivo>`, com o hash conferido contra o `SHA256SUMS` **daquele** commit.
+- **Antes de aplicar,** a homologação está no estado da **referência anterior**. O wrapper a pega no git, pelo formato
+  **real** de merge do repositório:
+  - na `main`, os PRs entram por commit de merge ("Merge pull request #N …", sem *fast-forward*) e, às vezes, por *squash*
+    (um commit só, "… (#N)"). O caminho que conta é o **primeiro pai** da `main`: `git log --first-parent --format=%H
+    origin/main -- <arquivo>` lista os commits **da `main`** (merges e squashes) que mudaram a referência, e **não** os commits
+    internos de uma branch;
+  - a referência atual é a do primeiro desses commits; a **anterior** é a do segundo;
+  - `git show <commit>:<arquivo>` e `git show <commit>:supabase/conferencia/SHA256SUMS`, os dois **no mesmo commit da `main`**,
+    com o hash conferido;
+  - **por quê:** o `git log -2 -- <arquivo>` sem `--first-parent` pode devolver um commit interno da branch do PR (anterior ao
+    merge, com um `SHA256SUMS` de rascunho), ou pular o merge por simplificação de histórico.
 - **Pré-condição de `push` e `carga`:** igual à anterior, segue; igual à atual, recusa ("já aplicado?"); outra coisa, DERIVA
   (10).
 - **Pós-condição de `push` e `carga`:** a `deriva` contra a atual. Diferente dá DERIVA, e o roteiro manda trazer o diff ao
@@ -177,9 +230,16 @@ sucesso:** um roteiro só segue com o código 0 **e** com a linha `resultado=nen
 
 1. `deriva` **pré** (seção 8), antes de pedir o ref. Deriva = não pede o ref.
 2. O Alfredo digita o ref.
-3. **`deriva` de novo, depois do ref digitado e imediatamente antes da escrita** (novo na v2). Fecha a janela entre a primeira
-   conferência e a escrita: o tempo de digitar, ou uma mudança no painel nesse intervalo.
-   - Se der diferente da primeira, ou houver qualquer erro, não escreve.
+3. **`deriva` de novo, depois do ref digitado e imediatamente antes da escrita** (novo na v2). **Reduz a janela; não oferece
+   atomicidade.** Entre a segunda deriva e a escrita ainda passa tempo, e o banco não fica trancado: uma mudança nesse intervalo
+   não é vista. Por isso a escrita exige também (v3):
+   - **congelamento de outros escritores** durante a fase, anotado no registro com hora de início e de fim: ninguém no painel
+     do Supabase nem no SQL Editor, nenhum outro agente com acesso de escrita, nenhum CI ou automação escrevendo, nenhum
+     deploy em andamento;
+   - **exclusividade do operador:** uma fase por vez, por um operador só. O wrapper pega uma trava local (diretório criado com
+     `mkdir`, atômico) ao lado do registro e recusa (9) se ela existir; ela sai no fim, inclusive em erro;
+   - **conferência logo depois da escrita** (passo 5), sem nada no meio: é ela que pega uma mudança que entrou na janela.
+   - Se a segunda deriva der diferente da primeira, ou houver qualquer erro, não escreve.
 4. A escrita (`push` ou carga).
 5. `conferir` e `deriva` **pós**, contra a referência atual. O resultado vai para o registro.
 
@@ -201,8 +261,11 @@ O lançador não tem acesso ao banco (só a chave pública), então depende de u
     - `commit` igual ao HEAD dele, que também tem de estar igual ao `origin/main` e com a árvore limpa;
     - `referencia_sha256` igual ao do `SHA256SUMS`;
     - a linha correspondente (mesmo `id`) no registro, com `resultado=nenhuma`.
-  - **Uso único:** ao aceitar, o lançador renomeia a ficha para `.usada`, antes de subir o servidor. Uma segunda rodada pede
-    uma deriva nova.
+  - **Uso único, atômico (v3):** o lançador **reivindica** a ficha renomeando `deriva-e2e-<id>.ficha` para
+    `deriva-e2e-<id>.ficha.usada` numa operação só (`rename`, na mesma pasta), **antes** de validar o resto e de subir o
+    servidor. Só segue quem conseguiu renomear; se o arquivo de origem já não existir (outro lançador chegou antes), recusa.
+    Com dois lançadores ao mesmo tempo, **no máximo um** segue. Uma segunda rodada pede uma deriva nova. Ficha reivindicada e
+    depois reprovada na validação continua `.usada` (não volta).
   - Sem ficha válida, recusa (código 2 do lançador) e mostra o comando.
   - **Por que 30 minutos:** cabe a rodada completa, com o build, com folga (medir na implementação; se não couber, o prazo muda por PR), e é curto o bastante para não valer
     para uma sessão inteira. Ajustável só por PR.
@@ -235,11 +298,17 @@ sequência é a do `push` acima: pré, ref, deriva de novo, escrita, pós.
 | T15 | nenhum segredo (senha da URL, chave) na saída, no registro, na ficha ou nos argumentos | passa |
 | **T16** | **Referência alterada não mascara deriva:** num commit local (não no `origin/main`) a referência é trocada pelo estado com deriva | 9 (HEAD ≠ `origin/main`); com a referência alterada só na árvore, 9 (árvore suja); nunca 0 |
 | **T17** | **Referência anterior num commit de atualização:** repositório temporário com dois commits que mudam a referência; o estado = anterior | a pré-condição acha a anterior pelo `git log -2` e o `SHA256SUMS` daquele commit; segue. Com o `SHA256SUMS` antigo adulterado: 9 |
-| **T18** | **Erro do diff nunca vira sucesso:** `diff` falso sai com 2; `sha256sum` falso falha; `grep` da normalização falha com 2 | 11 (ou o código da falha), registro com `resultado=ERRO`, nunca "nenhuma", e nenhuma ficha do E2E |
+| **T18** | **Erro do diff nunca vira sucesso:** `diff` falso sai com 2; `sha256sum` falso falha; `grep` da normalização falha com 2 | **exatamente 11** nos três casos (nunca o código da ferramenta), registro com `resultado=ERRO`, nunca "nenhuma", e nenhuma ficha do E2E |
 | **T19** | Travas de repositório: branch ≠ `main`, HEAD ≠ `origin/main`, arquivo não rastreado, arquivo modificado | 9, docker não chamado |
 | **T20** | `push`: a segunda deriva (depois do ref) dá diferente da primeira (psql falso muda a saída entre as chamadas) | não escreve; código 10; o `supabase db push` falso não é chamado |
 | **T21** | `push`: o psql falha na segunda deriva | não escreve; código do psql |
 | **T22** | PR só de referência: o verificador do PR (script de CI ou local) recusa referência nova sem `diff` contra a anterior na descrição ou idêntica à anterior | recusa |
+| **T23** | `carga`: a segunda deriva (depois do ref) dá diferente da primeira; e, noutro caso, o psql falha na segunda deriva (equivalentes do T20 e do T21 para a carga) | não carrega; código 10 no primeiro caso e o do psql no segundo; o `psql` da carga falso não é chamado |
+| **T24** | `origin` com URL diferente da oficial (outro repositório, espelho local `file://`, fork) | 9, docker não chamado |
+| **T25** | `git fetch` falso falha (rede ou autenticação); e `origin/main` local desatualizado (o `ls-remote` falso devolve outro commit) | 9 nos dois, docker não chamado |
+| **T26** | **Referência anterior com o formato real de merge:** repositório temporário com a `main` recebendo dois PRs por merge `--no-ff` (mensagem "Merge pull request #N …") que mudam a referência, um deles com um commit interno na branch que tem um `SHA256SUMS` de rascunho; e um terceiro PR por *squash* | a anterior é a do segundo commit do `--first-parent` da `main`, com o `SHA256SUMS` daquele merge; o commit interno nunca é escolhido; no caso do squash, idem |
+| **T27** | **Ficha usada ao mesmo tempo:** dois lançadores falsos disputam a mesma ficha em paralelo (50 repetições) | em cada repetição, **no máximo um** segue; o outro recusa; sobra só a `.usada` |
+| **T28** | **Gate por fase:** falta a linha de uma verificação V1–V8, ou ela tem `resultado=DIFERENTE`, ou a evidência não tem hash | a fase não começa (9), nada é escrito |
 
 ## 11. Fora do escopo
 
