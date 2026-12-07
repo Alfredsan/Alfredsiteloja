@@ -56,6 +56,11 @@ jobs:
           exit 1
 
       - name: E2E (Playwright)
+        # TEST-6 (#90): as variáveis do CI (vars.NEXT_PUBLIC_SUPABASE_*) apontam para a PRODUÇÃO. O playwright.config
+        # só aceita a produção com o alvo declarado, e aí roda só de leitura (testes com login pulados). Passar o CI
+        # para a homologação é decisão pendente do Alfredo (docs/testes/alvo-local-e-login.md, camada 4).
+        env:
+          E2E_ALVO: producao
         run: npx playwright test --reporter=list,html
 
       - name: Upload do relatório e prints do Playwright

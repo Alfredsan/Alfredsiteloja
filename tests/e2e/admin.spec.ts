@@ -9,6 +9,8 @@ test('sem login, /admin manda para a tela de entrar', async ({ page }) => {
 });
 
 test('senha errada: avisa e não entra', async ({ page }) => {
+  // TEST-6 (#90): contra a produção (E2E_ALVO=producao) o E2E é só de leitura; uma tentativa de login grava no auth.
+  test.skip(process.env.E2E_SO_LEITURA === '1', 'alvo produção, só leitura: este teste tenta um login');
   await page.goto('/admin/login');
   await page.locator('#email').fill('ninguem@exemplo.com');
   await page.locator('#senha').fill('senha-errada-123');
