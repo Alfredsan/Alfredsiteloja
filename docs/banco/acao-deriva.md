@@ -1,9 +1,17 @@
 # Ação `deriva` do `supabase-alvo.sh`: desenho para implementar (SEG-03, ADR-064)
 
-Estado: **desenho, não implementado**. Versão 4, de 07/12/2026, com o parecer v3 do ChatGPT (GOV-01) sobre o PR #83. A v3, do
-mesmo dia, aplicou o parecer v2, e a v2, de 06/12, o primeiro. A
+Estado: **desenho, não implementado**. Versão 5, de 07/12/2026 (noite), com o parecer v4 do ChatGPT (GOV-01) sobre o PR
+#83. A v4, do mesmo dia, aplicou o parecer v3; a v3 aplicou o v2; e a v2, de 06/12, o primeiro. A
 implementação vem em PR próprio, com os testes da seção 10, e só entra com o OK do Alfredo. Nada aqui escreve no banco: a
 `deriva` é só leitura.
+
+**O que mudou da v4 para a v5 (parecer v4 do ChatGPT, 07/12, noite):**
+- **V7:** os vínculos comparam também `inherit_option` e `set_option` (além de `admin_option` e de quem concedeu). Cada
+  opção tem um teste que a altera (T31);
+- **V3:** caso de `proconfig` **nulo** definido. Uma `SECURITY DEFINER` sem `proconfig`, ou sem `search_path` dentro
+  dele, dá `DIFERENTE`. O nulo aparece na saída como `<nulo>`, distinto de vazio. Os testes estão no T30;
+- **`nao_se_aplica` uniforme:** uma regra só, igual para V1 a V8 e para toda fase (seção 2.1, "Regra única do
+  `nao_se_aplica`"), testada no T32.
 
 **O que mudou da v3 para a v4 (parecer v3 do ChatGPT, 07/12):**
 - seção 2.1: **critérios objetivos** de V1 a V8, cada um com o gabarito e a regra de comparação (inclusive V2, V6 e V7). A
@@ -92,11 +100,11 @@ Enquanto a ampliação da seção 3 não entra, cada ponto da tabela "não cobre
 |---|---|---|---|
 | V1 | Políticas RLS de `public` e `catalogo`: esquema, tabela, nome, permissiva ou restritiva, comando, papéis ordenados, `pg_get_expr` do `USING` e do `WITH CHECK` | Saída da mesma consulta no Postgres local com as migrations do `origin/main` aplicadas, gerada e revisada no PR | Saída do alvo **idêntica byte a byte** ao gabarito (`diff` código 0). Política a mais, a menos ou com texto diferente = `DIFERENTE` |
 | V2 | `relrowsecurity` e `relforcerowsecurity` de **toda** tabela de `public` e `catalogo` | Idem V1 (Postgres local) | Idêntica byte a byte, **e** a regra fixa: toda tabela (`relkind` `r` ou `p`) de `public` e `catalogo` tem `relrowsecurity = true`. Uma tabela com RLS desligada dá `DIFERENTE` mesmo que o gabarito esteja errado |
-| V3 | Funções de `public` e `catalogo`: assinatura, dono, `prosecdef`, `provolatile`, `proconfig`, `proacl` explodido | Idem V1 | Idêntica byte a byte, **e** a regra fixa: toda `SECURITY DEFINER` tem `search_path` em `proconfig` terminando em `pg_temp` ou vazio, e nenhuma tem `EXECUTE` para `PUBLIC` sem estar na lista do gabarito |
+| V3 | Funções de `public` e `catalogo`: assinatura, dono, `prosecdef`, `provolatile`, `proconfig`, `proacl` explodido | Idem V1 | Idêntica byte a byte, **e** a regra fixa: toda `SECURITY DEFINER` tem `search_path` em `proconfig` terminando em `pg_temp` ou vazio, e nenhuma tem `EXECUTE` para `PUBLIC` sem estar na lista do gabarito. **`proconfig` nulo (v5):** a consulta escreve `<nulo>` (nunca a string vazia). Assim, "sem nenhuma configuração" fica distinto de "`search_path` vazio". Para `SECURITY DEFINER`, dá `DIFERENTE`: (a) `proconfig` nulo; (b) `proconfig` sem entrada `search_path=`; (c) `search_path` com `pg_temp` fora do fim. "Vazio" aqui é só `search_path=""` (a string vazia, que tira todos os esquemas). Para função comum (`SECURITY INVOKER`), o nulo é permitido e comparado byte a byte com o gabarito |
 | V4 | ACL completa de `public` e `catalogo`: `nspacl` e `relacl` explodidos (concedente, beneficiário, privilégio, `is_grantable`) | Retrato do alvo aprovado no último PR de referência (o `aclexplode` do SEG-03 v2), porque o concedente depende da plataforma e o local não o reproduz | Idêntica byte a byte |
 | V5 | **Cada view do ADR-060** (lista fechada na consulta): dono, `reloptions`, SHA-256 do `pg_get_viewdef(oid, true)`, ACL explodida | Idem V1 para a definição e o dono; ACL como na V4 | Idêntica byte a byte, **e** a regra fixa: `security_invoker=false`, `security_barrier=true`, dono = a role dedicada da view, `NOLOGIN` e sem `BYPASSRLS` |
 | V6 | Sequências de `public` e `catalogo`: dono, `relacl` explodido, `has_sequence_privilege` de `anon` e `authenticated` (`USAGE`, `SELECT`, `UPDATE`) | Retrato do alvo aprovado no último PR (como V4) | Idêntica byte a byte, **e** a regra fixa: `anon` e `authenticated` sem nenhum dos três privilégios em sequência do `catalogo` |
-| V7 | Papéis e vínculos: para cada role **não** listada em `gates/roles-plataforma.txt` (a lista fechada das roles internas do Supabase, versionada) e para `anon`, `authenticated`, `service_role`, `authenticator` e `postgres`: `rolsuper`, `rolbypassrls`, `rolcanlogin`, `rolinherit`, `rolcreaterole`, `rolcreatedb`, `rolreplication`, e os vínculos (`pg_auth_members`: membro, papel, `admin_option`) | Retrato do alvo aprovado no último PR | Idêntica byte a byte. **Role nova** fora da lista da plataforma e fora do gabarito = `DIFERENTE` |
+| V7 | Papéis e vínculos: para cada role **não** listada em `gates/roles-plataforma.txt` (a lista fechada das roles internas do Supabase, versionada) e para `anon`, `authenticated`, `service_role`, `authenticator` e `postgres`: `rolsuper`, `rolbypassrls`, `rolcanlogin`, `rolinherit`, `rolcreaterole`, `rolcreatedb`, `rolreplication`, e os vínculos (`pg_auth_members`: membro, papel, concedente (`grantor`), `admin_option`, **`inherit_option` e `set_option`**, v5) | Retrato do alvo aprovado no último PR | Idêntica byte a byte. **Role nova** fora da lista da plataforma e fora do gabarito = `DIFERENTE`. As colunas `inherit_option` e `set_option` só existem a partir do Postgres 16. A consulta grava também o `server_version_num`. Num servidor anterior ao 16, as duas saem como `<sem_coluna>`, e o gabarito daquele alvo tem de dizer o mesmo. Isso **não** é `nao_se_aplica`: é o valor esperado, comparado como os outros. A troca de versão do servidor muda a saída e, por isso, exige gabarito novo por PR |
 | V8 | Esquemas expostos, `pg_graphql` e **a conferência do painel da seção 2** | Gabarito do alvo: respostas HTTP esperadas e a **ficha do painel** esperada (`V8-painel-<alvo>.txt`) | Todas as condições: (1) `GET /rest/v1/<tabela>` com `Accept-Profile: catalogo` e a chave pública dá **406** com `code = PGRST106`; (2) introspecção `/graphql/v1` com a chave pública não tem nenhum tipo da lista fechada do `catalogo`; (3) **ficha do painel** (Settings → API e Database) preenchida pelo Alfredo na fase, com data UTC: esquemas expostos, *Data API* ligada ou não, restrições de rede e SSL obrigatório. A ficha tem de ser **idêntica** ao gabarito, e a captura de tela vai como evidência, com hash |
 
 - **Registro da fase** (o mesmo `REGISTRO_CORRECOES`), uma linha por verificação:
@@ -112,9 +120,21 @@ Enquanto a ampliação da seção 3 não entra, cada ponto da tabela "não cobre
      inexistente recusam;
   5. `consulta_sha256` e `gabarito_sha256` batem com os arquivos do `origin/main` (que já entram no hash conferido pelo
      wrapper);
-  6. **`nao_se_aplica`** só vale se a verificação e o alvo estiverem em `supabase/conferencia/gates/nao-se-aplica.txt`,
-     versionado, com o número do PR que decidiu (o campo `decisao=` da linha tem de ser esse PR). Sem a entrada no
-     arquivo, `nao_se_aplica` recusa igual a `DIFERENTE`.
+  6. **`nao_se_aplica`** segue a **regra única** abaixo. Fora dela, recusa igual a `DIFERENTE`.
+- **Regra única do `nao_se_aplica` (v5).** Vale igual para V1 a V8, para todo alvo e para toda fase (`push`, `carga`,
+  `corrigir`, `PROD-etapa-N`). Não há exceção em outra seção deste documento nem no plano da produção (#78).
+  1. Um `nao_se_aplica` só é aceito se existir uma entrada em `supabase/conferencia/gates/nao-se-aplica.txt`
+     (versionado) com **verificação, alvo, fase, PR que decidiu e motivo**. Os campos `verificacao`, `alvo`, `fase` e
+     `decisao=` da linha do registro têm de bater com a entrada. Curinga não é aceito: uma entrada vale para uma
+     verificação, um alvo e uma fase.
+  2. A entrada só entra no arquivo por PR, com o OK do Alfredo. O wrapper e a `deriva` **nunca** escrevem
+     `nao_se_aplica` sozinhos.
+  3. A linha leva evidência como qualquer outra: um arquivo com o motivo e a saída que mostra por que não se aplica, com o
+     hash recalculado pelo wrapper (item 4).
+  4. **Consulta vazia não é `nao_se_aplica`.** Se o objeto não existe no alvo (por exemplo, nenhuma sequência no
+     `catalogo`), a saída vazia é comparada com o gabarito como qualquer saída: vazio igual dá `ok`, e diferente dá
+     `DIFERENTE`. O mesmo vale para a coluna que o servidor não tem (V7): é um valor esperado.
+  5. Um `nao_se_aplica` aceito não "pula" a verificação nas próximas fases. Cada fase precisa da própria entrada.
 - Não existe "pular" um gate.
 - Quando a ampliação da seção 3 cobrir uma verificação, o gate dela sai **no mesmo PR** que a põe na referência.
 - A V5 tem o resultado gravado **no registro da fase** (dono, `reloptions`, hash da definição e hash da ACL por view),
@@ -352,6 +372,10 @@ sequência é a do `push` acima: pré, ref, deriva de novo, escrita, pós.
 | **T27** | **Ficha usada ao mesmo tempo:** dois lançadores falsos disputam a mesma ficha em paralelo (50 repetições) | em cada repetição, **no máximo um** segue; o outro recusa; sobra só a `.usada` |
 | **T28** | **Gate por fase**, um subcaso por linha (v4): (a) falta a linha de uma verificação V1–V8; (b) `resultado=DIFERENTE`; (c) `resultado=ERRO`; (d) evidência sem hash na linha; (e) **hash de evidência incorreto** (o arquivo foi alterado depois do registro: o wrapper recalcula e não bate); (f) **evidência inexistente** ou link; (g) linha de **outro alvo**; (h) de **outra fase**; (i) de **outro commit**; (j) **gate duplicado** (duas linhas da mesma verificação na mesma fase, inclusive duas `ok`); (k) `nao_se_aplica` **sem** entrada no `nao-se-aplica.txt` ou com `decisao=` de outro PR; (l) `consulta_sha256` ou `gabarito_sha256` diferente do `origin/main`. Controle: as oito linhas certas, com evidências íntegras, e um `nao_se_aplica` previsto no arquivo com o PR certo | (a) a (l): a fase não começa (9), nada é escrito, e o `push`, a `carga` ou o `corrigir` falso não é chamado. Controle: segue |
 | **T29** | **Trava abandonada** (v4): o wrapper é morto com `kill -9` no meio de um `push` simulado, depois da trava e antes do `trap`; nova execução; depois `liberar-trava` sem linha de resolução, com linha de resolução mas `deriva` com diferença, e com linha e `deriva` `nenhuma` | a nova execução recusa (9), mostra o `dono` e **não** remove a trava (nem por idade nem por PID morto); `liberar-trava` recusa nos dois primeiros casos e só remove no terceiro, com a linha no registro |
+
+| **T30** | **V3, `proconfig` (v5)**, no Postgres local, uma função de teste por caso: (a) `SECURITY DEFINER` sem `SET` nenhum (`proconfig` nulo); (b) `SECURITY DEFINER` com `SET work_mem` e sem `search_path`; (c) `SECURITY DEFINER` com `search_path = pg_temp, public` (`pg_temp` fora do fim); (d) `SECURITY DEFINER` com `search_path = ''`; (e) `SECURITY DEFINER` com `search_path = public, pg_temp`; (f) função comum com `proconfig` nulo, igual ao gabarito | (a), (b) e (c): `DIFERENTE`. (d), (e) e (f): `ok`. A saída de (a) e (f) mostra `<nulo>`, e a de (d) mostra `search_path=""`: os dois casos ficam distintos |
+| **T31** | **V7, opções do vínculo (v5)**, Postgres 17 local, partindo do gabarito: (a) `grant r to m with admin true`; (b) `with inherit false`; (c) `with set false`; (d) o mesmo vínculo, concedido por outra role; (e) `alter role m noinherit` (o `rolinherit`); (f) controle: o mesmo estado do gabarito; (g) a consulta rodada contra um Postgres 15, se houver no CI, gera `<sem_coluna>` | (a) a (e): `DIFERENTE`, cada um mostrando a coluna que mudou. (f): `ok`. (g): igual ao gabarito do alvo PG15; contra o gabarito do PG17, dá `DIFERENTE` |
+| **T32** | **`nao_se_aplica` uniforme (v5)**: (a) entrada com a verificação e o alvo certos, mas outra fase; (b) entrada com curinga (`*`); (c) entrada certa, com `decisao=` de outro PR; (d) linha `nao_se_aplica` sem evidência ou com hash errado; (e) consulta vazia gravada como `nao_se_aplica` (deveria ser `ok` ou `DIFERENTE`); (f) a mesma entrada aproveitada na fase seguinte; (g) controle: a entrada certa, com fase, PR e evidência íntegra | (a) a (f): a fase não começa (9), nada é escrito. (g): segue |
 
 ## 11. Fora do escopo
 
