@@ -1,7 +1,9 @@
 # Fase de produção do banco (Fase 1 no `chefe-paulista`) — PLANO, NÃO EXECUTAR
 
 > **Só documento** (card PROD-01, 04/12; revisado em 04/12 com o parecer do ChatGPT sobre o PR #78; revisado em 06/12:
-> produção sem backup da plataforma, salvaguardas próprias na seção 7, `vw_bairros_web` existente na seção 10). Nada aqui foi
+> produção sem backup da plataforma, salvaguardas próprias na seção 7, `vw_bairros_web` existente na seção 10; revisado em
+> 07/12 com o segundo parecer do ChatGPT: dump único com congelamento antes, escopo de recuperação, cópia cifrada conferida pelo
+> arquivo baixado, hash por tabela do `auth`, retrato do `catalogo` no desfazer e guarda completa da `vw_bairros_web`). Nada aqui foi
 > rodado. Cada etapa abaixo, **inclusive o inventário só de leitura**, exige OK explícito do Alfredo na hora, numa
 > mensagem própria. O roteiro `scripts/banco/producao.sh` descrito na seção 3 **ainda não existe**: é desenho.
 >
@@ -277,7 +279,7 @@ atualiza a referência para aceitar uma deriva. Na produção, a primeira refer�
 entra no repositório por PR; até lá, a `deriva` da produção não existe e a fase não passa da etapa 2.
 Nenhuma alteração direta no banco (SQL Editor, `psql` à mão, painel de tabelas) acontece em etapa nenhuma.
 
-**Congelamento de escrita**, do início da etapa 3 até o fim da etapa 9:
+**Congelamento de escrita**, do início da etapa 3 (**antes** do dump da fase, 07/12) até o fim da etapa 9:
 - **loja fechada** (site sem pedido; se o site não grava pedido no banco, registrar isso);
 - **painel sem gravações** (ninguém entra no `/admin`; o Alfredo confirma que não há sessão aberta em outro aparelho);
 - **outros escritores identificados e parados**: CI (nenhum workflow que escreva), DeepSeek/Codex/ChatGPT sem acesso de
@@ -288,13 +290,13 @@ Nenhuma alteração direta no banco (SQL Editor, `psql` à mão, painel de tabel
 | Etapa | O que | Quem roda | Prova esperada |
 |---|---|---|---|
 | 1 | **Inventário só de leitura** (pode rodar antes da decisão (e), com OK na hora) | Claude Code | `deriva` da homologação limpa (referência dela); três lados comparados pela seção 4.4; diferenças registradas no cofre (critério 3); a saída da produção vira a proposta de referência da `deriva` da produção (PR). |
-| 2 | **Dump lógico completo + ensaio de restauração** (substitui o backup da plataforma, que não existe; ADR-066) | Claude Code (`backup` só lê; `ensaio-restauracao` é local) | Seções 7.1 e 7.2: dump com SHA-256 conferido e **cópia fora da máquina conferida pelo hash**; restaurado num Postgres 17 descartável; contagens e hashes do restaurado = os da produção. Cardápio do app lido da produção pela chave pública, SHA-256 registrado. **Sem esta prova, nenhuma etapa de escrita (4 em diante) roda.** |
-| 3 | **Início do congelamento + inventário de novo** | Alfredo congela; Claude Code lê | Hashes iguais aos da etapa 1 (ou diferenças da tabela 4.4 aceitas). |
+| 2 | **Ensaio do procedimento de dump e restauração** (pode ser dias antes; prova que o caminho funciona) | Claude Code (`backup` só lê; `ensaio-restauracao` é local) | Seções 7.1 e 7.2 completas, com um dump de ensaio: dump único com SHA-256; cópia cifrada fora da máquina **baixada de volta** e conferida contra o hash guardado fora do pacote; restauração **da cópia baixada** num Postgres 17 descartável; contagens e hashes por tabela iguais aos da produção. Este dump **não** é o backup da fase. |
+| 3 | **Início do congelamento → inventário → dump da fase → ensaio da cópia baixada** (07/12: congelamento **antes** do dump) | Alfredo congela; Claude Code lê e ensaia | Congelamento de pé (seção 5) **antes** do `backup`; inventário com hashes iguais aos da etapa 1 (ou diferenças da 4.4 aceitas); **dump da fase** (7.1) com a cópia baixada conferida e **ensaiada** (7.2). Janela entre o fim do dump e a primeira escrita registrada na evidência (início e fim). **Sem esta prova, nenhuma etapa de escrita (4 em diante) roda.** Se o Alfredo preferir não congelar antes do dump, a janela entre o dump e o congelamento vira **risco aceito por escrito no ADR-066**, com a duração máxima. |
 | 4 | **MIG-01: repair do histórico** | Alfredo (duas confirmações) | `applied 20261005120000 20261005130000` e `reverted 20261115062110`. Só a tabela do histórico muda. |
 | 5 | **Prévia do push** (`previa-push`: `db push --dry-run`) | Claude Code (só lê) | A lista do que seria aplicado é **exatamente** a lista fechada da seção 3.4: mesmas versões, mesma ordem, mesma quantidade. Qualquer outra versão, a mais ou a menos = parar. |
 | 6 | **Push da lista fechada** | Alfredo (uma confirmação) | `list` com local = remoto. |
 | 7 | **Conferência completa depois do push** | Claude Code (`inventario` + `conferencia/pos-aplicacao.sql`) | **Todos** os controles da seção 4.2 comparados com a etapa 3, não só o `2d`: o que mudou tem de ser exatamente o que as migrations da lista fechada criam (lista fechada: schema `catalogo` e seus objetos, `vw_bairros_web`, `vw_bairros_web_dono` e o vínculo aceito no ADR-060, `fn_cotar_pedido`, `salvar_loja` de três argumentos, `loja_id` + constraint + índices nas 8 tabelas, grants explícitos). `3e veredito: OK`; `2d` igual; `catalogo` com `406 PGRST106`; impressão digital sem `loja_id` igual; `loja_id` nulo em todas as linhas; cardápio do app com o mesmo SHA-256. |
-| 8 | **Gate da carga** | Claude Code lê; Alfredo decide | Triggers e publicações das 8 tabelas relidos (iguais aos da etapa 3 e aceitos pela 4.4); staging `298343d` com hashes conferidos; congelamento ainda de pé; **reexportação das 8 tabelas feita agora** (seção 7.3), com SHA-256 e cópia fora da máquina, e impressão sem `loja_id` igual à da etapa 7; `desfazer-carga.sql` testado no restaurado da etapa 2 (seção 8). Sem este OK, a carga não roda. |
+| 8 | **Gate da carga** | Claude Code lê; Alfredo decide | Triggers e publicações das 8 tabelas relidos (iguais aos da etapa 3 e aceitos pela 4.4); staging `298343d` com hashes conferidos; congelamento ainda de pé; **reexportação das 8 tabelas feita agora** (seção 7.3), com SHA-256 e cópia fora da máquina, e impressão sem `loja_id` igual à da etapa 7; `desfazer-carga.sql` testado no restaurado da etapa 3 (seção 8). Sem este OK, a carga não roda. |
 | 9 | **Carga** | Alfredo (uma confirmação) | Numa transação (`psql -1`). Depois: `catalogo` com a mesma impressão digital da homologação depois da re-carga de 04/12 (se a collation for a mesma); no `public`, **só `loja_id` mudou** nas 8 tabelas (impressão sem `loja_id` igual à de antes, `loja_id` preenchido em todas as linhas) e nenhuma outra tabela mudou; cardápio do app com o mesmo SHA-256. **Sem segunda carga na produção**, salvo pedido do Alfredo. |
 | 10 | **Conferência final e fim do congelamento** | Claude Code (só leitura) | `conferencia/pos-aplicacao.sql` inteiro e `3e`; cotações da homologação repetidas, só leitura (`set local role service_role`), com os mesmos valores; todos os controles da 4.2 iguais aos da etapa 7, exceto `loja_id`. Só então o Alfredo reabre a loja e o painel. |
 
@@ -304,12 +306,21 @@ Qualquer um destes: **parar, não repetir, não "consertar" na hora**, e levar a
 
 - Qualquer trava da seção 3.1 recusou (commit, hashes, alvo).
 - O inventário não abre em modo só de leitura, ou mostra diferença que bloqueia pela tabela 4.4.
-- O dump não restaura, ou as contagens e hashes do restaurado diferem dos da produção (seção 7.2).
+- O dump não restaura, ou as contagens e hashes **por tabela** do restaurado diferem dos da produção (seção 7.2).
+- O dump da fase foi feito **sem** o congelamento de pé e sem o risco aceito no ADR-066.
 - O SHA-256 do dump, da cópia fora da máquina ou da reexportação não confere, ou a cópia fora da máquina não existe.
 - A reexportação das 8 tabelas não foi feita com o congelamento de pé, ou é mais velha que o início da etapa 8.
 - A prévia do push mostra algo diferente da lista fechada da seção 3.4.
-- A `vw_bairros_web` da produção difere do que foi lido no inventário (definição, dono, ACL ou dependentes) na hora da
-  migration da seção 10.
+- A `vw_bairros_web` da produção difere do que foi lido no inventário na hora da migration da seção 10
+  (`relkind`, definição, dono, `reloptions`, colunas e tipos, ACL da relação ou de coluna, comentário ou dependentes).
+- A `vw_bairros_web` legada está acessível ao `anon` com dono privilegiado e `security_invoker = false`, e a correção
+  da seção 10.2 ainda não foi aplicada e conferida.
+- Ausência de uso da view nos logs sem o aceite escrito do Alfredo no ADR-067.
+- Tabela do `auth` com conteúdo possivelmente filtrado pela RLS (7.1) sem decisão do Alfredo.
+- A cópia cifrada baixada não confere com o hash guardado fora do pacote, ou o ensaio não foi feito com a cópia
+  baixada.
+- `PGPASSFILE` residual encontrado (7.1).
+- O `desfazer-carga` não deixou o `catalogo` idêntico ao retrato (seção 8).
 - Qualquer erro no repair, no push ou na carga (a carga é uma transação; erro = nada fica).
 - `3e FALHOU`, ou qualquer controle da etapa 7 mudou além da lista fechada.
 - Cardápio do app com SHA-256 diferente, ou impressão digital do `public` sem `loja_id` diferente.
@@ -336,7 +347,14 @@ A credencial do roteiro é a do usuário `postgres` do Supabase, que **não é s
 substituída pelas salvaguardas próprias abaixo (7.1 a 7.4). O que só a plataforma guardaria e ninguém mais guarda
 (senhas das roles internas, configurações do projeto, Storage) fica registrado como **risco aceito** no ADR-066.
 
-### 7.1 Dump lógico completo da produção (etapa 2; só leitura)
+**Escopo de recuperação (07/12, ADR-066):** o dump recupera **dados e estrutura do Postgres** que a credencial lê. **Não**
+recupera: configurações da plataforma (API, Auth, URLs, SMTP, schemas expostos, chaves), arquivos do Storage, senhas das
+roles, e os schemas gerenciados pelo Supabase (`auth`, `storage`, `realtime`, `extensions`, `graphql`, `vault`) como serviço
+funcionando. Um Postgres local restaurado **prova que os dados e a estrutura voltam**; **não prova** que um projeto Supabase
+volta a funcionar. A recuperação num projeto novo exige o procedimento escrito no ADR-066 (recriar o projeto, a
+configuração, as chaves e os acessos, nessa ordem), e esse procedimento ainda **não foi ensaiado**.
+
+### 7.1 Dump lógico completo da produção (ensaio na etapa 2; dump da fase na etapa 3, congelado; só leitura)
 
 Pelo wrapper (`producao.sh backup`), com a conexão da seção 3.3 (`PG*` + `PGPASSFILE`), em sessão só de leitura
 (`PGOPTIONS='-c default_transaction_read_only=on'`) e com `pg_dump --serializable-deferrable` (retrato consistente,
@@ -345,34 +363,67 @@ sem bloquear escritas). Gera, na pasta da execução dentro do volume cifrado:
 | Arquivo | Como | O que cobre |
 |---|---|---|
 | `roles.sql` | `pg_dumpall --roles-only --no-role-passwords` | Roles, atributos e vínculos, **sem senha** (o `postgres` do Supabase não lê `pg_authid`; sem senha é o que dá, e serve para recriar as roles no ensaio). |
-| `schema.sql` | `pg_dump --schema-only` de **todos** os schemas que a credencial lê | Estrutura, **políticas RLS, grants (ACL), privilégios padrão, funções, triggers, views** (inclusive a `vw_bairros_web` existente), publicações. |
-| `dados.dump` | `pg_dump --data-only -Fc` dos schemas `public`, `supabase_migrations` e **`auth`** | Dados, inclusive **os usuários do Auth** (`auth.users`, `auth.identities` e o que mais a credencial ler). |
+| `producao.dump` | **um único** `pg_dump -Fc` (formato custom), estrutura **e** dados, numa só transação `--serializable-deferrable`, dos schemas `public`, `supabase_migrations` e **`auth`** e de todo schema próprio que a credencial lê (07/12: substitui o `schema.sql` e o `dados.dump` separados, que eram dois retratos de momentos diferentes) | Estrutura, **políticas RLS, grants (ACL), privilégios padrão, funções, triggers, views** (inclusive a `vw_bairros_web` existente), publicações e dados, inclusive **os usuários do Auth** (`auth.users`, `auth.identities` e o que mais a credencial ler). `pg_restore --list` do arquivo vai para a evidência (sem dados). |
+| `hashes-tabelas.txt` | consulta do wrapper na **mesma sessão só de leitura**, logo depois do dump | Por tabela de `public`, `auth` e `supabase_migrations`: `count(*)` e SHA-256 do conteúdo (`string_agg` das linhas como texto, em ordem pela chave primária, com `collate "C"`), calculado **no banco**. Só o hash sai; nenhuma linha é impressa. |
 | `ausencias.txt` | gerado pelo wrapper | Toda tabela que o `pg_dump` **não conseguiu ler** (erro de permissão), com o schema e o nome. Lista vazia = completo; lista não vazia = o Alfredo decide antes de seguir, e o que faltar entra no ADR-066 como risco. |
 | `SHA256SUMS.txt` | `sha256sum` | Hash de cada arquivo acima. |
 
-- **Os usuários do Auth são o ponto a provar:** no plano atual do Supabase, o `postgres` pode não ler todas as tabelas
-  do `auth`. O ensaio 7.2 mostra se saíram: a contagem de `auth.users` restaurada tem de bater com a da produção (só
-  `count(*)`, sem ler linha). Se não sair completo, para e o Alfredo decide (exportar pelo painel, aceitar o risco no
-  ADR-066 ou upgrade).
-- **Cópia fora da máquina:** o pacote inteiro (dump + `SHA256SUMS.txt`) vai cifrado (7-Zip AES-256, cabeçalho cifrado,
-  senha no KeePassXC) para um lugar fora deste computador (por exemplo a pasta privada do Google Drive já usada em
-  05/12, ou um disco externo guardado à parte). A prova é o SHA-256 da cópia, baixada de volta, igual ao do arquivo
-  local. Sem a cópia conferida, a etapa 2 não fecha.
+`roles.sql` continua **à parte** do dump (o `pg_dump` não exporta roles).
+
+- **Os usuários do Auth são o ponto a provar (07/12):** a contagem igual não basta, porque uma política RLS filtraria
+  as linhas **do mesmo jeito** na produção e no dump. Antes do dump, o inventário prova, por tabela do `auth`, que o
+  `postgres` lê o conteúdo **completo**:
+  - `relrowsecurity` e `relforcerowsecurity` da tabela (`pg_class`);
+  - se o `postgres` é dono dela, ou se tem `rolbypassrls` (`pg_roles`);
+  - **completo** = RLS desligada, **ou** `postgres` com `BYPASSRLS`, **ou** `postgres` dono sem `FORCE`. Qualquer outro caso =
+    a tabela entra em `ausencias.txt` como "conteúdo possivelmente filtrado", e o Alfredo decide antes de seguir
+    (exportar pelo painel, aceitar o risco no ADR-066 ou upgrade).
+  
+  No ensaio 7.2, cada tabela do `auth` restaurada tem `count(*)` **e** SHA-256 de conteúdo iguais aos do
+  `hashes-tabelas.txt`.
+- **Cópia fora da máquina (07/12, conferida pelo arquivo baixado):**
+  1. O pacote inteiro (dump, `roles.sql`, `hashes-tabelas.txt`, `ausencias.txt` e `SHA256SUMS.txt`) vira **um** arquivo
+     cifrado (7-Zip AES-256, cabeçalho cifrado, senha no KeePassXC).
+  2. O SHA-256 **do arquivo cifrado** é calculado na hora e guardado **fora do pacote**: no cofre do Obsidian (é só um
+     hash, sem dado pessoal) e na entrada do KeePassXC da senha do pacote.
+  3. O arquivo cifrado vai para fora deste computador. Hoje o KeePassXC (`Senhas.kdbx`) e os backups do banco ficam
+     **no mesmo pendrive (D:)** (Alfredo, 07/12), então o pendrive **não conta** como cópia fora da máquina.
+  4. O arquivo é **baixado de volta** para uma pasta nova. O SHA-256 do baixado tem de bater com o guardado fora do
+     pacote, e **o ensaio 7.2 restaura a partir da cópia baixada**, decifrada só dentro do volume cifrado. Comparar com
+     o arquivo local não vale.
+  5. **Segunda cópia independente** (outro serviço ou disco guardado em outro lugar), conferida do mesmo jeito. Sem ela,
+     a ausência fica registrada como risco aceito no ADR-066.
+  6. **Recuperação da senha do pacote se a máquina e o KeePassXC falharem:** o Alfredo sabe de cor a senha mestra do
+     `.kdbx`, mas o `.kdbx` hoje só existe no pendrive. A recuperação exige uma **segunda cópia do `.kdbx` em outro
+     local** (fora do pendrive e fora desta máquina) e **os backups fora do pendrive**. Até isso existir, perder o
+     pendrive perde a senha dos pacotes: está no ADR-066 como pré-condição da etapa 3.
+  
+  Sem a cópia baixada conferida e ensaiada, a etapa não fecha.
+- **`PGPASSFILE` residual (07/12):** antes e depois de cada execução, o wrapper procura arquivos com o prefixo de nome
+  dele dentro do volume cifrado e em `%TEMP%`, e confere que `PGPASSFILE` e `PGPASSWORD` não estão definidos no ambiente.
+  Achou arquivo: lista **só o caminho** (nunca o conteúdo), recusa a execução e pede a remoção ao Alfredo. Depois de
+  sobrescrito e apagado, o wrapper confere que o arquivo sumiu. O procedimento manual fica no README do roteiro, para o
+  caso de o wrapper ter sido morto à força (por exemplo, pela finalização do processo ou por queda de energia).
 - O Claude Code **não abre** o dump: lê só `SHA256SUMS.txt`, `ausencias.txt` e os relatórios de contagem.
 
-### 7.2 Ensaio de restauração (etapa 2; CONDIÇÃO para qualquer escrita)
+### 7.2 Ensaio de restauração (etapas 2 e 3; CONDIÇÃO para qualquer escrita)
 
 - **Onde:** Postgres 17 local **descartável** (container novo, sem volume persistente, apagado no fim), sem rede para fora.
   Não conecta na produção. Mesmo caminho do `rodar-etapa4.sh` (roles, depois schema, depois dados).
-- **Como:** restaura `roles.sql`, `schema.sql` e `dados.dump`, nessa ordem, com `ON_ERROR_STOP`. Qualquer erro de
+- **Como:** restaura `roles.sql` e depois o `producao.dump` (`pg_restore --exit-on-error`), **a partir da cópia
+  cifrada baixada** (7.1, item 4). Qualquer erro de
   restauração é registrado; os esperados (objetos de donos internos do Supabase que não existem no Postgres puro) ficam
   numa **lista fechada**, revisada antes; erro fora dela = falha do ensaio.
 - **Conferência (restaurado × produção, medida no mesmo dia pelo inventário):**
-  - `count(*)` de **todas** as tabelas de `public`, `auth` e `supabase_migrations` iguais;
+  - `count(*)` **e SHA-256 de conteúdo por tabela** de `public`, `auth` e `supabase_migrations` iguais aos do
+    `hashes-tabelas.txt` (mesma consulta, rodada no restaurado). O relatório mostra só o nome da tabela, a contagem e o
+    hash, sem dado pessoal;
   - impressão digital do `public` (com e sem `loja_id`, seção 4.2 item 12) igual;
   - SHA-256 por seção do inventário (políticas, ACL, privilégios padrão, funções, triggers, views) igual, exceto as
     diferenças da lista fechada;
   - definição, dono e ACL da `vw_bairros_web` existente iguais (seção 10.1).
+- **O que o ensaio não prova:** que um projeto Supabase volta a funcionar (Auth, Storage, API e configurações). Ver o
+  escopo de recuperação na 7.0 e no ADR-066.
 - **Resultado:** relatório sem dado pessoal (contagens e hashes) no cofre; o restaurado é apagado.
 - **Regra:** sem ensaio aprovado **e** cópia fora da máquina conferida, **nenhuma** etapa que escreve (4, 6, 9) roda. Um
   dump novo (por exemplo, se a fase atrasar) exige novo ensaio.
@@ -385,6 +436,9 @@ sem bloquear escritas). Gera, na pasta da execução dentro do volume cifrado:
   `grupos_opcoes`, `opcoes`, `bairros`, `cupons`), mais a impressão digital delas com e sem `loja_id` e as contagens.
 - **Prova:** impressão sem `loja_id` igual à da etapa 7; `loja_id` nulo em todas as linhas; SHA-256 registrado e cópia
   fora da máquina conferida, como na 7.1.
+- **Retrato completo do `catalogo` (07/12):** na mesma sessão, **todas** as tabelas do `catalogo`, com `count(*)`,
+  SHA-256 de conteúdo por tabela e a lista de chaves primárias (`catalogo-antes.txt`). Também vai um `pg_dump --data-only
+  -Fc -n catalogo`. O `catalogo` não tem dado pessoal, mas o pacote segue a guarda da 7.5.
 - **Uso:** é a base do `desfazer-carga` (seção 8) e o ponto de comparação da conferência da etapa 10.
 
 ### 7.4 O banco local não é backup da produção
@@ -426,10 +480,18 @@ de ser o script abaixo e vira um plano novo (com ADR).
      exception` e nada muda (alguém escreveu depois da carga: não se desfaz por cima, vai ao Alfredo);
    - **`loja_id` volta a nulo** nas 8 tabelas (`update … set loja_id = null`, uma tabela por vez, conferindo a
      quantidade de linhas afetadas = contagem da reexportação);
-   - apaga as linhas que a carga inseriu no `catalogo`, por `delete` explícito na ordem inversa das chaves estrangeiras
-     (nada fora do `catalogo` e das 8 colunas `loja_id`);
-   - prova: impressão do `public` **com** `loja_id` igual à da reexportação 7.3 (todos nulos), `catalogo` com as
-     contagens de depois do push, e cardápio do app com o mesmo SHA-256.
+   - **lista exata dos IDs inseridos (07/12):** logo depois da carga, ainda congelado, o roteiro lê só de leitura as
+     chaves primárias de cada tabela do `catalogo`. Tira as do retrato `catalogo-antes.txt` (7.3) e grava o resultado em
+     `catalogo-inseridos.txt`, com o SHA-256 na evidência. Essa lista vira **entrada fixa** do `desfazer-carga`, que
+     recusa se o hash dela não conferir;
+   - apaga **só os IDs da lista**, por `delete … where id = any(<lista>)` explícito, na ordem inversa das chaves
+     estrangeiras, conferindo que a quantidade de linhas afetadas é igual ao tamanho da lista de cada tabela (nada fora
+     do `catalogo` e das 8 colunas `loja_id`);
+   - **só termina com sucesso se o `catalogo` ficar idêntico ao retrato `catalogo-antes.txt`**, com as mesmas contagens,
+     o mesmo SHA-256 de conteúdo por tabela e as mesmas chaves primárias, conferido **dentro da transação, antes do
+     `commit`**. Qualquer diferença = `raise exception`, e nada muda;
+   - prova: impressão do `public` **com** `loja_id` igual à da reexportação 7.3 (todos nulos), `catalogo` idêntico ao
+     retrato, e cardápio do app com o mesmo SHA-256.
 3. **Push (etapa 6) e carga (etapa 9):** script `supabase/producao/desfazer-fase1.sql`, escrito e **testado antes** no
    Postgres local com o dump do dia restaurado (7.2). Roda **depois** do `desfazer-carga`, se a carga tiver acontecido. Regras do script:
    - **falha fechado:** uma transação só; começa conferindo que o estado é exatamente o de depois da Fase 1
@@ -448,7 +510,7 @@ de ser o script abaixo e vira um plano novo (com ADR).
      `public` igual à do dump.
 4. **Erro na carga** não deixa nada (transação única).
 5. **Último recurso:** **não há backup da plataforma** (seção 7, ADR-066). O último recurso é restaurar **o dump
-   próprio** da etapa 2 (7.1) e, para as 8 tabelas, a reexportação da etapa 8 (7.3), num projeto novo ou no mesmo,
+   próprio** da etapa 3 (7.1, feito com o congelamento de pé) e, para as 8 tabelas, a reexportação da etapa 8 (7.3), num projeto novo ou no mesmo,
    por procedimento escrito e ensaiado no local antes. Só com OK do Alfredo, e sabendo que **perde tudo o que foi
    escrito depois do dump** (risco residual aceito no ADR-066). Por isso o congelamento e a reexportação imediatamente
    antes da carga.
@@ -512,15 +574,24 @@ qual a migration da decisão confere na hora de rodar (seção 10.2).
 
 | Opção | O que é | A favor | Contra |
 |---|---|---|---|
-| **A. Renomear com guarda** (recomendada) | Migration nova, antes da 200003 na lista fechada: se `public.vw_bairros_web` existir **e** a definição, o dono e a ACL baterem com o SHA-256 lido na 10.1 **e** não houver dependente, faz `alter view … rename to vw_bairros_web_legado` e tira o `SELECT` de `anon` e `authenticated` dela; qualquer diferença = `raise exception`. Onde a view não existe (homologação, local), não faz nada. Depois de um período sem uso nos logs, outra migration a remove, por ADR. | Reversível na hora (renomear de volta, ACL lida no inventário); não perde a definição; a 200003 entra sem mudança. | Mais uma migration na lista fechada. Se algo vivo usar a view pelo nome, para de funcionar no `push` (por isso o item 6 da 10.1 antes). Na homologação, o remoto já está na 200005: aplicar uma versão anterior exige `db push --include-all` pelo wrapper, registrado (é no-op lá). |
+| **A. Renomear com guarda** (recomendada) | Migration nova, antes da 200003 na lista fechada: se `public.vw_bairros_web` existir **e** baterem com a referência da 10.1 **todos** estes itens (07/12): `relkind`, SHA-256 da definição, dono, `reloptions` (`security_invoker`, `security_barrier`, `check_option`), colunas com nome, ordem e tipo, ACL da relação **e ACL de coluna** (concedente, beneficiário, privilégio, `grantable`) e comentário, **e** não houver dependente, faz `alter view … rename to vw_bairros_web_legado` e tira o `SELECT` de `anon` e `authenticated` dela; qualquer diferença = `raise exception`. Onde a view não existe (homologação, local), não faz nada. Depois de um período sem uso nos logs, outra migration a remove, por ADR. | Reversível na hora (renomear de volta, ACL lida no inventário); não perde a definição; a 200003 entra sem mudança. | Mais uma migration na lista fechada. Se algo vivo usar a view pelo nome, para de funcionar no `push` (por isso o item 6 da 10.1 antes). Na homologação, o remoto já está na 200005: aplicar uma versão anterior exige `db push --include-all` pelo wrapper, registrado (é no-op lá). |
 | **B. Migrar o nome novo** | A view nova da Fase 1 passa a ter outro nome (ex.: `vw_bairros_web_v2`), por migration nova que renomeia na homologação; a legada fica como está. | Não toca a view legada. | Muda o contrato já provado (ADR-054, ADR-060, conferência `3e`, referência da `deriva`, testes) e deixa na produção uma view de dono e ACL desconhecidos, exposta, sem dono no processo. A 200003 ainda falharia no `push` com o nome antigo, então ela teria de sair da lista da produção: produção e homologação ficam com históricos diferentes. |
 | **C. Recriar com guarda** | Migration nova, antes da 200003: com a mesma guarda da A, faz `drop view public.vw_bairros_web` (sem `CASCADE`); a 200003 cria a nova. | Estado final igual ao da homologação, sem resto. | Irreversível sem o dump (a definição fica só no dump 7.1 e no relatório 10.1). Mesma questão do `--include-all` da A. |
 
 **Recomendação:** **A**, condicionada à leitura 10.1:
 - se houver **dependente** no banco, nenhuma opção roda: volta ao Alfredo com a lista;
 - se os logs mostrarem **uso vivo**, decidir primeiro quem usa e como migra (pode virar B);
-- se a view legada estiver exposta ao `anon` com dono `postgres` e `security_invoker = false`, é achado de segurança
-  independente da Fase 1: card próprio (SEG) e decisão do Alfredo se tira o `SELECT` do `anon` antes, por migration.
+- **ausência de uso nos logs não prova que ninguém usa** (07/12). Os logs do plano gratuito guardam pouco tempo (cerca de
+  um dia, visto em 07/12 na homologação), e um uso semanal ou mensal não aparece. Isso é **incerteza residual**, e o rename
+  só roda com **aceite explícito do Alfredo**, por escrito no ADR-067, antes do `push`;
+- **achado de segurança a resolver ANTES do `push` (07/12):** a view legada estar acessível ao `anon` (ou ao
+  `authenticated`), com dono privilegiado (`postgres` ou qualquer role com `BYPASSRLS`, dona das tabelas-base ou
+  superusuário) e `security_invoker = false`, significa que ela lê ignorando a RLS das tabelas-base, para qualquer
+  visitante. Nesse caso:
+  - abrir card SEG próprio;
+  - o Alfredo decide a correção, por migration pelo ADR-064 (por exemplo, `revoke select … from anon, authenticated`);
+  - a correção é aplicada e conferida **antes** de qualquer `push` da Fase 1, como etapa com OK próprio;
+  - o `push` fica bloqueado até lá (critério de parada, seção 6).
 
 A migration escolhida segue o ADR-064 (nada direto no banco), passa por pgTAP local (com a view legada simulada, nos
 casos "bate", "definição diferente", "dono diferente", "ACL diferente", "com dependente" e "não existe"), pela
