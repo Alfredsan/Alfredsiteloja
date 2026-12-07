@@ -6,6 +6,10 @@
 > requisições pelo IP da plataforma (seção 3.1), paridade como artefato fechado (seção 8.2) e critérios PROD-01 atualizados (seção 10).
 > **Parte de:** `docs/arquitetura/arq-07-plano.md` (v2, com o parecer GOV-01), `ddl-alvo.md` e o que foi provado na homologação
 > (`lyxlfhoajxqsdxodlqph`).
+> **Revisão de 07/12:** a contradição entre as seções 4.1 e 8 foi corrigida (500 bloqueante para chave ausente ou recusada e
+> para erro de banco não transitório; 503 só para as transitórias enumeradas). O limitador passa a ser o contador atômico no
+> Postgres, em função e tabela separadas (seção 3.1), porque o plano Hobby da Vercel não tem regra de limite. O cabeçalho do IP é
+> configurável por hospedagem, e a seção 13 mostra o que muda com a HOST-01.
 > **Produção:** nada aqui toca a produção. A fase de produção do banco (PROD-01) só começa depois dos critérios da seção 10.
 
 ## 0. Resumo em cinco linhas
@@ -120,7 +124,7 @@ duas idas ao banco, a regra do frete e do cupom em TypeScript (contra o ADR-042)
 |---|---|---|
 | Cliente com a chave secreta | `src/lib/servidor/supabaseSecreto.ts` | `import 'server-only'`; **único** arquivo que lê `SUPABASE_SECRET_KEY`; exporta só `cotarPedido(entrada)`, que chama o RPC `fn_cotar_pedido_web` com `p_agora` sempre nulo; sem sessão, sem cookie, `cache: 'no-store'` |
 | Rota | `src/app/api/pedido/cotacao/route.ts` | `POST`; **primeiro o limite por IP** (seção 3.1); depois valida o corpo como na seção 5 do `arq-07-plano.md` (32 KB lidos com limite, esquema estrito, inteiros finitos, preço, total ou taxa no corpo → 400); chama `cotarPedido`; responde 200 (`ok: true`), 422 (`ok: false` + código de negócio), 429 (limite), e para as falhas, **só** pela tabela de classificação da seção 4.1 (503 só para indisponibilidade transitória comprovada; o resto é 500 que bloqueia), sem vazar a mensagem do banco |
-| Limite por IP | seção 3.1 | 30 cotações por minuto por IP, atômico, **antes** de qualquer chamada ao banco da cotação |
+| Limite por IP | seção 3.1 | 30 cotações por minuto por IP; contador atômico no Postgres em função e tabela **separadas** da cotação, chamado **antes** da cotação; IP pelo cabeçalho fixado por hospedagem (`IP_CABECALHO_CONFIAVEL`) |
 | Chave liga/desliga | `src/lib/servidor/flags.ts` | lê `COTACAO_MODO` e `CARDAPIO_FONTE` (seção 6), **sem** `NEXT_PUBLIC_` |
 
 - **Travas no código:**
@@ -131,23 +135,70 @@ duas idas ao banco, a regra do frete e do cupom em TypeScript (contra o ADR-042)
 
 ### 3.1 Limite de requisições pelo IP da plataforma
 
-- **De onde vem o IP (documentação da Vercel, `docs/headers/request-headers`, conferida em 06/12):** a Vercel **sobrescreve** o
-  `x-forwarded-for` e não repassa IPs externos, para impedir falsificação; o `x-real-ip` é igual a ele; e o
-  **`x-vercel-forwarded-for`** é igual também, mas continua confiável mesmo se houver um proxy na frente da Vercel (o
-  `x-forwarded-for` poderia ser sobrescrito por esse proxy). **Decisão:** a chave do limite é o `x-vercel-forwarded-for`
-  (primeiro endereço da lista); se ele faltar no ambiente da Vercel, a rota **recusa** (500 bloqueante, log de alerta), em vez de
-  cair num cabeçalho que o cliente controla. Fora da Vercel (dev e E2E locais), um IP fixo de teste, nunca um cabeçalho do pedido.
-- **Onde e como, em ordem de preferência:**
-  1. **Regra de limite do firewall da Vercel** (WAF, rate limit por IP no caminho `/api/pedido/cotacao`): roda na plataforma, antes
-     da função e antes do banco, e o contador é dela (atômico). A disponibilidade no plano do projeto é conferida pelo Alfredo no
-     painel antes da fatia 0; a configuração fica registrada no card, e a regra não sai do ar sem PR.
-  2. Se o plano não tiver a regra: **contador atômico no Postgres**, numa função própria só de `service_role` que faz um único
-     `insert … on conflict (ip_hash, janela) do update set n = n + 1 returning n` (uma instrução, sem corrida de "ler e depois
-     escrever"), com o IP guardado só como hash com sal do servidor (LGPD) e as janelas velhas apagadas pela própria função. A rota
-     chama o limite **antes** de validar o corpo e antes da `fn_cotar_pedido_web`; estourou = 429 sem chamar a cotação. Falha do
-     limitador = classificada pela seção 4.1 (nunca libera sem limite).
-- **Teste:** 31 chamadas em um minuto do mesmo IP → a 31ª é 429 e a cotação **não** foi chamada (contador do `cotarPedido` falso);
-  cabeçalho `x-forwarded-for` forjado pelo cliente não muda o balde.
+*(Revisão de 07/12: o plano da Vercel do projeto é **Hobby**, sem regra de limite no firewall, e a hospedagem pode sair da Vercel
+(HOST-01). O contador no Postgres passa a ser o **caminho principal**, e o cabeçalho do IP passa a ser configurável por hospedagem.)*
+
+- **De onde vem o IP: um cabeçalho fixado por hospedagem, nunca escolhido pelo pedido.**
+  - Variável do servidor `IP_CABECALHO_CONFIAVEL` (sem `NEXT_PUBLIC_`), com valor de uma **lista fechada no código**, uma entrada
+    por hospedagem documentada. Valor fora da lista ou ausente = a rota **recusa** (500 `COTACAO_BLOQUEADA`, log de alerta).
+  - **Vercel:** `x-vercel-forwarded-for` (documentação `docs/headers/request-headers`, conferida em 06/12). A Vercel sobrescreve o
+    `x-forwarded-for` e não repassa IPs externos; o `x-vercel-forwarded-for` continua confiável mesmo com um proxy na frente.
+  - **Outra hospedagem (HOST-01):** o cabeçalho que a documentação **dela** garante ser escrito pela plataforma:
+    - **Cloudflare:** `CF-Connecting-IP`, documentado;
+    - **Fly.io:** `Fly-Client-IP`, documentado, mas vira o IP do proxy se houver outro na frente;
+    - **Netlify:** **não** achei na documentação (07/12) um cabeçalho nomeado como confiável. Ela documenta só o `context.ip` das
+      funções. Precisa de prova antes de entrar na lista.
+    
+    Cada um entra na lista só depois de conferido na documentação oficial e num teste de falsificação na prévia daquela
+    hospedagem (cabeçalho forjado pelo cliente não muda o valor), por PR.
+  - **Cabeçalho configurado faltando no pedido = recusa** (500 bloqueante, log de alerta). Nunca cai em `x-forwarded-for`,
+    `x-real-ip` ou outro cabeçalho que o cliente controla.
+  - Do valor, vale o **primeiro** endereço da lista, validado como IPv4 ou IPv6. Inválido = recusa. IPv6 é agrupado por `/64`,
+    para um cliente não trocar de balde a cada endereço.
+  - **Fora da hospedagem** (dev e E2E locais), um IP fixo de teste vindo da configuração do servidor, nunca de um cabeçalho do
+    pedido.
+- **Caminho principal: contador atômico no Postgres, em função e tabela SEPARADAS da cotação.**
+  - **Por que separado:** a `fn_cotar_pedido_web` continua `stable` e **somente leitura** (seção 2, o pgTAP prova que nada muda). A
+    escrita do contador fica em outro objeto, com outro dono e outra permissão.
+  - **Migration própria** (depois da 200006, número no PR; entra na lista fechada de migrations do #78). Cria:
+    - **tabela `limites.cotacao_janela`**, num schema `limites` não exposto pela API, com as colunas `ip_hash bytea`,
+      `janela timestamptz` (início do minuto) e `n integer`. Chave primária `(ip_hash, janela)`. RLS ligada, sem política para
+      `anon` e `authenticated`;
+    - **função `public.fn_limite_cotacao(p_ip_hash bytea) returns jsonb`**, `volatile`, `security definer`, com `search_path =
+      pg_catalog, limites, pg_temp` (`pg_temp` por último) e dono dedicado `fn_limite_cotacao_dono` (`NOLOGIN NOBYPASSRLS`, no
+      padrão ADR-060). `EXECUTE` só para a `service_role`, com o `REVOKE` na mesma transação;
+    - a função faz **uma única instrução**: `insert … values (p_ip_hash, date_trunc('minute', now()), 1) on conflict (ip_hash,
+      janela) do update set n = cotacao_janela.n + 1 returning n`. Sem "ler e depois escrever", então não há corrida. Ela devolve
+      `{ permitido: n <= 30, n, reinicia_em }`.
+  - **IP só como hash:** HMAC-SHA-256 do endereço com um segredo do servidor (`LIMITE_IP_SEGREDO`, Sensitive, por ambiente), feito
+    na rota. O banco nunca recebe o IP (LGPD).
+  - **Limpeza periódica, fora do caminho do cliente:** um `pg_cron` diário apaga as janelas com mais de 1 hora, por uma função
+    `fn_limpar_limite_cotacao` do mesmo dono. Se o `pg_cron` não estiver disponível no plano, a própria `fn_limite_cotacao` apaga
+    no máximo 500 linhas velhas a cada 100 chamadas (pelo `n` do balde). O pgTAP prova que a tabela não cresce sem limite.
+  - **Ordem na rota:** limite **antes** de ler o corpo e antes da `fn_cotar_pedido_web`. Estourou = 429 com `Retry-After`, sem
+    chamar a cotação. Falha do limitador segue a tabela 4.1: transitória = 503; qualquer outra = 500 bloqueante. **Nunca** libera
+    sem limite.
+- **Regra de firewall da plataforma:** é camada **extra e opcional**, quando a hospedagem oferecer. Não substitui o contador.
+- **Testes:**
+  - **pgTAP:**
+    - `anon` e `authenticated` não executam a função;
+    - `search_path` com `pg_temp` por último;
+    - a tabela fica fora da API;
+    - a cotação continua sem escrita;
+    - a limpeza apaga só janelas velhas.
+  - **Concorrência real (Postgres local, conexões de verdade):**
+    - **200 chamadas paralelas do mesmo `ip_hash`, em 20 conexões ao mesmo tempo** (`pgbench` com script próprio, ou o
+      `Promise.all` de um teste Node com pool de 20 conexões), repetidas 10 vezes;
+    - exatamente **30 permitidas** em cada rodada, `n` final igual a 200, sem erro de chave duplicada nem número repetido;
+    - outro `ip_hash` em paralelo não é afetado;
+    - a virada do minuto durante a rajada abre um balde novo, sem perder contagem.
+  - **Rota (unitários e E2E da homologação):**
+    - a 31ª chamada do mesmo IP no minuto dá 429, e a cotação **não** foi chamada;
+    - `x-forwarded-for` forjado pelo cliente não muda o balde;
+    - sem o cabeçalho configurado, a rota dá 500 e não chama o limitador nem a cotação;
+    - com `IP_CABECALHO_CONFIAVEL` fora da lista, a rota dá 500.
+  - **E2E de rajada na homologação:** 60 POSTs paralelos à rota numa prévia apontando para a homologação. No máximo 30 cotações
+    executadas (contadas pelo log da rota) e o resto com 429.
 
 ## 4. O que muda no fluxo do pedido e no total mostrado
 
@@ -235,8 +286,8 @@ componente muda. O `carregarCardapio()` escolhe a fonte pela flag `CARDAPIO_FONT
 - o `Cardapio` montado do `public` é comparado com o montado do `catalogo`, na mesma homologação;
 - as diferenças aceitas ficam numa lista fechada, por ADR. Exemplo: preço por sabor e tamanho, onde o `catalogo` é a fonte nova.
 
-**O que não muda:** o `cardapio.json` continua como reserva da **vitrine**, mas **nunca** serve para cotar (seção 3: cotação sem
-banco = 503).
+**O que não muda:** o `cardapio.json` continua como reserva da **vitrine**, mas **nunca** serve para cotar. Cotação sem banco
+segue a tabela 4.1: 503 só para a falha transitória enumerada, e 500 bloqueante para todo o resto.
 
 ## 6. Migração em fatias, com chave liga/desliga e volta atrás
 
@@ -278,13 +329,13 @@ banco = 503).
   - **Por quê:** em 05/12 um link da homologação levou a uma prévia da Vercel que falava com a produção (ADR-064). Com a chave
     secreta, a mesma confusão viraria cotação com a chave da produção num endereço de teste.
   - **Pré-requisito:** separar as variáveis da Preview (card novo, abaixo).
--   - **Segredo de Preview só em branches confiáveis:** a chave secreta da homologação entra no Preview **presa a branches
+  - **Segredo de Preview só em branches confiáveis:** a chave secreta da homologação entra no Preview **presa a branches
     confiáveis** (variável de Preview com branch específica na Vercel, por exemplo as branches criadas pelo Alfredo e pelo Claude
     Code), nunca em "todas as branches de Preview". Branch de outra origem (DeepSeek, Codex, fork) builda **sem** a chave: a cotação
     fica `desligada` lá. A proteção de fork da Vercel continua ligada (PR de fork não recebe variáveis sem autorização). Card
     VERCEL-ENV.
 - **No `.env.local`: nunca.** O `npm run dev` lê o `.env.local`, que aponta para a produção (TEST-6). Sem chave secreta ali, a cotação
-  local fica 503, e é o esperado. Para usar a cotação localmente:
+  local fica bloqueada (500 `COTACAO_BLOQUEADA`, chave ausente pela tabela 4.1), e é o esperado. Para usar a cotação localmente:
   - o `npm run dev:homolog` (DEV-HOMOLOG) e o `npm run test:e2e:homolog` leem do KeePassXC, em memória;
   - numa **entrada separada** ("Supabase Homologação — servidor"), só com a chave secreta da homologação;
   - a entrada do E2E atual continua sem chave secreta (a lista fechada do TEST-4 recusa).
@@ -313,10 +364,29 @@ banco = 503).
 - a tela (centavos) e a função dão o mesmo em cada linha e no total;
 - roda contra o Postgres local com a staging, e também na homologação pela rota.
 
-**Unitários da rota**, com o `cotarPedido` falso:
+**Unitários da rota**, com o `cotarPedido` falso. *(Corrigido em 07/12: a versão de 06/12 dizia "503 sem chave, sem rede ou com
+erro do banco", o que contradizia a tabela 4.1. Os testes seguem a tabela, linha a linha.)*
 - 400 para corpo inválido e para preço no corpo;
 - 422 repassado;
-- 503 sem chave, sem rede ou com erro do banco, sem vazar a mensagem;
+- **500 `COTACAO_BLOQUEADA`** para:
+  - chave ou URL **ausente**;
+  - chave **recusada** (401/403) e ref diferente do esperado;
+  - função ou schema ausente (`PGRST202`, `42883`, `PGRST106`, `42703`, `42P01`);
+  - permissão (`42501`, `PGRST301`);
+  - resposta fora do esquema;
+  - falha não transitória do limitador;
+  - qualquer erro de banco **não transitório** ou desconhecido.
+- **503 `COTACAO_INDISPONIVEL` só** para as falhas transitórias **enumeradas** na tabela 4.1:
+  - tempo esgotado de 5 s;
+  - `ECONNRESET`, `ECONNREFUSED`, `ETIMEDOUT` e `UND_ERR_*`;
+  - gateway 502, 503 ou 504 sem corpo;
+  - `57P01`, `57P03`, `53300`, e `40001`/`40P01` depois da nova tentativa.
+  
+  Um código transitório fora dessa lista dá 500 (teste com `57014` e com um `08xxx` não listado).
+- **Bloqueio do envio nos casos 500:** o cliente recebe só `{ ok: false, codigo: 'COTACAO_BLOQUEADA' }`, e o unitário da tela prova
+  que o WhatsApp **não** abre com itens nem total (só a saudação do "Falar com a loja"). O "Copiar mensagem" também não copia itens
+  nem total.
+- nenhuma resposta 500 ou 503 traz a mensagem do banco;
 - a resposta só tem as chaves permitidas;
 - o limite de 32 KB.
 
@@ -330,7 +400,8 @@ banco = 503).
 | Preço adulterado no `localStorage` do carrinho | O servidor ignora: a mensagem sai com o total certo, e a tela mostra "o total mudou" |
 | 31 itens; 21 unidades | Aviso antes de enviar, sem chamar a rota (e a rota recusa se chamada direto) |
 | POST direto à rota com `preco`/`total` no corpo | 400 |
-| Chamada direta ao RPC com a chave pública | Recusa (`anon` não executa) |
+| Chamada direta ao RPC com a chave pública | Recusa (`anon` não executa), na `fn_cotar_pedido_web` e na `fn_limite_cotacao` |
+| Rajada: 60 POSTs paralelos do mesmo IP | No máximo 30 cotações executadas; o resto, 429 (seção 3.1) |
 | Código servido ao navegador | Sem `sb_secret_` e sem o valor da chave (estende o `conferir-ref.ts`) |
 
 ### 8.1 Teste de vazamento com chave-canário
@@ -411,7 +482,9 @@ A PROD-01 (plano no PR #78, ADR-062) **só começa** quando tudo isto estiver cu
     - **deploy** do código da cotação na Production com `COTACAO_MODO=desligada` (nada muda para o cliente);
     - **chave de produção:** criar a `sb_secret_` da produção e pô-la só na Production (Sensitive), depois da PROD-01 aplicada;
     - **modo obrigatório:** `COTACAO_MODO=obrigatoria` na Production, só depois das fatias e da semana em `aviso`.
-12. **OK do Alfredo** para a PROD-01, por escrito.
+12. **Limitador (seção 3.1):** migration do contador aplicada na homologação, pgTAP e **teste de concorrência real** verdes, rajada
+    E2E verde, e `IP_CABECALHO_CONFIAVEL` conferido **na hospedagem que vai servir a produção** (HOST-01).
+13. **OK do Alfredo** para a PROD-01, por escrito.
 
 ## 11. Decisões pedidas ao Alfredo
 
@@ -431,12 +504,14 @@ Decididas pelo Alfredo em 06/12, depois do parecer do ChatGPT (GOV-01):
 1. Card VERCEL-ENV (só documento) e decisões D1 a D6 registradas (este PR, revisão de 06/12).
 2. Migration 200006 `fn_cotar_pedido_web` + pgTAP local + paridade fechada (8.2) (migration **não aplicada**) → GOV-01 → aplicar na
    homologação pelo wrapper.
-3. `supabaseSecreto.ts` + rota + tabela de classificação (4.1) + limite por IP (3.1) + unitários + travas de código e de bundle +
+3. Migration do limitador (`limites.cotacao_janela` + `fn_limite_cotacao` + limpeza) + pgTAP + teste de concorrência real
+   (migration **não aplicada**) → GOV-01 → homologação pelo wrapper.
+4. `supabaseSecreto.ts` + rota + tabela de classificação (4.1) + limite por IP (3.1) + unitários + travas de código e de bundle +
    teste de vazamento com chave-canário (8.1) (flag `desligada`).
-4. Lançador: entrada "servidor" do KeePassXC com as travas da seção 7; DEV-HOMOLOG junto.
-5. Botão de envio com cotação (modos `sombra`/`aviso`), `passos.ts` adaptado (regra 3, avisado), E2E da seção 8.
-6. Views do `catalogo` + `cardapioCatalogo.ts` + equivalência por fatia; uma fatia por PR.
-7. Modo `obrigatoria`, pronto para a P3e.
+5. Lançador: entrada "servidor" do KeePassXC com as travas da seção 7; DEV-HOMOLOG junto.
+6. Botão de envio com cotação (modos `sombra`/`aviso`), `passos.ts` adaptado (regra 3, avisado), E2E da seção 8.
+7. Views do `catalogo` + `cardapioCatalogo.ts` + equivalência por fatia; uma fatia por PR.
+8. Modo `obrigatoria`, pronto para a P3e.
 
 **Riscos principais:**
 - **A tela e o banco divergirem num caso que a equivalência não cobriu.** Mitigação: o modo `sombra` antes de qualquer bloqueio.
@@ -445,3 +520,21 @@ Decididas pelo Alfredo em 06/12, depois do parecer do ChatGPT (GOV-01):
 - **Uma prévia falar com a produção.** Mitigação: D5 (VERCEL-ENV) e segredo de Preview só em branches confiáveis.
 - **Um erro interno virar pedido com preço não conferido.** Mitigação: D2 restrita (tabela 4.1, na dúvida bloqueia) e o critério 9
   da seção 10.
+- **Cabeçalho de IP falsificável numa hospedagem nova.** Mitigação: lista fechada por hospedagem, recusa quando o cabeçalho falta, e
+  teste na prévia da hospedagem antes de entrar na lista (seção 3.1).
+
+## 13. Hospedagem (HOST-01, 07/12): o que muda neste plano
+
+O Alfredo pretende sair da Vercel por causa do plano Hobby (comparação em `docs/arquitetura/host-01-hospedagem.md`). Neste plano:
+- **Cabeçalho do IP:** `IP_CABECALHO_CONFIAVEL` por hospedagem (seção 3.1). O valor da produção é conferido na hospedagem nova
+  antes do critério 12 da seção 10.
+- **Variáveis por ambiente (D5):** o isolamento produção × prévia exigido para a Vercel (VERCEL-ENV) vale igual na hospedagem nova:
+  - a prévia aponta só para a homologação;
+  - o segredo da prévia fica só em branches confiáveis;
+  - a produção fica sem chave secreta até o gate da seção 10.
+- **Volta atrás (seção 6):** o "Instant Rollback da Vercel" vira o mecanismo equivalente da hospedagem escolhida, ensaiado na
+  prévia dela.
+- **Gates de deploy (seção 10, critério 11):** valem para a hospedagem que estiver servindo a produção no dia. Uma troca de
+  hospedagem no meio das fatias reinicia a semana de `sombra`.
+- **Ordem:** a migração de hospedagem é **separada** da fase de produção do banco (PROD-01). Não acontecem no mesmo dia nem no
+  mesmo PR.
