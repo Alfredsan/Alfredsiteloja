@@ -1,10 +1,30 @@
-# Alvo do app local, E2E e login do painel: variáveis, DEV-HOMOLOG, TEST-6 e TEST-7 (só desenho)
+# Alvo do app local, E2E e login do painel: variáveis, DEV-HOMOLOG, TEST-6 e TEST-7
 
 > **Autor:** Claude Code, 07/12/2026, a pedido do Alfredo. **Só documento:** nada foi implementado, nenhum teste mudou e
 > nada mudou no Supabase nem na Vercel. **Motivo:** em 07/12, o Alfredo abriu o app local (`npm run dev`, na porta 3100)
 > para testar o login da homologação. Como o `.env.local` aponta para a **produção**, ele só conseguiu entrar com a
 > credencial da produção e ficou logado como admin da produção (sem editar nada). Este é exatamente o risco dos cards
 > TEST-6 e DEV-HOMOLOG.
+
+> **Atualização de 07/12 (noite): camadas 2 a 4 e TEST-7 implementados** (autorização do Alfredo: PR sem merge, sem
+> banco e sem produção). A camada 1 (tirar a produção do `.env.local`) é do Alfredo; o Claude Code não lê o `.env.local`.
+> - **Camada 2** (`next.config.mjs` + `scripts/alvo-supabase.mjs`): o `next dev` recusa a produção. Conferido com o
+>   `next dev` de verdade (URL da produção no terminal, chave falsa): `RECUSADO … O servidor não subiu.`, saída 2.
+>   A trava também pega a mistura de projetos: URL da homologação com a `ANON_KEY` (reserva) da produção vale como produção.
+> - **Camada 3**: `npm run dev:homolog` (KeePassXC, porta 3100, `.env.local` anulado, sem o login do admin no servidor,
+>   `.next-dev-homolog`) e `npm run dev:producao` (ref digitado, aviso a cada 5 minutos).
+> - **Camada 4** (`playwright.config.ts`): `reuseExistingServer: false`; a produção só com `E2E_ALVO=producao`, e então
+>   só leitura.
+> - **Aviso da regra 3 (teste pulado):** as variáveis do CI (`vars.NEXT_PUBLIC_SUPABASE_*`) apontam para a **produção**.
+>   O `ci.yml` passou a declarar `E2E_ALVO: producao`, e com isso o teste **"senha errada: avisa e não entra"** é
+>   **pulado no CI** (com o motivo na saída), porque tenta um login na produção. Ele continua rodando no
+>   `test:e2e:homolog`. Nenhuma asserção mudou. O "dono entra" já era pulado no CI (sem segredo de admin). Para voltar a
+>   rodar o "senha errada" no CI, o caminho é o CI apontar para a homologação (decisão pendente do Alfredo).
+> - **TEST-7** (`src/lib/admin/login.ts`): linha `admin_login_falhou` com `motivo`, `status`, `code` e `projeto`; a tela
+>   não mudou. Sem as variáveis, o motivo é `configuracao` e a página não quebra mais.
+> - **Verificação:** `npm test` 362/362, `npm run typecheck` ok, `npm run build` ok (rodado com a URL da homologação e
+>   chave falsa, para não consultar a produção; o `/admin/login` sempre exigiu as variáveis no build). O `verificar` do
+>   `tools` não foi rodado: nenhuma tela mudou, e ele subiria o app com o `.env.local` (produção).
 
 ## 1. Variáveis que o código lê para falar com o Supabase (lidas em 07/12, na `main` `43aa563`)
 
@@ -151,3 +171,45 @@ no terminal do servidor local.
 
 **O resto do TEST-7 continua no card:** o teste "senha errada" exigir a prova de que o erro veio do Auth
 (`data-motivo`). É outra fatia, e alterar o teste exige avisar (regra 3).
+
+## 5. `criar-admin-homolog`: script auditado em vez de recriar o admin à mão (só desenho)
+
+**Quando vale:** se o Alfredo confirmar que o "dono entra" [celular] falhou porque a senha da nota do KeePassXC não é a do
+usuário recriado às 15:55. O desenho já fica pronto; nada foi implementado.
+
+**O problema de recriar à mão:** são três lugares que precisam bater, e cada um é mexido separadamente: o usuário no
+Auth, a linha em `public.admins` (e, depois do ADM-BAIRROS, o vínculo `dono` em `catalogo.membros_loja`) e a senha
+guardada no KeePassXC. Apagar e recriar o usuário ainda **troca o id**, e toda linha que apontava para o id antigo
+passa a apontar para o nada.
+
+**Desenho (`npm run admin:homolog`, `scripts/homolog/criar-admin.mjs`):**
+1. **Alvo:** só a homologação. As mesmas travas do `test:e2e:homolog` (ref fixo, recusa se o ref da produção aparecer
+   em qualquer valor, chave conferida em `/auth/v1/settings`).
+2. **Credencial administrativa:** a chave secreta da homologação vem de uma entrada **própria** do KeePassXC (por exemplo,
+   "Supabase Homologação — admin"), lida em memória. Nunca vai para o `.env.local`, para arquivo ou para a saída, e nunca
+   é a mesma entrada que o E2E lê.
+3. **A senha nasce no KeePassXC, não no script:** `keepassxc-cli edit --generate` troca a senha da entrada do admin do
+   E2E, e o script a lê de volta em memória. O KeePassXC é a fonte única. Para isso, o E2E passa a ler `E2E_ADMIN_SENHA`
+   do campo **Password** dessa entrada, em vez das Notes; é uma mudança no `scripts/e2e-homolog.mjs`, com teste.
+4. **Sem apagar usuário:** procura o e-mail na API de admin do Auth. Se o usuário existe, **atualiza a senha** (o id
+   continua o mesmo). Se não existe, cria com `email_confirm: true`.
+5. **Vínculos:** confere `public.admins` (e `membros_loja`, quando existir) pelo id. Se faltar, insere. Nunca apaga nem
+   muda o papel de outro usuário.
+6. **Login de prova:** um login de verdade (`POST /auth/v1/token`, chave pública) com a senha lida do KeePassXC. Só aqui o
+   script diz "ok". Isto prova que a nota e o usuário batem **antes** de rodar o E2E.
+7. **Relatório auditado** em `pedidos/homolog/` (fora do git): data e hora, ref, id do usuário (8 primeiros caracteres),
+   e-mail mascarado (`a***@d***`), ações feitas (`senha_trocada`, `admins_inserido`, …), resultado do login de prova e o
+   SHA-256 do relatório. **Nunca** e-mail inteiro, senha ou chave.
+8. **Ensaio por padrão:** sem `--aplicar`, só mostra o que faria. Com `--aplicar`, pede que se digite o ref da homologação.
+
+**Quem roda:** o Alfredo, porque precisa da senha mestra do KeePassXC. O Claude Code escreve, testa e revisa.
+
+**Testes (no estilo do `tests/e2e-homolog-travas.test.ts`):** `keepassxc-cli` falso, API do Auth e PostgREST falsos
+(nada sai para a rede) e uma recusa para cada trava:
+- usuário existente → atualiza a senha, nunca apaga;
+- login de prova falhou → sai com erro e o relatório diz `login_prova=falhou`;
+- nenhum valor falso aparece na saída nem no relatório.
+
+**Antes de implementar:** OK do Alfredo (o script grava no Auth e no banco da homologação, ADR-064) e a entrada nova no
+KeePassXC criada por ele.
+
