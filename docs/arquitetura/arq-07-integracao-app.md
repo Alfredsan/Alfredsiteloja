@@ -15,6 +15,16 @@
 >   também para a Vercel;
 > - entrou o **limitador sem IP** (seção 3.1.1): limite global mais limite por sessão, que não depende de hospedagem.
 >
+> **Revisão de 07/12 (fim da noite), D7 aprovada pelo Alfredo:** **o limitador nunca impede o pedido.** Quando o limite
+> estoura, ou quando o próprio limitador falha:
+> - a cotação **não** é chamada;
+> - o app volta ao **aviso**, com o total marcado como **"Estimativa"**;
+> - o pedido segue pelo WhatsApp, onde uma pessoa confirma o total.
+>
+> O bloqueio rígido fica só para erro de dados e de preço. Também entraram na seção 3.1: a limpeza dos contadores a cada
+> chamada, com limite de tempo e sem depender de `pg_cron`; o teste com baldes esparsos; e o risco residual de saturação
+> (seção 3.1.2).
+>
 > **Produção:** nada aqui toca a produção. A fase de produção do banco (PROD-01) só começa depois dos critérios da seção 10.
 
 ## 0. Resumo em cinco linhas
@@ -185,13 +195,63 @@ duas idas ao banco, a regra do frete e do cupom em TypeScript (contra o ADR-042)
       `{ permitido: n <= p_limite, n, reinicia_em }`.
   - **IP só como hash:** HMAC-SHA-256 do endereço com um segredo do servidor (`LIMITE_IP_SEGREDO`, Sensitive, por ambiente), feito
     na rota. O banco nunca recebe o IP (LGPD).
-  - **Limpeza periódica, fora do caminho do cliente:** um `pg_cron` diário apaga as janelas com mais de 1 hora, por uma função
-    `fn_limpar_limite_cotacao` do mesmo dono. Se o `pg_cron` não estiver disponível no plano, a própria `fn_limite_cotacao` apaga
-    no máximo 500 linhas velhas a cada 100 chamadas (pelo `n` do balde). O pgTAP prova que a tabela não cresce sem limite.
-  - **Ordem na rota:** limite **antes** de ler o corpo e antes da `fn_cotar_pedido_web`. Estourou = 429 com `Retry-After`, sem
-    chamar a cotação. Falha do limitador segue a tabela 4.1: transitória = 503; qualquer outra = 500 bloqueante. **Nunca** libera
-    sem limite.
+  - **Limpeza a cada chamada, com limite de tempo, sem depender de `pg_cron`** (D7, 07/12):
+    - depois do `insert … on conflict`, a própria `fn_limite_cotacao` apaga **no máximo 50** janelas com mais de 10
+      minutos:
+      ```
+      delete from limites.cotacao_janela where ctid in (
+        select ctid from limites.cotacao_janela
+         where janela < now() - interval '10 minutes'
+         limit 50 for update skip locked)
+      ```
+      O `skip locked` faz duas chamadas simultâneas nunca esperarem uma pela outra;
+    - **limite de tempo:** a função é criada com `set statement_timeout = '300ms'` e `set lock_timeout = '50ms'`. Estourar
+      o tempo é uma falha do limitador, que segue a regra da D7 (abaixo): não bloqueia o pedido e não chama a cotação;
+    - o índice em `janela` mantém a busca da limpeza barata;
+    - **por que a tabela não cresce sem limite:** cada chamada cria no máximo **2** linhas (o balde do cliente e, no
+      máximo, a do global de um minuto novo) e apaga até **50** velhas. A remoção supera a criação mesmo com tráfego de
+      baldes todos diferentes;
+    - um `pg_cron` diário (`fn_limpar_limite_cotacao`) é **opcional**, uma camada extra se o plano tiver. Nada depende
+      dele.
+  - **Ordem na rota:** limite **antes** de ler o corpo e antes da `fn_cotar_pedido_web`.
+  - **Estourou (D7, aprovada em 07/12): o limitador NUNCA impede o pedido.**
+    - A rota responde 429 com `Retry-After` e `{ ok: false, motivo: "LIMITE" }`, **sem chamar a cotação**. Assim, o
+      banco fica protegido da cotação, que é a parte cara.
+    - A tela trata o 429 como **aviso**, em qualquer modo (`sombra`, `aviso` ou `obrigatoria`):
+      - mostra o total do TypeScript marcado como **"Estimativa"**;
+      - a mensagem do WhatsApp diz "valor estimado — a loja confirma o total", o mesmo texto do D2 (seção 4);
+      - o botão de envio continua ativo. Quem confirma o total é uma pessoa, no WhatsApp.
+  - **Falha do próprio limitador** (banco fora, tempo estourado, erro inesperado): mesmo tratamento do estouro. A rota
+    responde 429 com o motivo `LIMITE_INDISPONIVEL`, registra no log com a classe, **não** chama a cotação, e o pedido
+    segue como estimativa. A cotação nunca roda sem passar pelo limitador.
+  - **O bloqueio rígido continua só para erro de dados e de preço:** os códigos de negócio da seção 9 (422) e os erros
+    de preço da tabela 4.1.
+  - **Ponto para o Alfredo confirmar:** a D2 (06/12) também bloqueia por erro de **configuração, schema ou permissão**
+    da cotação (500). A D7 trata só do limitador e, por isso, este texto **não** muda a D2. Se a frase "bloqueio rígido só
+    para erro de dados e de preço" valer também para esses casos, a tabela 4.1 muda, por decisão própria.
 - **Regra de firewall da plataforma:** é camada **extra e opcional**, quando a hospedagem oferecer. Não substitui o contador.
+
+#### 3.1.2 Risco residual: saturação do caminho até o banco (registrado pela D7, 07/12)
+
+O limitador protege a **cotação**, mas **cada** chamada à rota ainda gasta uma invocação de função na hospedagem e uma ida
+ao banco, para o contador. Ninguém chega ao banco sem passar pelo limitador, e o limitador mora no banco. Por isso, uma
+enxurrada de requisições ainda pode:
+- **esgotar a cota mensal de funções do plano Hobby da Vercel.** A Vercel pode pausar o projeto até o ciclo virar, e aí
+  o site inteiro sai do ar, não só a cotação. Os números exatos do Hobby **não foram confirmados** aqui;
+- **saturar as conexões do pooler ou a CPU do banco gratuito do Supabase**, o que deixa o cardápio e o painel lentos.
+  Esse banco é o mesmo do cardápio;
+- em todos os casos, **o pedido continua possível** pela regra da D7 (estimativa pelo WhatsApp), enquanto o site
+  responder.
+
+Mitigações previstas, **nenhuma elimina o risco**:
+- um pré-filtro em memória, por instância da função (sessão e global), antes de ir ao banco. É barato, mas cada
+  instância conta sozinha;
+- a rota recusa corpo acima de 32 KB antes de qualquer trabalho;
+- o alerta de mais de 3 estouros do global por hora;
+- o firewall da plataforma, quando houver plano que o ofereça (Vercel Pro, Cloudflare; veja HOST-01).
+
+**Aceite:** este risco fica **registrado e aceito** pela D7 enquanto o site estiver no Hobby. Ele volta à mesa na decisão
+da HOST-01. O plano B, a Vercel Pro, traz o WAF com regra de limite.
 
 #### 3.1.1 Limitador sem IP (alternativa independente de hospedagem; decisão do Alfredo, 07/12)
 
@@ -228,16 +288,27 @@ Vale quando nenhuma hospedagem tiver um cabeçalho de IP aprovado no teste de fa
 - **O que este modo NÃO protege (risco que o Alfredo precisa aceitar):**
   - quem joga fora o cookie e recarrega a página ganha sessão nova. O limite por sessão segura cliente honesto e robô
     ingênuo, não um atacante;
-  - **um atacante consegue esgotar o limite global**, e aí a cotação de todos dá 429 até o minuto virar:
-    - nos modos `sombra` e `aviso`, o pedido segue pela regra atual;
-    - no modo `obrigatoria`, **ninguém consegue enviar pedido** durante o ataque.
-  - Por isso, com `sem_ip`, a passagem para `obrigatoria` exige uma decisão própria do Alfredo (**D7**, seção 11).
-    Enquanto ela não sair, o critério 11 da seção 10 não passa do modo `aviso`.
+  - **um atacante consegue esgotar o limite global**, e aí a cotação de todos dá 429 até o minuto virar. **Pela D7
+    (aprovada em 07/12), ninguém fica sem pedir:** durante o ataque, todos os pedidos seguem como **"Estimativa"** pelo
+    WhatsApp, em qualquer modo. O custo do ataque é perder, por um tempo, o total conferido pelo servidor. A pessoa que
+    atende no WhatsApp confere o valor.
 - **Sinais e alertas:**
   - o log da rota registra quando o global estoura, sem dados pessoais;
   - mais de 3 estouros do global numa hora gera um alerta para o Alfredo (o canal do alerta é definido no PR da rota);
-  - a mensagem ao cliente no 429 global é "Muitos pedidos agora, tente de novo em um minuto." (texto final pelo D6).
+  - no 429 (global ou da sessão), o cliente **não** vê erro. Vê o total como "Estimativa" e o aviso de que a loja confirma
+    o valor (texto final pelo D6).
 - **Testes, além dos da seção 3.1:**
+  - **Baldes esparsos (D7):**
+    - 10.000 chamadas, cada uma com uma chave diferente, em 20 conexões e com janelas antigas plantadas;
+    - a tabela termina com no máximo as linhas dos últimos 10 minutos mais 50;
+    - nenhuma chamada passa de 300 ms;
+    - repetir com 5.000 linhas velhas plantadas no início. Elas somem em até 100 chamadas, sem nenhum erro de bloqueio.
+  - **Limpeza com limite de tempo:** com uma transação segurando linhas velhas, a chamada não espera, por causa do
+    `skip locked`, e termina dentro do `lock_timeout`.
+  - **Falha do limitador:** com o banco recusando a função, a rota dá 429 `LIMITE_INDISPONIVEL`, **não** chama a cotação,
+    e o E2E mostra "Estimativa" com o botão de envio ativo.
+  - **Estouro em modo `obrigatoria`:** a 31ª cotação da sessão dá 429, a tela mostra "Estimativa" e o pedido sai pelo
+    WhatsApp com a frase de valor estimado.
   - **pgTAP:**
     - os baldes de tipos diferentes não se misturam;
     - a cotação continua sem escrita.
@@ -474,7 +545,7 @@ erro do banco", o que contradizia a tabela 4.1. Os testes seguem a tabela, linha
 | 31 itens; 21 unidades | Aviso antes de enviar, sem chamar a rota (e a rota recusa se chamada direto) |
 | POST direto à rota com `preco`/`total` no corpo | 400 |
 | Chamada direta ao RPC com a chave pública | Recusa (`anon` não executa), na `fn_cotar_pedido_web` e na `fn_limite_cotacao` |
-| Rajada: 60 POSTs paralelos do mesmo IP | No máximo 30 cotações executadas; o resto, 429 (seção 3.1) |
+| Rajada: 60 POSTs paralelos do mesmo IP (ou da mesma sessão) | No máximo 30 cotações executadas; o resto, 429, e a tela mostra "Estimativa" com o envio liberado (D7) |
 | Código servido ao navegador | Sem `sb_secret_` e sem o valor da chave (estende o `conferir-ref.ts`) |
 
 ### 8.1 Teste de vazamento com chave-canário
@@ -522,7 +593,8 @@ gerado por script e revisado no PR, com:
 | `ITENS_DEMAIS`, `QUANTIDADE_INVALIDA`, `SELECOES_DEMAIS` | Pedido grande | "Pedidos com mais de 30 itens ou 20 unidades de um item são feitos direto com a loja." e botão "Falar com a loja" (WhatsApp sem total) | A tela já confere antes de chamar |
 | `PEDIDO_MINIMO`, `BAIRRO_INVALIDO`, `MODALIDADE_INDISPONIVEL`, `LOJA_FECHADA`, `AGENDAMENTO_INVALIDO`, `CUPOM_INVALIDO` | Regras da loja | As mensagens que a tela já tem para esses casos | Log comum |
 | `ENTRADA_INVALIDA`, `LOJA_INVALIDA`, `CANAL_INVALIDO`, 400 | Defeito do app ou adulteração | "Não deu para conferir o pedido. Recarregue a página." | Log de alerta |
-| 503 (transitória), 500 (bloqueante), 429 | Infra, configuração ou limite | Seção 4, passo 6, e tabela 4.1; 429 = "Muitas tentativas, aguarde um minuto." | Log com a classe |
+| 503 (transitória), 500 (bloqueante) | Infra ou configuração | Seção 4, passo 6, e tabela 4.1 | Log com a classe |
+| 429 (`LIMITE`, `LIMITE_INDISPONIVEL`) | Limitador (D7) | **Sem erro na tela:** total como "Estimativa", envio liberado, mensagem "valor estimado — a loja confirma o total" | Log com o motivo, sem dados pessoais |
 
 As mensagens são texto novo na gaveta. A tela segue o porte da gaveta, e texto novo entra por card aprovado (regra da hierarquia).
 
@@ -559,8 +631,10 @@ A PROD-01 (plano no PR #78, ADR-062) **só começa** quando tudo isto estiver cu
     rajada E2E verdes. E um dos dois:
     - **modo `ip`:** `IP_CABECALHO_CONFIAVEL` **aprovado no teste de falsificação** na hospedagem que vai servir a produção
       (HOST-01);
-    - **modo `sem_ip`** (seção 3.1.1): limite global calibrado pela semana em `sombra`. Neste modo, o modo `obrigatoria`
-      só com a D7 decidida.
+    - **modo `sem_ip`** (seção 3.1.1): limite global calibrado pela semana em `sombra`.
+
+    Nos dois modos: teste de baldes esparsos verde, e o estouro e a falha do limitador levando à "Estimativa", sem
+    bloquear o envio (D7).
 13. **OK do Alfredo** para a PROD-01, por escrito.
 
 ## 11. Decisões pedidas ao Alfredo
@@ -575,7 +649,7 @@ Decididas pelo Alfredo em 06/12, depois do parecer do ChatGPT (GOV-01):
 | D4 | Ordem das fatias da seção 6 | **Sim**, como está; cupons junto com a SEG-02. |
 | D5 | Separar as variáveis da Preview da Vercel (homologação) da Production (produção) antes de qualquer chave secreta | **Sim**; o Alfredo executa o passo a passo na Vercel e avisa; o Claude Code registra no ADR-064 e confere os logs da homologação. Card VERCEL-ENV. |
 | D6 | Texto das mensagens de erro (seção 9) | **Sim**: card de texto/design, aprovado como os outros. |
-| D7 | Com o limitador **sem IP** (3.1.1), aceitar o modo `obrigatoria` sabendo que um ataque pode esgotar o limite global e impedir pedidos durante o ataque? | **Aberta.** Até a decisão, com `sem_ip` o app fica no máximo em `aviso`. |
+| D7 | O que acontece quando o limitador estoura (ou falha)? | **Aprovada (07/12): o limitador NUNCA impede o pedido.** A cotação não é chamada, o app volta ao aviso com o total marcado como "Estimativa", e o pedido segue pelo WhatsApp, onde uma pessoa confirma. O bloqueio rígido fica só para erro de dados e de preço. Junto: limpeza dos contadores a cada chamada, com limite de tempo, sem `pg_cron`; teste com baldes esparsos; risco residual de saturação no Hobby registrado (3.1.2). Seções 3.1, 3.1.1 e 9. Falta confirmar se a D2 muda (seção 3.1, "Ponto para o Alfredo confirmar"). |
 
 Decisão de 07/12 (Alfredo), já aplicada:
 - nenhum cabeçalho de IP é usado sem um teste de falsificação aprovado;
