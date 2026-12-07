@@ -1,7 +1,5 @@
 /* T18 — painel do dono protegido por login.
-   Os testes com senha só rodam se as variáveis abaixo estiverem definidas no terminal
-   (nunca grave senha em arquivo do projeto):
-     $env:E2E_ADMIN_EMAIL="seu@email"; $env:E2E_ADMIN_SENHA="sua-senha"; npm run test:e2e */
+   O teste com a senha do admin ("dono entra, vê o painel e sai") está em admin-dono.spec.ts, sem trace (TEST-8). */
 import { test, expect } from '@playwright/test';
 
 test('sem login, /admin manda para a tela de entrar', async ({ page }) => {
@@ -21,18 +19,4 @@ test('senha errada: avisa e não entra', async ({ page }) => {
   await expect(page).toHaveURL(/\/admin\/login$/);
 });
 
-test('dono entra, vê o painel e sai', async ({ page }) => {
-  const email = process.env.E2E_ADMIN_EMAIL, senha = process.env.E2E_ADMIN_SENHA;
-  test.skip(!email || !senha, 'defina E2E_ADMIN_EMAIL e E2E_ADMIN_SENHA para este teste');
-  await page.goto('/admin/login');
-  await page.locator('#email').fill(email!);
-  await page.locator('#senha').fill(senha!);
-  await page.getByRole('button', { name: 'Entrar' }).click();
-  await expect(page).toHaveURL(/\/admin$/);
-  await expect(page.getByText('Pizzaria Chefe Paulista')).toBeVisible();
-  await expect(page.getByText(`Entrou como ${email}`)).toBeVisible();
-  await page.getByRole('button', { name: 'Sair' }).click();
-  await expect(page).toHaveURL(/\/admin\/login$/);
-  await page.goto('/admin');
-  await expect(page).toHaveURL(/\/admin\/login$/);
-});
+// "dono entra, vê o painel e sai" está em admin-dono.spec.ts: digita a senha e roda sem trace (TEST-8).
