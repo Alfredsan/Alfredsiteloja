@@ -3,8 +3,18 @@
 > **Só documento** (card PROD-01, 04/12; revisado em 04/12 com o parecer do ChatGPT sobre o PR #78; revisado em 06/12:
 > produção sem backup da plataforma, salvaguardas próprias na seção 7, `vw_bairros_web` existente na seção 10; revisado em
 > 07/12 com o segundo parecer do ChatGPT: dump único com congelamento antes, escopo de recuperação, cópia cifrada conferida pelo
-> arquivo baixado, hash por tabela do `auth`, retrato do `catalogo` no desfazer e guarda completa da `vw_bairros_web`). Nada aqui foi
-> rodado. Cada etapa abaixo, **inclusive o inventário só de leitura**, exige OK explícito do Alfredo na hora, numa
+> arquivo baixado, hash por tabela do `auth`, retrato do `catalogo` no desfazer e guarda completa da `vw_bairros_web`;
+> revisado de novo em 07/12, à noite, com o terceiro parecer do ChatGPT):
+> - (a) a restauração separa os objetos **omitidos de propósito** (lista de restauração, `pg_restore -L`) dos **erros**,
+>   que abortam com `--exit-on-error`, e prova que um erro não previsto sempre falha (7.2);
+> - (b) a segunda cópia do pacote cifrado e a cópia do KeePassXC fora de casa viram **pré-condições explícitas antes de
+>   qualquer escrita**, ou uma decisão formal no ADR-066 (7.6);
+> - (c) o artefato passa a se chamar **dump lógico dos esquemas cobertos**;
+> - (d) os hashes por tabela saem do **mesmo snapshot** do `pg_dump` (snapshot exportado), com o texto honesto sobre o
+>   que acontece se isso não for possível (7.1);
+> - (e) a retenção de logs fica alinhada em cerca de 1 dia.
+>
+> Nada aqui foi rodado. Cada etapa abaixo, **inclusive o inventário só de leitura**, exige OK explícito do Alfredo na hora, numa
 > mensagem própria. O roteiro `scripts/banco/producao.sh` descrito na seção 3 **ainda não existe**: é desenho.
 >
 > Produção: `chefe-paulista`, ref `rlwmeirtxlocznbpfvff`. Homologação: `chefe-paulista-homolog`, ref `lyxlfhoajxqsdxodlqph`.
@@ -26,7 +36,7 @@
   sai e é **substituída por salvaguardas próprias** (seção 7):
   1. **risco aceito em ADR** (ADR-066 do cofre): a produção não tem backup da plataforma; o risco residual é **perder o
      que for escrito entre o dump e uma falha**;
-  2. **dump lógico completo** da produção, só de leitura, com SHA-256 e cópia fora da máquina (7.1);
+  2. **dump lógico dos esquemas cobertos** da produção (7.0 diz quais), só de leitura, com SHA-256 e cópia fora da máquina (7.1);
   3. **ensaio de restauração** desse dump em Postgres local descartável, com contagens e hashes conferidos, como
      **condição para qualquer escrita** (7.2);
   4. **reexportação das 8 tabelas** do `public` imediatamente antes da carga, com escritas congeladas, e o roteiro de
@@ -62,7 +72,7 @@ A fase só começa com os três cumpridos e registrados no cofre:
 
 ```
 scripts/banco/producao.sh inventario            # só leitura (etapa 1 e todas as conferências)
-scripts/banco/producao.sh backup                # dump lógico completo + manifesto de hashes (só lê o banco; seção 7.1)
+scripts/banco/producao.sh backup                # dump lógico dos esquemas cobertos + manifesto de hashes (só lê o banco; seção 7.1)
 scripts/banco/producao.sh ensaio-restauracao    # restaura o dump num Postgres local descartável e confere (não conecta na produção; 7.2)
 scripts/banco/producao.sh reexportar            # as 8 tabelas do public, logo antes da carga, congelado (só lê; 7.3)
 scripts/banco/producao.sh previa-push           # db push --dry-run (só lê; mostra o que seria aplicado)
@@ -306,7 +316,10 @@ Qualquer um destes: **parar, não repetir, não "consertar" na hora**, e levar a
 
 - Qualquer trava da seção 3.1 recusou (commit, hashes, alvo).
 - O inventário não abre em modo só de leitura, ou mostra diferença que bloqueia pela tabela 4.4.
-- O dump não restaura, ou as contagens e hashes **por tabela** do restaurado diferem dos da produção (seção 7.2).
+- O dump não restaura (qualquer erro com `--exit-on-error`, depois da lista de omitidos), a lista de omitidos tira
+  dados do `public`, do `auth` ou do `supabase_migrations`, ou as contagens e hashes **por tabela** do restaurado
+  diferem dos da produção (seção 7.2).
+- Uma etapa de escrita (4, 6 ou 9) foi pedida sem as pré-condições da 7.6, e sem a decisão formal no ADR-066.
 - O dump da fase foi feito **sem** o congelamento de pé e sem o risco aceito no ADR-066.
 - O SHA-256 do dump, da cópia fora da máquina ou da reexportação não confere, ou a cópia fora da máquina não existe.
 - A reexportação das 8 tabelas não foi feita com o congelamento de pé, ou é mais velha que o início da etapa 8.
@@ -325,7 +338,8 @@ Qualquer um destes: **parar, não repetir, não "consertar" na hora**, e levar a
 - `3e FALHOU`, ou qualquer controle da etapa 7 mudou além da lista fechada.
 - Cardápio do app com SHA-256 diferente, ou impressão digital do `public` sem `loja_id` diferente.
 - Escrita detectada durante o congelamento (conexão inesperada, contagem mudando).
-- Site no ar com erro depois de qualquer etapa (conferir a página e os logs da Vercel).
+- Site no ar com erro depois de qualquer etapa (conferir a página e os logs da hospedagem no ar, que no Hobby da
+  Vercel guarda **1 hora**; seção 7.7).
 
 ## 7. Backup e evidências
 
@@ -354,7 +368,12 @@ funcionando. Um Postgres local restaurado **prova que os dados e a estrutura vol
 volta a funcionar. A recuperação num projeto novo exige o procedimento escrito no ADR-066 (recriar o projeto, a
 configuração, as chaves e os acessos, nessa ordem), e esse procedimento ainda **não foi ensaiado**.
 
-### 7.1 Dump lógico completo da produção (ensaio na etapa 2; dump da fase na etapa 3, congelado; só leitura)
+### 7.1 Dump lógico dos esquemas cobertos (ensaio na etapa 2; dump da fase na etapa 3, congelado; só leitura)
+
+**Nome (07/12, parecer do ChatGPT):** o artefato é o **dump lógico dos esquemas cobertos**, e não um "dump completo" nem
+um "backup da produção". Ele cobre só o que a credencial lê, nos esquemas listados abaixo e na 7.0. Não cobre Storage,
+configurações, senhas de roles nem os serviços gerenciados como serviço funcionando. Esse nome vale para a evidência,
+para o cofre e para o ADR-066.
 
 Pelo wrapper (`producao.sh backup`), com a conexão da seção 3.3 (`PG*` + `PGPASSFILE`), em sessão só de leitura
 (`PGOPTIONS='-c default_transaction_read_only=on'`) e com `pg_dump --serializable-deferrable` (retrato consistente,
@@ -364,11 +383,25 @@ sem bloquear escritas). Gera, na pasta da execução dentro do volume cifrado:
 |---|---|---|
 | `roles.sql` | `pg_dumpall --roles-only --no-role-passwords` | Roles, atributos e vínculos, **sem senha** (o `postgres` do Supabase não lê `pg_authid`; sem senha é o que dá, e serve para recriar as roles no ensaio). |
 | `producao.dump` | **um único** `pg_dump -Fc` (formato custom), estrutura **e** dados, numa só transação `--serializable-deferrable`, dos schemas `public`, `supabase_migrations` e **`auth`** e de todo schema próprio que a credencial lê (07/12: substitui o `schema.sql` e o `dados.dump` separados, que eram dois retratos de momentos diferentes) | Estrutura, **políticas RLS, grants (ACL), privilégios padrão, funções, triggers, views** (inclusive a `vw_bairros_web` existente), publicações e dados, inclusive **os usuários do Auth** (`auth.users`, `auth.identities` e o que mais a credencial ler). `pg_restore --list` do arquivo vai para a evidência (sem dados). |
-| `hashes-tabelas.txt` | consulta do wrapper na **mesma sessão só de leitura**, logo depois do dump | Por tabela de `public`, `auth` e `supabase_migrations`: `count(*)` e SHA-256 do conteúdo (`string_agg` das linhas como texto, em ordem pela chave primária, com `collate "C"`), calculado **no banco**. Só o hash sai; nenhuma linha é impressa. |
+| `hashes-tabelas.txt` | consulta do wrapper **no mesmo snapshot do `pg_dump`** (veja abaixo, "Mesmo retrato") | Por tabela de `public`, `auth` e `supabase_migrations`: `count(*)` e SHA-256 do conteúdo (`string_agg` das linhas como texto, em ordem pela chave primária, com `collate "C"`), calculado **no banco**. Só o hash sai; nenhuma linha é impressa. |
 | `ausencias.txt` | gerado pelo wrapper | Toda tabela que o `pg_dump` **não conseguiu ler** (erro de permissão), com o schema e o nome. Lista vazia = completo; lista não vazia = o Alfredo decide antes de seguir, e o que faltar entra no ADR-066 como risco. |
 | `SHA256SUMS.txt` | `sha256sum` | Hash de cada arquivo acima. |
 
 `roles.sql` continua **à parte** do dump (o `pg_dump` não exporta roles).
+
+- **Mesmo retrato para o dump e os hashes (07/12, correção de texto pelo parecer do ChatGPT).** A versão anterior dizia
+  "mesma sessão do `pg_dump`". **Isso estava errado:** o `pg_dump` abre a própria conexão, e uma consulta feita depois,
+  em outra sessão, vê outro momento do banco. O desenho correto é este:
+  1. o wrapper abre uma sessão própria (conexão **direta** ou pooler em **modo sessão**; o modo transação não segura o
+     snapshot) e inicia `begin isolation level repeatable read, read only`, mais `select pg_export_snapshot()`;
+  2. com essa transação **aberta**, roda `pg_dump -Fc --snapshot=<id>`, que lê exatamente o mesmo retrato. Com
+     `--snapshot`, sai o `--serializable-deferrable`: o retrato já é único, e o congelamento impede escritas;
+  3. ainda na mesma transação, o wrapper calcula o `hashes-tabelas.txt`. Só então fecha a transação;
+  4. **se a exportação do snapshot não funcionar** com a conexão disponível (a provar no ensaio da etapa 2), vale o texto
+     honesto: o dump e os hashes são **dois retratos tirados um depois do outro**. A igualdade entre eles depende do
+     **congelamento** de pé. O ensaio 7.2 compara o restaurado com os hashes, e qualquer diferença **para a etapa**
+     (critério de parada), porque indica escrita entre os dois retratos. A evidência registra qual dos dois caminhos foi
+     usado.
 
 - **Os usuários do Auth são o ponto a provar (07/12):** a contagem igual não basta, porque uma política RLS filtraria
   as linhas **do mesmo jeito** na produção e no dump. Antes do dump, o inventário prova, por tabela do `auth`, que o
@@ -391,12 +424,12 @@ sem bloquear escritas). Gera, na pasta da execução dentro do volume cifrado:
   4. O arquivo é **baixado de volta** para uma pasta nova. O SHA-256 do baixado tem de bater com o guardado fora do
      pacote, e **o ensaio 7.2 restaura a partir da cópia baixada**, decifrada só dentro do volume cifrado. Comparar com
      o arquivo local não vale.
-  5. **Segunda cópia independente** (outro serviço ou disco guardado em outro lugar), conferida do mesmo jeito. Sem ela,
-     a ausência fica registrada como risco aceito no ADR-066.
+  5. **Segunda cópia independente** (outro serviço ou disco guardado em outro lugar), conferida do mesmo jeito. É
+     **pré-condição antes de qualquer escrita** (7.6). Seguir sem ela só com uma decisão formal do Alfredo no ADR-066.
   6. **Recuperação da senha do pacote se a máquina e o KeePassXC falharem:** o Alfredo sabe de cor a senha mestra do
-     `.kdbx`, mas o `.kdbx` hoje só existe no pendrive. A recuperação exige uma **segunda cópia do `.kdbx` em outro
-     local** (fora do pendrive e fora desta máquina) e **os backups fora do pendrive**. Até isso existir, perder o
-     pendrive perde a senha dos pacotes: está no ADR-066 como pré-condição da etapa 3.
+     `.kdbx`. Desde 07/12, o `.kdbx` existe em dois lugares: no pendrive e no computador (Documentos). Os dois ficam na
+     mesma casa. A recuperação exige uma **cópia do `.kdbx` fora de casa** e **os backups fora do pendrive**. Agora isso
+     é **pré-condição explícita antes de qualquer escrita** (7.6), ou uma decisão formal no ADR-066.
   
   Sem a cópia baixada conferida e ensaiada, a etapa não fecha.
 - **`PGPASSFILE` residual (07/12):** antes e depois de cada execução, o wrapper procura arquivos com o prefixo de nome
@@ -410,10 +443,31 @@ sem bloquear escritas). Gera, na pasta da execução dentro do volume cifrado:
 
 - **Onde:** Postgres 17 local **descartável** (container novo, sem volume persistente, apagado no fim), sem rede para fora.
   Não conecta na produção. Mesmo caminho do `rodar-etapa4.sh` (roles, depois schema, depois dados).
-- **Como:** restaura `roles.sql` e depois o `producao.dump` (`pg_restore --exit-on-error`), **a partir da cópia
-  cifrada baixada** (7.1, item 4). Qualquer erro de
-  restauração é registrado; os esperados (objetos de donos internos do Supabase que não existem no Postgres puro) ficam
-  numa **lista fechada**, revisada antes; erro fora dela = falha do ensaio.
+- **Como:** restaura `roles.sql` e depois o `producao.dump`, **a partir da cópia cifrada baixada** (7.1, item 4).
+- **Omitido de propósito não é erro (07/12, parecer do ChatGPT):**
+  1. `pg_restore -l producao.dump > lista-completa.txt` lista todos os objetos do arquivo.
+  2. O wrapper tira dessa lista **só** as entradas que casam com `restauracao-omitidos.txt`. Esse arquivo é **versionado
+     no repositório e aprovado por PR**: uma linha por padrão (tipo do objeto, schema e nome, ou o dono interno do
+     Supabase), cada uma com o motivo. Por exemplo, objetos de `supabase_auth_admin` que não existem no Postgres puro.
+     O resultado é a `lista-restauracao.txt`.
+  3. A restauração roda com `pg_restore --exit-on-error -L lista-restauracao.txt`. **Qualquer** erro, sem exceção,
+     aborta e falha o ensaio. Não existe mais "erro esperado": o que era esperado sai antes, pela lista.
+  4. Na evidência ficam:
+     - o hash do `restauracao-omitidos.txt`;
+     - a contagem de entradas omitidas por padrão;
+     - a lista das omitidas: tipo, schema e nome, **sem dados**.
+- **Regras da lista de omitidos:**
+  - padrão novo só por PR;
+  - um padrão que não casou com nada aparece como aviso no relatório (pode estar velho);
+  - **nenhuma** tabela do `public`, do `supabase_migrations` ou do `auth` pode ser omitida. O wrapper recusa a lista que
+    tirar dados (`TABLE DATA`) desses schemas.
+- **Prova de que um erro não previsto sempre falha (teste do wrapper, antes da etapa 2):**
+  - dump de teste com um objeto cujo dono é uma role que **não** está no `roles.sql` nem na lista de omitidos: a
+    restauração **tem de** sair com erro, e o ensaio **tem de** reprovar;
+  - dump de teste com uma linha que viola uma constraint (dado corrompido de propósito): reprova;
+  - lista de omitidos que tenta tirar `TABLE DATA public.produtos`: o wrapper recusa antes de restaurar;
+  - o mesmo dump, sem defeito, restaura com sucesso. Prova de que o teste não reprova tudo;
+  - esses quatro casos entram no teste automatizado do roteiro (como o `e2e-homolog-travas`).
 - **Conferência (restaurado × produção, medida no mesmo dia pelo inventário):**
   - `count(*)` **e SHA-256 de conteúdo por tabela** de `public`, `auth` e `supabase_migrations` iguais aos do
     `hashes-tabelas.txt` (mesma consulta, rodada no restaurado). O relatório mostra só o nome da tabela, a contagem e o
@@ -463,6 +517,30 @@ O dump do `public` e do `auth` contém dados pessoais (e-mail do dono, e o que m
 - **Retenção:** sem backup da plataforma, o dump da fase **não** é apagado por prazo: fica até existir um dump mais
   novo com ensaio de restauração aprovado (7.2) e cópia fora da máquina conferida. Os relatórios sem dado pessoal
   ficam. O prazo final é decisão do Alfredo e entra no ADR-066.
+
+### 7.6 Pré-condições antes de QUALQUER escrita (07/12, parecer do ChatGPT; ADR-066)
+
+As etapas que escrevem (4, 6 e 9) só rodam com **todas** estas pré-condições conferidas e registradas na evidência:
+1. **A segunda cópia independente do pacote cifrado** (7.1, item 5): outro serviço ou um disco guardado **em outro
+   lugar**. O SHA-256 dela, baixada de volta, bate com o guardado fora do pacote.
+2. **Uma cópia do `Senhas.kdbx` fora de casa**, conferida por hash. Situação em 07/12:
+   - existe o pendrive (D:);
+   - existe uma cópia no computador (Documentos);
+   - **as duas estão na mesma casa**. A cópia fora de casa **ainda não existe**, a menos que a pasta Documentos
+     sincronize com a nuvem, o que não foi conferido.
+3. Os backups do banco **fora do pendrive**: a cópia fora da máquina do item 3 da 7.1.
+
+**Sem as três, nenhuma escrita roda**, a menos que o Alfredo registre no ADR-066, **por escrito e antes da etapa**, uma
+decisão formal de seguir sem alguma delas, com o risco e a duração. O roteiro pede o número da linha desse registro ou a
+confirmação de cada pré-condição antes da primeira confirmação de escrita.
+
+### 7.7 Retenção dos logs (alinhada em 07/12)
+
+- **Supabase, plano gratuito:** cerca de **1 dia**, visto na homologação em 05/12 e 07/12. Toda conferência por log
+  (D5, uso da `vw_bairros_web`, escrita durante o congelamento) é feita **no mesmo dia**, e o resultado vai para a
+  evidência e para o cofre na hora. Não se conta com log de dias anteriores.
+- **Vercel Hobby:** logs de função de **1 hora** (HOST-01). Erro do site depois de uma etapa é conferido logo depois.
+- Ausência no log só vale para a janela que o log ainda cobre. Fora dela, não prova nada.
 
 ## 8. Plano de volta atrás
 
@@ -564,7 +642,7 @@ Tudo por catálogo do Postgres, sem ler as linhas da view:
 5. **Comentário** (`obj_description`) e se o PostgREST a expõe (está no `public`: sim, se `anon` tiver `SELECT`).
 6. **Uso real, fora do banco (Alfredo, pelo painel, só leitura):** os logs da API do Supabase dos últimos dias
    filtrados por `/rest/v1/vw_bairros_web` (quantas chamadas, de onde vem o `User-Agent`), para saber se algo vivo a usa
-   (o site HTML antigo, outra ferramenta). No repositório: `git log -S vw_bairros_web` em todo o histórico e nos
+   (o site HTML antigo, outra ferramenta). Atenção: os logs guardam **cerca de 1 dia** (seção 7.7). No repositório: `git log -S vw_bairros_web` em todo o histórico e nos
    repositórios irmãos (`Produção`, `test.referencia`).
 
 O resultado (definição, dono, ACL, dependentes, SHA-256 da definição) vai para o cofre e vira a **referência** contra a
