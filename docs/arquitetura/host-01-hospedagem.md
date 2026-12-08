@@ -1,4 +1,4 @@
-# HOST-01: para onde levar o site (comparação, só documento)
+# HOST-01: para onde levar o site (comparação e experimento, só documento)
 
 > **Autor:** Claude Code, 07/12/2026, a pedido do Alfredo. **Só documento:** nada foi migrado, nenhuma conta foi criada e
 > nenhuma configuração mudou. **Não é decisão:** a escolha da hospedagem é do Alfredo, por ADR.
@@ -8,6 +8,17 @@
 > **Revisão de 07/12 (noite):** entrou a seção 6, com o protocolo do **experimento na Netlify**, autorizado pelo
 > Alfredo. O experimento é reversível, sem produção, ainda não foi executado, e o plano B é a Vercel Pro. Também entrou
 > na seção 4 o limitador sem IP do #87.
+>
+> **Revisão de 08/12 (decisões do Alfredo):**
+> - **Netlify DESCARTADA.** O plano gratuito tem um teto rígido de 300 créditos por mês e, ao estourar, **pausa todos os
+>   projetos** da conta. O protocolo da Netlify (versão de 07/12 da seção 6) saiu; fica no histórico do git.
+> - **Direção candidata, PENDENTE DE EXPERIMENTO (não é decisão final): Cloudflare Workers**, com o adaptador
+>   **OpenNext** (ou o **vinext**, que a documentação atual da Cloudflare recomenda para apps novos). **Não o Cloudflare
+>   Pages:** o `next-on-pages` está obsoleto.
+> - **A Vercel fica só para homologação e E2E, sem segredos de produção.** O **Vercel Pro** continua como **plano B**.
+> - A seção 6 virou o **protocolo do experimento na Cloudflare**: reversível, apontado para a **homologação**, só com a
+>   chave pública.
+> - A seção 1 registra as cláusulas 2.2.1(h) e 2.6 dos termos da Cloudflare e a questão do iframe da InfinitePay.
 >
 > **Fontes:** documentação e termos oficiais de cada empresa, lidos em 07/12/2026, com a data de atualização de cada página
 > quando ela mostra uma. Onde a página não diz, está escrito **"não confirmado"**. Preços em dólar, sem impostos, sujeitos
@@ -35,9 +46,28 @@
 |---|---|---|
 | **Vercel Hobby** | Termos de Serviço (`vercel.com/legal/terms`, atualizados em 19/10/2026), seção 4, "Hobby Plan": *"You shall only use the Services under a Hobby plan for your personal or non-commercial use."* A página não define "non-commercial", e a documentação do Hobby e a de *fair use* não dão exemplos. | **O Hobby é para uso pessoal ou não comercial.** O site de uma pizzaria, pela leitura simples do texto, é uso comercial. O texto não traz definição nem exemplo, então não é parecer jurídico. Para confirmar, perguntar ao suporte da Vercel. |
 | **Netlify Free** | Os Termos de Uso (`netlify.com/legal/terms-of-use`, atualizados em 14/10/2026) remetem ao *Self-Serve Subscription Agreement* (PDF). **Não consegui ler o PDF**, porque o extrator não leu o texto. Não achei cláusula de "não comercial" nas páginas lidas. | **Não confirmado.** Ler o *Self-Serve Subscription Agreement* antes de decidir. |
-| **Cloudflare Workers Free** | O *Self-Serve Subscription Agreement* (`cloudflare.com/terms`, atualizado em 12/09/2025), seção 2.2.1, não traz cláusula de uso comercial, segundo a leitura do agente. Há uma restrição que importa: não *"process or collect personal or business credit card information on any web property that is receiving Free Services"*. | Uso comercial **não aparece proibido**. **Atenção para a P3e:** pagamento por link externo (InfinitePay) não coleta cartão no site, mas qualquer formulário de cartão no próprio site exigiria plano pago. |
+| **Cloudflare Workers Free** | *Self-Serve Subscription Agreement* (`cloudflare.com/terms`, atualizado em 12/09/2025). **Cláusula 2.2.1(h):** proíbe *"process or collect personal or business credit card information on any web property that is receiving Free Services"*. **Cláusula 2.6:** nos serviços gratuitos, a Cloudflare **não assume responsabilidade** (o serviço é oferecido sem garantia e pode mudar ou parar). **Uso comercial no plano gratuito: a página não trata do assunto explicitamente** (nem permite, nem proíbe). | Ver "Pagamento e a cláusula 2.2.1(h)" abaixo. A 2.6 é risco de continuidade: sem garantia, o plano B (Vercel Pro) tem de estar pronto para ativar. |
 | **Fly.io** | Não há plano gratuito no sentido usual: há um crédito de US$ 5 por mês na conta pessoal com cartão cadastrado. Não achei cláusula de "não comercial" nas páginas de preço e de plano. | **Não confirmado** nos termos. Na prática, é pago por uso. |
 | **Vercel Pro** | US$ 20 por mês, com 1 assento e US$ 20 de crédito de uso (`vercel.com/docs/plans/pro`, atualizado em 15/09/2026). | É o plano da Vercel para uso comercial. |
+
+### 1.1 Pagamento e a cláusula 2.2.1(h) da Cloudflare (08/12)
+
+- **Como fica o pagamento (P3e):** **inteiramente na página ou no redirecionamento da InfinitePay.** Nenhum campo de cartão
+  no nosso domínio; o app só gera o link do checkout pela API da InfinitePay e manda o cliente para lá. A confirmação vem
+  por webhook (e consulta de status) no servidor.
+- **Iframe:** **não confirmado.**
+  - **InfinitePay:** a documentação do checkout integrado (`infinitepay.io/checkout-documentacao`, lida em 08/12)
+    descreve **redirecionamento** para o link e uma URL de volta depois do pagamento. **Não fala de iframe.** O único
+    indício achado é um artigo da própria InfinitePay sobre o Lovable, que diz que o checkout **não abre** dentro da
+    prévia do Lovable, que roda em iframe. Isso sugere que a página bloqueia ser emoldurada, mas não prova. Para
+    confirmar: conferir os cabeçalhos `X-Frame-Options` e `Content-Security-Policy: frame-ancestors` do checkout (um
+    `GET` de leitura) e perguntar ao suporte da InfinitePay;
+  - **cláusula 2.2.1(h):** um iframe da InfinitePay dentro da nossa página deixa o cartão sendo digitado **num domínio
+    da InfinitePay**, mas **numa página da nossa propriedade web**. A leitura literal ("process or collect … on any web
+    property that is receiving Free Services") **pode alcançar** esse caso. Não é parecer jurídico.
+  - **Recomendação:** **redirecionamento, nunca iframe**, enquanto o site estiver num serviço gratuito da Cloudflare. Assim
+    a coleta acontece fora da nossa propriedade, e a questão da cláusula não se coloca. Se um dia o iframe for desejado,
+    perguntar antes à Cloudflare e à InfinitePay, ou usar o plano pago.
 
 ## 2. Comparação pelos critérios do Alfredo
 
@@ -54,16 +84,27 @@
 | **Custo estimado** (site pequeno) | Free: US$ 0 com 300 créditos por mês. Personal: US$ 9. Pro: US$ 20. Banda a 20 créditos por GB. | **US$ 20 por mês** + uso acima do crédito | Free: US$ 0 (100 mil requisições por dia). Paid: **mínimo de US$ 5 por mês** | Cerca de **US$ 3,54 por mês** (shared-cpu-1x, 256 MB, em `gru`) por máquina, mais a homologação. 256 MB pode ser pouco para o Next, e 512 MB (shared-cpu-2x) sai por volta de US$ 7 em `gru` (estimativa pelo multiplicador da região). |
 | **Limite de requisições na plataforma** | Não verificado | **WAF Rate Limiting** em todos os planos (40 regras no Pro) | Regras de *rate limiting* da Cloudflare (não verificado para o Free) | Não tem; fica no app (ARQ-07, 3.1) |
 
-**Leitura (não é decisão):**
-- **Netlify:** cobre o Next.js 15 do app com a menor mudança. Três pontos precisam ser fechados antes de escolher:
+**Leitura (não é decisão; atualizada em 08/12):**
+- **Netlify: DESCARTADA em 08/12** (teto rígido de 300 créditos que pausa todos os projetos). O texto abaixo fica como
+  histórico.
+- **Netlify (07/12):** cobre o Next.js 15 do app com a menor mudança. Três pontos precisam ser fechados antes de escolher:
   - a cláusula de uso comercial do *Self-Serve Agreement*;
   - um **cabeçalho de IP confiável comprovado**;
   - o comportamento dos segredos nas prévias, com o mesmo isolamento do D5.
 - **Vercel Pro:** é o caminho de menor risco técnico (nada muda no código nem no processo, e ganha o WAF e 1 dia de logs).
   Custa US$ 20 por mês.
-- **Cloudflare:** é barata e tem o cabeçalho de IP documentado. Mas o **limite de 10 ms de CPU no Free** e o **tamanho de
-  3 MiB** são riscos reais para um app Next.js com Server Actions. Na prática, exigiria o Paid (US$ 5) e uma prova de
-  build e de Server Actions.
+- **Cloudflare Workers: direção candidata, pendente de experimento (08/12).** É barata e tem o cabeçalho de IP
+  documentado. Os riscos reais, que o experimento mede (seção 6):
+  - **10 ms de CPU por requisição no Free.** A própria documentação diz que um Worker comum usa cerca de 2,2 ms, mas
+    que renderização no servidor e autenticação costumam usar de 10 a 20 ms. Ao estourar, o cliente recebe o **erro
+    1102**. Esperar banco ou `fetch` não conta como CPU;
+  - **tamanho do Worker:** a documentação é inconsistente. A página de limites atual diz **3 MB depois do gzip e 64 MB
+    antes** no Free (10 MB comprimido no Paid); uma cópia anterior da mesma página citava só os 64 MiB. O experimento
+    mede o pacote real;
+  - se não couber no Free, o Paid custa **US$ 5 por mês** (CPU até 5 min, 30 s por padrão).
+- **Middleware do app (lido em 08/12):** o `src/middleware.ts` **não** declara `runtime: 'nodejs'`, então roda no runtime
+  **Edge**, que é o padrão. O middleware em **Node.js** (do Next 15.2) **não é suportado** pelo adaptador da Cloudflare,
+  segundo a página dela; o app não depende dele, e o experimento confirma.
 - **Fly.io (container):** dá controle total e roda o Next "de verdade". Em troca, cabem ao projeto o rollback por imagem,
   a falta de prévia por PR e o cache de cada máquina.
 
@@ -115,192 +156,127 @@
 - **CI e E2E:** os testes que leem o domínio da Vercel ou o `conferir-ref.ts` (que procura o ref no compilado) não
   dependem da Vercel. O lançador do E2E da homologação roda local. Conferir na implementação.
 
-## 5. Pendências antes de decidir
+## 5. Pendências antes de decidir (08/12)
 
-1. Ler o *Self-Serve Subscription Agreement* da Netlify (uso comercial no Free).
-2. Comprovar na Netlify um IP do cliente que o cliente não consiga forjar: **teste 1 da seção 6**.
-3. Confirmar na Netlify o isolamento das variáveis de prévia para o D5: **teste 2 da seção 6**. Mais o E2E (teste 3) e os
-   prazos (teste 4).
-4. Se for a Cloudflare: provar o build do app com o OpenNext dentro de 3 MiB ou 10 MiB e as Server Actions funcionando.
-5. Para a Vercel Hobby, perguntar ao suporte se o uso atual é comercial (o texto dos termos indica que sim).
+1. **Experimento na Cloudflare (seção 6)**, com os nove testes aprovados.
+2. **Iframe da InfinitePay** (seção 1.1): confirmar os cabeçalhos do checkout e com o suporte. Até lá, vale só o
+   redirecionamento.
+3. **Uso comercial no Workers Free:** a página não trata do assunto. Perguntar ao suporte da Cloudflare e registrar a
+   resposta, ou decidir pelo Paid (US$ 5).
+4. Para a Vercel Hobby, perguntar ao suporte se o uso atual é comercial (o texto dos termos indica que sim). Com a
+   produção saindo da Vercel, o Hobby fica só com homologação e E2E, sem segredos de produção.
+5. A decisão final, por ADR, só depois do experimento. O ADR-068 do cofre registra a **direção candidata**, não a
+   decisão.
 
-## 6. Experimento na Netlify (protocolo; autorizado pelo Alfredo em 07/12, ainda não executado)
+## 6. Experimento na Cloudflare Workers (protocolo; ainda não executado)
 
-> **O que foi autorizado:** um experimento **reversível e sem produção**. É uma prévia na Netlify apontada para a
-> **homologação**, só com a chave pública. **Não é a decisão de hospedagem.** A decisão continua sendo do Alfredo. Se a
-> Netlify falhar em algum dos quatro testes, o **plano B é a Vercel Pro**, contratada quando a fase de produção do banco
-> (#78) começar.
+> **O que é:** um experimento **reversível e sem produção**. Um Worker de teste no endereço `*.workers.dev`, apontado para a
+> **homologação**, só com a chave pública. **Não é a decisão de hospedagem.** Se a Cloudflare falhar num teste que a
+> elimina (6.5), o **plano B é o Vercel Pro**. A execução começa quando o Alfredo der o OK para o passo 6.3.
 >
-> **Este texto é só o protocolo.** Nenhuma conta foi criada, nenhum código foi escrito e nada foi publicado. A execução
-> começa quando o Alfredo der o OK para o passo 6.3.
+> **Este texto é só o protocolo.** Nenhuma conta foi criada, nenhum código foi escrito e nada foi publicado.
 
 ### 6.1 Regras do experimento
 
-- **Nenhum valor de produção na Netlify.** Ficam de fora a URL e as chaves do projeto `rlwmeirtxlocznbpfvff`, a chave
-  secreta e a service role de qualquer projeto.
-- Só duas variáveis reais entram: `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, da **homologação**
-  (`lyxlfhoajxqsdxodlqph`). As duas são públicas por natureza. Mesmo assim, o Alfredo digita os valores direto no painel
-  da Netlify e não os cola em conversa com nenhuma IA.
-- **Sem domínio próprio.** Só o endereço `*.netlify.app`. O domínio da pizzaria não é tocado, e o DNS não muda.
+- **Nenhum valor de produção na Cloudflare:** nem a URL e as chaves do projeto `rlwmeirtxlocznbpfvff`, nem chave secreta
+  ou service role de projeto nenhum.
+- Só duas variáveis reais: `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, da **homologação**
+  (`lyxlfhoajxqsdxodlqph`). O Alfredo digita os valores direto no painel ou no `wrangler secret`/`vars`, e não os cola em
+  conversa com nenhuma IA.
+- **Sem domínio próprio** e **sem mexer no DNS:** só `*.workers.dev`. A zona do domínio da pizzaria **não** é levada para a
+  Cloudflare durante o experimento.
 - **Sem pedidos reais nem dados de clientes.** A homologação só tem dados de teste.
-- **Branch própria:** `exp/host01-netlify`, criada a partir da `main`. **Nunca é mesclada.** Ela leva só a rota de
-  diagnóstico da seção 6.4 e é apagada no fim.
-- **Prazo:** no máximo 7 dias corridos, contados da criação do site na Netlify. Passado o prazo sem resultado, o
-  experimento é desfeito (6.7) e registrado como inconclusivo.
-- **Parada imediata** se acontecer qualquer um destes:
-  - um valor de produção aparecer em qualquer lugar da Netlify;
-  - a Netlify pedir cartão ou plano pago;
-  - a prévia escrever na homologação algo além de login e logout;
-  - a instalação no GitHub exigir acesso a todos os repositórios.
+- **Branch própria** `exp/host01-cloudflare`, a partir da `main`, **nunca mesclada**. Ela leva o adaptador (OpenNext; o
+  vinext entra como segunda tentativa se o OpenNext falhar no build), o `wrangler` e a rota de diagnóstico (6.4).
+- **Plano Workers Free**, sem cartão. Se pedirem cartão ou upgrade para seguir, **parar** e anotar onde.
+- **Prazo:** no máximo 7 dias corridos. Passado o prazo, desfazer (6.7) e registrar como inconclusivo.
+- **Parada imediata:** um valor de produção em qualquer lugar da Cloudflare; a prévia escrever na homologação algo além
+  de login e logout; a integração com o GitHub exigir acesso a todos os repositórios.
 
 ### 6.2 O que o Alfredo faz (conta e permissões, no menor escopo)
 
-**Na Netlify:**
-1. Criar a conta no plano **Free**, com o mesmo e-mail do GitHub, **sem cadastrar cartão**. Se pedirem cartão, parar
-   (6.1).
-2. Criar **um** site pelo caminho "Import an existing project", ligado ao GitHub:
-   - **Production branch:** `exp/host01-netlify`. Assim a `main` nunca publica na Netlify.
-   - **Branch deploys:** "None". **Deploy Previews:** desligadas. A Netlify só constrói a branch do experimento.
-   - **Build command:** `npm run build`. A Netlify detecta o Next.js e aplica o adaptador dela sozinha.
-   - **Node:** a mesma versão usada na Vercel, definida na variável `NODE_VERSION` do site.
-3. Em **Site configuration → Environment variables**:
-
-   | Variável | Contexto *Production* (da branch `exp/host01-netlify`) | Contexto *Deploy Previews* | Marcar "Contains secret values" |
+1. Criar a conta Cloudflare no plano **Free**, sem cartão, e ativar o subdomínio `*.workers.dev`.
+2. **Deploy:** de preferência pelo `wrangler` no computador do Alfredo (`wrangler login`, que abre o navegador). Se for
+   pelo **Workers Builds** ligado ao GitHub: instalar o app da Cloudflare com **"Only select repositories"**, só
+   `Alfredsan/Alfredsiteloja`, e só a branch `exp/host01-cloudflare`. Anotar as permissões que a tela pedir; se houver
+   escrita em conteúdo, administração ou segredos, parar e avisar.
+3. **Ambientes no `wrangler.jsonc`** (sem valores no arquivo): um ambiente `exp` (o "produção" do teste) e um `exp-previa`
+   (versão de prévia), com `vars` e `secrets` **separados**:
+   | Variável | `exp` | `exp-previa` | Tipo |
    |---|---|---|---|
-   | `NEXT_PUBLIC_SUPABASE_URL` | URL da homologação | URL da homologação | não |
-   | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | chave pública da homologação | chave pública da homologação | não |
-   | `HOST01_SENTINELA` | um texto qualquer, **inventado**, que não é segredo de nada (por exemplo, 12 letras ao acaso) | **sem valor** | **sim** |
+   | `NEXT_PUBLIC_SUPABASE_URL` | URL da homologação | URL da homologação | `vars` (pública) |
+   | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | chave pública da homologação | chave pública da homologação | `vars` (pública) |
+   | `HOST01_SENTINELA` | texto **inventado**, que não é segredo de nada | **sem valor** | `secret` |
+4. **Nenhum token de API da Cloudflare** é criado para o Claude Code. Se um dia for preciso, fica só no computador do
+   Alfredo, nunca no repositório, no `.env` ou no cofre.
 
-   A `HOST01_SENTINELA` é o teste do isolamento (6.4, teste 2). Ela faz o papel de um segredo que só a produção pode
-   ver, sem ser um segredo de verdade.
-4. Em **Build & deploy → Deploy notifications / Sensitive variable policy** (o nome exato da tela não foi confirmado):
-   - deixar os **deploys não confiáveis (forks) esperando aprovação**, que é o padrão;
-   - escolher **não passar variáveis sensíveis** para eles.
-5. Ligar os **alertas de uso** da conta, se o Free oferecer. Anotar os créditos usados no começo e no fim do experimento.
-
-**No GitHub (menor escopo possível):**
-- O "Import from Git" instala o **Netlify GitHub App**. Na tela da instalação, escolher **"Only select repositories"** e
-  marcar **só** `Alfredsan/Alfredsiteloja`. **Nunca "All repositories".**
-- O app pede um conjunto fixo de permissões (pelo que a Netlify descreve: ler o conteúdo e os metadados, e escrever status
-  de commit, *checks*, *deployments* e comentários de PR). **A lista exata não foi confirmada.** O Alfredo anota o que a
-  tela mostrar. Se aparecer escrita em **conteúdo** (*Contents: write*), **administração** ou **segredos**, para e me
-  avisa.
-- Nenhuma permissão nova para o Claude Code: eu não preciso de acesso à conta da Netlify. O token pessoal da Netlify
-  (*personal access token*) **não** é criado. Se um dia for preciso, ele fica só no computador do Alfredo, nunca no
-  repositório, no `.env` ou no cofre.
-- Conferir depois em **GitHub → Settings → Applications → Installed GitHub Apps → Netlify**: o acesso tem de mostrar
-  "Only select repositories" com um único repositório.
-
-**Na homologação (Supabase):** nada muda. Login com senha não precisa de URL de redirecionamento. A recuperação de senha
-**não** é testada na Netlify, para não acrescentar o `*.netlify.app` às URLs permitidas do Auth.
+**Na homologação (Supabase):** nada muda. A recuperação de senha **não** é testada, para não acrescentar `*.workers.dev`
+às URLs do Auth.
 
 ### 6.3 O que o Claude Code faz (depois do OK de execução)
 
-- Criar a branch `exp/host01-netlify` com a rota de diagnóstico (6.4), em commit separado e com PR **em rascunho, marcado
-  "não mesclar"**. O PR serve só para o diff ficar visível.
-- Ler os logs da **homologação**. Nunca os da produção.
-- Rodar os testes 1 a 4 a partir do computador do Alfredo, junto com ele.
-- Registrar o resultado na seção 6.6 e no cofre.
+- Criar a branch `exp/host01-cloudflare` com o adaptador, o `wrangler.jsonc` sem valores e a rota de diagnóstico, em PR
+  **de rascunho, marcado "não mesclar"**.
+- Rodar o build local do adaptador e medir o pacote (teste 1) **antes** de qualquer deploy.
+- Ler os logs da **homologação**, nunca os da produção. Rodar os testes junto com o Alfredo.
+- Registrar o resultado na 6.6 e no cofre.
 
-### 6.4 Os quatro testes
+### 6.4 Os testes
 
-**Rota de diagnóstico (só na branch do experimento).** `GET /api/host01-eco` responde em JSON:
-- os **nomes** de todos os cabeçalhos recebidos;
-- os valores **só** destes: `x-forwarded-for`, `x-real-ip`, `x-nf-client-connection-ip`, `client-ip`,
-  `true-client-ip`, `cf-connecting-ip`, `x-vercel-forwarded-for`, `forwarded`;
-- `sentinela_definida`: `true` ou `false`. Nunca o valor;
-- `contexto`: o valor de `CONTEXT` (variável da Netlify), se existir;
-- a região e o tempo de resposta.
+**Rota de diagnóstico (só na branch):** `GET /api/host01-eco` devolve os **nomes** dos cabeçalhos recebidos; os valores
+**só** de `cf-connecting-ip`, `x-forwarded-for`, `x-real-ip`, `true-client-ip`, `forwarded`, `cf-ipcountry`;
+`sentinela_definida` (`true`/`false`, nunca o valor); o ambiente (`exp` ou `exp-previa`); e o tempo. Não lê banco, não
+usa chave, não guarda nada.
 
-A rota não lê banco, não usa chave e não guarda nada. Ela devolve ao cliente só o que o próprio cliente mandou, mais o
-IP dele.
+| # | Teste | Como | Aprova se |
+|---|---|---|---|
+| 1 | **Tamanho do pacote** | Build do adaptador; anotar o tamanho **comprimido (gzip)** e o **descomprimido** que o `wrangler deploy --dry-run` mostra. A documentação diz 3 MB comprimido / 64 MB descomprimido no Free; uma versão anterior citava só 64 MiB | cabe no limite que o próprio `wrangler` aplicar no deploy de verdade. Anotar os dois números e o limite que o `wrangler` mostrou |
+| 2 | **CPU por página** (limite Free: 10 ms) | 20 chamadas de cada, frias e quentes: **página inicial**, **`/admin/login`** e a **cotação** (hoje a cotação não existe: mede-se uma rota que chama a `fn_cotar_pedido` da homologação com um pedido fixo de teste, só leitura). CPU por invocação lida nos **Workers Logs** / métricas do painel | a **mediana e o pior caso** de cada uma ficam abaixo de 10 ms, sem nenhum erro **1102**. Se passar de 10 ms, anotar: decide entre o Paid (US$ 5) e o plano B |
+| 3 | **Server Actions** | Login inválido e login válido do admin (as duas usam a Server Action `entrar`); "salvar loja" **não** é testado (escreve) | as duas respondem como no local; o login inválido aparece nos logs da homologação |
+| 4 | **Middleware** | Abrir `/admin` sem sessão (deve mandar ao login) e com sessão. Conferir no build que o middleware foi empacotado como Edge | igual ao local. O app **não** usa middleware em Node.js (não suportado pelo adaptador); se o build exigir, reprova |
+| 5 | **Isolamento das variáveis (igual ao D5)** | Publicar `exp` e conferir `sentinela_definida: true`; publicar uma versão de prévia (`exp-previa`) e conferir `false`; o log do build não mostra o valor; o JS servido tem o ref da homologação e **não** o da produção; login inválido na prévia aparece nos logs da homologação em até 2 minutos | os cinco passam |
+| 6 | **Cabeçalho de IP e falsificação** (ARQ-07, 3.1) | Do computador do Alfredo, de **duas redes** (Wi-Fi e 4G) e por IPv6 se houver: sem cabeçalho forjado; depois com `CF-Connecting-IP`, `X-Forwarded-For`, `X-Real-IP`, `True-Client-IP` e `Forwarded` forjados com `203.0.113.7`, um por vez e todos juntos, repetidos, e `X-Forwarded-For: 203.0.113.7, 198.51.100.9` | o `cf-connecting-ip` traz **sempre** o IP real e **nunca** os forjados. Então ele entra no `IP_CABECALHO_CONFIAVEL` com a data e o PR. Senão, vale o limitador sem IP (ARQ-07, 3.1.1). **Junto:** ler no painel (WAF → Rate limiting rules) se o **Free tem regra de limite de requisições** e com que limites (a documentação diz **1 regra, contando por IP, período fixo de 10 s**, e é contraditória sobre a ação *Block* no Free). Só registrar; não criar regra no experimento |
+| 7 | **E2E contra a prévia** | Cópia da config (`playwright.cloudflare.config.ts`, na branch) com a URL do `*.workers.dev`, mesma trava e mesmo usuário de teste: páginas públicas, cardápio da homologação, carrinho e checkout até a mensagem do WhatsApp sem enviar, "dono entra" e "dono sai", `next/image` | o resultado é igual ao da homologação local (127/127 em 08/12, ou o total da época); cada diferença com a causa |
+| 8 | **Logs e retenção** | Achar nos Workers Logs as chamadas dos testes 2, 3 e 6; anotar a retenção que o painel mostra. A documentação diz **3 dias** no Free até 01/12/2026 e, a partir de 01/12/2026, a cobrança de Observability com **7 dias** e 0,5 GB por dia (se estourar, para de gravar até 00:00 UTC) | os logs existem, sem segredo, e a retenção real fica anotada. Ela muda o prazo das conferências por log (#78, 7.7) |
+| 9 | **Rollback** | Publicar duas versões (a segunda com um texto diferente na rota de diagnóstico) e voltar à primeira pelo `wrangler rollback` (ou pelo painel); medir o tempo até a rota devolver o texto antigo | volta em até 2 minutos. Anotar que o rollback **não** volta recursos ligados ao Worker (variáveis, bindings) |
 
-**Teste 1: falsificação do cabeçalho de IP.**
-1. Do computador do Alfredo, descobrir o IP público real dele (por exemplo, `curl https://api.ipify.org`).
-2. Chamar a rota de diagnóstico sem cabeçalho forjado e depois com cada um destes, um por vez e todos juntos, com o
-   valor `203.0.113.7` (endereço reservado para documentação):
-   - `X-Forwarded-For`, `X-Real-IP`, `X-Nf-Client-Connection-Ip`, `Client-IP`, `True-Client-IP`, `CF-Connecting-IP`,
-     `Forwarded: for=203.0.113.7`;
-   - com o mesmo cabeçalho repetido duas vezes;
-   - com `X-Forwarded-For: 203.0.113.7, 198.51.100.9`.
-3. Repetir de **duas redes**: o Wi-Fi de casa e o 4G do celular, roteado para o computador. Se a rede tiver IPv6, testar
-   também por IPv6.
-
-**Aprova** se existir **um** cabeçalho que, em **todas** as chamadas, traga o IP real da rede usada e **nunca** contenha
-`203.0.113.7` nem `198.51.100.9`. Também precisa ser um cabeçalho que a Netlify documente ou que eu consiga provar estar
-sendo sobrescrito por ela. Esse cabeçalho vira o valor do `IP_CABECALHO_CONFIAVEL` da Netlify (ARQ-07, 3.1).
-**Reprova** se nenhum cabeçalho passar. Nesse caso, a cotação na Netlify usa o **limitador sem IP** (ARQ-07, 3.1.1).
-
-**Teste 2: isolamento das variáveis (o mesmo critério do D5).**
-1. Publicar a branch do experimento (contexto *Production* do site de teste) e conferir `sentinela_definida: true`.
-2. Abrir um PR de rascunho da branch `exp/host01-netlify-pr` contra a `exp/host01-netlify`, com Deploy Previews ligadas
-   só durante este teste, e conferir:
-   - `sentinela_definida: false`;
-   - `contexto: deploy-preview`.
-3. No log do build da prévia, a palavra `HOST01_SENTINELA` não pode aparecer com valor.
-4. No JS servido pela prévia, o ref `lyxlfhoajxqsdxodlqph` tem de aparecer e o `rlwmeirtxlocznbpfvff` não pode aparecer.
-5. **Login inválido** na prévia, com horário anotado. Nos logs da homologação, procurar um `POST /auth/v1/token` com
-   status 400 e `invalid_credentials` até 2 minutos depois do horário anotado.
-6. **Login válido** com o admin da homologação. Conferir que o "Last sign in" do usuário mudou no horário do teste.
-   Para isso, conto só o horário, sem e-mail.
-7. Desligar as Deploy Previews de novo.
-
-**Aprova** se os passos 1 a 6 passarem. Um PR de fork não é testado: o repositório não recebe forks. Fica valendo a
-configuração do 6.2, item 4.
-
-**Teste 3: E2E contra a prévia.**
-- O E2E da homologação (`playwright.homolog.config.ts`) hoje tem a URL fixa em `http://localhost:3100` e só roda com a
-  trava `E2E_HOMOLOG_TRAVADO=1`. Para rodar contra a Netlify, a branch do experimento ganha uma **cópia** da configuração
-  (`playwright.netlify.config.ts`), com a URL da prévia. Ela usa a mesma trava e o mesmo usuário de teste da homologação,
-  e o arquivo de configuração atual não é alterado.
-- Rodar o mesmo conjunto que passa hoje contra a homologação local:
-  - páginas públicas;
-  - cardápio vindo da homologação;
-  - carrinho e checkout até a mensagem do WhatsApp, sem enviar;
-  - "dono entra" e "dono sai" no painel;
-  - `next/image` servindo as fotos.
-
-**Aprova** se o resultado for igual ao da homologação local. Cada diferença é listada com a causa.
-
-**Teste 4: prazo e limites das funções.**
-- Medir 20 chamadas de cada, a partir de Cariacica, na prévia da Netlify e na prévia da Vercel, no mesmo horário:
-  - a página inicial;
-  - a rota de diagnóstico;
-  - o login inválido.
-  Anotar a mediana e o pior caso, e separar o primeiro acesso (função fria) dos seguintes.
-- Ler no painel da Netlify a **região** das funções e se o Free permite escolher uma mais perto do Brasil. Ler também o
-  prazo (60 s síncrono, seção 2), a memória e o limite do corpo da requisição. Conferir com o que a cotação precisa:
-  menos de 2 s e um corpo pequeno.
-- Anotar quantos créditos do Free o experimento gastou, para estimar o mês de uso real.
-
-**Aprova** se a mediana da página inicial e do login inválido ficar até **1,5 vez** a da Vercel e nenhum limite cortar
-o que o app precisa.
+**Domínio e DNS (só leitura de documentação no experimento, nada muda):** o domínio próprio num Worker pede a **zona DNS
+na Cloudflare** (trocar os nameservers do registro do domínio) ou, no plano pago, outra configuração. Anotar: onde o
+domínio está hoje, o que muda nos nameservers e nos registros (incluindo e-mail, se o domínio tiver), quanto tempo a
+troca leva e como voltar. A virada de verdade segue a seção 3 (TTL baixo antes, horário de pouco movimento, valores
+antigos anotados, Vercel no ar por uma semana).
 
 ### 6.5 O que cada resultado decide
 
 | Resultado | Consequência |
 |---|---|
-| Os 4 testes aprovam | A Netlify continua candidata. Falta a cláusula de uso comercial do Free (pendência 1). A decisão é do Alfredo, por ADR. |
-| O teste 1 reprova e os demais aprovam | A Netlify só serve com o **limitador sem IP** (ARQ-07, 3.1.1). O Alfredo decide se aceita. |
-| O teste 2 ou o 3 reprova | A Netlify sai. Plano B: **Vercel Pro** quando a fase de produção começar. |
-| O teste 4 reprova | Registrar os números. O Alfredo decide se o atraso é aceitável. |
+| Todos aprovam | A Cloudflare continua candidata. Faltam a pergunta do uso comercial no Free (pendência 3) e o iframe (pendência 2). A decisão é do Alfredo, por ADR. |
+| Teste 1 ou 2 reprova no Free | Repetir os dois com o **Workers Paid (US$ 5)** só se o Alfredo autorizar o gasto; senão, plano B. |
+| Teste 3, 4, 5 ou 7 reprova | A Cloudflare sai. **Plano B: Vercel Pro**, contratado quando a fase de produção do banco (#78) começar. |
+| Teste 6 reprova | Só serve com o **limitador sem IP** (ARQ-07, 3.1.1). O Alfredo decide se aceita. |
+| Teste 8 ou 9 reprova | Registrar. O Alfredo decide se é aceitável. |
 
 ### 6.6 Resultado (preencher na execução)
 
 | Teste | Data e hora | Resultado | Evidência (sem segredos) |
 |---|---|---|---|
-| 1. Falsificação do IP | — | — | — |
-| 2. Isolamento | — | — | — |
-| 3. E2E | — | — | — |
-| 4. Prazo e limites | — | — | — |
+| 1. Tamanho do pacote | — | — | — |
+| 2. CPU por página | — | — | — |
+| 3. Server Actions | — | — | — |
+| 4. Middleware | — | — | — |
+| 5. Isolamento | — | — | — |
+| 6. IP e falsificação (+ regra do Free) | — | — | — |
+| 7. E2E | — | — | — |
+| 8. Logs e retenção | — | — | — |
+| 9. Rollback | — | — | — |
 
 ### 6.7 Como desfazer (no fim, aprovado ou não)
 
-1. **Netlify:** apagar o site (*Site configuration → Delete this site*). As variáveis vão junto. Se a conta não for mais
-   usada, apagá-la também.
-2. **GitHub:** em *Installed GitHub Apps → Netlify*, tirar o repositório ou desinstalar o app. Conferir que os *webhooks*
-   da Netlify sumiram do repositório.
-3. **Branches:** apagar `exp/host01-netlify` e `exp/host01-netlify-pr`, local e no GitHub, e fechar os PRs de rascunho
-   sem mesclar.
-4. **Homologação:** nada a desfazer, já que nenhuma URL de Auth foi acrescentada. Os logins de teste ficam só no log.
-5. Registrar no cofre a data em que o experimento foi desfeito.
+1. **Cloudflare:** apagar o Worker (as versões, `vars` e `secrets` vão junto) e o subdomínio de teste. Se a conta não
+   for mais usada, apagá-la. Conferir que nenhuma zona DNS foi criada.
+2. **GitHub:** se o Workers Builds foi ligado, tirar o repositório do app da Cloudflare ou desinstalá-lo; conferir os
+   *webhooks*.
+3. **Computador do Alfredo:** `wrangler logout`.
+4. **Branches:** apagar `exp/host01-cloudflare`, local e no GitHub, e fechar o PR de rascunho sem mesclar.
+5. **Homologação:** nada a desfazer. Os logins de teste ficam só no log.
+6. Registrar no cofre a data em que o experimento foi desfeito.
