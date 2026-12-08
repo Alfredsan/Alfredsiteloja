@@ -1,9 +1,10 @@
 # Ação `deriva` do `supabase-alvo.sh`: desenho para implementar (SEG-03, ADR-064)
 
-Estado: **desenho, não implementado**. Versão 5, de 07/12/2026 (noite), com o parecer v4 do ChatGPT (GOV-01) sobre o PR
-#83. A v4, do mesmo dia, aplicou o parecer v3; a v3 aplicou o v2; e a v2, de 06/12, o primeiro. A
-implementação vem em PR próprio, com os testes da seção 10, e só entra com o OK do Alfredo. Nada aqui escreve no banco: a
-`deriva` é só leitura.
+Estado: **desenho v5 + fatia 1 implementada (08/12), sem merge.** A versão 5 é de 07/12/2026 (noite), com o parecer v4 do
+ChatGPT (GOV-01) sobre o PR #83. A v4, do mesmo dia, aplicou o parecer v3; a v3 aplicou o v2; e a v2, de 06/12, o primeiro.
+Em 08/12, o Alfredo autorizou implementar a ação `deriva` **neste PR, sem merge, só com testes locais e sem tocar em banco
+real**. O que entrou e o que fica para as próximas fatias está na seção 12. Nada aqui escreve no banco: a `deriva` é só
+leitura. O **modo `inventario`** do roteiro da produção (PR #78) **não** entra: só depois do #78 aprovado.
 
 **O que mudou da v4 para a v5 (parecer v4 do ChatGPT, 07/12, noite):**
 - **V7:** os vínculos comparam também `inherit_option` e `set_option` (além de `admin_option` e de quem concedeu). Cada
@@ -384,3 +385,43 @@ sequência é a do `push` acima: pré, ref, deriva de novo, escrita, pós.
 - Os pontos da tabela "não cobre" (seção 2) até a ampliação da seção 3. Enquanto isso, valem as verificações independentes
   listadas lá, registradas com data em cada fase.
 - Dados (contagens do cardápio): continuam com as conferências da carga.
+
+## 12. Implementação: fatia 1 (08/12/2026, sem merge)
+
+**Autorização do Alfredo (08/12):** implementar a ação `deriva` da v5, em PR sem merge, só com testes locais, sem tocar em
+banco real. Nenhum comando foi rodado contra a homologação nem contra a produção.
+
+**O que entrou** (`scripts/banco/supabase-alvo.sh`, ação nova `homolog deriva [--simular] [--para-e2e]`):
+- `producao deriva` recusa (9) antes de ler qualquer variável;
+- seção 5: travas de repositório. Ramo `main`; `origin` igual à constante `ORIGEM_OFICIAL`, conferido na URL **gravada** e
+  na **expandida** (um `url.<x>.insteadOf` que redirecione o fetch recusa); `git fetch origin main` que dá certo;
+  `ls-remote` igual ao `origin/main`; `HEAD` igual ao `origin/main`; árvore limpa;
+- seção 6, passos 2 a 4: referência regular, sem link, no git, sem mudança local e sem CR; SHA-256 igual à **única** linha
+  dela no `SHA256SUMS`; registro gravável; tudo antes de conectar. O SHA-256 do `pos-aplicacao.sql` é o do conteúdo
+  **versionado** (`git show HEAD:…`), igual em qualquer máquina (a cópia de trabalho no Windows pode estar em CRLF);
+- seção 6, passos 5 a 7, e seção 7: o `conferir` roda pelo mesmo comando do `homolog conferir`. Depois, a normalização
+  (`grep -v -x -E 'BEGIN|ROLLBACK|DO'`) e a comparação por `diff -u`. Os códigos são os da seção 7: **0** = nenhuma;
+  **10** = DERIVA ou conferir incompleto; **11** = erro do diff, da normalização ou do hash, sem declarar nada; o código
+  do psql se ele falhar. Uma linha no registro por execução, com `resultado=nenhuma|DERIVA|ERRO` (e `motivo=` ou
+  `psql_codigo=` quando cabe);
+- seção 9 (E2E), **só a gravação da ficha:** com `--para-e2e` e resultado `nenhuma`, a ficha
+  `deriva-e2e-<id>.ficha` (id aleatório de 24 hex, `criada_utc`, `expira_utc` = criada + 30 min, `commit`,
+  `referencia_sha256`, `saida_sha256`) é escrita à parte e renomeada no fim. O mesmo id vai na linha do registro
+  (`ficha=<id>`). Com deriva, erro ou psql falhando, não há ficha.
+
+**Testes** (`scripts/banco/testar-deriva.sh`, TAP, sem rede: docker falso, git de verdade num repositório temporário com
+`origin` local, e `ls-remote`, `sha256sum`, `grep` e `diff` falsos só quando o caso pede): **43/43** em 08/12. Cobre
+T1 a T11, T15, T16, T18, T19, T24, T25 e a gravação da ficha. O caso de link simbólico do T7 fica `SKIP` no Windows sem
+permissão de link. **Prova de que o teste pega erro:** com duas mutações no wrapper (o `diff` com código 2 virando
+"deriva"; a trava `HEAD = origin/main` desligada), 3 casos reprovaram (T16, T18 DIFF, T19). Os 66 testes do
+`testar-supabase-alvo.sh` continuam passando (o `corrigir` não mudou).
+
+**Fica para as próximas fatias** (cada uma com PR e OK próprios):
+| Fatia | O que é | Testes |
+|---|---|---|
+| 2 | O lançador do E2E (`scripts/e2e-homolog.mjs`) **exige e consome** a ficha (rename atômico para `.usada`, prazo, commit, referência, linha do registro). Hoje ele não exige: o E2E roda como em 08/12 (127/127) | T14, T27 |
+| 3 | `push` e `carga` com a deriva **pré**, o ref, a deriva **de novo** e a **pós**, e a referência anterior pelo `--first-parent` (seção 8) | T13, T17, T20, T21, T23, T26 |
+| 4 | `corrigir` com a deriva automática no lugar do aviso impresso | — |
+| 5 | Gates V1 a V8 (seção 2.1), `nao-se-aplica.txt`, trava local e `liberar-trava` (seção 9) | T28 a T32 |
+| 6 | Ampliação da conferência (seção 3), com `collate "C"` e o teste de determinismo em dois Postgres | T12, T22 |
+| — | Modo `inventario` do roteiro da produção | só depois do PR #78 aprovado |
