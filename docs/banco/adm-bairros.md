@@ -11,6 +11,16 @@
 >
 > A tela entra **depois das fatias da cotação** (ARQ-07, PR #87). Até lá, a ativação dos 33 bairros da expansão é feita
 > **pelo Alfredo, por script auditado, a pedido do proprietário** (seção 3, só desenho).
+>
+> **Decisões do Alfredo (08/12), aplicadas nesta revisão:**
+> - **taxa PRÓPRIA e obrigatória (`NOT NULL`)** em todo bairro. A condição de polo sai do `CHECK`, e o **polo fica fora
+>   desta fatia** (seção 2.1);
+> - a **role dona da tabela de histórico é separada** da role das funções, e um teste prova que a dona não faz `UPDATE`
+>   nem `DELETE` (seção 2.1);
+> - **controles completos das funções `SECURITY DEFINER`** (seção 2.4);
+> - **proposta para fechar o caminho antigo de escrita** em `public.bairros` por `public.admins` (seção 2.5).
+>
+> Continua **só documento**: nada foi implementado nem aplicado.
 
 ## 1. O que existe hoje (lido em 07/12, sem mudar nada)
 
@@ -38,22 +48,59 @@
 ## 2. O mínimo aprovado (vira migration e código só com OK, primeiro na homologação)
 
 ### 2.1 Banco (`catalogo.bairros`, o modelo que a cotação lê)
-- `check (taxa is null or (taxa >= 0 and taxa <= 50.00))`. O `null` só vale para bairro com polo (regra "taxa ou polo",
-  ADR-054). O teto fica numa única constante da migration, e mudar o teto é por PR.
-- `ativo boolean not null default false`. Os bairros que já existem mantêm o valor de hoje.
-- Colunas `atualizado_por uuid` e `atualizado_em timestamptz`, preenchidas **só pela função**.
-- Tabela `catalogo.bairros_historico`, **só de inserção**:
-  - colunas: `id`, `bairro_id`, `campo` (`taxa`, `ativo`, `nome`, `polo_id`), `valor_antigo`, `valor_novo`, `autor`
-    (uid ou `script:<nome>`), `origem` (`painel` ou `script`), `pedido_ref`, `em`;
-  - sem `update` e sem `delete` para ninguém, nem para o dono da função. O pgTAP prova isso;
-  - sem dado de cliente.
-- O `public.bairros` antigo recebe o mesmo teto **enquanto existir**, para as duas tabelas não divergirem.
+
+**Taxa própria, obrigatória (decisão de 08/12).**
+- Hoje o `catalogo.bairros` tem o `CHECK bairros_taxa_so_no_polo`: o bairro **sem** polo tem taxa, e o **vizinho** (com
+  `polo_id`) tem `taxa` nula e herda a do polo. A `vw_bairros_web` faz `coalesce(p.taxa, b.taxa)`, que dá **preferência à
+  taxa do polo**.
+- A migration nova, numa transação só:
+  1. **pré-checagem, sem conserto silencioso:** se algum bairro (ou polo) tiver taxa fora de 0 a 50,00, ela para com
+     a lista dos códigos. Nada é cortado para caber;
+  2. **materializa a taxa herdada:** cada vizinho com `taxa` nula recebe a taxa **atual** do polo dele (o preço que o
+     cliente já vê não muda). Cada linha grava uma entrada no histórico com `origem = 'migration'` e
+     `autor = 'migration:<nome do arquivo>'`;
+  3. `drop constraint bairros_taxa_so_no_polo`;
+  4. `alter column taxa set not null` e `add constraint bairros_taxa_faixa check (taxa >= 0 and taxa <= 50.00)`. O teto
+     fica numa constante da migration; mudar o teto é por PR;
+  5. `ativo boolean not null default false`. Os bairros que já existem mantêm o valor de hoje;
+  6. colunas `atualizado_por uuid` e `atualizado_em timestamptz`, preenchidas **só pelas funções** (2.4).
+- **O polo fica fora desta fatia.** A coluna `polo_id` e a FK `bairros_polo_mesma_loja` ficam como estão, mas **não
+  decidem mais a taxa**. O que muda junto:
+  - a `vw_bairros_web` passa a mostrar `b.taxa` (taxa própria), no lugar do `coalesce`. A condição de visibilidade
+    do vizinho (`b.polo_id is null or p.id is not null`) **não muda** nesta fatia;
+  - a troca da view muda o contrato do ADR-060. Por isso a migration troca também a referência da `deriva`
+    (`referencia-homolog.txt`), no mesmo PR, com a evidência da seção 8 do `acao-deriva.md`;
+  - a `fn_cotar_pedido_web` (ARQ-07) lê a taxa própria do bairro, nunca a do polo.
+- O `public.bairros` antigo recebe o mesmo teto (`check (taxa >= 0 and taxa <= 50.00)`, com a mesma pré-checagem)
+  **enquanto existir**, para as duas tabelas não divergirem.
+
+**Histórico: `catalogo.bairros_historico`, só de inserção, com dona própria (08/12).**
+- Colunas: `id`, `bairro_id`, `campo` (`taxa`, `ativo`, `nome`), `valor_antigo`, `valor_novo`, `autor` (uid,
+  `script:<nome>` ou `migration:<nome>`), `origem` (`painel`, `script` ou `migration`), `pedido_ref`, `em`. Sem dado
+  de cliente. (O `polo_id` sai da lista de campos nesta fatia.)
+- **Dona:** a role `bairros_hist_dono` (`NOLOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT NOCREATEDB NOCREATEROLE
+  NOREPLICATION`, vínculo de administração só o do ADR-060). Ela é **separada** das roles das funções (2.4), que
+  **não** são donas de nada além da própria função.
+- **Por que a dona não consegue `UPDATE` nem `DELETE`** (três camadas, cada uma testada sozinha):
+  1. **privilégio:** a migration tira da própria dona `UPDATE`, `DELETE` e `TRUNCATE` (`REVOKE … FROM
+     bairros_hist_dono`). A dona de uma tabela pode revogar os próprios privilégios. Ela poderia dar-se de novo, mas é
+     `NOLOGIN` e ninguém tem `SET ROLE` para ela (vínculo com `set = false`, como na `vw_bairros_web_dono`);
+  2. **RLS com `FORCE`:** a tabela tem `ENABLE` e `FORCE ROW LEVEL SECURITY`, e **não há** política de `UPDATE` nem de
+     `DELETE` para ninguém. A única política é de `INSERT`, só para as roles das funções;
+  3. **gatilho:** `before update or delete` (por linha) e `before truncate` (por comando) chamam uma função que só
+     levanta exceção (`historico é só de inserção`). O gatilho vale também para a dona e para quem receber o privilégio
+     de volta. A exceção a esta camada é só quem pode desligar gatilho (`session_replication_role`, que exige
+     superusuário; no Supabase, só a própria plataforma). Fica registrado como risco residual.
+- Privilégios: `REVOKE ALL … FROM PUBLIC, anon, authenticated, service_role`; `GRANT INSERT` (sem `SELECT`, sem
+  `UPDATE`, sem `DELETE`) às duas roles de função da seção 2.4. A leitura do histórico pela tela vem depois, por função
+  própria só de leitura.
 
 ### 2.2 Servidor
 - `validarEntrega.ts` (tarefa 014) recusa taxa negativa, acima de R$ 50,00 ou com mais de 2 casas, com mensagem clara.
 - Toda escrita passa por **funções `SECURITY DEFINER`** que checam o papel `dono` (no padrão da `salvar_loja`). A escrita
   nunca passa pela RLS de `public.admins`:
-  - `fn_salvar_bairro`: cria ou edita nome, taxa e polo. **Nunca mexe em `ativo`**, e um bairro novo nasce inativo;
+  - `fn_salvar_bairro`: cria ou edita nome e taxa (o polo fica fora desta fatia). **Nunca mexe em `ativo`**, e um bairro
+    novo nasce inativo;
   - `fn_ativar_bairro(p_bairro, p_taxa_confirmada, p_ativar boolean, p_pedido_ref text)`:
     - ativa ou desativa **um** bairro;
     - recusa se a taxa confirmada for diferente da taxa gravada. Assim, quem ativa viu a taxa certa;
@@ -61,7 +108,7 @@
 - Toda mudança de taxa ou de `ativo` entra na `versao_dados` da cotação e invalida o cache do cardápio (ARQ-07).
 
 ### 2.3 Tela (card ADM-BAIRROS; entra depois das fatias da cotação)
-- Uma lista com nome, taxa, polo e estado.
+- Uma lista com nome, taxa e estado (o polo fica fora desta fatia).
 - Para editar um bairro, um formulário que **não tem** o campo "ativo".
 - O botão **"Ativar"** abre uma confirmação: "Ativar *Bairro X* com taxa *R$ Y*?". Há o mesmo botão para desativar.
 - Não há ativação em massa.
@@ -71,6 +118,91 @@
   - pgTAP do `check`, do default, do histórico só de inserção e da recusa sem papel `dono`;
   - unitários do `validarEntrega.ts`;
   - E2E: criar → nasce inativo → ativar com confirmação → aparece no site → histórico mostra quem e quando.
+
+### 2.4 Controles das funções `SECURITY DEFINER` (08/12)
+
+**Uma role dona por função**, para o banco garantir o que cada uma pode mudar (não só o código da função):
+| Função | Dona | Pode no `catalogo.bairros` | No histórico |
+|---|---|---|---|
+| `catalogo.fn_salvar_bairro` | `fn_salvar_bairro_dono` | `SELECT`; `INSERT` (política: `ativo = false` e taxa de 0 a 50); `UPDATE` **só das colunas** `nome`, `taxa`, `atualizado_por`, `atualizado_em` | `INSERT` |
+| `catalogo.fn_ativar_bairro` | `fn_ativar_bairro_dono` | `SELECT`; `UPDATE` **só das colunas** `ativo`, `atualizado_por`, `atualizado_em` | `INSERT` |
+
+- Com isso, "a `fn_salvar_bairro` nunca mexe em `ativo`" e "a `fn_ativar_bairro` nunca mexe na taxa" são garantidos
+  pelo **privilégio de coluna**: mesmo com um erro no corpo da função, o `UPDATE` da coluna errada falha.
+- **Roles:** as duas com `NOLOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT NOCREATEDB NOCREATEROLE NOREPLICATION`, vínculo só
+  o do ADR-060, **sem `CREATE`** em schema nenhum depois da migration. O `CREATE` no `catalogo` é dado só durante a
+  troca de dono e tirado na mesma transação, como na `20261203200003_vw_bairros_web.sql`. Nenhum `DELETE` em bairro.
+- **Leitura de que precisam:** `USAGE` em `catalogo`; `SELECT (user_id, loja_id, papel, ativo)` em
+  `catalogo.membros_loja`; `EXECUTE` em `auth.uid()`. Nada mais. O pgTAP lista os privilégios efetivos de cada role e
+  compara com esta tabela.
+- **Políticas** no `catalogo.bairros`, todas `TO` a role da função (sem política = negado): leitura `USING (true)`;
+  inserção `WITH CHECK (ativo = false AND taxa BETWEEN 0 AND 50)`; atualização `USING (true) WITH CHECK (taxa BETWEEN 0
+  AND 50)`. No histórico, só `INSERT` com `WITH CHECK (origem = 'painel' OR origem = 'script')` (a `migration` grava
+  como dona da migration, antes da troca de dono).
+- **Em cada função:**
+  - `SECURITY DEFINER`, `VOLATILE`, `PARALLEL UNSAFE`;
+  - **`SET search_path = pg_catalog, pg_temp`** (`pg_temp` por último), com **todo** nome qualificado (`catalogo.…`,
+    `auth.uid()`);
+  - `SET statement_timeout = '2s'` e `SET lock_timeout = '500ms'`;
+  - **`EXECUTE` seletivo:** `REVOKE ALL … FROM PUBLIC, anon, service_role`; `GRANT EXECUTE … TO authenticated`. O papel
+    é conferido **dentro** da função: `auth.uid()` não nulo e linha ativa com `papel = 'dono'` em
+    `catalogo.membros_loja` para a loja do bairro. Senão, `raise exception` com `errcode = '42501'`;
+  - **entrada validada:** taxa com no máximo 2 casas, de 0 a 50,00; nome sem espaço nas pontas, de 2 a 60 caracteres;
+    `p_pedido_ref` de até 200 caracteres. Entrada fora disso = exceção;
+  - a linha do bairro é travada com `select … for update` antes de comparar a taxa confirmada (`fn_ativar_bairro`);
+  - sem SQL dinâmico (`execute`), sem `format` com identificador vindo de fora;
+  - o histórico é gravado **na mesma transação**; se ele falhar, nada muda;
+  - devolve só `{ ok, bairro_id, ativo, taxa }`, nunca dado de outro bairro nem de membro.
+- **Testes (pgTAP, Postgres local, escritos antes da migration):**
+  | # | Caso | Esperado |
+  |---|---|---|
+  | B1 | `anon` executa as duas funções | `permission denied` |
+  | B2 | `authenticated` sem linha em `membros_loja`, ou com papel diferente de `dono`, ou de outra loja | `42501`, nada gravado, histórico igual |
+  | B3 | `dono` salva bairro novo | nasce `ativo = false`; histórico com `origem = 'painel'` e o uid |
+  | B4 | `SET ROLE fn_salvar_bairro_dono`: `update … set ativo = true` | `permission denied` (coluna) |
+  | B5 | `SET ROLE fn_ativar_bairro_dono`: `update … set taxa = 1` | `permission denied` (coluna) |
+  | B6 | `fn_ativar_bairro` com a taxa confirmada diferente da gravada | exceção, nada muda |
+  | B7 | Taxa `-0,01`, `50,01`, `10,005`, nula | recusada pelo `CHECK` e pela função |
+  | B8 | **Histórico, dona:** `SET ROLE bairros_hist_dono`: `UPDATE`, `DELETE`, `TRUNCATE` | todos falham |
+  | B9 | **Histórico, dona com o privilégio devolvido** (o teste, como superusuário, faz `GRANT UPDATE, DELETE, TRUNCATE` de volta): de novo `UPDATE`, `DELETE`, `TRUNCATE` | falham pelo gatilho (e o `UPDATE`/`DELETE` também pela RLS) |
+  | B10 | Histórico: `UPDATE`/`DELETE` como as roles das funções, `authenticated`, `service_role` | todos falham |
+  | B11 | `proconfig`, `prosecdef`, dona e `proacl` explodido de cada função | `search_path` termina em `pg_temp`; `EXECUTE` só `authenticated` (e a dona); nenhum `PUBLIC` |
+  | B12 | `search_path` sequestrado (`pg_temp.bairros` criado pelo chamador, `search_path = pg_temp, public`) | a função grava no `catalogo.bairros` de verdade |
+  | B13 | Roles: atributos, vínculos, `CREATE` em schema | conforme a tabela acima; nenhum `CREATE` |
+  | B14 | Migration: vizinho com taxa nula | recebe a taxa atual do polo, com uma linha no histórico (`origem = 'migration'`); polo com taxa acima de 50 faz a migration parar |
+  | B15 | `vw_bairros_web` depois da migration | mostra a taxa própria; a visibilidade do vizinho é a de antes |
+
+### 2.5 Fechar o caminho antigo de escrita em `public.bairros` (proposta, 08/12)
+
+**O que existe:** a migration `20261005120000_cardapio.sql` criou, para as 8 tabelas do cardápio do `public`, as
+políticas "admin insere", "admin altera" e "admin apaga" (`using (public.is_admin())`, que olha o `public.admins`) e deu
+`insert, update, delete` a `authenticated`. Na homologação, o usuário de teste está no `public.admins`: ele pode mudar
+`public.bairros` direto pela API, **sem** teto, sem histórico e sem a regra "nasce inativo".
+
+**Quem usa hoje (lido no código em 08/12):** o app **só lê** `public.bairros` (`src/lib/cardapioSupabase.ts`, o site;
+`src/app/admin/page.tsx`, a contagem do painel). Nenhum código do `src/` escreve nela.
+
+**Proposta, em dois passos:**
+1. **Na mesma migration do 2.1 (fecha a escrita):**
+   - `drop policy "admin insere" | "admin altera" | "admin apaga" on public.bairros`;
+   - `revoke insert, update, delete, truncate on public.bairros from authenticated, anon`;
+   - a leitura pública fica como está;
+   - **antes de aplicar**, uma leitura dos logs da API da homologação (e da produção, na PROD-01) no mesmo dia: nenhum
+     `POST`, `PATCH` ou `DELETE` em `/rest/v1/bairros`. Se houver, parar e ver de onde vem;
+   - **teste:** com a sessão do admin de teste, `PATCH /rest/v1/bairros` dá `42501` (sem privilégio), na homologação; e
+     pgTAP no local.
+2. **Leitura do site passa ao `catalogo`** (seção 5 do plano da ARQ-07): o site lê a `vw_bairros_web` no lugar do
+   `public.bairros`. Depois disso, o `public.bairros` fica congelado e sai num PR de limpeza próprio.
+
+**Consequência para o script de ativação (seção 3):** com a escrita só no `catalogo`, um bairro ativado pelo script
+**só aparece no site depois do passo 2**. Recomendo que o script **espere** o passo 2. A alternativa é a função gravar
+também no `public.bairros` na mesma transação (escrita dupla, com privilégio e política próprios para isso), até o
+passo 2. Ela adianta a ativação, mas cria mais um caminho de escrita para auditar e precisa de uma chave de
+correspondência entre as duas tabelas (`codigo` × `id`). **Decisão do Alfredo.**
+
+**As outras 7 tabelas do `public`** (categorias, produtos, opções, loja, horários, cupons) têm o mesmo caminho pelo
+`public.admins`. Elas ficam fora desta fatia. O mesmo fechamento vale para cada uma quando a tela dela passar ao
+`catalogo`. A `salvar_loja` já escreve no `catalogo` com o papel `dono`.
 
 ## 3. Script de ativação dos 33 (só desenho; o Alfredo roda, a pedido do proprietário)
 
@@ -83,6 +215,7 @@ expansão antes disso. **Não há SQL direto no banco** (ADR-064), **não há se
 2. Os 33 bairros **inseridos inativos**, com taxa e polo, por migration ou seed revisado. A origem dos dados fica
    registrada: o documento v2.0 e a confirmação do proprietário.
 3. O Alfredo com papel `dono` no ambiente em que o script roda.
+4. O site lendo os bairros do `catalogo` (seção 2.5, passo 2), salvo se o Alfredo escolher a escrita dupla.
 
 **Entrada:** um arquivo `pedidos/bairros/AAAA-MM-DD-ativacao.csv`, guardado fora do repositório do app (pasta
 `pedidos/` local, no `.gitignore`). Ele tem **uma linha por bairro**, com estas colunas:
@@ -107,7 +240,7 @@ Não existe curinga, intervalo nem "todos".
    - um código não existir;
    - um código estiver repetido;
    - uma taxa confirmada for diferente da gravada;
-   - uma taxa estiver fora de 0 a 50;
+   - uma taxa estiver fora de 0 a 50 ou for nula;
    - um bairro já estiver no estado pedido;
    - o arquivo tiver mais de 33 linhas.
 4. **Aplicar:** só com `--aplicar` e com o Alfredo digitando o número de linhas. Cada linha é uma chamada à
@@ -128,6 +261,8 @@ escreve nada (contagem do histórico igual antes e depois); recusa de projeto fo
 falha no meio para o script e o relatório mostra o que foi aplicado; nada de senha no relatório nem na saída.
 
 ## 4. O que fica aberto
-- Se os 33 herdam a taxa por `polo_id` ou têm taxa própria (pendência do cofre).
+- ~~Se os 33 herdam a taxa por `polo_id` ou têm taxa própria~~ **Decidido em 08/12: taxa própria, obrigatória.** O
+  papel do polo (visibilidade, agrupamento) fica para uma fatia própria.
+- Escrita dupla no `public.bairros` ou espera da leitura pelo `catalogo` (seção 2.5).
 - Como o bairro do cliente é descoberto (lista ou CEP) e onde ficam os polígonos (pendências da v2.0).
 - Um usuário `dono` na homologação (seção 1).
