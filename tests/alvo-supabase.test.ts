@@ -11,7 +11,8 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD, PHASE_PRODUCTION_SERVER } from 'next/constants.js';
 import {
-  classificarAlvo, conferirAlvoDev, envSupabaseDoDev, HOMOLOG_REF, prepararAlvoE2E, PROD_REF, RecusaAlvo, refDaUrl,
+  classificarAlvo, conferirAlvoCI, conferirAlvoDev, conferirAlvoStart, envSupabaseDe, envSupabaseDoDev, HOMOLOG_REF,
+  prepararAlvoE2E, PROD_REF, RecusaAlvo, refDaUrl,
 } from '../scripts/alvo-supabase.mjs';
 import { montarConfig } from '../next.config.mjs';
 
@@ -106,27 +107,71 @@ test('E2E: lê as variáveis como o next dev (arquivo + ambiente por cima) e só
   assert.equal(classificarAlvo(envSupabaseDoDev(dir, tudoH)), 'homologacao');
 });
 
-test('E2E: produção sem E2E_ALVO recusa; com E2E_ALVO=producao fica só de leitura e sem o login do admin', () => {
+test('E2E: a produção sempre recusa, com ou sem E2E_ALVO, e não mexe no ambiente (08/12: sem modo só leitura)', () => {
   const dir = pastaFalsa([`NEXT_PUBLIC_SUPABASE_URL=${URL_P}`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${CHAVE}`]);
   const amb: Record<string, string | undefined> = { E2E_ADMIN_EMAIL: EMAIL, E2E_ADMIN_SENHA: SENHA };
-  recusa(() => prepararAlvoE2E(dir, amb));
+  assert.match(recusa(() => prepararAlvoE2E(dir, amb)), /PRODUÇÃO/);
   assert.equal(amb.E2E_ADMIN_SENHA, SENHA);   // recusou antes de mexer em qualquer coisa
-  amb.E2E_ALVO = 'producao';
-  assert.deepEqual(prepararAlvoE2E(dir, amb), { alvo: 'producao', soLeitura: true });
-  assert.ok(!('E2E_ADMIN_EMAIL' in amb) && !('E2E_ADMIN_SENHA' in amb));
-  assert.equal(amb.E2E_SO_LEITURA, '1');
+  recusa(() => prepararAlvoE2E(dir, { ...amb, E2E_ALVO: 'producao' }));   // o alvo antigo não existe mais
+  recusa(() => prepararAlvoE2E(dir, { ...amb, E2E_ALVO: 'homolog' }));
+  assert.ok(!('E2E_SO_LEITURA' in amb));
 });
 
-test('E2E: E2E_ALVO tem de bater com o alvo real', () => {
+test('E2E: E2E_ALVO só aceita homolog e tem de bater com o alvo real', () => {
   const dir = pastaFalsa([`NEXT_PUBLIC_SUPABASE_URL=${URL_H}`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${CHAVE}`]);
   recusa(() => prepararAlvoE2E(dir, { E2E_ALVO: 'producao' }));
   recusa(() => prepararAlvoE2E(dir, { E2E_ALVO: 'outro' }));
-  assert.deepEqual(prepararAlvoE2E(dir, { E2E_ALVO: 'homolog' }), { alvo: 'homologacao', soLeitura: false });
+  assert.deepEqual(prepararAlvoE2E(dir, { E2E_ALVO: 'homolog' }), { alvo: 'homologacao' });
   const amb: Record<string, string | undefined> = { E2E_ADMIN_EMAIL: EMAIL, E2E_ADMIN_SENHA: SENHA };
-  assert.deepEqual(prepararAlvoE2E(dir, amb), { alvo: 'homologacao', soLeitura: false });
+  assert.deepEqual(prepararAlvoE2E(dir, amb), { alvo: 'homologacao' });
   assert.equal(amb.E2E_ADMIN_SENHA, SENHA);   // na homologação o login continua
   const prodSoNoAmbiente = pastaFalsa([]);
   recusa(() => prepararAlvoE2E(prodSoNoAmbiente, { ...prod }));
+  recusa(() => prepararAlvoE2E(pastaFalsa([]), { E2E_ALVO: 'homolog' }));   // CI sem as variáveis: recusa
+});
+
+test('start (prestart): lê os arquivos do modo production; a produção só com ALVO_LOCAL=producao e o ref', () => {
+  const dir = pastaFalsa([`NEXT_PUBLIC_SUPABASE_URL=${URL_P}`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${CHAVE}`]);
+  assert.match(recusa(() => conferirAlvoStart(dir, {})), /npm run start/);
+  recusa(() => conferirAlvoStart(dir, { ALVO_LOCAL: 'producao' }));
+  recusa(() => conferirAlvoStart(dir, { ALVO_LOCAL: 'producao', ALVO_LOCAL_REF: H }));
+  assert.equal(conferirAlvoStart(dir, { ALVO_LOCAL: 'producao', ALVO_LOCAL_REF: P }), 'producao');
+  assert.equal(conferirAlvoStart(pastaFalsa([]), { ...homolog }), 'homologacao');
+  // .env.production.local vale no start (e não no dev); .env.development.local vale no dev (e não no start)
+  const soProd = pastaFalsa([]);
+  fs.writeFileSync(path.join(soProd, '.env.production.local'), `NEXT_PUBLIC_SUPABASE_URL=${URL_P}
+`);
+  fs.writeFileSync(path.join(soProd, '.env.development.local'), `NEXT_PUBLIC_SUPABASE_URL=${URL_H}
+`);
+  assert.equal(classificarAlvo(envSupabaseDe(soProd, {}, 'production')), 'producao');
+  assert.equal(classificarAlvo(envSupabaseDoDev(soProd, {})), 'homologacao');
+  recusa(() => conferirAlvoStart(soProd, {}));
+  recusa(() => envSupabaseDe(soProd, {}, 'qualquer' as 'production'));
+});
+
+test('CI: só a homologação passa; produção, outro projeto ou variável ausente recusam', () => {
+  const vazio = pastaFalsa([]);
+  assert.equal(conferirAlvoCI(vazio, { ...homolog }), 'homologacao');
+  assert.match(recusa(() => conferirAlvoCI(vazio, { ...prod })), /HOMOLOGAÇÃO/);
+  recusa(() => conferirAlvoCI(vazio, {}));
+  recusa(() => conferirAlvoCI(vazio, { NEXT_PUBLIC_SUPABASE_URL: 'https://outroprojeto.supabase.co' }));
+  recusa(() => conferirAlvoCI(vazio, { ...homolog, NEXT_PUBLIC_SUPABASE_ANON_KEY: ANON_P }));   // mistura = produção
+});
+
+test('conferir-alvo.mjs: recusa com saída 2 e sem valores; modo desconhecido recusa', () => {
+  const env: Record<string, string> = {};
+  for (const [k, v] of Object.entries(process.env)) if (v !== undefined && !/SUPABASE|E2E_|ALVO/.test(k)) env[k] = v;
+  const roda = (modo: string, extra: Record<string, string>) => spawnSync(process.execPath,
+    [path.resolve('scripts/conferir-alvo.mjs'), modo], { cwd: pastaFalsa([]), env: { ...env, ...extra } as NodeJS.ProcessEnv, encoding: 'utf8' });
+  const s = roda('start', prod);
+  assert.equal(s.status, 2);
+  semValores(`${s.stdout}${s.stderr}`);
+  assert.equal(roda('start', homolog).status, 0);
+  assert.equal(roda('ci', prod).status, 2);
+  const ok = roda('ci', homolog);
+  assert.equal(ok.status, 0);
+  semValores(`${ok.stdout}${ok.stderr}`);
+  assert.equal(roda('outro', homolog).status, 2);
 });
 
 /* playwright.config.ts de verdade, num processo à parte com a pasta atual na pasta falsa. */
@@ -145,22 +190,14 @@ function carregarConfig(dir: string, extra: Record<string, string>) {
   return { status: r.status, saida, res: linha ? JSON.parse(linha.slice('RESULTADO='.length)) : null };
 }
 
-test('playwright.config: recusa a produção sem E2E_ALVO, sem mostrar valor', () => {
+test('playwright.config: recusa a produção, com ou sem E2E_ALVO, sem mostrar valor', () => {
   const dir = pastaFalsa([`NEXT_PUBLIC_SUPABASE_URL=${URL_P}`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${CHAVE}`]);
-  const { status, saida, res } = carregarConfig(dir, { E2E_ADMIN_EMAIL: EMAIL, E2E_ADMIN_SENHA: SENHA });
-  assert.notEqual(status, 0);
-  assert.equal(res, null);
-  assert.match(saida, /PRODUÇÃO/);
-});
-
-test('playwright.config: E2E_ALVO=producao apaga o login e nunca reaproveita servidor', () => {
-  const dir = pastaFalsa([`NEXT_PUBLIC_SUPABASE_URL=${URL_P}`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${CHAVE}`]);
-  const { status, res } = carregarConfig(dir, { E2E_ALVO: 'producao', E2E_ADMIN_EMAIL: EMAIL, E2E_ADMIN_SENHA: SENHA });
-  assert.equal(status, 0);
-  assert.equal(res.so, '1');
-  assert.equal(res.senha, false);
-  assert.equal(res.ws.reuseExistingServer, false);
-  assert.equal(res.ws.command, 'npm run dev');
+  for (const extra of [{}, { E2E_ALVO: 'producao' }, { E2E_ALVO: 'homolog' }] as Record<string, string>[]) {
+    const { status, saida, res } = carregarConfig(dir, { ...extra, E2E_ADMIN_EMAIL: EMAIL, E2E_ADMIN_SENHA: SENHA });
+    assert.notEqual(status, 0);
+    assert.equal(res, null);
+    assert.match(saida, /PRODUÇÃO|E2E_ALVO/);
+  }
 });
 
 test('playwright.config: homologação mantém o login; no CI quem sobe o servidor é o workflow', () => {
@@ -170,7 +207,7 @@ test('playwright.config: homologação mantém o login; no CI quem sobe o servid
   assert.equal(local.res.so, null);
   assert.equal(local.res.senha, true);
   assert.equal(local.res.ws.reuseExistingServer, false);
-  const ci = carregarConfig(dir, { CI: 'true' });
+  const ci = carregarConfig(dir, { CI: 'true', E2E_ALVO: 'homolog' });
   assert.equal(ci.status, 0);
   assert.equal(ci.res.ws, null);
 });

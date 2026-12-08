@@ -17,6 +17,7 @@
     "dev:producao": "node scripts/dev-alvo.mjs producao",
     "prebuild": "node scripts/copiar-fotos.mjs && node scripts/gerar-seed.mjs",
     "build": "next build",
+    "prestart": "node scripts/conferir-alvo.mjs start",
     "start": "next start",
     "test": "tsx --test tests/*.test.ts",
     "test:e2e": "playwright test",

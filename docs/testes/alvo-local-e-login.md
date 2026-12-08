@@ -26,6 +26,26 @@
 >   chave falsa, para não consultar a produção; o `/admin/login` sempre exigiu as variáveis no build). O `verificar` do
 >   `tools` não foi rodado: nenhuma tela mudou, e ele subiria o app com o `.env.local` (produção).
 
+> **Atualização de 08/12 (decisões do Alfredo):**
+> - **E2E da homologação:** em 08/12 o Alfredo rodou o `npm run test:e2e:homolog`: **127 de 127 passaram**, inclusive o
+>   "dono entra". O usuário de teste e a nota do KeePassXC estão consistentes. A camada 1 (tirar a produção do
+>   `.env.local`) continua com o Alfredo; o Claude Code não lê valores.
+> - **CI na homologação:** o `ci.yml` usa as variáveis do repositório **`HOMOLOG_SUPABASE_URL`** e
+>   **`HOMOLOG_SUPABASE_PUBLISHABLE_KEY`** (URL e chave pública da homologação; **não** são segredos), com
+>   `E2E_ALVO: homolog`. Uma etapa nova, `node scripts/conferir-alvo.mjs ci`, falha o CI antes do typecheck se o alvo não
+>   for exatamente a homologação (produção, outro projeto, mistura de chaves ou variável ausente). **Sem senha de admin
+>   no CI:** o "dono entra" fica só local (`test:e2e:homolog`) e continua pulado no CI pela falta de `E2E_ADMIN_*`.
+>   **Pendente do Alfredo:** criar as duas variáveis em *Settings → Secrets and variables → Actions → Variables*. Até
+>   lá, o CI deste PR falha na etapa "Conferir o alvo" (de propósito: não roda contra nada). As variáveis antigas
+>   (`NEXT_PUBLIC_SUPABASE_*`, da produção) continuam servindo o CI da `main` até o merge; depois podem ser apagadas.
+> - **Saiu o alvo `E2E_ALVO=producao`:** o `test:e2e` **nunca** roda contra a produção, com ou sem `E2E_ALVO` (o único
+>   valor aceito é `homolog`). Saíram o modo "só leitura" (`E2E_SO_LEITURA`) e os dois `test.skip` que ele pedia: o
+>   **"senha errada" volta a rodar no CI**, agora contra a homologação. Os specs `admin.spec.ts` e `admin-dono.spec.ts`
+>   ficam iguais aos da `main`. Os testes das travas que conferiam o modo só leitura foram **substituídos** por testes
+>   de que a produção sempre recusa (regra 3: avisado no PR; a regra testada mudou por decisão do Alfredo).
+> - **Build e start apontados à produção** (§3a abaixo): o `npm run start` ganhou um `prestart` com a mesma regra do
+>   `next dev`; o build fica documentado (lê só com a chave pública e é o que a Vercel faz na produção).
+
 ## 1. Variáveis que o código lê para falar com o Supabase (lidas em 07/12, na `main` `43aa563`)
 
 Só os **nomes**. Nenhum valor foi lido.
@@ -49,8 +69,9 @@ role, e nenhuma URL fora do `NEXT_PUBLIC_*`.
    futura só na Production e com outro nome.
 
 Fora do app, mas que falam com o Supabase:
-- **CI (`.github/workflows/ci.yml`):** `vars.NEXT_PUBLIC_SUPABASE_URL` e `vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, que
-  são variáveis do repositório no GitHub e hoje apontam para a produção (TEST-1 e TEST-6);
+- **CI (`.github/workflows/ci.yml`):** na `main`, `vars.NEXT_PUBLIC_SUPABASE_URL` e
+  `vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, que apontam para a produção (TEST-1 e TEST-6). **Neste PR (08/12):**
+  `vars.HOMOLOG_SUPABASE_URL` e `vars.HOMOLOG_SUPABASE_PUBLISHABLE_KEY`, da homologação, com `E2E_ALVO: homolog`;
 - **E2E da homologação:** `E2E_HOMOLOG_KDBX`, `E2E_HOMOLOG_ENTRADA` e `E2E_HOMOLOG_CLI`. As variáveis de verdade vêm
   das Notes do KeePassXC (lista fechada no `scripts/e2e-homolog.mjs`);
 - **Testes:** `E2E_ADMIN_EMAIL` e `E2E_ADMIN_SENHA` (`tests/e2e/admin-dono.spec.ts`);
@@ -113,6 +134,25 @@ pelo Playwright ou pela extensão do VS Code):
 
 **O que não muda:** nenhum teste existente é afrouxado ou apagado (regra 3). Os testes com login passam a ser
 **pulados** com o motivo quando o alvo é a produção, e isso é avisado ao Alfredo no PR.
+
+## 3a. Build e start apontados à produção (08/12)
+
+| Comando | Quem roda | Contra a produção? | Trava |
+|---|---|---|---|
+| `next build` / `npm run build` na **Vercel** (Production) | a Vercel, no deploy da `main` | **sim, de propósito**: é o site no ar | nenhuma, e não pode ter (quebraria a publicação) |
+| `npm run build` **local** | Alfredo ou Claude Code | só se o `.env.local` ainda apontar para a produção | **documentada, sem trava**: o build só **lê** o cardápio com a chave pública (pré-renderização), igual a qualquer visitante; não faz login nem escreve. O risco está em **servir** esse build, coberto pelo `prestart` |
+| `npm run build` no **CI** | GitHub Actions | **não**: variáveis da homologação, conferidas pela etapa `conferir-alvo.mjs ci` antes | etapa do CI |
+| `npm run start` | local ou CI | recusa a produção | **`prestart`** (`scripts/conferir-alvo.mjs start`): lê os três nomes do Supabase como o `next start` (arquivos `.env`, `.env.production`, `.env.local`, `.env.production.local` e o ambiente por cima). Produção só com `ALVO_LOCAL=producao` **e** `ALVO_LOCAL_REF` igual ao ref; saída 2 e nenhum valor impresso |
+| `npx next start` direto | qualquer um | **não coberto** | documentado: pula o `prestart` do npm. Usar sempre `npm run start` |
+
+- O `next.config.mjs` continua sem trava nas fases de build e de servidor de produção, porque elas também rodam na
+  Vercel (e rodarão na hospedagem candidata, HOST-01). Pôr a trava ali exigiria detectar "estou na Vercel", e um erro
+  nessa detecção derruba o deploy da produção.
+- Teste: `tests/alvo-supabase.test.ts` (start com produção recusa, com o ref passa; `.env.production.local` vale no
+  start e não no dev; o CI só aceita a homologação; o script sai com 2 sem mostrar valores).
+- Conferido em 08/12 com o script de verdade: com a URL da produção no ambiente, o `npm run start` recusou
+  ("RECUSADO … apontado para a PRODUÇÃO", saída 2); com a URL da homologação, a etapa do CI respondeu
+  "Alvo do CI: homologação." (saída 0).
 
 ## 4. TEST-7: o mínimo para o login distinguir o motivo do erro, só no log do servidor
 

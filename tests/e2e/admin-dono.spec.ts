@@ -10,8 +10,6 @@ import { test, expect } from '@playwright/test';
 test.use({ trace: 'off' });
 
 test('dono entra, vê o painel e sai', async ({ page }) => {
-  // TEST-6 (#90): contra a produção o E2E é só de leitura (o playwright.config apaga o login do admin do ambiente).
-  test.skip(process.env.E2E_SO_LEITURA === '1', 'alvo produção, só leitura: este teste faz login');
   const email = process.env.E2E_ADMIN_EMAIL, senha = process.env.E2E_ADMIN_SENHA;
   test.skip(!email || !senha, 'defina E2E_ADMIN_EMAIL e E2E_ADMIN_SENHA para este teste');
   await page.goto('/admin/login');
