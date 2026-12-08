@@ -154,6 +154,36 @@ pelo Playwright ou pela extensão do VS Code):
   ("RECUSADO … apontado para a PRODUÇÃO", saída 2); com a URL da homologação, a etapa do CI respondeu
   "Alvo do CI: homologação." (saída 0).
 
+## 3b. Os 2 testes pulados (pergunta do Alfredo, 08/12)
+
+**Quais são:** `tests/barril.test.ts` e `tests/bebidas.test.ts`, o caso "executar a v5 agora dá o mesmo arquivo". Eles
+executam o código da v5 (o arquivo da referência) e conferem que os *fixtures* `tests/fixtures/barril-v5.json` e
+`bebidas-v5.json` estão em dia. Os outros testes dos dois arquivos (os valores do app contra o *fixture*) rodam sempre.
+
+**De onde vem o `SITE_ORIGEM`:** `scripts/site-origem.mjs` lê primeiro a variável de ambiente `SITE_ORIGEM` e, se não
+houver, a linha `SITE_ORIGEM=` do `.env.local` do app. É o **caminho de uma pasta local** (a `SITE (2) INOVAÇÃO`, com a
+`referencia/`), não um segredo e não tem relação com o Supabase.
+
+**Quando rodam (medido em 08/12):**
+- **na pasta principal do repositório** (que tem o `.env.local`): rodam e passam;
+- **nesta branch (#90), numa cópia de trabalho sem `.env.local`:** foram pulados no primeiro relatório. Rodando de novo
+  com a variável `SITE_ORIGEM` passada pelo ambiente (o valor não foi impresso): **364 testes, 364 passaram, 0 pulados**;
+- **depois que o Alfredo tirar a produção do `.env.local` (camada 1):** continuam rodando, **desde que a linha
+  `SITE_ORIGEM=` fique**. Ela não é variável de produção;
+- **no CI: NÃO rodam, nunca.** A referência não está no repositório, e não pode estar: o ADR-040 proíbe copiar o HTML da
+  referência para cá, e a regra 6 a mantém fora do app.
+
+**Lacuna registrada (teste pulado para sempre não conta):** no CI, ninguém confere que os *fixtures* batem com a v5. O
+risco real é pequeno, porque a v5 só muda pelo PODE ATUALIZAR, mas é uma lacuna. Proposta para fechar sem copiar a
+referência (cada item por card, nada implementado aqui):
+1. **Conferência local obrigatória:** um `npm run test:completo` que roda o `npm test` e **falha se houver qualquer teste
+   pulado** (lê o resumo `skipped`). Ele entra na lista da regra 4 antes de marcar tarefa como feita e no fluxo do PODE
+   ATUALIZAR (que já roda `npm run referencia`).
+2. **Amarrar o fixture à referência:** gravar no *fixture* o SHA-256 da referência que o gerou. O CI confere que esse
+   SHA-256 é igual ao registrado no `CHANGELOG.md` da `referencia` (que está no CLAUDE.md e no ADR-040). Assim, trocar a
+   régua sem regerar os *fixtures* reprova no CI, mesmo sem o arquivo lá.
+3. Até isso entrar, a saída do `npm test` mostrada ao Alfredo diz "0 pulados" ou explica cada pulado.
+
 ## 4. TEST-7: o mínimo para o login distinguir o motivo do erro, só no log do servidor
 
 **Hoje** (`src/app/admin/acoes.ts`): qualquer erro do `signInWithPassword`, exceto o 429, vira "E-mail ou senha
