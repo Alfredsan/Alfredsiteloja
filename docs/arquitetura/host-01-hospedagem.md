@@ -140,7 +140,7 @@
 
 - **#87 (ARQ-07, cotação):**
   - o cabeçalho do IP passa a ser `IP_CABECALHO_CONFIAVEL`, por hospedagem, com lista fechada (seção 3.1 de lá). Ele
-    **só é usado depois que o teste de falsificação passar** na hospedagem (teste 1 da seção 6, ou o equivalente de
+    **só é usado depois que o teste de falsificação passar** na hospedagem (teste 6 da seção 6, ou o equivalente de
     outra hospedagem);
   - se nenhuma hospedagem tiver cabeçalho confiável, vale o **limitador sem IP** (limite global mais limite por
     sessão; ARQ-07, 3.1.1), que não depende de hospedagem;
