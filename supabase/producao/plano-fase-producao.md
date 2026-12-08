@@ -1,4 +1,12 @@
-# Fase de produção do banco (Fase 1 no `chefe-paulista`) — PLANO, NÃO EXECUTAR
+# Fase de produção do banco (Fase 1 no `chefe-paulista`) — PLANO v4, NÃO EXECUTAR
+
+> **Versão 4** (rótulo sincronizado em 08/12 com o título e a descrição do PR #78): v1 de 04/12 (com o primeiro parecer do
+> ChatGPT); v2 de 06/12 (produção sem backup da plataforma, `vw_bairros_web` existente); v3 de 07/12 (segundo parecer);
+> **v4 de 07/12, à noite (terceiro parecer)**. O conteúdo da v4 não mudou em 08/12; só entrou a decisão abaixo.
+>
+> **Decisão do Alfredo (08/12): escrita BLOQUEADA até as cópias do ADR-066 existirem.** As etapas que escrevem (4, 6 e
+> 9) não rodam enquanto as três pré-condições da 7.6 não estiverem conferidas e registradas. A saída que a v4 previa
+> ("ou uma decisão formal no ADR-066 de seguir sem alguma delas") **deixa de valer**: não há exceção por escrito.
 
 > **Só documento** (card PROD-01, 04/12; revisado em 04/12 com o parecer do ChatGPT sobre o PR #78; revisado em 06/12:
 > produção sem backup da plataforma, salvaguardas próprias na seção 7, `vw_bairros_web` existente na seção 10; revisado em
@@ -8,7 +16,7 @@
 > - (a) a restauração separa os objetos **omitidos de propósito** (lista de restauração, `pg_restore -L`) dos **erros**,
 >   que abortam com `--exit-on-error`, e prova que um erro não previsto sempre falha (7.2);
 > - (b) a segunda cópia do pacote cifrado e a cópia do KeePassXC fora de casa viram **pré-condições explícitas antes de
->   qualquer escrita**, ou uma decisão formal no ADR-066 (7.6);
+>   qualquer escrita** (7.6; desde 08/12, sem a exceção por decisão formal no ADR-066);
 > - (c) o artefato passa a se chamar **dump lógico dos esquemas cobertos**;
 > - (d) os hashes por tabela saem do **mesmo snapshot** do `pg_dump` (snapshot exportado), com o texto honesto sobre o
 >   que acontece se isso não for possível (7.1);
@@ -319,7 +327,7 @@ Qualquer um destes: **parar, não repetir, não "consertar" na hora**, e levar a
 - O dump não restaura (qualquer erro com `--exit-on-error`, depois da lista de omitidos), a lista de omitidos tira
   dados do `public`, do `auth` ou do `supabase_migrations`, ou as contagens e hashes **por tabela** do restaurado
   diferem dos da produção (seção 7.2).
-- Uma etapa de escrita (4, 6 ou 9) foi pedida sem as pré-condições da 7.6, e sem a decisão formal no ADR-066.
+- Uma etapa de escrita (4, 6 ou 9) foi pedida sem as três pré-condições da 7.6 (sem exceção desde 08/12).
 - O dump da fase foi feito **sem** o congelamento de pé e sem o risco aceito no ADR-066.
 - O SHA-256 do dump, da cópia fora da máquina ou da reexportação não confere, ou a cópia fora da máquina não existe.
 - A reexportação das 8 tabelas não foi feita com o congelamento de pé, ou é mais velha que o início da etapa 8.
@@ -425,11 +433,11 @@ sem bloquear escritas). Gera, na pasta da execução dentro do volume cifrado:
      pacote, e **o ensaio 7.2 restaura a partir da cópia baixada**, decifrada só dentro do volume cifrado. Comparar com
      o arquivo local não vale.
   5. **Segunda cópia independente** (outro serviço ou disco guardado em outro lugar), conferida do mesmo jeito. É
-     **pré-condição antes de qualquer escrita** (7.6). Seguir sem ela só com uma decisão formal do Alfredo no ADR-066.
+     **pré-condição antes de qualquer escrita** (7.6). Sem ela, nenhuma escrita (decisão do Alfredo, 08/12: sem exceção).
   6. **Recuperação da senha do pacote se a máquina e o KeePassXC falharem:** o Alfredo sabe de cor a senha mestra do
      `.kdbx`. Desde 07/12, o `.kdbx` existe em dois lugares: no pendrive e no computador (Documentos). Os dois ficam na
      mesma casa. A recuperação exige uma **cópia do `.kdbx` fora de casa** e **os backups fora do pendrive**. Agora isso
-     é **pré-condição explícita antes de qualquer escrita** (7.6), ou uma decisão formal no ADR-066.
+     é **pré-condição explícita antes de qualquer escrita** (7.6), sem exceção (08/12).
   
   Sem a cópia baixada conferida e ensaiada, a etapa não fecha.
 - **`PGPASSFILE` residual (07/12):** antes e depois de cada execução, o wrapper procura arquivos com o prefixo de nome
@@ -530,9 +538,10 @@ As etapas que escrevem (4, 6 e 9) só rodam com **todas** estas pré-condições
      sincronize com a nuvem, o que não foi conferido.
 3. Os backups do banco **fora do pendrive**: a cópia fora da máquina do item 3 da 7.1.
 
-**Sem as três, nenhuma escrita roda**, a menos que o Alfredo registre no ADR-066, **por escrito e antes da etapa**, uma
-decisão formal de seguir sem alguma delas, com o risco e a duração. O roteiro pede o número da linha desse registro ou a
-confirmação de cada pré-condição antes da primeira confirmação de escrita.
+**Sem as três, nenhuma escrita roda.** **Decisão do Alfredo (08/12): escrita bloqueada até as cópias do ADR-066
+existirem**, sem exceção. A v4 previa que o Alfredo pudesse registrar no ADR-066 uma decisão formal de seguir sem alguma
+delas; essa saída **não vale mais**. O roteiro pede a confirmação de cada pré-condição (com o hash conferido e a data)
+antes da primeira confirmação de escrita, e recusa se faltar qualquer uma.
 
 ### 7.7 Retenção dos logs (alinhada em 07/12)
 
