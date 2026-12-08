@@ -273,17 +273,26 @@ aqui foi aplicado**: é o contrato que a migration e o pgTAP têm de cumprir.
 - `ALTER TABLE … ENABLE ROW LEVEL SECURITY` **e `FORCE ROW LEVEL SECURITY`** (a dona também passa pela RLS);
 - `REVOKE ALL ON TABLE … FROM PUBLIC, anon, authenticated, service_role`, na mesma transação, **depois** de criar, para
   neutralizar privilégio padrão (`pg_default_acl`) que o projeto tenha para objetos novos;
-- `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE … TO fn_limite_cotacao_dono`. Sem `TRUNCATE`, `REFERENCES` nem `TRIGGER`.
-  O `SELECT` é exigido pelo `ON CONFLICT DO UPDATE … RETURNING` e pela busca da limpeza; o `UPDATE`, pelo `FOR UPDATE`;
+- `GRANT SELECT, INSERT, DELETE ON TABLE … TO fn_limite_cotacao_dono` e **`GRANT UPDATE (n)`** (só a coluna do contador).
+  Sem `TRUNCATE`, `REFERENCES` nem `TRIGGER`. O `SELECT` é exigido pelo `ON CONFLICT DO UPDATE … RETURNING` e pela busca da
+  limpeza; o `UPDATE (n)`, pelo próprio contador e pelo `FOR UPDATE` da limpeza. Com o `UPDATE` só em `n`, nenhuma
+  instrução consegue mudar a `chave` ou a `janela` de uma linha;
 - **políticas explícitas, todas `TO fn_limite_cotacao_dono`** (nenhuma para outra role; sem política = negado):
   | Política | Comando | Regra |
   |---|---|---|
   | `lim_ler` | `SELECT` | `USING (true)` (a função precisa ver a linha do balde e as velhas) |
   | `lim_inserir` | `INSERT` | `WITH CHECK (n = 1 AND janela = date_trunc('minute', now()))`: só nasce a janela do minuto atual, com 1 |
-  | `lim_contar` | `UPDATE` | `USING (janela = date_trunc('minute', now()))` e `WITH CHECK (janela = date_trunc('minute', now()) AND n >= 1)`: só conta no minuto atual, sem mudar de janela |
+  | `lim_contar` | `UPDATE` | `USING (janela = date_trunc('minute', now()) OR janela < now() - interval '10 minutes')` e `WITH CHECK (janela = date_trunc('minute', now()) AND n >= 1)` |
   | `lim_limpar` | `DELETE` | `USING (janela < now() - interval '10 minutes')`: só apaga janela velha |
 
   O `now()` é o início da transação, igual na função e na política; a virada do minuto não separa as duas.
+
+  **Por que o `USING` do `UPDATE` inclui as janelas velhas (correção da revisão própria de 08/12):** o `SELECT … FOR
+  UPDATE` da limpeza aplica a política `USING` de **`UPDATE`**, não só a de `SELECT`. Com o `USING` só no minuto atual,
+  a busca da limpeza não veria nenhuma janela velha e não apagaria nada. Incluir as velhas no `USING` não abre escrita
+  nelas: o `WITH CHECK` exige a janela do minuto atual, e o privilégio de coluna não deixa mudar a `janela`. Na prática,
+  uma linha velha só pode ser travada (para apagar), nunca recontada. O teste L9 prova a limpeza; o L10, que a linha
+  velha não é recontada.
 
 **Função `public.fn_limite_cotacao(p_chave bytea, p_limite integer) returns jsonb`:**
 - `SECURITY DEFINER`, dona `fn_limite_cotacao_dono`, `VOLATILE`;
@@ -309,7 +318,7 @@ aqui foi aplicado**: é o contrato que a migration e o pgTAP têm de cumprir.
 | L7 | Tabela: dona, `relrowsecurity`, `relforcerowsecurity`, `relacl` explodido | `limites_dono`; `true`; `true`; só `fn_limite_cotacao_dono` com `SELECT/INSERT/UPDATE/DELETE` |
 | L8 | Execução pela função: 1ª chamada do balde, 2ª, 31ª com limite 30 | `n` = 1, 2, 31; `permitido` = true, true, false |
 | L9 | Limpeza pela função: 120 linhas de janelas com 11 a 60 minutos (inseridas pelo teste como superusuário), depois 1 chamada; depois mais 2 | apaga exatamente 50 por chamada; linhas com menos de 10 minutos ficam |
-| L10 | `SET ROLE fn_limite_cotacao_dono` direto (simula o corpo da função): apagar linha recente, inserir com `n = 5`, inserir janela de outro minuto, mudar a `janela` num `UPDATE`, `TRUNCATE` | todos recusados pela política ou pela falta de privilégio |
+| L10 | `SET ROLE fn_limite_cotacao_dono` direto (simula o corpo da função): apagar linha recente, inserir com `n = 5`, inserir janela de outro minuto, mudar a `janela` ou a `chave` num `UPDATE`, `UPDATE … set n = n + 1` numa janela velha, `TRUNCATE` | todos recusados: pela política (`WITH CHECK` ou `USING`) ou pela falta de privilégio (coluna, `TRUNCATE`) |
 | L11 | `search_path` sequestrado: o chamador cria `pg_temp.cotacao_janela` e define `search_path = pg_temp, public` antes de chamar | a função grava na tabela de verdade; a temporária fica vazia |
 | L12 | `p_limite` fora da lista, `p_chave` nulo ou curto | exceção na função (a classificação na rota depende do ponto aberto abaixo) |
 | L13 | Homologação, só leitura: `GET /rest/v1/cotacao_janela` com `Accept-Profile: limites` e a chave pública | 406 `PGRST106` (schema não exposto) |
