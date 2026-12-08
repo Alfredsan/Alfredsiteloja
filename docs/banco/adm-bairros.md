@@ -163,8 +163,8 @@
   | B5 | `SET ROLE fn_ativar_bairro_dono`: `update … set taxa = 1` | `permission denied` (coluna) |
   | B6 | `fn_ativar_bairro` com a taxa confirmada diferente da gravada | exceção, nada muda |
   | B7 | Taxa `-0,01`, `50,01`, `10,005`, nula | recusada pelo `CHECK` e pela função |
-  | B8 | **Histórico, dona:** `SET ROLE bairros_hist_dono`: `UPDATE`, `DELETE`, `TRUNCATE` | todos falham |
-  | B9 | **Histórico, dona com o privilégio devolvido** (o teste, como superusuário, faz `GRANT UPDATE, DELETE, TRUNCATE` de volta): de novo `UPDATE`, `DELETE`, `TRUNCATE` | falham pelo gatilho (e o `UPDATE`/`DELETE` também pela RLS) |
+  | B8 | **Histórico, dona:** `SET ROLE bairros_hist_dono`: `UPDATE`, `DELETE`, `TRUNCATE` | `permission denied` nos três (o privilégio foi revogado da própria dona) |
+  | B9 | **Histórico, cada camada sozinha** (o teste age como superusuário no Postgres local): (a) devolve à dona `UPDATE, DELETE, TRUNCATE` → `UPDATE`/`DELETE` como a dona; (b) além disso, cria uma política permissiva temporária de `UPDATE`/`DELETE` → de novo; (c) `TRUNCATE` como a dona | (a) nenhuma linha muda (a RLS com `FORCE` filtra tudo: 0 linhas, sem erro); (b) exceção do gatilho; (c) exceção do gatilho de `TRUNCATE` (o `TRUNCATE` não passa pela RLS). Em todos, a contagem e o hash do histórico ficam iguais |
   | B10 | Histórico: `UPDATE`/`DELETE` como as roles das funções, `authenticated`, `service_role` | todos falham |
   | B11 | `proconfig`, `prosecdef`, dona e `proacl` explodido de cada função | `search_path` termina em `pg_temp`; `EXECUTE` só `authenticated` (e a dona); nenhum `PUBLIC` |
   | B12 | `search_path` sequestrado (`pg_temp.bairros` criado pelo chamador, `search_path = pg_temp, public`) | a função grava no `catalogo.bairros` de verdade |
