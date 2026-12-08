@@ -15,6 +15,16 @@
 >   também para a Vercel;
 > - entrou o **limitador sem IP** (seção 3.1.1): limite global mais limite por sessão, que não depende de hospedagem.
 >
+> **Revisão de 08/12 (tarde), classificação das falhas do limitador decidida pelo Alfredo:**
+> - estouro do limite = **429** com "Estimativa";
+> - falha **passageira** do limitador = **503** `LIMITE_INDISPONIVEL`, com a mesma tela "Estimativa";
+> - erro de **configuração, permissão ou esquema** do limitador = **500** `COTACAO_BLOQUEADA`, que **bloqueia**, com log, e
+>   sem itens nem total no WhatsApp;
+> - o **429 não é usado para falha**.
+>
+> A D7 abaixo vale com essa precisão: "o limitador nunca impede o pedido" vale para o **estouro** e para a **falha
+> passageira**. A tabela da seção 3.1.4 lista cada caso; as seções 3.1, 3.1.1, 4.1, 8, 9 e 11 foram alinhadas.
+>
 > **Revisão de 07/12 (fim da noite), D7 aprovada pelo Alfredo:** **o limitador nunca impede o pedido.** Quando o limite
 > estoura, ou quando o próprio limitador falha:
 > - a cotação **não** é chamada;
@@ -221,7 +231,8 @@ duas idas ao banco, a regra do frete e do cupom em TypeScript (contra o ADR-042)
       ```
       O `skip locked` faz duas chamadas simultâneas nunca esperarem uma pela outra;
     - **limite de tempo:** a função é criada com `set statement_timeout = '300ms'` e `set lock_timeout = '50ms'`. Estourar
-      o tempo é uma falha do limitador, que segue a regra da D7 (abaixo): não bloqueia o pedido e não chama a cotação;
+      o tempo é uma falha **passageira** do limitador (503 `LIMITE_INDISPONIVEL`, seção 3.1.4): não bloqueia o pedido e
+      não chama a cotação;
     - o índice em `janela` mantém a busca da limpeza barata;
     - **por que a tabela não cresce sem limite:** cada chamada cria no máximo **2** linhas (o balde do cliente e, no
       máximo, a do global de um minuto novo) e apaga até **50** velhas. A remoção supera a criação mesmo com tráfego de
@@ -236,15 +247,23 @@ duas idas ao banco, a regra do frete e do cupom em TypeScript (contra o ADR-042)
       - mostra o total do TypeScript marcado como **"Estimativa"**;
       - a mensagem do WhatsApp diz "valor estimado — a loja confirma o total", o mesmo texto do D2 (seção 4);
       - o botão de envio continua ativo. Quem confirma o total é uma pessoa, no WhatsApp.
-  - **Falha do próprio limitador** (banco fora, tempo estourado, erro inesperado): mesmo tratamento do estouro. A rota
-    responde 429 com o motivo `LIMITE_INDISPONIVEL`, registra no log com a classe, **não** chama a cotação, e o pedido
-    segue como estimativa. A cotação nunca roda sem passar pelo limitador.
-  - **No caminho do limitador, só erro de dados e de preço bloqueia:** os códigos de negócio da seção 9 (422) e os erros
-    de preço da tabela 4.1. O estouro e a falha do próprio limitador nunca bloqueiam.
+  - **Falha do próprio limitador (decidido em 08/12; a tabela completa está na seção 3.1.4):**
+    - **passageira** (tempo, conexão, gateway, servidor reiniciando, lista fechada): a rota responde **503** com
+      `{ ok: false, motivo: "LIMITE_INDISPONIVEL" }` e `Retry-After`, registra no log com a classe, **não** chama a
+      cotação, e a tela mostra a mesma "Estimativa" do estouro, com o envio liberado;
+    - **configuração, permissão ou esquema** (função ausente, `EXECUTE` negado, `p_limite` fora da lista, `LIMITE_MODO`
+      inválido, chave ausente ou recusada) e **qualquer erro não listado**: **500 `COTACAO_BLOQUEADA`**, que **bloqueia** o
+      envio, com log de alerta. O WhatsApp não sai com itens nem total (como na tabela 4.1). Esconder um erro de
+      configuração atrás da "Estimativa" o deixaria passar despercebido.
+    - **O 429 é só para o estouro.** Nunca para falha.
+    - A cotação nunca roda sem passar pelo limitador.
+  - **No caminho do limitador, bloqueiam:** os erros de dados e de preço (422 e tabela 4.1) e o erro de configuração,
+    permissão ou esquema do próprio limitador (500). O **estouro** (429) e a **falha passageira** (503) nunca bloqueiam.
   - **A D2 NÃO muda (confirmado pelo Alfredo em 07/12, noite).** A frase "bloqueio rígido só para erro de dados e de
     preço" fala **só do limitador**. Na cotação, erro de **configuração, schema, permissão ou desconhecido** (500)
-    **continua BLOQUEANDO o envio**, como na tabela 4.1. O aviso com "Estimativa" vale para dois casos: o limitador
-    (estouro ou falha) e a indisponibilidade transitória comprovada da tabela 4.1.
+    **continua BLOQUEANDO o envio**, como na tabela 4.1. O aviso com "Estimativa" vale para três casos: o estouro do
+    limitador (429), a falha passageira do limitador (503 `LIMITE_INDISPONIVEL`) e a indisponibilidade transitória
+    comprovada da cotação (503 `COTACAO_INDISPONIVEL`, tabela 4.1, com a diferença do modo `obrigatoria` descrita lá).
 - **Regra de firewall da plataforma:** é camada **extra e opcional**, quando a hospedagem oferecer. Não substitui o contador.
 
 #### 3.1.3 Contrato de acesso do limitador (08/12, pedido do Alfredo)
@@ -300,7 +319,8 @@ aqui foi aplicado**: é o contrato que a migration e o pgTAP têm de cumprir.
   (`limites.cotacao_janela`). O `limites` sai do `search_path` (antes estava na revisão de 07/12): com os nomes
   qualificados ele não é necessário, e um caminho menor é menos superfície;
 - `SET statement_timeout = '300ms'`, `SET lock_timeout = '50ms'` (D7);
-- `p_limite` fora da lista fechada da função (hoje: 10, 30 e o global) = `raise exception` (vira falha do limitador, D7);
+- `p_limite` fora da lista fechada da função (hoje: 10, 30 e o global) = `raise exception` (erro de **configuração**: 500
+  que bloqueia, seção 3.1.4);
   `p_chave` nulo ou fora do formato (32 bytes do HMAC + prefixo) = `raise exception`;
 - **`EXECUTE` seletivo:** `REVOKE ALL ON FUNCTION … FROM PUBLIC, anon, authenticated`; `GRANT EXECUTE … TO
   service_role`. Na mesma transação, para neutralizar o privilégio padrão do Supabase no `public`;
@@ -326,13 +346,35 @@ aqui foi aplicado**: é o contrato que a migration e o pgTAP têm de cumprir.
 
 Os casos L1 a L7 entram também na conferência da `deriva` quando ela for ampliada (seção 3 do `acao-deriva.md`, V3, V4 e V7).
 
-**Ponto aberto para o Alfredo (achado em 08/12, sem mudança no texto):** a seção 3.1 (D7) diz que a falha do próprio
-limitador, **inclusive "erro inesperado"**, vira 429 `LIMITE_INDISPONIVEL` com o pedido como estimativa, e o teste da 3.1.1
-diz o mesmo para "o banco recusando a função". Mas a tabela 4.1 classifica "falha do limitador que não seja tempo
-esgotado ou conexão" como **Configuração, 500, bloqueia**. As duas não valem juntas para uma permissão negada ou uma
-exceção da função. Proposta: falha **transitória** (tempo, conexão, 5xx do PostgREST) = 429 estimativa (D7); erro de
-**configuração** (função ausente, permissão negada, `p_limite` fora da lista, `LIMITE_MODO` inválido) = 500 que bloqueia,
-como a D2, porque esconder um erro de configuração atrás da "Estimativa" o deixaria passar despercebido. Decisão do Alfredo.
+#### 3.1.4 Classificação das falhas do limitador (decidida pelo Alfredo em 08/12)
+
+O ponto aberto de 08/12 (a D7 mandava toda falha para 429 "Estimativa"; a tabela 4.1 mandava a não transitória para 500)
+foi decidido assim. **Lista fechada: o que não está nas linhas "passageira" é bloqueante.**
+
+| Situação na chamada à `fn_limite_cotacao` (como se reconhece) | Classe | Resposta da rota | No cliente |
+|---|---|---|---|
+| Contador acima do limite (a função devolve `n > p_limite`, no balde do cliente ou no global) | **Estouro** | **429** `LIMITE`, `Retry-After` até o minuto virar | "Estimativa", envio liberado, "valor estimado — a loja confirma o total" (qualquer modo) |
+| Tempo esgotado na chamada (o mesmo limite da rota), `57014` (o `statement_timeout` de 300 ms da função), `55P03` (o `lock_timeout` de 50 ms) | **Passageira** | **503** `LIMITE_INDISPONIVEL`, `Retry-After: 30` | Mesma tela do estouro: "Estimativa", envio liberado (qualquer modo) |
+| Conexão recusada ou derrubada (`ECONNRESET`, `ECONNREFUSED`, `ETIMEDOUT`, `UND_ERR_*`), gateway 502/503/504 sem corpo | **Passageira** | idem | idem |
+| `57P01`/`57P03`, `53300`, `40001`/`40P01` (depois de uma nova tentativa no servidor) | **Passageira** | idem | idem |
+| Chave secreta ou URL ausente, chave recusada (401/403), ref diferente do esperado | Configuração | **500** `COTACAO_BLOQUEADA` | **Bloqueia** o envio; WhatsApp sem itens nem total. Log de alerta |
+| `LIMITE_MODO` ausente ou fora da lista; `LIMITE_MODO=ip` sem cabeçalho aprovado; segredo do HMAC ausente | Configuração | idem | idem |
+| Função ausente ou assinatura diferente (`PGRST202`, `42883`), schema ou tabela ausente (`PGRST106`, `42P01`, `42703`) | Esquema | idem | idem |
+| `EXECUTE` negado ou RLS negando (`42501`, `PGRST301`) | Permissão | idem | idem |
+| `raise exception` da própria função (`P0001`: `p_limite` fora da lista, `p_chave` fora do formato) | Configuração | idem | idem |
+| Resposta fora do esquema (sem `n`, `n` não inteiro) e qualquer erro não listado | Desconhecido | idem | idem |
+
+- **O 429 nunca é usado para falha.** O 503 do limitador usa o motivo `LIMITE_INDISPONIVEL`, separado do
+  `COTACAO_INDISPONIVEL` da tabela 4.1, porque o cliente trata os dois de forma diferente no modo `obrigatoria`: o do
+  limitador mostra "Estimativa" em qualquer modo (D7); o da cotação, no `obrigatoria`, só deixa o WhatsApp sem total.
+- A mensagem do banco nunca vai ao cliente; o log guarda a classe, o código e a duração.
+- **Teste de classificação (unitário da rota, linha a linha):** com o cliente do limitador falso devolvendo o erro de
+  cada linha acima, a rota responde exatamente o status e o motivo da linha, **não** chama a `fn_cotar_pedido_web`, e o
+  unitário da tela prova o comportamento do cliente (estimativa com envio liberado, ou bloqueio sem itens nem total).
+  Casos de borda obrigatórios:
+  - `57014` e `55P03` dão 503 no limitador (mas o `57014` dá 500 na cotação, tabela 4.1);
+  - um `08xxx` fora da lista, `XX000` e um erro sem código dão 500;
+  - nenhum caminho de falha devolve 429 (o teste percorre todas as linhas e confere que só a de estouro dá 429).
 
 #### 3.1.2 Risco residual: saturação do caminho até o banco (registrado pela D7, 07/12)
 
@@ -408,8 +450,11 @@ Vale quando nenhuma hospedagem tiver um cabeçalho de IP aprovado no teste de fa
     - repetir com 5.000 linhas velhas plantadas no início. Elas somem em até 100 chamadas, sem nenhum erro de bloqueio.
   - **Limpeza com limite de tempo:** com uma transação segurando linhas velhas, a chamada não espera, por causa do
     `skip locked`, e termina dentro do `lock_timeout`.
-  - **Falha do limitador:** com o banco recusando a função, a rota dá 429 `LIMITE_INDISPONIVEL`, **não** chama a cotação,
-    e o E2E mostra "Estimativa" com o botão de envio ativo.
+  - **Falha do limitador (seção 3.1.4):**
+    - passageira (a função dormindo além do `statement_timeout`, num teste de banco local): a rota dá **503**
+      `LIMITE_INDISPONIVEL`, **não** chama a cotação, e o E2E mostra "Estimativa" com o botão de envio ativo;
+    - com o banco recusando a função (`EXECUTE` revogado num banco local): **500 `COTACAO_BLOQUEADA`**, não chama a
+      cotação, e o E2E mostra o bloqueio, com o WhatsApp sem itens nem total.
   - **Estouro em modo `obrigatoria`:** a 31ª cotação da sessão dá 429, a tela mostra "Estimativa" e o pedido sai pelo
     WhatsApp com a frase de valor estimado.
   - **pgTAP:**
@@ -480,8 +525,8 @@ Vale quando nenhuma hospedagem tiver um cabeçalho de IP aprovado no teste de fa
 ### 4.1 Tabela de classificação das falhas (D2 restrita, 06/12)
 
 Substitui o "503 amplo" da versão de 05/12. **Na dúvida, bloqueia.** (07/12, noite: o Alfredo confirmou que a D7 **não**
-mexe nesta tabela. O limitador tem regra própria, seção 3.1; configuração, schema, permissão e erro desconhecido seguem
-bloqueantes.) A classificação é feita no servidor, por lista fechada; tudo o
+mexe nesta tabela. O limitador tem tabela própria, seção 3.1.4, decidida em 08/12; configuração, schema, permissão e erro
+desconhecido seguem bloqueantes nas duas.) A classificação é feita no servidor, por lista fechada; tudo o
 que não está na linha "transitória" é bloqueante.
 
 | Situação (como se reconhece) | Classe | Resposta da rota | No cliente |
@@ -493,7 +538,7 @@ que não está na linha "transitória" é bloqueante.
 | Função inexistente ou assinatura diferente (`PGRST202`, `42883`), schema não exposto (`PGRST106`), coluna ou tabela ausente (`42703`, `42P01`) | Schema | 500 `COTACAO_BLOQUEADA` | **Bloqueia.** |
 | Sem permissão (`42501`, `PGRST301`), RLS negando | Permissão | 500 `COTACAO_BLOQUEADA` | **Bloqueia.** |
 | `PRECO_AUSENTE`, `PRECO_DUPLICADO` ou qualquer outro erro de preço; resposta fora do esquema esperado (campo faltando, total que não fecha com as linhas, centavos não inteiros) | Preço | 422 com o código (os dois primeiros) ou 500 `COTACAO_BLOQUEADA` (resposta inválida) | **Bloqueia.** Nunca usa o preço da tela no lugar. |
-| Falha do limitador de requisições (seção 3.1) que não seja tempo esgotado ou conexão | Configuração | 500 `COTACAO_BLOQUEADA` | **Bloqueia.** |
+| Limitador (seção 3.1.4): estouro = 429 `LIMITE`; falha passageira = 503 `LIMITE_INDISPONIVEL`; configuração, permissão, esquema ou desconhecido | Configuração | 500 `COTACAO_BLOQUEADA` (só a última; as outras duas não bloqueiam) | **Bloqueia** (só a última). |
 | Qualquer erro não listado acima (inclusive exceção do próprio código) | Desconhecido | 500 `COTACAO_BLOQUEADA` | **Bloqueia.** |
 
 - A mensagem do banco **nunca** vai para o cliente; o log guarda só a classe, o código (`SQLSTATE`/`PGRST…`) e a duração.
@@ -623,7 +668,7 @@ erro do banco", o que contradizia a tabela 4.1. Os testes seguem a tabela, linha
   - função ou schema ausente (`PGRST202`, `42883`, `PGRST106`, `42703`, `42P01`);
   - permissão (`42501`, `PGRST301`);
   - resposta fora do esquema;
-  - falha não transitória do limitador;
+  - erro de configuração, permissão, esquema ou desconhecido do **limitador** (seção 3.1.4);
   - qualquer erro de banco **não transitório** ou desconhecido.
 - **503 `COTACAO_INDISPONIVEL` só** para as falhas transitórias **enumeradas** na tabela 4.1:
   - tempo esgotado de 5 s;
@@ -632,6 +677,9 @@ erro do banco", o que contradizia a tabela 4.1. Os testes seguem a tabela, linha
   - `57P01`, `57P03`, `53300`, e `40001`/`40P01` depois da nova tentativa.
   
   Um código transitório fora dessa lista dá 500 (teste com `57014` e com um `08xxx` não listado).
+- **Limitador, teste de classificação (seção 3.1.4, linha a linha):** 429 `LIMITE` só no estouro; 503
+  `LIMITE_INDISPONIVEL` só nas passageiras enumeradas (inclusive `57014` e `55P03`, que no limitador são passageiras);
+  500 `COTACAO_BLOQUEADA` no resto; nenhuma falha devolve 429; em nenhum caso a cotação é chamada.
 - **Bloqueio do envio nos casos 500:** o cliente recebe só `{ ok: false, codigo: 'COTACAO_BLOQUEADA' }`, e o unitário da tela prova
   que o WhatsApp **não** abre com itens nem total (só a saudação do "Falar com a loja"). O "Copiar mensagem" também não copia itens
   nem total.
@@ -698,8 +746,8 @@ gerado por script e revisado no PR, com:
 | `ITENS_DEMAIS`, `QUANTIDADE_INVALIDA`, `SELECOES_DEMAIS` | Pedido grande | "Pedidos com mais de 30 itens ou 20 unidades de um item são feitos direto com a loja." e botão "Falar com a loja" (WhatsApp sem total) | A tela já confere antes de chamar |
 | `PEDIDO_MINIMO`, `BAIRRO_INVALIDO`, `MODALIDADE_INDISPONIVEL`, `LOJA_FECHADA`, `AGENDAMENTO_INVALIDO`, `CUPOM_INVALIDO` | Regras da loja | As mensagens que a tela já tem para esses casos | Log comum |
 | `ENTRADA_INVALIDA`, `LOJA_INVALIDA`, `CANAL_INVALIDO`, 400 | Defeito do app ou adulteração | "Não deu para conferir o pedido. Recarregue a página." | Log de alerta |
-| 503 (transitória), 500 (bloqueante) | Infra ou configuração | Seção 4, passo 6, e tabela 4.1 | Log com a classe |
-| 429 (`LIMITE`, `LIMITE_INDISPONIVEL`) | Limitador (D7) | **Sem erro na tela:** total como "Estimativa", envio liberado, mensagem "valor estimado — a loja confirma o total" | Log com o motivo, sem dados pessoais |
+| 503 `COTACAO_INDISPONIVEL` (transitória), 500 `COTACAO_BLOQUEADA` (bloqueante) | Infra ou configuração, da cotação ou do limitador | Seção 4, passo 6, e tabelas 4.1 e 3.1.4 | Log com a classe |
+| 429 `LIMITE` (estouro) e 503 `LIMITE_INDISPONIVEL` (falha passageira do limitador) | Limitador (D7, 08/12) | **Sem erro na tela:** total como "Estimativa", envio liberado, mensagem "valor estimado — a loja confirma o total" | Log com o motivo, sem dados pessoais |
 
 As mensagens são texto novo na gaveta. A tela segue o porte da gaveta, e texto novo entra por card aprovado (regra da hierarquia).
 
@@ -738,8 +786,9 @@ A PROD-01 (plano no PR #78, ADR-062) **só começa** quando tudo isto estiver cu
       (HOST-01);
     - **modo `sem_ip`** (seção 3.1.1): limite global calibrado pela semana em `sombra`.
 
-    Nos dois modos: teste de baldes esparsos verde, e o estouro e a falha do limitador levando à "Estimativa", sem
-    bloquear o envio (D7).
+    Nos dois modos: teste de baldes esparsos verde; o estouro (429) e a falha passageira (503 `LIMITE_INDISPONIVEL`) levando
+    à "Estimativa" sem bloquear o envio (D7); o erro de configuração do limitador bloqueando (500); teste de classificação
+    da seção 3.1.4 verde.
 13. **OK do Alfredo** para a PROD-01, por escrito.
 
 ## 11. Decisões pedidas ao Alfredo
@@ -749,12 +798,12 @@ Decididas pelo Alfredo em 06/12, depois do parecer do ChatGPT (GOV-01):
 | # | Pergunta | Decisão (06/12) |
 |---|---|---|
 | D1 | Função nova `fn_cotar_pedido_web` (tradução de ids + frete, cupom, taxa e horário), sem mexer na `fn_cotar_pedido`? | **Sim**: migration 200006 com pgTAP; `search_path` especificado e testado, `pg_temp` por último; dono sem `LOGIN` e sem `BYPASSRLS`; `REVOKE` de `PUBLIC`/`anon`/`authenticated` na mesma transação do `GRANT` à `service_role`; `versao_dados` cobrindo preços, fichas, cupons, frete e horário; sem idempotência (só lê). Seção 2. |
-| D2 | Cotação fora no modo `aviso`: o pedido pelo WhatsApp segue? | **Sim, restrito**: só indisponibilidade transitória comprovada aciona o aviso; configuração, schema, permissão, erro desconhecido e qualquer erro de preço bloqueiam o envio (**reconfirmado em 07/12: a D7 não muda isso**); na falha permitida o total da tela nunca aparece como confirmado. O 503 amplo vira a tabela de classificação. Seções 4 e 4.1. |
+| D2 | Cotação fora no modo `aviso`: o pedido pelo WhatsApp segue? | **Sim, restrito**: só indisponibilidade transitória comprovada aciona o aviso; configuração, schema, permissão, erro desconhecido e qualquer erro de preço bloqueiam o envio (**reconfirmado em 07/12: a D7 não muda isso**); na falha permitida o total da tela nunca aparece como confirmado. O 503 amplo vira a tabela de classificação. Seções 4 e 4.1. **08/12:** vale também para o limitador: o erro de configuração, permissão ou esquema dele é 500 que bloqueia (seção 3.1.4). |
 | D3 | Cardápio do `catalogo` por views no `public`, com dono dedicado? | **Sim**: todas as views seguem o ADR-060 e entram na conferência e na `deriva`; nenhuma view expõe códigos de cupom nem permite enumeração; a validação do cupom fica só na cotação do servidor. Seção 5. |
 | D4 | Ordem das fatias da seção 6 | **Sim**, como está; cupons junto com a SEG-02. |
 | D5 | Separar as variáveis da Preview da Vercel (homologação) da Production (produção) antes de qualquer chave secreta | **Sim**; o Alfredo executa o passo a passo na Vercel e avisa; o Claude Code registra no ADR-064 e confere os logs da homologação. Card VERCEL-ENV. |
 | D6 | Texto das mensagens de erro (seção 9) | **Sim**: card de texto/design, aprovado como os outros. |
-| D7 | O que acontece quando o limitador estoura (ou falha)? | **Aprovada (07/12): o limitador NUNCA impede o pedido.** A cotação não é chamada, o app volta ao aviso com o total marcado como "Estimativa", e o pedido segue pelo WhatsApp, onde uma pessoa confirma. O bloqueio rígido fica só para erro de dados e de preço. Junto: limpeza dos contadores a cada chamada, com limite de tempo, sem `pg_cron`; teste com baldes esparsos; risco residual de saturação no Hobby registrado (3.1.2). Seções 3.1, 3.1.1 e 9. **A D2 não muda** (confirmado em 07/12, noite): a frase vale só para o limitador; erro de configuração, schema, permissão ou desconhecido na cotação continua bloqueando o envio (tabela 4.1). |
+| D7 | O que acontece quando o limitador estoura (ou falha)? | **Aprovada (07/12): o limitador NUNCA impede o pedido.** A cotação não é chamada, o app volta ao aviso com o total marcado como "Estimativa", e o pedido segue pelo WhatsApp, onde uma pessoa confirma. O bloqueio rígido fica só para erro de dados e de preço. Junto: limpeza dos contadores a cada chamada, com limite de tempo, sem `pg_cron`; teste com baldes esparsos; risco residual de saturação no Hobby registrado (3.1.2). Seções 3.1, 3.1.1 e 9. **A D2 não muda** (confirmado em 07/12, noite): a frase vale só para o limitador; erro de configuração, schema, permissão ou desconhecido na cotação continua bloqueando o envio (tabela 4.1). **Precisada em 08/12 (Alfredo):** estouro = 429 "Estimativa"; falha passageira = 503 `LIMITE_INDISPONIVEL` com a mesma "Estimativa"; configuração, permissão ou esquema do limitador = 500 que bloqueia, com log (seção 3.1.4). O 429 não é usado para falha. |
 
 Decisão de 07/12 (Alfredo), já aplicada:
 - nenhum cabeçalho de IP é usado sem um teste de falsificação aprovado;
