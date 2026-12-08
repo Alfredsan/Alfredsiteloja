@@ -185,7 +185,7 @@ duas idas ao banco, a regra do frete e do cupom em TypeScript (contra o ADR-042)
     um entra na lista fechada só depois de dois passos:
     - conferido na documentação oficial;
     - aprovado num **teste de falsificação** na prévia daquela hospedagem. O cabeçalho forjado pelo cliente não pode mudar o
-      valor, testado de duas redes e com IPv6 se houver. O roteiro está na HOST-01, seção 6.4, teste 1.
+      valor, testado de duas redes e com IPv6 se houver. O roteiro está na HOST-01, seção 6.4, teste 6 (Cloudflare, desde 08/12).
 
     A entrada da lista guarda a data e o PR do teste. Sem teste aprovado, a hospedagem usa o **limitador sem IP**
     (seção 3.1.1).
@@ -782,7 +782,7 @@ O Alfredo pretende sair da Vercel por causa do plano Hobby (comparação em `doc
 a direção candidata, **pendente de experimento**, é o **Cloudflare Workers** (com OpenNext), a Vercel fica só para
 homologação e E2E, e o Vercel Pro é o plano B. Neste plano:
 - **Cabeçalho do IP:** `IP_CABECALHO_CONFIAVEL` por hospedagem (seção 3.1), **só depois do teste de falsificação aprovado**
-  na hospedagem (o teste 1 do experimento da Cloudflare está na HOST-01, seção 6; a Netlify foi descartada em 08/12). Sem teste aprovado, vale o limitador sem
+  na hospedagem (o teste 6 do experimento da Cloudflare está na HOST-01, seção 6; a Netlify foi descartada em 08/12). Sem teste aprovado, vale o limitador sem
   IP (3.1.1). O valor da produção é conferido na hospedagem nova antes do critério 12 da seção 10.
 - **Variáveis por ambiente (D5):** o isolamento produção × prévia exigido para a Vercel (VERCEL-ENV) vale igual na hospedagem nova:
   - a prévia aponta só para a homologação;
