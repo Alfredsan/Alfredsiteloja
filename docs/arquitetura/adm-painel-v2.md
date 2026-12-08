@@ -81,8 +81,7 @@ continuam os mesmos, inclusive a mensagem única do TEST-7.
      - **Produção:** um GET da página pública, como um cliente, sem banco e sem login.
      - **Homologação:** o mesmo, pelo `dev:homolog`.
      - O resultado são dois JSON, que têm de ser iguais.
-   - **Pendente: a URL pública da produção**, que veio como "[PREENCHER]". Sem ela, este critério fica sem a ponta da
-     produção.
+   - **URL pública da produção:** `https://alfredsiteloja.vercel.app/` (Alfredo, 08/12).
    - **Lado da homologação, lido em 07/12, só leitura:** 10 categorias, iguais ao `cardapio.json`, nesta ordem:
      Super Promoção (4), Pizzas Promocionais (1), Pizzas Comuns (1), Pizzas Tradicionais (1), Pizzas Especiais (1),
      Refrigerantes lata e 600 ml (3), Pizzas Doces (1), Refrigerantes 1,5 L (4), Refrigerantes 2 L e 2,5 L (5) e
@@ -90,8 +89,37 @@ continuam os mesmos, inclusive a mensagem única do TEST-7.
    - **Achado:** "Refrigerantes lata" e "Pizzas Doces" têm a **mesma `ordem` (5)**. A posição entre as duas depende do
      desempate da consulta. Se a página pública mostrar uma ordem diferente, a causa pode ser essa, e a correção é dado
      (por PR, ADR-064), não painel.
-   - **O `index-mapa` não serve de critério:** ele mostra outra organização (COMBOS, sem "Pizzas Comuns", e as bebidas
-     juntas). É referência visual, não a verdade do cardápio.
+   - **Primeira comparação (08/12), só leitura, sem o banco da produção:**
+     - **Produção:** um GET da página pública, como um cliente, lendo o HTML que o servidor manda.
+     - **Homologação:** consulta só de leitura em `public.*`.
+
+     | Categoria, na ordem da página | Página pública | Homologação |
+     |---|---|---|
+     | Super Promoção | Combo 1, Combo 2, Combo 3, Promoção Chefe da Casa | igual |
+     | Pizzas Promocionais | 6 sabores (Frango c/ Catupiry … Francheddar) | 6, iguais e na mesma ordem |
+     | Pizzas Comuns | 10 sabores (Calabresa … Frango com Mussarela) | 10, iguais |
+     | Pizzas Tradicionais | 14 sabores (Atum … Frango com Cream Cheese) | 14, iguais |
+     | Pizzas Especiais | 5 sabores (À Moda Chefe Paulista … À Moda da Patroa) | 5, iguais |
+     | Bebidas (3 categorias de refrigerante) | só no navegador (ADR-023); o HTML traz só os títulos | lata (3), 1,5 L (4), 2 L e 2,5 L (5) |
+     | Pizzas Doces | 2 sabores (Romeu e Julieta, Brigadeiro) | 2, iguais |
+     | Adicionais | Cobertura extra, Adicional de ingredientes | igual |
+
+     - **Resultado:** nomes e ordem das categorias e sabores **iguais**.
+     - **Ainda faltam, para o critério ficar completo:**
+       - os itens das bebidas, que só aparecem no navegador: extração com o Playwright na página pública, como
+         cliente;
+       - as descrições;
+       - as cores das faixas.
+     - **Na página publicada, a ordem entre "Bebidas" e "Pizzas Doces"** coincide com o desempate de hoje (a
+       `ordem` 5 está repetida). O achado acima continua valendo.
+   - **O `index-mapa` não serve de critério:** é referência visual, não a verdade do cardápio. Diferenças em relação à
+     página pública (08/12), que valem como especificação para o **Codex** atualizar a referência:
+     - "COMBOS" em vez de "Super Promoção";
+     - "Combo Econômico", "Combo Casal" e "Combo Família" em vez de Combo 1, 2 e 3;
+     - **falta a categoria "Pizzas Comuns"**, com os 10 sabores;
+     - "Adicionais e molhos" em vez de "Adicionais".
+     - O resto bate: Promocionais (6), Tradicionais (14), Especiais (5), Doces (2), Bebidas antes de Doces e a
+       Promoção Chefe da Casa.
 3. **Regras do projeto:**
    - `npm test`, `typecheck`, `build` e o `verificar` passam;
    - só os tokens do tema;
@@ -115,7 +143,8 @@ painel admin pelo `refAdmin` **sempre que a página roda fora do runtime do Clau
   - uma tela de "administração" da pizzaria aberta numa URL pública;
   - os códigos dos cupons ativos à mostra no painel. A D3 do ARQ-07 tira os códigos de cupom da leitura pública, mas
     eles também estão no código-fonte do HTML.
-- **Pendente:** quem fez as mudanças sem commit (`refAdmin` e `ropositorio_githob.txt`) veio como "[PREENCHER]".
+- **Autor das mudanças sem commit** (`refAdmin` e `ropositorio_githob.txt`): **o Alfredo** (08/12). Elas não passaram
+  pelo Codex nem por revisão. O item 2 abaixo corrige o `refAdmin`.
 
 **Proposta para fechar** (o Codex edita, o Alfredo valida, o Claude Code revisa o diff):
 1. **Agora, sem código:** tirar o deploy do ar ou ativar a senha do site na Netlify, até o item 2.
