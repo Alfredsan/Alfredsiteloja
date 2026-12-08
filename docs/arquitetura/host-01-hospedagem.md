@@ -26,7 +26,7 @@
 >   fica como **item de análise, não como pré-requisito** (seções 3 e 6).
 > - **Pagamento: restrição do projeto.** Só **redirecionamento externo** para a InfinitePay (ou finalizar pelo
 >   WhatsApp), sem coletar dado de cartão no nosso domínio. **Iframe está FORA** (seção 1.1).
-> - As fontes do pagamento passam a ser a **documentação oficial da InfinitePay**. O artigo sobre o Lovable saiu (seção 1.1,
+> - As fontes do pagamento passam a ser a **documentação oficial da InfinitePay**. O artigo sobre o Lovable deixou de ser fonte (seção 1.1,
 >   "Fontes").
 >
 > **Fontes:** documentação e termos oficiais de cada empresa, lidos em 07/12/2026, com a data de atualização de cada página
