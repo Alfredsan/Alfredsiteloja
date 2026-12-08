@@ -25,6 +25,17 @@
 > chamada, com limite de tempo e sem depender de `pg_cron`; o teste com baldes esparsos; e o risco residual de saturação
 > (seção 3.1.2).
 >
+> **Revisão de 08/12, pedido do Alfredo:** o **contrato de acesso do limitador** ficou fechado (seção 3.1.3):
+> - quem é dono da tabela e da função;
+> - privilégios e políticas explícitas para a função `SECURITY DEFINER` inserir, atualizar e apagar;
+> - `search_path` fixo com `pg_temp` por último;
+> - `EXECUTE` seletivo;
+> - testes de acesso direto negado para `anon` e `authenticated`, e de execução e limpeza pela função.
+>
+> Na lista de cabeçalhos de IP, a Cloudflare (`CF-Connecting-IP`) passa a ser a candidata, sujeita ao teste de
+> falsificação. O experimento também confere se o plano gratuito tem regra de limite de requisições. A Netlify foi
+> descartada (HOST-01, 08/12).
+>
 > **Produção:** nada aqui toca a produção. A fase de produção do banco (PROD-01) só começa depois dos critérios da seção 10.
 
 ## 0. Resumo em cinco linhas
@@ -161,10 +172,14 @@ duas idas ao banco, a regra do frete e do cupom em TypeScript (contra o ADR-042)
     **Mesmo documentado, só entra na lista depois do teste de falsificação** numa prévia da Vercel (decisão do Alfredo,
     07/12). O roteiro é o mesmo do teste 1 da HOST-01, seção 6.4.
   - **Outra hospedagem (HOST-01):** o cabeçalho que a documentação **dela** garante ser escrito pela plataforma:
-    - **Cloudflare:** `CF-Connecting-IP`, documentado;
+    - **Cloudflare (Workers), candidata desde 08/12 (HOST-01):** `CF-Connecting-IP`, documentado como escrito pela
+      Cloudflare na borda. **Candidato, não aprovado:** só entra na lista depois do teste de falsificação no experimento da
+      HOST-01 (seção 6). O teste inclui pedido com `CF-Connecting-IP`, `X-Forwarded-For` e `True-Client-IP` forjados pelo
+      cliente, de duas redes e com IPv6. O experimento também confere se o **plano gratuito tem regra de limite de
+      requisições** no WAF e com que limites (quantas regras, período, chave de contagem). Se tiver, ela entra como camada
+      **extra**; o contador no Postgres continua sendo o caminho principal;
     - **Fly.io:** `Fly-Client-IP`, documentado, mas vira o IP do proxy se houver outro na frente;
-    - **Netlify:** **não** achei na documentação (07/12) um cabeçalho nomeado como confiável. Ela documenta só o `context.ip` das
-      funções. Precisa de prova antes de entrar na lista.
+    - **Netlify:** **descartada como hospedagem** (08/12, HOST-01). Não entra na lista.
     
     **Regra (decisão do Alfredo, 07/12): nenhum cabeçalho de IP é usado antes de passar num teste de falsificação.** Cada
     um entra na lista fechada só depois de dois passos:
@@ -231,6 +246,84 @@ duas idas ao banco, a regra do frete e do cupom em TypeScript (contra o ADR-042)
     **continua BLOQUEANDO o envio**, como na tabela 4.1. O aviso com "Estimativa" vale para dois casos: o limitador
     (estouro ou falha) e a indisponibilidade transitória comprovada da tabela 4.1.
 - **Regra de firewall da plataforma:** é camada **extra e opcional**, quando a hospedagem oferecer. Não substitui o contador.
+
+#### 3.1.3 Contrato de acesso do limitador (08/12, pedido do Alfredo)
+
+Fecha quem é dono de quê, quem pode o quê e como se prova. Vale para a migration do limitador (PR 3 da seção 12). **Nada
+aqui foi aplicado**: é o contrato que a migration e o pgTAP têm de cumprir.
+
+**Duas roles dedicadas, separadas** (padrão ADR-060; o vínculo de administração é o mesmo aceito na `vw_bairros_web_dono`):
+| Role | Atributos | Dono de | Para quê |
+|---|---|---|---|
+| `limites_dono` | `NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION`, sem membros além do vínculo ADR-060 | `limites.cotacao_janela` | só ser dona; nunca executa nada |
+| `fn_limite_cotacao_dono` | os mesmos | `public.fn_limite_cotacao` | identidade da função `SECURITY DEFINER` |
+
+- **Por que duas:** se a dona da tabela fosse a mesma role da função, a função passaria por cima da RLS como dona (sem
+  `FORCE`) e teria todos os privilégios implícitos de dono (`TRUNCATE`, `ALTER`, `DROP`). Separadas, tudo o que a função
+  pode fazer está escrito em `GRANT` e em política, e é testável.
+- **Schema `limites`:** dono `postgres` (a mesma dona dos outros schemas do projeto). **Não** entra nos esquemas expostos
+  pela API (Settings → API). `REVOKE ALL ON SCHEMA limites FROM PUBLIC, anon, authenticated, service_role`;
+  `GRANT USAGE ON SCHEMA limites TO fn_limite_cotacao_dono`. Ninguém tem `CREATE` nele, além da dona do schema.
+- **Troca de dono:** o Postgres exige que a nova dona tenha `CREATE` no schema do objeto. A migration dá `CREATE` **só
+  durante a transação** (`GRANT CREATE ON SCHEMA limites TO limites_dono` → `ALTER TABLE … OWNER TO limites_dono` →
+  `REVOKE CREATE …`; o mesmo para `fn_limite_cotacao_dono` no `public`) e o pgTAP prova que, no fim, nenhuma das duas
+  tem `CREATE` em schema nenhum.
+
+**Tabela `limites.cotacao_janela`:**
+- `ALTER TABLE … ENABLE ROW LEVEL SECURITY` **e `FORCE ROW LEVEL SECURITY`** (a dona também passa pela RLS);
+- `REVOKE ALL ON TABLE … FROM PUBLIC, anon, authenticated, service_role`, na mesma transação, **depois** de criar, para
+  neutralizar privilégio padrão (`pg_default_acl`) que o projeto tenha para objetos novos;
+- `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE … TO fn_limite_cotacao_dono`. Sem `TRUNCATE`, `REFERENCES` nem `TRIGGER`.
+  O `SELECT` é exigido pelo `ON CONFLICT DO UPDATE … RETURNING` e pela busca da limpeza; o `UPDATE`, pelo `FOR UPDATE`;
+- **políticas explícitas, todas `TO fn_limite_cotacao_dono`** (nenhuma para outra role; sem política = negado):
+  | Política | Comando | Regra |
+  |---|---|---|
+  | `lim_ler` | `SELECT` | `USING (true)` (a função precisa ver a linha do balde e as velhas) |
+  | `lim_inserir` | `INSERT` | `WITH CHECK (n = 1 AND janela = date_trunc('minute', now()))`: só nasce a janela do minuto atual, com 1 |
+  | `lim_contar` | `UPDATE` | `USING (janela = date_trunc('minute', now()))` e `WITH CHECK (janela = date_trunc('minute', now()) AND n >= 1)`: só conta no minuto atual, sem mudar de janela |
+  | `lim_limpar` | `DELETE` | `USING (janela < now() - interval '10 minutes')`: só apaga janela velha |
+
+  O `now()` é o início da transação, igual na função e na política; a virada do minuto não separa as duas.
+
+**Função `public.fn_limite_cotacao(p_chave bytea, p_limite integer) returns jsonb`:**
+- `SECURITY DEFINER`, dona `fn_limite_cotacao_dono`, `VOLATILE`;
+- **`SET search_path = pg_catalog, pg_temp`** (`pg_temp` por último), com **todo** nome qualificado
+  (`limites.cotacao_janela`). O `limites` sai do `search_path` (antes estava na revisão de 07/12): com os nomes
+  qualificados ele não é necessário, e um caminho menor é menos superfície;
+- `SET statement_timeout = '300ms'`, `SET lock_timeout = '50ms'` (D7);
+- `p_limite` fora da lista fechada da função (hoje: 10, 30 e o global) = `raise exception` (vira falha do limitador, D7);
+  `p_chave` nulo ou fora do formato (32 bytes do HMAC + prefixo) = `raise exception`;
+- **`EXECUTE` seletivo:** `REVOKE ALL ON FUNCTION … FROM PUBLIC, anon, authenticated`; `GRANT EXECUTE … TO
+  service_role`. Na mesma transação, para neutralizar o privilégio padrão do Supabase no `public`;
+- nenhuma outra função nova de `SECURITY DEFINER` neste PR.
+
+**Testes (pgTAP no Postgres local, mais a chamada HTTP na homologação):**
+| # | Caso | Esperado |
+|---|---|---|
+| L1 | `anon` e `authenticated`: `has_schema_privilege(… 'limites', 'USAGE')`, e `has_table_privilege` de cada privilégio na tabela | todos `false` |
+| L2 | `SET ROLE anon` / `authenticated` / `service_role`: `SELECT`, `INSERT`, `UPDATE`, `DELETE` e `TRUNCATE` direto na tabela | `permission denied` em todos (a `service_role` só usa a função) |
+| L3 | `anon` e `authenticated`: `SELECT public.fn_limite_cotacao(…)` | `permission denied`; `service_role`: executa |
+| L4 | `proacl` explodido da função | só `service_role` com `EXECUTE` (e a dona); nenhum `PUBLIC` |
+| L5 | `prosecdef`, dona, `proconfig` | `true`; `fn_limite_cotacao_dono`; `search_path=pg_catalog, pg_temp` termina em `pg_temp`; os dois tempos presentes |
+| L6 | Roles `limites_dono` e `fn_limite_cotacao_dono` | atributos da tabela acima; nenhuma com `CREATE` em schema; vínculos só os do ADR-060 (vê-se também na V7 da `deriva`) |
+| L7 | Tabela: dona, `relrowsecurity`, `relforcerowsecurity`, `relacl` explodido | `limites_dono`; `true`; `true`; só `fn_limite_cotacao_dono` com `SELECT/INSERT/UPDATE/DELETE` |
+| L8 | Execução pela função: 1ª chamada do balde, 2ª, 31ª com limite 30 | `n` = 1, 2, 31; `permitido` = true, true, false |
+| L9 | Limpeza pela função: 120 linhas de janelas com 11 a 60 minutos (inseridas pelo teste como superusuário), depois 1 chamada; depois mais 2 | apaga exatamente 50 por chamada; linhas com menos de 10 minutos ficam |
+| L10 | `SET ROLE fn_limite_cotacao_dono` direto (simula o corpo da função): apagar linha recente, inserir com `n = 5`, inserir janela de outro minuto, mudar a `janela` num `UPDATE`, `TRUNCATE` | todos recusados pela política ou pela falta de privilégio |
+| L11 | `search_path` sequestrado: o chamador cria `pg_temp.cotacao_janela` e define `search_path = pg_temp, public` antes de chamar | a função grava na tabela de verdade; a temporária fica vazia |
+| L12 | `p_limite` fora da lista, `p_chave` nulo ou curto | exceção na função (a classificação na rota depende do ponto aberto abaixo) |
+| L13 | Homologação, só leitura: `GET /rest/v1/cotacao_janela` com `Accept-Profile: limites` e a chave pública | 406 `PGRST106` (schema não exposto) |
+| L14 | Concorrência real (já prevista acima: 200 chamadas em 20 conexões, 10 rodadas) | exatamente 30 permitidas por rodada |
+
+Os casos L1 a L7 entram também na conferência da `deriva` quando ela for ampliada (seção 3 do `acao-deriva.md`, V3, V4 e V7).
+
+**Ponto aberto para o Alfredo (achado em 08/12, sem mudança no texto):** a seção 3.1 (D7) diz que a falha do próprio
+limitador, **inclusive "erro inesperado"**, vira 429 `LIMITE_INDISPONIVEL` com o pedido como estimativa, e o teste da 3.1.1
+diz o mesmo para "o banco recusando a função". Mas a tabela 4.1 classifica "falha do limitador que não seja tempo
+esgotado ou conexão" como **Configuração, 500, bloqueia**. As duas não valem juntas para uma permissão negada ou uma
+exceção da função. Proposta: falha **transitória** (tempo, conexão, 5xx do PostgREST) = 429 estimativa (D7); erro de
+**configuração** (função ausente, permissão negada, `p_limite` fora da lista, `LIMITE_MODO` inválido) = 500 que bloqueia,
+como a D2, porque esconder um erro de configuração atrás da "Estimativa" o deixaria passar despercebido. Decisão do Alfredo.
 
 #### 3.1.2 Risco residual: saturação do caminho até o banco (registrado pela D7, 07/12)
 
@@ -685,9 +778,11 @@ Decisão de 07/12 (Alfredo), já aplicada:
 
 ## 13. Hospedagem (HOST-01, 07/12): o que muda neste plano
 
-O Alfredo pretende sair da Vercel por causa do plano Hobby (comparação em `docs/arquitetura/host-01-hospedagem.md`). Neste plano:
+O Alfredo pretende sair da Vercel por causa do plano Hobby (comparação em `docs/arquitetura/host-01-hospedagem.md`). **08/12:**
+a direção candidata, **pendente de experimento**, é o **Cloudflare Workers** (com OpenNext), a Vercel fica só para
+homologação e E2E, e o Vercel Pro é o plano B. Neste plano:
 - **Cabeçalho do IP:** `IP_CABECALHO_CONFIAVEL` por hospedagem (seção 3.1), **só depois do teste de falsificação aprovado**
-  na hospedagem (o teste 1 do experimento da Netlify está na HOST-01, seção 6). Sem teste aprovado, vale o limitador sem
+  na hospedagem (o teste 1 do experimento da Cloudflare está na HOST-01, seção 6; a Netlify foi descartada em 08/12). Sem teste aprovado, vale o limitador sem
   IP (3.1.1). O valor da produção é conferido na hospedagem nova antes do critério 12 da seção 10.
 - **Variáveis por ambiente (D5):** o isolamento produção × prévia exigido para a Vercel (VERCEL-ENV) vale igual na hospedagem nova:
   - a prévia aponta só para a homologação;
