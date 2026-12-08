@@ -416,7 +416,43 @@ permissão de link. **Prova de que o teste pega erro:** com duas mutações no w
 "deriva"; a trava `HEAD = origin/main` desligada), 3 casos reprovaram (T16, T18 DIFF, T19). Os 66 testes do
 `testar-supabase-alvo.sh` continuam passando (o `corrigir` não mudou).
 
-**Fica para as próximas fatias** (cada uma com PR e OK próprios):
+**Cobertura da fatia 1 contra T1 a T32 (pedido do Alfredo, 08/12, tarde):**
+
+| Teste | Fatia 1 | Casos no `testar-deriva.sh` |
+|---|---|---|
+| T1 a T6 | **coberto** | 1 a 9 |
+| T7 | **coberto**, menos o caso do link simbólico (`SKIP` no Windows sem permissão de link; roda no Linux) | 10 a 13 |
+| T8 a T11 | **coberto** | 14 a 19 |
+| T12 | não: fatia 6 (determinismo em dois Postgres) | — |
+| T13 | não: fatia 3 (`push`) | — |
+| T14 | **parcial:** só a **gravação** da ficha (prazo, commit, referência, saída, id no registro; nenhuma ficha com deriva ou erro). A **exigência e o consumo** pelo lançador do E2E são da fatia 2 | 23 a 25 |
+| T15 | **coberto** para saída, registro, ficha e argumentos | 22 |
+| T16 | **coberto** | 26, 27 |
+| T17 | não: fatia 3 | — |
+| T18, T19 | **coberto** | 28 a 35 |
+| T20, T21 | não: fatia 3 | — |
+| T22 | não: fatia 6 | — |
+| T23 | não: fatia 3 (`carga`) | — |
+| T24, T25 | **coberto** | 36 a 40 |
+| T26 | não: fatia 3 | — |
+| T27 | não: fatia 2 | — |
+| T28 a T32 | não: fatia 5 | — |
+
+Além disso: argumento desconhecido e `--simular` repetido recusam (20, 21); controle do estado limpo (41); o wrapper não
+usa `eval` (42); o wrapper de verdade fixa o `origin` oficial (43). **Resumo:** 17 dos 32 cobertos por inteiro (T1 a
+T11, T15, T16, T18, T19, T24, T25; o T7 com um caso em `SKIP` no Windows), 1 parcial (T14), 14 para as fatias 2, 3, 5 e 6.
+
+**Nenhum banco real foi tocado (conferido em 08/12):**
+- o teste põe um `docker` **falso** na frente do `PATH` (`$BIN/docker`): ele só grava os argumentos num log e devolve a
+  saída de um arquivo do próprio teste. Nenhum `psql` roda, e nenhuma conexão é aberta;
+- o arquivo de ambiente do teste é **gerado** por ele, com senha `x` de mentira; o `.env` e o KeePassXC não são lidos;
+- o `origin` é um repositório local temporário (`ORIGEM_OFICIAL` trocado na **cópia** do wrapper); o caso 43 confere que o
+  wrapper de verdade continua com o `origin` oficial;
+- o wrapper de verdade **não foi executado** contra a homologação nem contra a produção nesta fatia.
+
+**Ordem (decisão do Alfredo, 08/12, tarde):** as fatias 2 a 6 **não** começam antes da **auditoria da fatia 1**.
+
+**Fica para as próximas fatias** (cada uma com PR e OK próprios, depois da auditoria da fatia 1):
 | Fatia | O que é | Testes |
 |---|---|---|
 | 2 | O lançador do E2E (`scripts/e2e-homolog.mjs`) **exige e consome** a ficha (rename atômico para `.usada`, prazo, commit, referência, linha do registro). Hoje ele não exige: o E2E roda como em 08/12 (127/127) | T14, T27 |
