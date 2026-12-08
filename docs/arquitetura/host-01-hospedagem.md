@@ -20,6 +20,15 @@
 >   chave pública.
 > - A seção 1 registra as cláusulas 2.2.1(h) e 2.6 dos termos da Cloudflare e a questão do iframe da InfinitePay.
 >
+> **Revisão de 08/12 (tarde), respostas do Alfredo:**
+> - **Domínio:** ainda **não existe nem foi comprado**. O único site é o da Vercel, só para visualização. O domínio será
+>   comprado no fim, com o DNS na Cloudflare. O experimento roda no `*.workers.dev`. "O que muda para domínio e DNS"
+>   fica como **item de análise, não como pré-requisito** (seções 3 e 6).
+> - **Pagamento: restrição do projeto.** Só **redirecionamento externo** para a InfinitePay (ou finalizar pelo
+>   WhatsApp), sem coletar dado de cartão no nosso domínio. **Iframe está FORA** (seção 1.1).
+> - As fontes do pagamento passam a ser a **documentação oficial da InfinitePay**. O artigo sobre o Lovable saiu (seção 1.1,
+>   "Fontes").
+>
 > **Fontes:** documentação e termos oficiais de cada empresa, lidos em 07/12/2026, com a data de atualização de cada página
 > quando ela mostra uma. Onde a página não diz, está escrito **"não confirmado"**. Preços em dólar, sem impostos, sujeitos
 > a mudança.
@@ -50,24 +59,37 @@
 | **Fly.io** | Não há plano gratuito no sentido usual: há um crédito de US$ 5 por mês na conta pessoal com cartão cadastrado. Não achei cláusula de "não comercial" nas páginas de preço e de plano. | **Não confirmado** nos termos. Na prática, é pago por uso. |
 | **Vercel Pro** | US$ 20 por mês, com 1 assento e US$ 20 de crédito de uso (`vercel.com/docs/plans/pro`, atualizado em 15/09/2026). | É o plano da Vercel para uso comercial. |
 
-### 1.1 Pagamento e a cláusula 2.2.1(h) da Cloudflare (08/12)
+### 1.1 Pagamento: restrição do projeto (decisão do Alfredo, 08/12)
 
-- **Como fica o pagamento (P3e):** **inteiramente na página ou no redirecionamento da InfinitePay.** Nenhum campo de cartão
-  no nosso domínio; o app só gera o link do checkout pela API da InfinitePay e manda o cliente para lá. A confirmação vem
-  por webhook (e consulta de status) no servidor.
-- **Iframe:** **não confirmado.**
-  - **InfinitePay:** a documentação do checkout integrado (`infinitepay.io/checkout-documentacao`, lida em 08/12)
-    descreve **redirecionamento** para o link e uma URL de volta depois do pagamento. **Não fala de iframe.** O único
-    indício achado é um artigo da própria InfinitePay sobre o Lovable, que diz que o checkout **não abre** dentro da
-    prévia do Lovable, que roda em iframe. Isso sugere que a página bloqueia ser emoldurada, mas não prova. Para
-    confirmar: conferir os cabeçalhos `X-Frame-Options` e `Content-Security-Policy: frame-ancestors` do checkout (um
-    `GET` de leitura) e perguntar ao suporte da InfinitePay;
-  - **cláusula 2.2.1(h):** um iframe da InfinitePay dentro da nossa página deixa o cartão sendo digitado **num domínio
-    da InfinitePay**, mas **numa página da nossa propriedade web**. A leitura literal ("process or collect … on any web
-    property that is receiving Free Services") **pode alcançar** esse caso. Não é parecer jurídico.
-  - **Recomendação:** **redirecionamento, nunca iframe**, enquanto o site estiver num serviço gratuito da Cloudflare. Assim
-    a coleta acontece fora da nossa propriedade, e a questão da cláusula não se coloca. Se um dia o iframe for desejado,
-    perguntar antes à Cloudflare e à InfinitePay, ou usar o plano pago.
+**Restrição:** o pagamento acontece **só por redirecionamento externo** para a página da InfinitePay, ou o pedido é
+finalizado pelo WhatsApp. **Nenhum campo de cartão e nenhuma coleta de dado de cartão no nosso domínio. Iframe e modal
+estão FORA.** Isso vale para qualquer hospedagem e qualquer plano, e só muda por ADR.
+
+**O que a documentação da InfinitePay diz** (`infinitepay.io/checkout-documentacao`, lida em 08/12; a página não mostra
+data de atualização):
+- o servidor do lojista cria o link (`POST https://api.checkout.infinitepay.io/links`) e *"Leve o comprador até a URL do
+  link que vem na resposta"*. Na página da InfinitePay, o comprador *"só precisa preencher os dados de pagamento"*;
+- **iframe:** *"Por segurança, a página não pode ser embutida em iframe ou modal."* E: *"Não existe API que devolva o
+  código Pix ou QR Code, nem checkout transparente, SDK ou tokenização de cartão."* Então o iframe nem é tecnicamente
+  possível, além de estar fora por decisão;
+- **volta e confirmação:** `redirect_url` opcional (o cliente clica em "Continuar" e volta com `receipt_url`,
+  `order_nsu`, `slug`, `capture_method` e `transaction_nsu`); `webhook_url` com os eventos `created`, `paid`, `settled`,
+  `canceled`, `refunded` e `payment_failed`;
+- **para a P3e (registrado, não decidido aqui):** *"O webhook não tem assinatura."* A página recomenda confirmar cada aviso
+  em `POST https://api.checkout.infinitepay.io/payment_check`. O servidor **nunca** marca um pedido como pago só pelo
+  webhook: confirma pela consulta. *"Não existe ambiente de testes (sandbox)"*: o botão de teste cria um link real.
+
+**Cláusula 2.2.1(h) da Cloudflare:** com só redirecionamento, a coleta do cartão acontece na propriedade da InfinitePay,
+fora da nossa. A cláusula não se coloca. (Um iframe na nossa página é que poderia ser alcançado pela leitura literal;
+como ele está fora, o ponto fica encerrado.) Não é parecer jurídico.
+
+**Fontes desta seção e para que serviram:**
+- **documentação oficial da InfinitePay** (acima): é a fonte do fluxo, do iframe, do webhook e do sandbox;
+- **Self-Serve Subscription Agreement da Cloudflare**, cláusulas 2.2.1(h) e 2.6;
+- **o artigo do blog da InfinitePay sobre o Lovable** (`infinitepay.io/blog/pix-no-lovable`): foi usado **só** na
+  revisão de 08/12 (manhã), como **indício indireto** de que o checkout não abre dentro de um iframe, porque a prévia do
+  Lovable roda em iframe. Ele **não** é fonte de nenhuma regra e foi **substituído** pela frase da documentação oficial.
+  O projeto **não** usa o Lovable.
 
 ## 2. Comparação pelos critérios do Alfredo
 
@@ -111,7 +133,8 @@
 ## 3. Plano de virada (qualquer destino)
 
 1. **Preparar sem tocar no ar:**
-   - criar o projeto na hospedagem nova, ligado ao mesmo repositório, com a **produção pausada** (sem domínio);
+   - criar o projeto na hospedagem nova, ligado ao mesmo repositório, com a **produção pausada** (sem domínio). Em
+     08/12 **não há domínio**: ele será comprado no fim, com o DNS na Cloudflare;
    - variáveis por ambiente com o mesmo isolamento do D5:
      - prévia só com a homologação;
      - segredo da prévia só em branches confiáveis;
@@ -124,7 +147,10 @@
    - teste de falsificação do cabeçalho de IP (seção 2, ARQ-07 3.1);
    - rollback ensaiado.
 3. **A Vercel segue no ar** até o passo 2 estar todo verde, com evidência no cofre.
-4. **Troca de DNS:**
+4. **Domínio e DNS (item de análise, não pré-requisito; 08/12):** hoje **não há domínio** nem DNS para trocar. O site da
+   Vercel é só para visualização. Quando o domínio for comprado (no fim), o DNS fica na Cloudflare desde o início, e não
+   há "virada" de registro: o domínio nasce apontando para a hospedagem escolhida. Os passos abaixo só valem **se** um
+   dia houver um domínio já em uso para trocar:
    - **um dia antes,** baixar o TTL dos registros do domínio para 300 s e esperar o TTL antigo vencer;
    - **horário de baixo movimento,** fora do expediente da pizzaria (por exemplo, de manhã cedo num dia de semana), com o
      Alfredo presente;
@@ -159,8 +185,8 @@
 ## 5. Pendências antes de decidir (08/12)
 
 1. **Experimento na Cloudflare (seção 6)**, com os nove testes aprovados.
-2. **Iframe da InfinitePay** (seção 1.1): confirmar os cabeçalhos do checkout e com o suporte. Até lá, vale só o
-   redirecionamento.
+2. ~~Iframe da InfinitePay~~ **Encerrado em 08/12:** iframe FORA por decisão do Alfredo, e a documentação da InfinitePay
+   diz que a página não pode ser embutida (seção 1.1).
 3. **Uso comercial no Workers Free:** a página não trata do assunto. Perguntar ao suporte da Cloudflare e registrar a
    resposta, ou decidir pelo Paid (US$ 5).
 4. Para a Vercel Hobby, perguntar ao suporte se o uso atual é comercial (o texto dos termos indica que sim). Com a
@@ -183,8 +209,8 @@
 - Só duas variáveis reais: `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, da **homologação**
   (`lyxlfhoajxqsdxodlqph`). O Alfredo digita os valores direto no painel ou no `wrangler secret`/`vars`, e não os cola em
   conversa com nenhuma IA.
-- **Sem domínio próprio** e **sem mexer no DNS:** só `*.workers.dev`. A zona do domínio da pizzaria **não** é levada para a
-  Cloudflare durante o experimento.
+- **Sem domínio próprio** e **sem mexer no DNS:** só `*.workers.dev`. Em 08/12 a pizzaria **não tem domínio** (será
+  comprado no fim).
 - **Sem pedidos reais nem dados de clientes.** A homologação só tem dados de teste.
 - **Branch própria** `exp/host01-cloudflare`, a partir da `main`, **nunca mesclada**. Ela leva o adaptador (OpenNext; o
   vinext entra como segunda tentativa se o OpenNext falhar no build), o `wrangler` e a rota de diagnóstico (6.4).
@@ -240,17 +266,16 @@ usa chave, não guarda nada.
 | 8 | **Logs e retenção** | Achar nos Workers Logs as chamadas dos testes 2, 3 e 6; anotar a retenção que o painel mostra. A documentação diz **3 dias** no Free até 01/12/2026 e, a partir de 01/12/2026, a cobrança de Observability com **7 dias** e 0,5 GB por dia (se estourar, para de gravar até 00:00 UTC) | os logs existem, sem segredo, e a retenção real fica anotada. Ela muda o prazo das conferências por log (#78, 7.7) |
 | 9 | **Rollback** | Publicar duas versões (a segunda com um texto diferente na rota de diagnóstico) e voltar à primeira pelo `wrangler rollback` (ou pelo painel); medir o tempo até a rota devolver o texto antigo | volta em até 2 minutos. Anotar que o rollback **não** volta recursos ligados ao Worker (variáveis, bindings) |
 
-**Domínio e DNS (só leitura de documentação no experimento, nada muda):** o domínio próprio num Worker pede a **zona DNS
-na Cloudflare** (trocar os nameservers do registro do domínio) ou, no plano pago, outra configuração. Anotar: onde o
-domínio está hoje, o que muda nos nameservers e nos registros (incluindo e-mail, se o domínio tiver), quanto tempo a
-troca leva e como voltar. A virada de verdade segue a seção 3 (TTL baixo antes, horário de pouco movimento, valores
-antigos anotados, Vercel no ar por uma semana).
+**Domínio e DNS (item de análise, NÃO pré-requisito; só leitura de documentação, nada muda):** o domínio ainda não existe.
+Anotar, para quando ele for comprado: como ligar um domínio próprio a um Worker (*Custom Domain* ou rota, com a zona DNS na
+Cloudflare), o que precisa ser configurado no registro (nameservers da Cloudflare), o certificado automático, e os
+registros de e-mail se o domínio tiver e-mail. O resultado do experimento **não depende** deste item.
 
 ### 6.5 O que cada resultado decide
 
 | Resultado | Consequência |
 |---|---|
-| Todos aprovam | A Cloudflare continua candidata. Faltam a pergunta do uso comercial no Free (pendência 3) e o iframe (pendência 2). A decisão é do Alfredo, por ADR. |
+| Todos aprovam | A Cloudflare continua candidata. Falta a pergunta do uso comercial no Free (pendência 3). A decisão é do Alfredo, por ADR. |
 | Teste 1 ou 2 reprova no Free | Repetir os dois com o **Workers Paid (US$ 5)** só se o Alfredo autorizar o gasto; senão, plano B. |
 | Teste 3, 4, 5 ou 7 reprova | A Cloudflare sai. **Plano B: Vercel Pro**, contratado quando a fase de produção do banco (#78) começar. |
 | Teste 6 reprova | Só serve com o **limitador sem IP** (ARQ-07, 3.1.1). O Alfredo decide se aceita. |
