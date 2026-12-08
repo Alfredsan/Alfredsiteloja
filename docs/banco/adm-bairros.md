@@ -20,6 +20,13 @@
 > - **controles completos das funções `SECURITY DEFINER`** (seção 2.4);
 > - **proposta para fechar o caminho antigo de escrita** em `public.bairros` por `public.admins` (seção 2.5).
 >
+> **Decisões do Alfredo (08/12, tarde):**
+> - **esperar a mudança de leitura do site; NÃO gravar em duas tabelas** (seção 2.5);
+> - **trava:** a ativação de bairros (a tela e o script dos 33) **só entra depois que o site ler a `vw_bairros_web`**
+>   (seções 2.5 e 3);
+> - a pergunta "se os 10 bairros atuais não têm polo, o que a materialização faz?" está respondida na seção 2.1, com o
+>   teste B16 (taxa bairro a bairro, antes e depois).
+>
 > Continua **só documento**: nada foi implementado nem aplicado.
 
 ## 1. O que existe hoje (lido em 07/12, sem mudar nada)
@@ -64,6 +71,34 @@
      fica numa constante da migration; mudar o teto é por PR;
   5. `ativo boolean not null default false`. Os bairros que já existem mantêm o valor de hoje;
   6. colunas `atualizado_por uuid` e `atualizado_em timestamptz`, preenchidas **só pelas funções** (2.4).
+
+**E se os 10 bairros atuais não têm polo? (pergunta do Alfredo, 08/12)**
+- **O que os arquivos mostram:** o `public.bairros` **não tem coluna de polo**. Os 10 bairros de hoje (`supabase/seed.sql`
+  e a carga da homologação) têm **cada um a sua taxa**, e a carga do `catalogo` veio deles. Então os 10 devem estar com
+  `polo_id` nulo e `taxa` preenchida. **Não confirmei no banco:** o CSV da carga não está no repositório, e não fiz consulta
+  em banco real. A conferência é o passo 0 abaixo.
+- **Nesse caso, o passo 2 (materializar) não muda nenhuma linha:** o `update … where polo_id is not null and taxa is null`
+  afeta 0 linhas e não grava nada no histórico. O passo existe para o caso de haver algum vizinho (por exemplo, se os 33
+  da expansão entrarem antes desta migration com polo). Hoje ele é um passo vazio, e isso tem de aparecer no relatório.
+- **Passo 0, novo (pré-checagem que informa, dentro da migration):** antes de tudo, a migration conta e mostra:
+  quantos bairros há, quantos têm `polo_id`, quantos têm `taxa` nula. Ela **para** se:
+  - houver bairro **sem** polo e com `taxa` nula (o `CHECK` atual não deixa, mas a migration não confia nisso);
+  - houver vizinho cujo polo tenha `taxa` nula ou esteja em outra loja;
+  - a contagem de linhas materializadas no passo 2 for diferente da contagem de vizinhos com `taxa` nula do passo 0.
+- **Na homologação, antes de escrever a migration:** uma consulta só de leitura (`select count(*) filter (where polo_id is
+  not null), count(*) filter (where taxa is null), count(*) from catalogo.bairros`), feita pelo Alfredo ou pelo wrapper, e
+  registrada no PR. Esperado hoje: `0, 0, 10`.
+
+**Teste B16 (taxa bairro a bairro, antes e depois):** dentro da transação da migration (e no pgTAP local, com os 10
+bairros da semente mais um vizinho e um polo plantados):
+1. antes do passo 1, guardar numa tabela temporária, para **cada** bairro, `(id, codigo, taxa_efetiva)`, onde a taxa
+   efetiva é a que a `vw_bairros_web` mostra hoje: `coalesce(p.taxa, b.taxa)`. Bairros fora da view (inativos, ou com
+   polo inativo) entram também, com a mesma expressão, sem o filtro de visibilidade;
+2. depois do passo 6, comparar com `b.taxa` de cada linha: um `full join` por `id` tem de dar **zero diferenças** e
+   **zero linhas sem par**; qualquer diferença faz `raise exception` com o `codigo`, e a transação volta;
+3. comparar também a `vw_bairros_web` antes e depois: o mesmo conjunto de `(id, nome, cidade, taxa)`, linha a linha;
+4. no pgTAP, um caso negativo: alterar de propósito a taxa de um bairro entre o antes e o depois, e o teste tem de
+   reprovar com o código dele.
 - **O polo fica fora desta fatia.** A coluna `polo_id` e a FK `bairros_polo_mesma_loja` ficam como estão, mas **não
   decidem mais a taxa**. O que muda junto:
   - a `vw_bairros_web` passa a mostrar `b.taxa` (taxa própria), no lugar do `coalesce`. A condição de visibilidade
@@ -171,6 +206,7 @@
   | B13 | Roles: atributos, vínculos, `CREATE` em schema | conforme a tabela acima; nenhum `CREATE` |
   | B14 | Migration: vizinho com taxa nula | recebe a taxa atual do polo, com uma linha no histórico (`origem = 'migration'`); polo com taxa acima de 50 faz a migration parar |
   | B15 | `vw_bairros_web` depois da migration | mostra a taxa própria; a visibilidade do vizinho é a de antes |
+  | B16 | Taxa bairro a bairro, antes e depois da migration (seção 2.1) | zero diferenças e zero linhas sem par; com os 10 de hoje sem polo, o passo 2 muda 0 linhas e o histórico não ganha linhas; o caso negativo reprova com o código |
 
 ### 2.5 Fechar o caminho antigo de escrita em `public.bairros` (proposta, 08/12)
 
@@ -194,11 +230,15 @@ políticas "admin insere", "admin altera" e "admin apaga" (`using (public.is_adm
 2. **Leitura do site passa ao `catalogo`** (seção 5 do plano da ARQ-07): o site lê a `vw_bairros_web` no lugar do
    `public.bairros`. Depois disso, o `public.bairros` fica congelado e sai num PR de limpeza próprio.
 
-**Consequência para o script de ativação (seção 3):** com a escrita só no `catalogo`, um bairro ativado pelo script
-**só aparece no site depois do passo 2**. Recomendo que o script **espere** o passo 2. A alternativa é a função gravar
-também no `public.bairros` na mesma transação (escrita dupla, com privilégio e política próprios para isso), até o
-passo 2. Ela adianta a ativação, mas cria mais um caminho de escrita para auditar e precisa de uma chave de
-correspondência entre as duas tabelas (`codigo` × `id`). **Decisão do Alfredo.**
+**Decidido pelo Alfredo (08/12): esperar. NÃO há escrita dupla.** Com a escrita só no `catalogo`, um bairro ativado só
+apareceria no site depois do passo 2. Por isso:
+- **Dependência:** a ativação de bairros depende do passo 2 (o site lendo a `vw_bairros_web`).
+- **Trava:** a **tela de bairros (2.3)** e o **script de ativação dos 33 (seção 3)** só entram **depois** que o site ler a
+  view. A trava é conferida de dois jeitos:
+  - **no PR:** o PR da tela e o do script citam o PR (mesclado) da troca de leitura; sem ele, o revisor recusa;
+  - **na execução:** o script, antes de qualquer escrita, confere que a versão publicada do site lê a view (por exemplo,
+    um teste do `src/lib/cardapioSupabase.ts` na `main` que falha se ele ler `public.bairros`) e **para** se não ler.
+- Nenhuma função grava em `public.bairros`; o caminho antigo é fechado no passo 1.
 
 **As outras 7 tabelas do `public`** (categorias, produtos, opções, loja, horários, cupons) têm o mesmo caminho pelo
 `public.admins`. Elas ficam fora desta fatia. O mesmo fechamento vale para cada uma quando a tela dela passar ao
@@ -215,7 +255,8 @@ expansão antes disso. **Não há SQL direto no banco** (ADR-064), **não há se
 2. Os 33 bairros **inseridos inativos**, com taxa e polo, por migration ou seed revisado. A origem dos dados fica
    registrada: o documento v2.0 e a confirmação do proprietário.
 3. O Alfredo com papel `dono` no ambiente em que o script roda.
-4. O site lendo os bairros do `catalogo` (seção 2.5, passo 2), salvo se o Alfredo escolher a escrita dupla.
+4. **Trava (decisão de 08/12):** o site lendo os bairros da `vw_bairros_web` (seção 2.5, passo 2), já publicado. Sem
+   escrita dupla. Sem isso, o script não roda.
 
 **Entrada:** um arquivo `pedidos/bairros/AAAA-MM-DD-ativacao.csv`, guardado fora do repositório do app (pasta
 `pedidos/` local, no `.gitignore`). Ele tem **uma linha por bairro**, com estas colunas:
@@ -263,6 +304,8 @@ falha no meio para o script e o relatório mostra o que foi aplicado; nada de se
 ## 4. O que fica aberto
 - ~~Se os 33 herdam a taxa por `polo_id` ou têm taxa própria~~ **Decidido em 08/12: taxa própria, obrigatória.** O
   papel do polo (visibilidade, agrupamento) fica para uma fatia própria.
-- Escrita dupla no `public.bairros` ou espera da leitura pelo `catalogo` (seção 2.5).
+- ~~Escrita dupla no `public.bairros` ou espera da leitura pelo `catalogo`~~ **Decidido em 08/12: esperar; sem escrita
+  dupla; trava na tela e no script** (seção 2.5).
+- Conferir na homologação, por leitura, que os 10 bairros têm `polo_id` nulo (seção 2.1, esperado `0, 0, 10`).
 - Como o bairro do cliente é descoberto (lista ou CEP) e onde ficam os polígonos (pendências da v2.0).
 - Um usuário `dono` na homologação (seção 1).
