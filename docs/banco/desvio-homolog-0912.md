@@ -2,6 +2,12 @@
 
 > **Autor:** Claude Code, 09/12/2026, a pedido do Alfredo. **Estado:** proposta. **Nada foi alterado** na homologação, na
 > Vercel ou na produção. Os passos que escrevem só rodam com o OK do Alfredo, e os que leem fora da `conferir` também.
+>
+> **Decisão do Alfredo (09/12, manhã): OPÇÃO A.** Voltar às 4 políticas da migration por script de correção versionado;
+> a `conferir` passa a ler políticas, com a referência escrita a partir das migrations. O passo 0 é a lista dos nomes
+> das políticas lida pelo Alfredo no painel; o Claude Code compara com a seção 4.1 (sem executar nada). O script de
+> correção só é escrito **depois** da auditoria do ChatGPT. A política manual em `public.cupons` não vai para o alvo.
+> A Production da Vercel lendo a homologação é **intencional** (seção 6).
 
 ## 1. O que aconteceu (declarado pelo Alfredo, 09/12; só nomes, sem valores)
 
@@ -62,10 +68,20 @@
   `48264915236` (08:51 UTC, depois das mudanças manuais da manhã), a linha `[cardápio] Supabase indisponível` **não
   aparece**. Procurei no log do build e no `servidor.log` do artefato. O run de 08:51 passou 126 testes, com 1 pulado.
   **O E2E do CI lê a homologação, não o fallback.**
+- **Antes das mudanças manuais (pedido do Alfredo, 09/12):** run `48231250348` do `bfffce7` (#90), 04:48 UTC
+  (01:48 em Brasília). A `/` é ISR (revalidação de 1 min), então o cardápio é lido no build e de novo durante o E2E.
+  A linha do fallback **não aparece** nem no passo Build nem no `servidor.log` do artefato `playwright-relatorio` (15
+  linhas; a única linha de evento é o `admin_login_falhou` esperado do teste "senha errada"). O fallback registra
+  **qualquer** falha, inclusive 401 e "cardápio vazio" (o que daria a RLS sem política de leitura). **Conclusão:** antes
+  das políticas manuais, o `anon` já lia `categorias`, `loja`, `horarios`, `bairros` e `cupons` na homologação, pela
+  "leitura pública" da migration. **As políticas manuais eram desnecessárias** para o cardápio.
+  - Observação de método: o log do passo "Subir o site" não traz a saída do servidor (ela vai para `servidor.log`); a
+    procura tem de ser no artefato. É o que o TEST-12 automatiza.
 - **E2E local** (`npm run test:e2e:homolog`): a saída do servidor vai para o terminal do Alfredo e não fica gravada; não
   foi conferida.
-- **Card TEST-12:** **não aberto**, porque a condição (a linha do fallback no E2E) não apareceu. Ele continua útil e pode
-  ser aberto com o OK do Alfredo: nos modos de teste, falhar ou sinalizar quando o cardápio vier do `cardapio.json`.
+- **Card TEST-12:** aberto em 09/12 por decisão do Alfredo (no `KANBAN.md`, PR do TEST-13): o lançador do E2E grava a
+  saída do servidor em `test-results/homolog/` e **reprova a rodada** se aparecer a linha do fallback do cardápio; o CI
+  faz um `grep` equivalente no `servidor.log`. Não muda o app.
 
 ## 3. Estado esperado e o alvo
 
@@ -83,6 +99,26 @@
   pelo `anon` deve nascer no `catalogo`.
 
 ## 4. Proposta (cada passo só com o OK do Alfredo)
+
+### 4.1 Lista esperada para o passo 0 (escrita a partir das migrations, não do banco)
+
+Fonte: `supabase/migrations/20261005120000_cardapio.sql` (linhas 142-153). Nenhuma migration posterior cria, altera ou
+apaga política em tabela do `public` (as da 200001-200003 são do `catalogo`). As 8 tabelas do cardápio: `categorias`,
+`produtos`, `grupos_opcoes`, `opcoes`, `loja`, `horarios`, `bairros`, `cupons`. Em **cada** uma, exatamente:
+
+| Nome | Comando | Roles | `USING` | `WITH CHECK` |
+|---|---|---|---|---|
+| `leitura pública` | SELECT | `anon`, `authenticated` | `true` | — |
+| `admin insere` | INSERT | `authenticated` | — | `(select public.is_admin())` |
+| `admin altera` | UPDATE | `authenticated` | `(select public.is_admin())` | `(select public.is_admin())` |
+| `admin apaga` | DELETE | `authenticated` | `(select public.is_admin())` | — |
+
+Mais `admin vê a própria linha` (SELECT, `authenticated`, `user_id = (select auth.uid())`) em `public.admins`. Todas
+permissivas. Total esperado no `public`: 33 políticas (8 × 4 + 1).
+
+**Como comparar:** o Alfredo lista, pelo painel (Authentication → Policies), os **nomes** das políticas de `loja`,
+`categorias`, `bairros` e `cupons` (e, se der, das outras 4). Qualquer nome fora da tabela acima é das alterações de
+09/12; um nome da tabela que faltar indica troca. O Claude Code só compara, sem executar nada.
 
 **Passo 0. Inventário só de leitura das políticas** (precisa de OK; a `conferir` não cobre):
 - consulta `pg_policies` das quatro tabelas: nome, comando, roles e `qual`. Sem dados das linhas;
@@ -126,3 +162,15 @@ transação:
 - dizer qual deployment deu o 401 (id ou URL) e se ele foi feito depois da troca das variáveis;
 - escolher a opção A ou B e autorizar o passo 0;
 - autorizar o card TEST-12, se quiser.
+
+## 6. Decisões do Alfredo de 09/12, manhã (registradas no ADR-076 do cofre)
+
+- **Opção A** escolhida (seção 4). Ordem: passo 0 (nomes pelo painel, comparação com a 4.1) → auditoria do ChatGPT
+  (GOV-01) → script de correção versionado (só então escrito) → OK do Alfredo para aplicar.
+- **401:** o Alfredo corrige a `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` na Vercel e refaz o deploy; ele reporta o resultado.
+- **Vercel lendo a homologação é intencional:** a Vercel é **visualização e homologação**, sem credencial de produção.
+  Condições:
+  1. o endereço da Vercel **não vai a clientes**;
+  2. a produção real **nunca** põe credencial na Vercel;
+  3. enquanto a política manual de `public.cupons` existir, os códigos reais de cupom ficam **legíveis com a chave
+     pública** (risco aceito por ele até a correção da opção A; no alvo, SEG-02).
