@@ -1,0 +1,55 @@
+schemaname,tablename,policyname,cmd,roles,permissive,qual,with_check
+catalogo,bairros,bairros_so_dono,ALL,{authenticated},PERMISSIVE,(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text),(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text)
+catalogo,bairros,bairros_view_publica,SELECT,{vw_bairros_web_dono},PERMISSIVE,ativo,null
+catalogo,categorias,categorias_so_dono,ALL,{authenticated},PERMISSIVE,(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text),(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text)
+catalogo,combo_itens,combo_itens_so_dono,ALL,{authenticated},PERMISSIVE,(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text),(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text)
+catalogo,combos,combos_so_dono,ALL,{authenticated},PERMISSIVE,(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text),(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text)
+catalogo,cupons,cupons_so_dono,ALL,{authenticated},PERMISSIVE,(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text),(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text)
+catalogo,ficha_base,ficha_base_so_dono,ALL,{authenticated},PERMISSIVE,(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text),(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text)
+catalogo,ficha_produto,ficha_produto_so_dono,ALL,{authenticated},PERMISSIVE,(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text),(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text)
+catalogo,fornecedores,fornecedores_so_dono,ALL,{authenticated},PERMISSIVE,(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text),(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text)
+catalogo,grupos_opcoes,grupos_opcoes_so_dono,ALL,{authenticated},PERMISSIVE,(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text),(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text)
+catalogo,horarios,horarios_so_dono,ALL,{authenticated},PERMISSIVE,(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text),(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text)
+catalogo,insumos,insumos_so_dono,ALL,{authenticated},PERMISSIVE,(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text),(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text)
+catalogo,inventario_inicial,inventario_inicial_so_dono,ALL,{authenticated},PERMISSIVE,(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text),(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text)
+catalogo,lojas,lojas_view_publica,SELECT,{vw_bairros_web_dono},PERMISSIVE,ativo,null
+catalogo,membros_loja,membros_loja_propria,SELECT,{authenticated},PERMISSIVE,(user_id = auth.uid()),null
+catalogo,movimentos_estoque,movimentos_estoque_dono_le,SELECT,{authenticated},PERMISSIVE,(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text),null
+catalogo,opcoes,opcoes_so_dono,ALL,{authenticated},PERMISSIVE,(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text),(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text)
+catalogo,parametros_custo,parametros_custo_so_dono,ALL,{authenticated},PERMISSIVE,(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text),(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text)
+catalogo,precos_produto_canal,precos_produto_canal_so_dono,ALL,{authenticated},PERMISSIVE,(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text),(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text)
+catalogo,produtos,produtos_so_dono,ALL,{authenticated},PERMISSIVE,(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text),(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text)
+catalogo,receitas_producao,receitas_producao_so_dono,ALL,{authenticated},PERMISSIVE,(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text),(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text)
+public,admins,admin vê a própria linha,SELECT,{authenticated},PERMISSIVE,(user_id = ( SELECT auth.uid() AS uid)),null
+public,bairros,admin altera,UPDATE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),( SELECT is_admin() AS is_admin)
+public,bairros,admin apaga,DELETE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),null
+public,bairros,admin insere,INSERT,{authenticated},PERMISSIVE,null,( SELECT is_admin() AS is_admin)
+public,bairros,leitura pública,SELECT,"{anon,authenticated}",PERMISSIVE,true,null
+public,categorias,admin altera,UPDATE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),( SELECT is_admin() AS is_admin)
+public,categorias,admin apaga,DELETE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),null
+public,categorias,admin insere,INSERT,{authenticated},PERMISSIVE,null,( SELECT is_admin() AS is_admin)
+public,categorias,leitura pública,SELECT,"{anon,authenticated}",PERMISSIVE,true,null
+public,cupons,admin altera,UPDATE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),( SELECT is_admin() AS is_admin)
+public,cupons,admin apaga,DELETE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),null
+public,cupons,admin insere,INSERT,{authenticated},PERMISSIVE,null,( SELECT is_admin() AS is_admin)
+public,cupons,leitura pública,SELECT,"{anon,authenticated}",PERMISSIVE,true,null
+public,grupos_opcoes,admin altera,UPDATE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),( SELECT is_admin() AS is_admin)
+public,grupos_opcoes,admin apaga,DELETE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),null
+public,grupos_opcoes,admin insere,INSERT,{authenticated},PERMISSIVE,null,( SELECT is_admin() AS is_admin)
+public,grupos_opcoes,leitura pública,SELECT,"{anon,authenticated}",PERMISSIVE,true,null
+public,horarios,admin altera,UPDATE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),( SELECT is_admin() AS is_admin)
+public,horarios,admin apaga,DELETE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),null
+public,horarios,admin insere,INSERT,{authenticated},PERMISSIVE,null,( SELECT is_admin() AS is_admin)
+public,horarios,leitura pública,SELECT,"{anon,authenticated}",PERMISSIVE,true,null
+public,loja,admin altera,UPDATE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),( SELECT is_admin() AS is_admin)
+public,loja,admin apaga,DELETE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),null
+public,loja,admin insere,INSERT,{authenticated},PERMISSIVE,null,( SELECT is_admin() AS is_admin)
+public,loja,leitura pública,SELECT,"{anon,authenticated}",PERMISSIVE,true,null
+public,opcoes,admin altera,UPDATE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),( SELECT is_admin() AS is_admin)
+public,opcoes,admin apaga,DELETE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),null
+public,opcoes,admin insere,INSERT,{authenticated},PERMISSIVE,null,( SELECT is_admin() AS is_admin)
+public,opcoes,leitura pública,SELECT,"{anon,authenticated}",PERMISSIVE,true,null
+public,produtos,admin altera,UPDATE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),( SELECT is_admin() AS is_admin)
+public,produtos,admin apaga,DELETE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),null
+public,produtos,admin insere,INSERT,{authenticated},PERMISSIVE,null,( SELECT is_admin() AS is_admin)
+public,produtos,leitura pública,SELECT,"{anon,authenticated}",PERMISSIVE,true,null
