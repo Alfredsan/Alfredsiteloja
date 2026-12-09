@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import dados from '../src/data/cardapio.json';
 import respostas from './fixtures/supabase-respostas.json';
 import respostasApos from './fixtures/supabase-respostas-apos-passo2.json';
-import { montarCardapio, buscarCardapioSupabase, CONSULTAS } from '../src/lib/cardapioSupabase';
+import { montarCardapio, buscarCardapioSupabase, CONSULTAS, resumirErroPostgrest } from '../src/lib/cardapioSupabase';
 
 /* Campos opcionais vazios (imageId ausente/null) contam como iguais. */
 const limpa = (x: unknown): unknown => {
@@ -116,4 +116,43 @@ test('busca: erro da API vira exceção (para dados.ts usar o cardápio salvo)',
 test('busca: banco vazio (sem categorias ou sem loja) vira exceção', async () => {
   const fakeFetch = async () => new Response('[]', { status: 200 });
   await assert.rejects(buscarCardapioSupabase('https://x.supabase.co', 'k', fakeFetch as never), /vazio/);
+});
+
+/* Diagnóstico do 401 (09/12): o erro traz o código e a mensagem do PostgREST, sem chave, sem details nem hint. */
+test('busca: 401 do PostgREST leva código e mensagem (42501), sem details nem hint', async () => {
+  const corpo = { code: '42501', message: 'permission denied for table loja', details: 'linha secreta', hint: 'dica com valor' };
+  const fakeFetch = async () => new Response(JSON.stringify(corpo), { status: 401 });
+  const erro = await buscarCardapioSupabase('https://x.supabase.co', 'k', fakeFetch as never).catch((e) => e);
+  assert.match(erro.message, /^Supabase respondeu 401 em (categorias|loja|horarios|bairros|cupons) \(42501: permission denied for table loja\)$/);
+  assert.equal(erro.status, 401);
+  assert.equal(erro.codigo, '42501');
+  assert.doesNotMatch(erro.message, /linha secreta|dica com valor/);
+});
+
+test('busca: "Invalid API key" do gateway (sem code) aparece no erro, sem o hint', async () => {
+  const fakeFetch = async () => new Response(JSON.stringify({ message: 'Invalid API key', hint: 'Double check your key' }), { status: 401 });
+  const erro = await buscarCardapioSupabase('https://x.supabase.co', 'k', fakeFetch as never).catch((e) => e);
+  assert.match(erro.message, /401 em \w+ \(Invalid API key\)$/);
+  assert.equal(erro.codigo, undefined);
+  assert.doesNotMatch(erro.message, /Double check/);
+});
+
+test('resumirErroPostgrest: a chave usada e textos com cara de chave nunca passam', () => {
+  const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiYW5vbiJ9.assinatura_qualquer';
+  const r = resumirErroPostgrest(JSON.stringify({ code: 'PGRST301', message: `chave minha-chave-123 recusada; sb_publishable_AbC-1 e ${jwt}` }), 'minha-chave-123');
+  assert.equal(r.codigo, 'PGRST301');
+  assert.equal(r.mensagem, 'chave <chave> recusada; <chave> e <chave>');
+});
+
+test('resumirErroPostgrest: corpo que não é JSON, code fora do formato e mensagem longa', () => {
+  assert.deepEqual(resumirErroPostgrest('<html>502 Bad Gateway</html>', 'k'), {});
+  assert.deepEqual(resumirErroPostgrest('[1,2]', 'k'), {});
+  assert.equal(resumirErroPostgrest(JSON.stringify({ code: "42501'; drop", message: 'x' }), 'k').codigo, undefined);
+  assert.equal(resumirErroPostgrest(JSON.stringify({ message: 'a'.repeat(500) }), 'k').mensagem?.length, 160);
+});
+
+test('busca: corpo de erro que não é JSON fica só com o status', async () => {
+  const fakeFetch = async () => new Response('<html>502</html>', { status: 502 });
+  const erro = await buscarCardapioSupabase('https://x.supabase.co', 'k', fakeFetch as never).catch((e) => e);
+  assert.match(erro.message, /^Supabase respondeu 502 em \w+$/);
 });

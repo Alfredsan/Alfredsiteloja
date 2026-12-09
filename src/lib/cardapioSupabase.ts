@@ -135,6 +135,26 @@ type Buscar = (url: string, init?: RequestInit & { next?: { revalidate?: number;
 /** Busca as 5 tabelas em paralelo e monta o cardápio. Lança erro se algo falhar
  *  ou se o banco estiver vazio — quem chama decide o que fazer (dados.ts usa o
  *  cardápio salvo no projeto). */
+/* Resumo do corpo de erro do PostgREST (ou do gateway do Supabase) para o log: só o `code` e a `message`.
+   Separa, por exemplo, 42501 "permission denied for table loja" (falta GRANT ou política para o anon) de
+   "Invalid API key" (chave de outro projeto). Nunca leva `details` nem `hint` (podem trazer valores de linhas), nem a
+   chave: a chave usada e qualquer coisa com cara de chave (sb_publishable_, sb_secret_, JWT) viram <chave>. */
+const CODIGO_POSTGREST = /^(?:[0-9A-Z]{5}|PGRST\d{3})$/;
+const PARECE_CHAVE = /sb_(?:publishable|secret)_[A-Za-z0-9_-]+|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g;
+export function resumirErroPostgrest(corpo: string, chave: string): { codigo?: string; mensagem?: string } {
+  let json: unknown;
+  try { json = JSON.parse(corpo.slice(0, 4000)); } catch { return {}; }
+  if (!json || typeof json !== 'object' || Array.isArray(json)) return {};
+  const { code, message } = json as Record<string, unknown>;
+  const codigo = typeof code === 'string' && CODIGO_POSTGREST.test(code) ? code : undefined;
+  let mensagem = typeof message === 'string' ? message : undefined;
+  if (mensagem) {
+    if (chave.length >= 8) mensagem = mensagem.split(chave).join('<chave>');
+    mensagem = mensagem.replace(PARECE_CHAVE, '<chave>').replace(/\s+/g, ' ').trim().slice(0, 160) || undefined;
+  }
+  return { codigo, mensagem };
+}
+
 export async function buscarCardapioSupabase(url: string, chave: string, buscar: Buscar = fetch): Promise<Cardapio> {
   const base = url.replace(/\/+$/, '');
   const pegar = async (consulta: string) => {
@@ -143,7 +163,13 @@ export async function buscarCardapioSupabase(url: string, chave: string, buscar:
       /* Next.js guarda a resposta por 60 s; a edição no painel invalida a etiqueta 'cardapio'. */
       next: { revalidate: 60, tags: ['cardapio'] },
     });
-    if (!resp.ok) throw Object.assign(new Error(`Supabase respondeu ${resp.status} em ${consulta.split('?')[0]}`), { status: resp.status });
+    if (!resp.ok) {
+      const tabela = consulta.split('?')[0];
+      const { codigo, mensagem } = resumirErroPostgrest(await resp.text().catch(() => ''), chave);
+      const resumo = [codigo, mensagem].filter(Boolean).join(': ');
+      throw Object.assign(new Error(`Supabase respondeu ${resp.status} em ${tabela}${resumo ? ` (${resumo})` : ''}`),
+        { status: resp.status, tabela, codigo, mensagem });
+    }
     return resp.json();
   };
   const [categorias, loja, horarios, bairros, cupons] = await Promise.all([

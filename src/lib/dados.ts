@@ -15,7 +15,9 @@ export async function carregarCardapio(): Promise<Cardapio> {
   try {
     return await buscarCardapioSupabase(env.url, env.chave);
   } catch (erro) {
-    console.error('[cardápio] Supabase indisponível, usando o cardápio salvo:', erro);
+    /* A mensagem do erro já traz o status, a tabela e, quando o PostgREST manda, o código e a mensagem dele
+       (ex.: "Supabase respondeu 401 em loja (42501: permission denied for table loja)"); nunca a chave nem dados. */
+    console.error('[cardápio] Supabase indisponível, usando o cardápio salvo:', (erro as Error)?.message ?? String(erro));
     /* Só em desenvolvimento: 400 do PostgREST quase sempre é coluna que o select pede e o banco não tem (esquema
        atrasado, ex.: migração do ARQ-03 não aplicada neste banco). Avisa em claro, para a queda não passar despercebida. */
     if (process.env.NODE_ENV === 'development' && (erro as { status?: number })?.status === 400) {

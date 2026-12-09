@@ -80,3 +80,27 @@ test('outro erro do Supabase (500) em desenvolvimento: cai no cardápio salvo se
   assert.equal(c.menu.length, 10);
   assert.equal(avisos.length, 0);
 });
+
+test('log do fallback: registra status, tabela, código e mensagem do PostgREST, sem a chave', async () => {
+  const antes = { url: process.env.NEXT_PUBLIC_SUPABASE_URL, chave: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    pub: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, fetch: globalThis.fetch, erro: console.error };
+  process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://exemplo.supabase.co';
+  delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'chave-de-teste-xyz';
+  globalThis.fetch = (async () => new Response(JSON.stringify({ code: '42501', message: 'permission denied for table loja chave-de-teste-xyz' }), { status: 401 })) as typeof fetch;
+  const linhas: string[] = [];
+  console.error = (...a: unknown[]) => { linhas.push(a.map(String).join(' ')); };
+  try {
+    const c = await carregarCardapio();
+    assert.equal(c.loja.nome, 'Pizzaria Chefe Paulista');
+    const log = linhas.find((l) => l.startsWith('[cardápio] Supabase indisponível'));
+    assert.ok(log, 'sem a linha do fallback');
+    assert.match(log!, /respondeu 401 em \w+ \(42501: permission denied for table loja <chave>\)/);
+    assert.doesNotMatch(log!, /chave-de-teste-xyz/);
+  } finally {
+    if (antes.url === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL; else process.env.NEXT_PUBLIC_SUPABASE_URL = antes.url;
+    if (antes.chave === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY; else process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = antes.chave;
+    if (antes.pub !== undefined) process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = antes.pub;
+    globalThis.fetch = antes.fetch; console.error = antes.erro;
+  }
+});
