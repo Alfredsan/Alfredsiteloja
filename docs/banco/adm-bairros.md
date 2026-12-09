@@ -27,7 +27,17 @@
 > - a pergunta "se os 10 bairros atuais não têm polo, o que a materialização faz?" está respondida na seção 2.1, com o
 >   teste B16 (taxa bairro a bairro, antes e depois).
 >
-> Continua **só documento**: nada foi implementado nem aplicado.
+> **Decisões do Alfredo (09/12):**
+> - **teto da taxa:** limite **duro** de R$ 50,00 no banco (`CHECK` e pré-checagem da migration); na interface, **aviso e
+>   confirmação reforçada** para qualquer taxa acima de **R$ 18,00** (a maior taxa atual) (seções 2.1 a 2.3);
+> - **gate da reconciliação:** a reconciliação **definitiva** das taxas com a produção é na **releitura congelada do
+>   ADR-066** (PROD-01); agora, só a comparação com a exportação de 06/12 (seção 2.1);
+> - **trava de ativação dentro do banco:** marco de corte conferido pela `fn_ativar_bairro` (seção 2.5, B17 a B20);
+> - **dono ativo na homologação:** passo revisado na seção 2.6, **sem executar**;
+> - a **leitura dos logs** continua condição antes de revogar a escrita antiga em `public.bairros` (seção 2.5).
+>
+> Continua **só documento**, com duas exceções autorizadas: a ação `contar-bairros` (seção 2.1, rodada na homologação em
+> 09/12, só leitura) e o protótipo da trava no Postgres local (`scripts/banco/testar-trava-ativacao-pg.sh`).
 
 ## 1. O que existe hoje (lido em 07/12, sem mudar nada)
 
@@ -92,35 +102,39 @@
   - houver bairro **sem** polo e com `taxa` nula (o `CHECK` atual não deixa, mas a migration não confia nisso);
   - houver vizinho cujo polo tenha `taxa` nula ou esteja em outra loja;
   - a contagem de linhas materializadas no passo 2 for diferente da contagem de vizinhos com `taxa` nula do passo 0.
-- **Ação `contar-bairros` (implementada em 09/12 com o OK do Alfredo; rodar UMA vez na homologação):**
+- **Ação `contar-bairros` (OK do Alfredo em 09/12; v2, versão estendida, rodada UMA vez em 09/12):**
   - `scripts/banco/supabase-alvo.sh homolog contar-bairros [--simular]`, **só homologação** (`producao contar-bairros`
     recusa antes de ler qualquer coisa), sem ref digitado (só lê);
   - **travas antes de conectar** (recusa = código 9): `origin` = repositório oficial (as duas formas da URL); HEAD num
     ramo, igual ao `origin/<ramo>` e ao remoto (`git ls-remote`), depois de um `git fetch`; árvore limpa; o SQL e o
     `SHA256SUMS` no git; o SHA-256 do SQL **no commit** igual ao da linha única do `SHA256SUMS`; registro gravável.
     **Desvio da proposta de 08/12 (que pedia o ramo `main`):** a ação roda antes do merge, então a trava exige o ramo
-    **publicado** (HEAD = remoto), não a `main`; o commit e o ramo vão para o registro. Depois do merge, o mesmo vale
-    para a `main`;
-  - roda uma **cópia tirada do commit** (`git show HEAD:…`), não a cópia de trabalho, por
-    `psql -X -q -A -t -F '|' -v ON_ERROR_STOP=1`; o próprio SQL abre `begin transaction read only`, com
-    `statement_timeout` de 10 s, e termina em `rollback`;
-  - imprime **só** as três contagens e o SHA-256 do SQL. Saída do psql fora do formato `n|n|n` = código 11, e nada dela
-    aparece; falha do psql = o código dele, com a URL mascarada; uma linha no registro (`REGISTRO_CORRECOES`, fora do
-    repositório) com ramo, commit, SHA-256 do SQL e do wrapper, contagens e código;
-  - **testes:** `scripts/banco/testar-contagem.sh` (docker falso, 29 casos: produção recusada, travas de git e do hash,
-    flags do psql, saídas fora do formato, senha nunca impressa) e `scripts/banco/testar-contagem-pg.sh` (Postgres 17
-    **local** e descartável, 6 casos: o arquivo de verdade dá `0|0|10` e `1|1|10`; **INSERT, UPDATE e DELETE dentro da
-    transação do arquivo falham** com "cannot execute … in a read-only transaction" e a tabela fica igual; o
-    `statement_timeout` cancela uma consulta longa);
-  - **SQL versionado** (`supabase/conferencia/contar-bairros.sql`, SHA-256
-    `7b43693545c92aebb65333be7c192c81ac02c5e7f4b8c224c6847399783f2379`, LF):
+    **publicado** (HEAD = remoto), não a `main`; o commit e o ramo vão para o registro;
+  - roda uma **cópia tirada do commit** (`git show HEAD:…`), por `psql -X -q -A -t -F '|' -v ON_ERROR_STOP=1`; o próprio
+    SQL abre `begin transaction read only`, com `statement_timeout` de 10 s, e termina em `rollback`;
+  - **v2 (09/12):** a 1ª linha é `C|com_polo|vizinhos_a_materializar|com_taxa`; as demais, `B|nome|taxa|ativo` (sem id,
+    código, cidade nem custo). A tela mostra **só** as contagens, o número de bairros e o SHA-256 do SQL; as linhas
+    `nome|taxa|ativo` vão para um arquivo **fora do repositório**, ao lado do registro, para o comparador local
+    `scripts/banco/comparar-bairros.py` (chave = nome; compara taxa e ativo; 0 = igual, 1 = diferença, 2 = erro).
+    Saída fora do formato = código 11, e nada dela aparece. Uma linha no registro, com o SHA-256 do arquivo do detalhe;
+  - **testes:** `scripts/banco/testar-contagem.sh` (docker falso, **38** casos: produção recusada, travas de git e do
+    hash, flags do psql, formatos inválidos, detalhe fora da tela e do registro, senha nunca impressa, comparador) e
+    `scripts/banco/testar-contagem-pg.sh` (Postgres 17 **local** e descartável, **6** casos: o arquivo de verdade dá
+    `C|0|0|10` e as 10 linhas, e `C|1|1|10` com um vizinho; **INSERT, UPDATE e DELETE dentro da transação do arquivo
+    falham** com "cannot execute … in a read-only transaction" e a tabela fica igual; o `statement_timeout` cancela);
+  - **SQL versionado v2** (`supabase/conferencia/contar-bairros.sql`, SHA-256
+    `c4d44ef0dffe8cbe366cc7089bf9687bf14341730bcd13b5830d4dceaa99baa1`, LF; a v1, de 3 contagens, era `7b436935…`):
     ```sql
     -- =====================================================================================================================
-    -- contar-bairros (ADM-BAIRROS, PR #89; OK do Alfredo em 09/12): três contagens de catalogo.bairros, SÓ LEITURA.
+    -- contar-bairros v2 (ADM-BAIRROS, PR #89; OK do Alfredo em 09/12, versão estendida): contagens e nome|taxa|ativo de
+    -- catalogo.bairros, SÓ LEITURA.
     -- Roda só por: scripts/banco/supabase-alvo.sh homolog contar-bairros [--simular]   ("producao contar-bairros" recusa)
     -- O SHA-256 deste arquivo (com LF) está em supabase/conferencia/SHA256SUMS; o wrapper roda o conteúdo do commit.
-    -- psql: -X -q -A -t -F '|' -v ON_ERROR_STOP=1. Saída: UMA linha "com_polo|vizinhos_a_materializar|com_taxa".
-    -- Nenhum nome, código, taxa ou id sai. Esperado em 09/12: 0|0|10.
+    -- psql: -X -q -A -t -F '|' -v ON_ERROR_STOP=1. Saída:
+    --   1ª linha  C|com_polo|vizinhos_a_materializar|com_taxa        (esperado em 09/12: C|0|0|10)
+    --   demais    B|nome|taxa|ativo  (taxa com 2 casas, "-" se nula; ativo t/f), por nome. Sem id, código, cidade nem custo.
+    -- O wrapper mostra só as contagens e grava as linhas B num arquivo fora do repositório, ao lado do registro, para a
+    -- comparação local (scripts/banco/comparar-bairros.py) com a exportação de 06/12.
     -- Leitura garantida pelo próprio Postgres: a transação é READ ONLY (escrita dá "cannot execute ... in a read-only
     -- transaction", provado em scripts/banco/testar-contagem-pg.sh) e termina em ROLLBACK.
     -- =====================================================================================================================
@@ -129,34 +143,53 @@
     set local statement_timeout = '10s';
     set local lock_timeout = '2s';
     set local idle_in_transaction_session_timeout = '15s';
-    select count(*) filter (where polo_id is not null)                  as com_polo,
-           count(*) filter (where polo_id is not null and taxa is null) as vizinhos_a_materializar,
-           count(*) filter (where taxa is not null)                     as com_taxa
+    select 'C',
+           count(*) filter (where polo_id is not null),
+           count(*) filter (where polo_id is not null and taxa is null),
+           count(*) filter (where taxa is not null)
       from catalogo.bairros;
+    select 'B', nome, coalesce(to_char(taxa, 'FM999990.00'), '-'), case when ativo then 't' else 'f' end
+      from catalogo.bairros
+     order by nome, id;
     rollback;
     ```
-    **Esperado: `0|0|10`.** Se der outra coisa, a fase para: relatar e não corrigir nada (decisão de 09/12).
+    **Esperado: `0|0|10` e nenhuma diferença de taxa.** Se não, a fase para: relatar e não corrigir nada (09/12).
 - O resultado entra no PR e no B16 (abaixo).
-- **Resultado da contagem (09/12, rodada única autorizada): NÃO houve contagem.** A rodada passou todas as travas
-  (`--simular` antes, ok) e parou na **conexão**: o pooler da homologação (`aws-0-us-west-2.pooler.supabase.com:5432`,
-  usuário `postgres.<ref da homologação>`) respondeu `FATAL: password authentication failed`; psql código 2. O SQL não
-  chegou a rodar; nada foi lido nem escrito. Registro (sem segredo):
-  `20261209T053633Z contar-bairros alvo=homolog ramo=docs/adm-bairros commit=5fec2a9727d8fd5b812bd572dc80377e4f44da98
-  sql_sha256=7b43693545c92aebb65333be7c192c81ac02c5e7f4b8c224c6847399783f2379
-  wrapper_sha256=76e91ad8f8680fbec6a534de8dd3f321ceb092615ede4f442154390beb762a9e contagens=- codigo=2`.
-  **Como o resultado não é `0|0|10`, a fase parou (decisão de 09/12): nada foi corrigido e a ação não foi repetida.**
-  Hipótese, não conferida (o `.env.local` não foi lido): a senha do banco da homologação na `HOMOLOG_DB_URL` do
-  `.env.local` não é mais a vigente (as credenciais foram separadas no KeePassXC em 09/12). Nova rodada só com novo OK
-  do Alfredo, depois de ele atualizar a URL.
+- **1ª rodada (09/12, 05:36 UTC, v1): sem contagem.** Parou na **conexão** (`FATAL: password authentication failed`,
+  psql código 2); o SQL não rodou. Nada corrigido nem repetido. Registro:
+  `20261209T053633Z contar-bairros alvo=homolog … commit=5fec2a97… sql_sha256=7b436935… contagens=- codigo=2`.
+- **2ª rodada (09/12, 06:22 UTC, v2, depois do "URL corrigida" do Alfredo; rodada única): `0|0|10`, 10 bairros,
+  nenhuma diferença.**
+  - Registro: `20261209T062234Z contar-bairros alvo=homolog ramo=docs/adm-bairros
+    commit=62380806dd36d11ac8728bc69fcd409d057a5926
+    sql_sha256=c4d44ef0dffe8cbe366cc7089bf9687bf14341730bcd13b5830d4dceaa99baa1
+    wrapper_sha256=c32c6b9ac1149e016a535e894b532664b3fa851ccdd0c19631834f81f0b858db contagens=0|0|10 linhas=10
+    detalhe=…/contar-bairros-homolog-20261209T062234Z.txt
+    detalhe_sha256=445a9cd23c536fa8850c60d5d890c74c798d49ea7c34a84b8b172a4ce84188d6 codigo=0`;
+  - **comparação local** com a exportação de 06/12 (`bairros_rows.sql`, só esse arquivo, SHA-256
+    `abaa997d6eb2105a500d46a007043d2a56180a94ed314227e116727b5d0fe53a`): `bairros: catalogo 10 · exportação 10`,
+    **`diferenças: 0`** (nome, taxa e ativo iguais nos 10);
+  - **leitura:** nenhum bairro do `catalogo.bairros` da homologação tem polo; os 10 têm taxa própria, iguais às da
+    exportação, e todos ativos. O passo 2 da migration (materializar) muda **0 linhas** no retrato de hoje. A maior
+    taxa é **R$ 18,00** (Jardim da Penha e Praia do Canto).
+- **Gate da reconciliação (09/12, ajuste do parecer do ChatGPT):** esta comparação vale **só** contra a exportação de
+  06/12 do `public.bairros`, que alimentou a carga da homologação. Ela **não** é a reconciliação com a produção. A
+  reconciliação **definitiva** das taxas com a produção acontece na **releitura congelada do ADR-066** (fase de produção,
+  PROD-01), antes de qualquer migration desta fatia na produção. Se a produção divergir da exportação de 06/12, o retrato
+  real do B16 é refeito com a releitura congelada, e a migration só entra na produção com o B16 verde nesse retrato.
 
 **Teste B16 (taxa bairro a bairro, antes e depois):** dentro da transação da migration, e no pgTAP local em **dois
 cenários**:
-- **retrato real (evidência 1):** exatamente os 10 bairros de hoje, com os ids, nomes, cidades e taxas listados acima,
-  `polo_id` nulo, todos ativos. Esperado depois da migration: as **mesmas 10 taxas**, bairro a bairro, iguais às da lista;
-  **0 linhas materializadas** e **0 linhas no histórico** com `origem = 'migration'`; a `vw_bairros_web` com os mesmos 10,
-  mesma taxa. Se a evidência 2 mostrar outra coisa (por exemplo, `com_polo > 0`), o retrato é atualizado antes de
-  escrever a migration;
-- **cenário sintético:** os 10 mais um polo e um vizinho plantados, para exercitar a materialização.
+- **retrato real (evidências 1 e 2, confirmado em 09/12: `0|0|10`, 0 diferenças):** exatamente os 10 bairros de hoje,
+  com os ids, nomes, cidades e taxas listados acima, `polo_id` nulo, todos ativos. Esperado depois da migration: as
+  **mesmas 10 taxas**, bairro a bairro, iguais às da lista; **0 linhas materializadas** e **0 linhas no histórico** com
+  `origem = 'migration'`; a `vw_bairros_web` com os mesmos 10, mesma taxa; todas as taxas dentro do `CHECK` (0 a 50,00) e
+  nenhuma acima do **alerta de R$ 18,00** (a maior é 18,00). Na produção, o retrato vem da releitura congelada do ADR-066
+  (gate acima);
+- **cenário sintético:** os 10 mais um polo e um vizinho plantados, para exercitar a materialização;
+- **teto (09/12):** a pré-checagem da migration **para** com o código do bairro se houver taxa acima de 50,00 (cenário
+  sintético com um bairro de 50,01: a migration reprova antes do passo 1, nada muda); 50,00 passa. O alerta de 18,00
+  **não** existe no banco (é da interface; seção 2.3).
 
 Em cada cenário:
 1. antes do passo 1, guardar numa tabela temporária, para **cada** bairro, `(id, codigo, taxa_efetiva)`, onde a taxa
@@ -200,6 +233,10 @@ Em cada cenário:
 
 ### 2.2 Servidor
 - `validarEntrega.ts` (tarefa 014) recusa taxa negativa, acima de R$ 50,00 ou com mais de 2 casas, com mensagem clara.
+- **Teto e alerta (decisão do Alfredo, 09/12):** R$ 50,00 é **limite duro** (`CHECK` no banco, pré-checagem da
+  migration, validação da função e do servidor). R$ 18,00 é o **alerta**: a maior taxa atual. Acima dele, a interface
+  pede confirmação reforçada (2.3). O alerta fica numa constante do código (`TAXA_ALERTA = 18.00`), não no banco; mudar o
+  alerta é por PR. Ele não bloqueia nada no banco: entre 18,01 e 50,00 a taxa é válida, só exige a confirmação.
 - Toda escrita passa por **funções `SECURITY DEFINER`** que checam o papel `dono` (no padrão da `salvar_loja`). A escrita
   nunca passa pela RLS de `public.admins`:
   - `fn_salvar_bairro`: cria ou edita nome e taxa (o polo fica fora desta fatia). **Nunca mexe em `ativo`**, e um bairro
@@ -214,6 +251,13 @@ Em cada cenário:
 - Uma lista com nome, taxa e estado (o polo fica fora desta fatia).
 - Para editar um bairro, um formulário que **não tem** o campo "ativo".
 - O botão **"Ativar"** abre uma confirmação: "Ativar *Bairro X* com taxa *R$ Y*?". Há o mesmo botão para desativar.
+- **Taxa acima de R$ 18,00 (09/12):** ao salvar ou ao ativar um bairro com taxa acima do alerta, a tela mostra um aviso
+  ("Esta taxa é maior que a maior taxa atual, R$ 18,00") e pede **confirmação reforçada**: digitar de novo o valor da
+  taxa, que tem de ser igual ao do formulário. Sem isso, o botão fica desabilitado. Acima de R$ 50,00, a tela recusa
+  com mensagem clara (o banco recusa de qualquer jeito). O script dos 33 (seção 3) mostra a mesma marcação no relatório
+  de simulação para cada bairro acima de 18,00.
+- **Testes da tela (09/12):** unitário de 18,00 (sem aviso), 18,01 (aviso e confirmação exigida), confirmação com valor
+  diferente (bloqueia), 50,00 (aceita com confirmação), 50,01 (recusa); E2E de um bairro de R$ 25,00 na homologação.
 - Não há ativação em massa.
 - O histórico de cada bairro aparece na própria tela.
 - É preciso um usuário com papel `dono` na homologação (seção 1).
@@ -274,7 +318,11 @@ Em cada cenário:
   | B13 | Roles: atributos, vínculos, `CREATE` em schema | conforme a tabela acima; nenhum `CREATE` |
   | B14 | Migration: vizinho com taxa nula | recebe a taxa atual do polo, com uma linha no histórico (`origem = 'migration'`); polo com taxa acima de 50 faz a migration parar |
   | B15 | `vw_bairros_web` depois da migration | mostra a taxa própria; a visibilidade do vizinho é a de antes |
-  | B16 | Taxa bairro a bairro, antes e depois da migration (seção 2.1), no **retrato real** (os 10 da evidência 1, com as taxas listadas) e no cenário sintético | zero diferenças e zero linhas sem par; no retrato real, as 10 taxas iguais às da lista; com os 10 de hoje sem polo, o passo 2 muda 0 linhas e o histórico não ganha linhas; o caso negativo reprova com o código |
+  | B16 | Taxa bairro a bairro, antes e depois da migration (seção 2.1), no **retrato real** (os 10 das evidências 1 e 2; na produção, o da releitura congelada do ADR-066) e no cenário sintético; teto | zero diferenças e zero linhas sem par; no retrato real, as 10 taxas iguais às da lista; com os 10 de hoje sem polo, o passo 2 muda 0 linhas e o histórico não ganha linhas; o caso negativo reprova com o código; um bairro de 50,01 faz a pré-checagem parar antes do passo 1; 50,00 passa |
+| B17 | **Trava no banco, antes do marco:** `authenticated` com papel `dono` chama `fn_ativar_bairro(…, true)` (e `false`) | `P0001` `ativacao_travada`; `ativo` igual; histórico sem linha nova |
+| B18 | `authenticated`, a role de cada função e `service_role`: `INSERT`/`UPDATE`/`DELETE` em `catalogo.marcos`; `authenticated`: `UPDATE catalogo.bairros set ativo` direto | `permission denied` em todos |
+| B19 | Marco com nome fora da lista conhecida, ou evidência vazia | recusado pelo `CHECK` |
+| B20 | **Depois do marco** (gravado pela migration de corte): dono ativa com a taxa certa; não dono; taxa confirmada diferente | ativa e grava histórico; `42501`; exceção, nada muda |
 
 ### 2.5 Fechar o caminho antigo de escrita em `public.bairros` (proposta, 08/12)
 
@@ -308,9 +356,56 @@ só aparece no site depois do passo 2. Por isso:
     um teste do `src/lib/cardapioSupabase.ts` na `main` que falha se ele ler `public.bairros`) e **para** se não ler.
 - Nenhuma função grava em `public.bairros`; o caminho antigo é fechado no passo 1.
 
+**Trava no banco (09/12, ajuste do parecer do ChatGPT): a `fn_ativar_bairro` confere o corte.** As duas travas acima
+(PR e script) dependem de gente e de ferramenta; esta vale para qualquer chamador, inclusive a tela e o script:
+- **tabela `catalogo.marcos`** (`nome text primary key`, com `CHECK` na lista fechada de marcos conhecidos, hoje só
+  `'site_le_vw_bairros_web'`; `registrado_em`; `evidencia text not null`, de 10 a 500 caracteres, com o PR mesclado e o
+  commit publicado da troca de leitura). Dona: a dona da migration. **Ninguém mais escreve**: sem `INSERT`, `UPDATE` ou
+  `DELETE` para `authenticated`, `anon`, `service_role` nem as roles das funções; a `fn_ativar_bairro_dono` só tem
+  `SELECT`;
+- **quem grava o marco:** uma **migration de corte** própria, aplicada pela fase de produção (homologação primeiro), só
+  depois que o PR da troca de leitura estiver mesclado **e** publicado, e o E2E da homologação mostrar o site lendo a
+  view. A migration de corte confere, antes de gravar, que a `vw_bairros_web` existe e tem os mesmos bairros ativos do
+  `public.bairros` (zero diferenças), senão para;
+- **na `fn_ativar_bairro`**, depois da checagem do papel `dono` e antes de comparar a taxa: se não existir o marco,
+  `raise exception 'ativacao_travada…' using errcode = 'P0001'`. Vale para **ativar e desativar** (enquanto o site lê
+  `public.bairros`, nenhuma das duas aparece no site);
+- **testes:** B17 a B20 no pgTAP da migration. O mecanismo já foi **provado num protótipo** no Postgres local
+  (`scripts/banco/testar-trava-ativacao-pg.sh`, 12/12 em 09/12): antes do marco o dono não ativa nem desativa
+  (`ativacao_travada`) e o bairro fica inativo; `authenticated` e a role da função não gravam o marco; `authenticated`
+  não muda `ativo` direto; marco fora da lista é recusado; depois do marco o dono ativa, o não dono recebe `42501` e a
+  taxa confirmada diferente é recusada; o `CHECK` aceita 50,00 e recusa 50,01 e -0,01.
+
+**Leitura dos logs: condição mantida (09/12).** Antes da migration que revoga a escrita antiga em `public.bairros`
+(passo 1), a leitura dos logs da API do mesmo dia, sem nenhum `POST`, `PATCH` ou `DELETE` em `/rest/v1/bairros`, é
+**condição**: sem a leitura registrada no PR, a migration não é aplicada. Se aparecer escrita, parar e ver de onde vem.
+
 **As outras 7 tabelas do `public`** (categorias, produtos, opções, loja, horários, cupons) têm o mesmo caminho pelo
 `public.admins`. Elas ficam fora desta fatia. O mesmo fechamento vale para cada uma quando a tela dela passar ao
 `catalogo`. A `salvar_loja` já escreve no `catalogo` com o papel `dono`.
+
+### 2.6 Provisionar o dono ativo na homologação (passo revisado, 09/12; **não executado**)
+
+Hoje nenhum usuário tem papel `dono` no `catalogo` da homologação (seção 1): a `salvar_loja` e as funções desta fatia
+recusam todo mundo. O passo abaixo é o caminho, e **só roda com OK do Alfredo**:
+1. **Quem:** o usuário de teste do Auth da homologação (o mesmo do E2E). O Alfredo informa o **uid** dele (não o
+   e-mail), lido no painel do Auth da homologação. O uid entra no script versionado; e-mail e senha, nunca.
+2. **Como:** um script de correção versionado, `supabase/correcoes/<AAAAMMDD>_dono_homolog.sql`, com SHA-256 no
+   `supabase/correcoes/SHA256SUMS`, mesclado na `main` por PR revisado, e rodado por
+   `scripts/banco/supabase-alvo.sh homolog corrigir …` (ADR-064: `main` = `origin/main`, árvore limpa, ref digitado,
+   registro, `conferir` depois). Na produção, nunca por este caminho.
+3. **O que o script faz, numa transação, com asserções antes e depois:**
+   - confere que existe **exatamente um** `auth.users` com esse uid, e que a loja `…0001` existe;
+   - confere que **não** há `dono` ativo na loja (se houver, para: nada a fazer);
+   - `insert into catalogo.membros_loja (loja_id, user_id, papel, ativo) values ('…0001', '<uid>', 'dono', true)`
+     (a unicidade `(loja_id, user_id)` impede duplicar; se a linha existir inativa ou como `atendente`, o script para e
+     relata, sem mudar);
+   - confere depois: **um** `dono` ativo na loja, e o total de linhas de `membros_loja` aumentou de exatamente 1;
+   - não toca em `public.admins` nem em nenhuma outra tabela.
+4. **Depois:** o `conferir` e a `deriva` (a referência não muda: `membros_loja` não está na conferência de privilégio);
+   E2E da homologação com o "dono entra"; a `salvar_loja` aceita esse usuário (teste manual do Alfredo no `dev:homolog`).
+5. **Desfazer:** outro script versionado que faz `update … set ativo = false` nessa linha (sem apagar), pelo mesmo
+   caminho.
 
 ## 3. Script de ativação dos 33 (só desenho; o Alfredo roda, a pedido do proprietário)
 
@@ -372,7 +467,8 @@ falha no meio para o script e o relatório mostra o que foi aplicado; nada de se
 ## 4. O que fica aberto
 - ~~Se os 33 herdam a taxa por `polo_id` ou têm taxa própria~~ **Decidido em 08/12: taxa própria, obrigatória.** O
   papel do polo (visibilidade, agrupamento) fica para uma fatia própria.
-- **Evidência 2 ainda sem número:** a rodada de 09/12 parou na autenticação do banco da homologação (seção 2.1). Nova
-  rodada só com novo OK do Alfredo.
+- ~~Evidência 2~~ **Medida em 09/12 (v2):** `0|0|10`, 10 bairros, 0 diferenças contra a exportação de 06/12 (seção
+  2.1). A reconciliação definitiva com a produção é na releitura congelada do ADR-066 (gate).
 - Como o bairro do cliente é descoberto (lista ou CEP) e onde ficam os polígonos (pendências da v2.0).
-- Um usuário `dono` na homologação (seção 1).
+- Um usuário `dono` na homologação: passo revisado na seção 2.6, **aguarda OK** (e o uid) do Alfredo.
+- Migration de corte (marco `site_le_vw_bairros_web`): depende do PR da troca de leitura do site (seção 2.5).
