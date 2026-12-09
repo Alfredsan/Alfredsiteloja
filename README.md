@@ -16,6 +16,13 @@ npm run dev        # abre em http://localhost:3000
 > Se o servidor antigo (`node server.js`) estiver rodando, pare com **Ctrl+C** antes —
 > senão o Next sobe na porta 3001.
 
+**Alvo do Supabase (#90, 08/12):**
+- `npm run dev` sem `NEXT_PUBLIC_SUPABASE_URL` no `.env.local` sobe com o cardápio salvo (`cardapio.json`), sem banco, e
+  avisa no terminal. Para falar com a homologação: `npm run dev:homolog`. Apontado para a produção, o `npm run dev`
+  recusa.
+- No CI, a etapa "Conferir o alvo" garante URL de homologação; a chave só é aceita pelo projeto da URL. Ela confere a URL; a chave pública não é vinculada ao projeto pelo
+  código: o Supabase só aceita a chave do projeto da URL, então uma chave errada falha nas chamadas, não nessa etapa.
+
 Outros comandos:
 
 | Comando | O que faz |

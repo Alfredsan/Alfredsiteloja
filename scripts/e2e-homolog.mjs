@@ -33,8 +33,8 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
-export const HOMOLOG_REF = 'lyxlfhoajxqsdxodlqph';
-export const PROD_REF = 'rlwmeirtxlocznbpfvff';
+import { HOMOLOG_REF, PROD_REF } from './alvo-supabase.mjs';   // fonte única dos refs (TEST-6, #90)
+export { HOMOLOG_REF, PROD_REF };
 export const PORTA = 3100;
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PERMITIDAS = ['HOMOLOG_REF', 'NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY',
@@ -42,7 +42,7 @@ const PERMITIDAS = ['HOMOLOG_REF', 'NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPA
 // Do ambiente herdado, não passam para o servidor nem para o Playwright (o que for das Notes entra depois, conferido).
 const HERDADA_PROIBIDA = /SUPABASE|DB_URL|DATABASE|^PG|SERVICE_ROLE|SECRET|TOKEN|PASSWORD|SENHA|_KEY$|^PROD_|^HOMOLOG_|^E2E_ADMIN/i;
 
-class Recusa extends Error {}
+export class Recusa extends Error {}
 const recusa = (motivo) => { throw new Recusa(motivo); };
 
 export function lerNotas(texto) {
@@ -149,7 +149,7 @@ export async function conferirChaveViva(url, chave, buscar = globalThis.fetch) {
   }
 }
 
-function portaLivre(porta) {
+export function portaLivre(porta) {
   const conecta = (host) => new Promise((ok) => {
     const s = net.connect({ port: porta, host });
     s.once('connect', () => { s.destroy(); ok(true); });
@@ -165,7 +165,7 @@ function portaLivre(porta) {
   return conecta('127.0.0.1').then((a) => (a ? false : conecta('::1').then((b) => (b ? false : escuta()))));
 }
 
-function lerKeePass() {
+export function lerKeePass() {
   const cli = process.env.E2E_HOMOLOG_CLI || 'C:\\Program Files\\KeePassXC\\keepassxc-cli.exe';
   const kdbx = process.env.E2E_HOMOLOG_KDBX || 'D:\\Senhas.kdbx';
   const entrada = process.env.E2E_HOMOLOG_ENTRADA || 'Supabase Homologação';

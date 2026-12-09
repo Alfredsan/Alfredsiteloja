@@ -4,6 +4,7 @@
    além do formulário, e a sessão fica em cookie. */
 import { redirect } from 'next/navigation';
 import { criarClienteServidor } from '@/lib/supabase/server';
+import { tentarLogin } from '@/lib/admin/login';
 
 export interface EstadoLogin { erro: string }
 
@@ -12,12 +13,9 @@ export async function entrar(_anterior: EstadoLogin, form: FormData): Promise<Es
   const senha = String(form.get('senha') || '');
   if (!email || !senha) return { erro: 'Preencha o e-mail e a senha.' };
 
-  const supabase = await criarClienteServidor();
-  const { error } = await supabase.auth.signInWithPassword({ email, password: senha });
-  if (error) {
-    /* Mensagem única para e-mail ou senha errados: não revela qual dos dois está certo. */
-    return { erro: error.status === 429 ? 'Muitas tentativas. Espere um minuto e tente de novo.' : 'E-mail ou senha incorretos.' };
-  }
+  /* TEST-7: o motivo do erro vai só para o log do servidor; a tela mostra as mesmas mensagens de antes. */
+  const r = await tentarLogin(email, senha, criarClienteServidor);
+  if (!r.ok) return { erro: r.erro };
   redirect('/admin');
 }
 

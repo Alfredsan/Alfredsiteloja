@@ -12,9 +12,12 @@ jobs:
   ci:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # #90 (decisão do Alfredo, 08/12): o CI aponta para a HOMOLOGAÇÃO, só com a URL e a chave pública (variáveis do
+    # repositório, não segredos). Nenhuma senha de admin no CI: o "dono entra" fica só local (test:e2e:homolog).
     env:
-      NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
-      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+      NEXT_PUBLIC_SUPABASE_URL: ${{ vars.HOMOLOG_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.HOMOLOG_SUPABASE_PUBLISHABLE_KEY }}
+      E2E_ALVO: homolog
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -27,6 +30,11 @@ jobs:
 
       - name: Instalar dependências (npm ci)
         run: npm ci
+
+      # Recusa qualquer alvo que não seja a homologação (#90). Limite da garantia: garante URL de homologação; a chave só é aceita pelo projeto da URL.
+      # A chave não é conferida aqui: uma chave de outro projeto falha nas chamadas ao Supabase, não nesta etapa.
+      - name: Conferir o alvo (só a homologação)
+        run: node scripts/conferir-alvo.mjs ci
 
       - name: Typecheck
         run: npm run typecheck
@@ -66,6 +74,8 @@ jobs:
           exit 1
 
       - name: E2E (Playwright)
+        # TEST-6 (#90): contra a homologação (E2E_ALVO=homolog, conferido pelo playwright.config). O "senha errada"
+        # volta a rodar aqui; o "dono entra" é pulado (sem E2E_ADMIN_* no CI).
         run: npx playwright test --reporter=list,html
 
       - name: Upload do relatório e prints do Playwright
