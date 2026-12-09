@@ -42,6 +42,16 @@ jobs:
       - name: Testes unitários
         run: npm test
 
+      # SEG-03 (#83): os roteiros do banco, sem rede e sem banco (docker falso, origin local). No Linux, nenhum caso
+      # pode ficar em SKIP: o link simbólico do T7 só pula no Windows sem permissão de link.
+      - name: Testes dos roteiros do banco (bash, sem banco)
+        shell: bash
+        run: |
+          set -o pipefail
+          bash scripts/banco/testar-supabase-alvo.sh | tee alvo.tap
+          bash scripts/banco/testar-deriva.sh | tee deriva.tap
+          if grep -q '# SKIP' alvo.tap deriva.tap; then echo "caso em SKIP no Linux:"; grep '# SKIP' alvo.tap deriva.tap; exit 1; fi
+
       - name: Build
         run: npm run build
 
