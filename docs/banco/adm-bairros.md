@@ -137,6 +137,17 @@
     ```
     **Esperado: `0|0|10`.** Se der outra coisa, a fase para: relatar e não corrigir nada (decisão de 09/12).
 - O resultado entra no PR e no B16 (abaixo).
+- **Resultado da contagem (09/12, rodada única autorizada): NÃO houve contagem.** A rodada passou todas as travas
+  (`--simular` antes, ok) e parou na **conexão**: o pooler da homologação (`aws-0-us-west-2.pooler.supabase.com:5432`,
+  usuário `postgres.<ref da homologação>`) respondeu `FATAL: password authentication failed`; psql código 2. O SQL não
+  chegou a rodar; nada foi lido nem escrito. Registro (sem segredo):
+  `20261209T053633Z contar-bairros alvo=homolog ramo=docs/adm-bairros commit=5fec2a9727d8fd5b812bd572dc80377e4f44da98
+  sql_sha256=7b43693545c92aebb65333be7c192c81ac02c5e7f4b8c224c6847399783f2379
+  wrapper_sha256=76e91ad8f8680fbec6a534de8dd3f321ceb092615ede4f442154390beb762a9e contagens=- codigo=2`.
+  **Como o resultado não é `0|0|10`, a fase parou (decisão de 09/12): nada foi corrigido e a ação não foi repetida.**
+  Hipótese, não conferida (o `.env.local` não foi lido): a senha do banco da homologação na `HOMOLOG_DB_URL` do
+  `.env.local` não é mais a vigente (as credenciais foram separadas no KeePassXC em 09/12). Nova rodada só com novo OK
+  do Alfredo, depois de ele atualizar a URL.
 
 **Teste B16 (taxa bairro a bairro, antes e depois):** dentro da transação da migration, e no pgTAP local em **dois
 cenários**:
@@ -361,6 +372,7 @@ falha no meio para o script e o relatório mostra o que foi aplicado; nada de se
 ## 4. O que fica aberto
 - ~~Se os 33 herdam a taxa por `polo_id` ou têm taxa própria~~ **Decidido em 08/12: taxa própria, obrigatória.** O
   papel do polo (visibilidade, agrupamento) fica para uma fatia própria.
-- **OK do Alfredo para a ação `contar-bairros`** (seção 2.1) e a evidência 2 (esperado `0|0|10`).
+- **Evidência 2 ainda sem número:** a rodada de 09/12 parou na autenticação do banco da homologação (seção 2.1). Nova
+  rodada só com novo OK do Alfredo.
 - Como o bairro do cliente é descoberto (lista ou CEP) e onde ficam os polígonos (pendências da v2.0).
 - Um usuário `dono` na homologação (seção 1).
