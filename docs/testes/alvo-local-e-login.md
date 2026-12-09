@@ -184,6 +184,23 @@ referência (cada item por card, nada implementado aqui):
    régua sem regerar os *fixtures* reprova no CI, mesmo sem o arquivo lá.
 3. Até isso entrar, a saída do `npm test` mostrada ao Alfredo diz "0 pulados" ou explica cada pulado.
 
+**08/12 (noite):** os itens 1 e 2 viraram os cards **TEST-9** e **TEST-10** (KANBAN), sem implementação.
+
+## 3c. Limite da garantia do CI e `npm run dev` sem Supabase (08/12, noite)
+
+- **CI:** a etapa "Conferir o alvo" **garante URL de homologação; a chave só é aceita pelo projeto da URL**. Ela confere o
+  ref do host da `HOMOLOG_SUPABASE_URL`. A chave pública **não** é vinculada ao projeto pelo código (decisão do Alfredo:
+  sem código novo para isso): o Supabase só aceita a chave do projeto da URL, então uma chave errada falha nas chamadas,
+  não nessa etapa. O mesmo texto está no `README.md`, no comentário da etapa no `ci.yml` e na mensagem de recusa.
+- **`npm run dev` com o `.env.local` sem `NEXT_PUBLIC_` (medido em 08/12, só pelos nomes):** o `.env.local` da pasta
+  principal **não tem** nenhuma variável `NEXT_PUBLIC_*` nem `SUPABASE_*` de produção (conferido pelos nomes, sem ler
+  valores). Nesse caso o `npm run dev` **não falha**: o alvo é `sem_url`, e o app sobe com o `cardapio.json`, sem banco.
+  Isso é de propósito (teste `conferirAlvoDev({}) = 'sem_url'`): o `npm run test:e2e` local sobe o `npm run dev` assim.
+  O que entrou: um **aviso claro** no terminal, *"Sem NEXT_PUBLIC_SUPABASE_URL: o app local usa o cardápio salvo
+  (cardapio.json), sem banco. Para falar com a homologação, use `npm run dev:homolog`."*, conferido subindo o `next dev`
+  (o aviso aparece duas vezes, porque o Next lê a configuração duas vezes) e coberto por teste.
+  **Fazer o `npm run dev` falhar nesse caso é decisão do Alfredo:** quebraria o `npm run test:e2e` local, que depende dele.
+
 ## 4. TEST-7: o mínimo para o login distinguir o motivo do erro, só no log do servidor
 
 **Hoje** (`src/app/admin/acoes.ts`): qualquer erro do `signInWithPassword`, exceto o 429, vira "E-mail ou senha

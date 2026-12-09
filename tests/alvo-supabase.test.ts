@@ -2,7 +2,7 @@
    (scripts/dev-alvo.mjs, camada 3) e do E2E (playwright.config.ts, camada 4).
    Só valores FALSOS; nada conecta na rede e nenhum servidor sobe. O .env.local de verdade nunca é lido: o
    playwright.config roda num processo à parte, com a pasta atual numa pasta temporária com um .env.local falso. */
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -83,6 +83,23 @@ test('next.config: recusa a produção só no next dev; build e start passam', (
   assert.equal(montarConfig(PHASE_PRODUCTION_BUILD, prod).reactStrictMode, true);
   assert.equal(montarConfig(PHASE_PRODUCTION_SERVER, prod).reactStrictMode, true);
   assert.equal(montarConfig(PHASE_DEVELOPMENT_SERVER, { ...prod, ALVO_LOCAL: 'producao', ALVO_LOCAL_REF: P }).distDir, undefined);
+});
+
+test('next.config: dev sem as variáveis do Supabase sobe e avisa, apontando para o dev:homolog (#90, 08/12)', () => {
+  const aviso = mock.method(console, 'warn', () => {});
+  try {
+    assert.equal(montarConfig(PHASE_DEVELOPMENT_SERVER, {}).reactStrictMode, true);
+    assert.equal(aviso.mock.callCount(), 1);
+    assert.match(String(aviso.mock.calls[0].arguments[0]), /npm run dev:homolog/);
+    montarConfig(PHASE_DEVELOPMENT_SERVER, homolog);
+    montarConfig(PHASE_PRODUCTION_BUILD, {});
+    assert.equal(aviso.mock.callCount(), 1);   // com a homologação, ou fora do dev, não avisa
+  } finally { aviso.mock.restore(); }
+});
+
+test('CI: a mensagem de recusa delimita a garantia (URL de homologação; a chave só vale no projeto da URL)', () => {
+  assert.throws(() => conferirAlvoCI(fs.mkdtempSync(path.join(os.tmpdir(), 'ci-')), {}),
+    /garante URL de homologação; a chave só é aceita pelo projeto da URL/);
 });
 
 test('next.config: pastas de compilação separadas (E2E da homologação e dev:homolog)', () => {

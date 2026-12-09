@@ -105,12 +105,19 @@ export function conferirAlvoStart(raiz, ambiente) {
     'defina ALVO_LOCAL=producao e ALVO_LOCAL_REF com o ref da produção');
 }
 
-/** Etapa do CI (#90, decisão do Alfredo de 08/12): o CI só roda contra a homologação. Exige o alvo exato. */
+/** Aviso do `next dev` sem as variáveis do Supabase (#90, 08/12): o app sobe com o cardapio.json, sem banco. Não
+    bloqueia, porque o `npm run test:e2e` local e o trabalho visual sobem o `npm run dev` assim. */
+export const AVISO_SEM_SUPABASE = '[alvo] Sem NEXT_PUBLIC_SUPABASE_URL: o app local usa o cardápio salvo ' +
+  '(cardapio.json), sem banco. Para falar com a homologação, use `npm run dev:homolog`.';
+
+/** Etapa do CI (#90, decisão do Alfredo de 08/12): o CI só roda contra a homologação. Exige o alvo exato.
+    Limite da garantia: confere a URL (o ref do host). A chave não é vinculada aqui; o Supabase só aceita a chave do
+    projeto da URL, então uma chave de outro projeto falha nas chamadas, não nesta etapa. */
 export function conferirAlvoCI(raiz, ambiente) {
   const alvo = classificarAlvo(envSupabaseDe(raiz, ambiente, 'production'));
   if (alvo !== 'homologacao') {
     throw new RecusaAlvo(`o CI tem de apontar para a HOMOLOGAÇÃO (alvo lido: ${alvo}). Confira as variáveis do ` +
-      'repositório HOMOLOG_SUPABASE_URL e HOMOLOG_SUPABASE_PUBLISHABLE_KEY');
+      'repositório HOMOLOG_SUPABASE_URL e HOMOLOG_SUPABASE_PUBLISHABLE_KEY. Esta etapa garante URL de homologação; a chave só é aceita pelo projeto da URL');
   }
   return alvo;
 }

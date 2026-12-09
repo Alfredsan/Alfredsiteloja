@@ -1,12 +1,13 @@
 import { PHASE_DEVELOPMENT_SERVER } from 'next/constants.js';
-import { conferirAlvoDev, RecusaAlvo } from './scripts/alvo-supabase.mjs';
+import { AVISO_SEM_SUPABASE, conferirAlvoDev, RecusaAlvo } from './scripts/alvo-supabase.mjs';
 
 /** Config por fase. Exportada para os testes (tests/alvo-supabase.test.ts); o Next usa o default abaixo. */
 export function montarConfig(phase, env = process.env) {
   // TEST-6 (#90), camada 2: o `next dev` não sobe contra a produção, venha de onde vier (npm, npx, Playwright,
   // extensão do editor). O Next já carregou o .env.local no process.env antes de ler este arquivo.
   // Exceção: `npm run dev:producao` (ALVO_LOCAL=producao com o ref digitado). O build e o start não passam por aqui.
-  if (phase === PHASE_DEVELOPMENT_SERVER) conferirAlvoDev(env);
+  // Sem as variáveis do Supabase, o dev sobe com o cardapio.json e avisa (não bloqueia; ver AVISO_SEM_SUPABASE).
+  if (phase === PHASE_DEVELOPMENT_SERVER && conferirAlvoDev(env) === 'sem_url') console.warn(AVISO_SEM_SUPABASE);
 
   /** @type {import('next').NextConfig} */
   return {

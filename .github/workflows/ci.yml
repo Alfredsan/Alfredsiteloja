@@ -31,6 +31,8 @@ jobs:
       - name: Instalar dependências (npm ci)
         run: npm ci
 
+      # Recusa qualquer alvo que não seja a homologação (#90). Limite da garantia: garante URL de homologação; a chave só é aceita pelo projeto da URL.
+      # A chave não é conferida aqui: uma chave de outro projeto falha nas chamadas ao Supabase, não nesta etapa.
       - name: Conferir o alvo (só a homologação)
         run: node scripts/conferir-alvo.mjs ci
 
