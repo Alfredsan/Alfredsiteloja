@@ -54,10 +54,14 @@
 > - **D9, limites fixos na função:** os limites (sessão, IP, `sem_sessao` e global) ficam como **constantes versionadas
 >   dentro da `fn_limite_cotacao`**. A rota manda o **tipo** do balde, nunca um número. O ambiente não alimenta limite
 >   nenhum (sai a `LIMITE_GLOBAL_COTACAO`). Mudar um limite é migration nova, com revisão prevista depois da primeira
->   medição de tráfego real (seções 3.1, 3.1.1 e 3.1.3);
+>   medição de tráfego real (seções 3.1, 3.1.1 e 3.1.3). **Valor inicial do global: 300 por minuto** (Alfredo, 09/12,
+>   manhã); sessão 30, IP 30 e `sem_sessao` 10;
 > - **D10, tempo injetado nos testes:** a janela do contador sai de uma função única, `limites.janela_atual()`. Nos testes
 >   do Postgres local ela é trocada por um relógio controlado pelo teste, e a rota recebe o relógio por parâmetro. Nenhum
 >   teste depende do relógio da máquina nem da virada real do minuto (L14 a L17).
+> - **D11, cupom maior que o subtotal (regra provisória, a confirmar com a pizzaria; 09/12, manhã):** o desconto nunca
+>   passa do subtotal dos itens, e o total mínimo é o frete. A seção 2.1 compara com o que o site e a `fn_cotar_pedido`
+>   fazem hoje e aponta as divergências.
 >
 > **Produção:** nada aqui toca a produção. A fase de produção do banco (PROD-01) só começa depois dos critérios da seção 10.
 
@@ -154,11 +158,47 @@ O que ela faz, nesta ordem:
    - frete do bairro, ou do polo (ADR-045 e ADR-054); 0 na retirada; bairro ausente ou inativo na entrega dá `BAIRRO_INVALIDO`;
    - cupom `percentual`, `valor` ou `frete`, lido de `catalogo.cupons`; inexistente, inativo e frete na retirada dão o **mesmo**
      `CUPOM_INVALIDO`;
+   - **teto do desconto (D11, provisória):** `desconto_centavos = least(desconto calculado, subtotal_centavos)`, para os
+     três tipos; o desconto **nunca** toca o frete, e o total nunca fica abaixo do frete (seção 2.1);
    - taxa de serviço da `catalogo.lojas`, só se houver linha;
    - horário e agendamento pelas faixas de `catalogo.horarios`, no fuso da loja (`LOJA_FECHADA`, `AGENDAMENTO_INVALIDO`);
    - modalidade que a loja não atende dá `MODALIDADE_INDISPONIVEL`.
 5. **Devolve** `{ ok, linhas, subtotal_centavos, desconto_centavos, frete_centavos, taxa_servico_centavos, total_centavos,
    versao_dados }`. As linhas voltam com os **ids do app**, para a tela casar linha a linha.
+
+### 2.1 Cupom maior que o subtotal (D11, regra provisória do Alfredo, 09/12; a confirmar com a pizzaria)
+
+**Regra:** o desconto **nunca passa do subtotal dos itens**, e o **total mínimo é o frete**.
+
+**O que existe hoje (lido no código em 09/12):**
+
+| Onde | Percentual | Valor | Frete | Piso do total |
+|---|---|---|---|---|
+| Site (`src/lib/checkout.ts`, `calcularTotais`) | `subtotal × valor/100`, **sem teto**: com `valor > 100`, o desconto passa do subtotal | `min(valor, subtotal)`: já tem teto | frete vira 0 | `max(0, subtotal − desconto) + frete + serviço` |
+| `public.fn_cotar_pedido` (migration `20261203200004`) | não trata cupom: só cota os itens e devolve o subtotal | idem | idem | não calcula total |
+| `fn_cotar_pedido_web` (este plano, seção 2) | ainda não escrita | idem | idem | idem |
+
+**Divergências com a regra:**
+1. **Percentual sem teto no site.** O total sai certo, porque o `max(0, …)` corta. Mas o `descontoProdutos` sem teto vai
+   para a mensagem do WhatsApp (`Desconto (CODIGO): -R$ …`), que pode mostrar um desconto **maior que o subtotal**. Pela
+   regra, o desconto exibido também tem teto.
+2. **Taxa de serviço.** No site, o piso é **frete + taxa de serviço** (0,99 no `cardapio.json`), não só o frete. "O total
+   mínimo é o frete" está certo se a taxa de serviço não entra na conta do piso; se entrar, a frase vira "frete + taxa de
+   serviço". **Pergunta para a pizzaria**, junto com a confirmação da regra. Até a resposta, a cotação segue o site (o
+   desconto só sai dos itens, e o frete e a taxa de serviço ficam inteiros), e a frase fica registrada como divergência.
+3. **Sem `CHECK` no `catalogo.cupons`.** O `public.cupons` tem `valor >= 0`. O `catalogo.cupons`
+   (`20261203200001_catalogo_base.sql`) não tem nem esse nem `valor <= 100` para o percentual. Proposta para a migration
+   da cotação: `check (valor >= 0 and (tipo <> 'percentual' or valor <= 100))`, com pré-checagem das linhas atuais.
+   Hoje são 3 cupons: percentual 20, valor 5 e frete 0. Mudar o site, se for o caso, é PR próprio, com teste, pela
+   regra 3.
+
+**Testes (pgTAP e equivalência):**
+- percentual de 100 e de 150 (este só no banco local, sem o `CHECK`): o desconto é igual ao subtotal;
+- cupom de valor maior que o subtotal: o desconto é igual ao subtotal;
+- o total é igual a frete + taxa de serviço, nunca menor;
+- cupom `frete` com subtotal pequeno: frete 0 e o desconto dos itens é 0;
+- a mensagem do WhatsApp nunca mostra um desconto maior que o subtotal;
+- meio centavo no percentual, igual ao site.
 
 **Por que no banco, e não na rota:** é a decisão do ADR-042 (a autoridade do preço é do PostgreSQL), e a tradução e a soma ficam na
 mesma transação de leitura. Quando o cardápio todo vier do `catalogo` (seção 5), o app passa a mandar os códigos canônicos, e o passo
@@ -346,7 +386,7 @@ aqui foi aplicado**: é o contrato que a migration e o pgTAP têm de cumprir.
   | `sessao` | 30 | `sessao:` |
   | `ip` | 30 | `ip:` |
   | `sem_sessao` | 10 | `sem_sessao` |
-  | `global` | **120** (valor inicial **proposto**; o Alfredo confirma o número no PR da migration) | `global` |
+  | `global` | **300** (valor inicial fixo, decidido pelo Alfredo em 09/12, manhã) | `global` |
 
   `p_tipo` fora da lista = `raise exception` (erro de **configuração**: 500 que bloqueia, seção 3.1.4). A rota não tem
   número de limite nenhum, e nenhuma variável de ambiente alimenta limite. Mudar um valor é **migration nova** (que troca
@@ -505,7 +545,8 @@ Vale quando nenhuma hospedagem tiver um cabeçalho de IP aprovado no teste de fa
     - os baldes de tipos diferentes não se misturam;
     - a cotação continua sem escrita.
   - **Concorrência real:**
-    - 200 chamadas em paralelo de **50 sessões diferentes**, em 20 conexões, com o global em 120: exatamente **120**
+    - 400 chamadas em paralelo de **50 sessões diferentes** (8 por sessão), em 20 conexões, com o global fixo em 300:
+      exatamente **300**
       permitidas e nenhuma sessão acima de 30;
     - 200 chamadas sem cookie: exatamente 10 permitidas.
   - **Rota:**
@@ -863,7 +904,8 @@ Decididas pelo Alfredo em 06/12, depois do parecer do ChatGPT (GOV-01):
 | D6 | Texto das mensagens de erro (seção 9) | **Sim**: card de texto/design, aprovado como os outros. |
 | D7 | O que acontece quando o limitador estoura (ou falha)? | **Aprovada (07/12): o limitador NUNCA impede o pedido.** A cotação não é chamada, o app volta ao aviso com o total marcado como "Estimativa", e o pedido segue pelo WhatsApp, onde uma pessoa confirma. O bloqueio rígido fica só para erro de dados e de preço. Junto: limpeza dos contadores a cada chamada, com limite de tempo, sem `pg_cron`; teste com baldes esparsos; risco residual de saturação no Hobby registrado (3.1.2). Seções 3.1, 3.1.1 e 9. **A D2 não muda** (confirmado em 07/12, noite): a frase vale só para o limitador; erro de configuração, schema, permissão ou desconhecido na cotação continua bloqueando o envio (tabela 4.1). **Precisada em 08/12 (Alfredo):** estouro = 429 "Estimativa"; falha passageira = 503 `LIMITE_INDISPONIVEL` com a mesma "Estimativa"; configuração, permissão ou esquema do limitador = 500 que bloqueia, com log (seção 3.1.4). O 429 não é usado para falha. |
 | D8 | (Gemini, 09/12) De onde sai o cookie da sessão do limitador? | **Decidida pelo Alfredo (09/12):** de uma **rota dinâmica** (`POST /api/pedido/sessao`) com `Cache-Control: private, no-store`; nunca de uma página que pode ficar em cache. Com teste ou verificação disso (seção 3.1.1). |
-| D9 | (Gemini, 09/12) O limite global vem do ambiente ou fica na função? | **Decidida pelo Alfredo (09/12):** **fixo na função**, em constantes versionadas, como os outros limites; o ambiente não alimenta limites. Revisão prevista depois da primeira medição de tráfego real; mudança só por migration (seções 3.1.1 e 3.1.3). |
+| D9 | (Gemini, 09/12) O limite global vem do ambiente ou fica na função? | **Decidida pelo Alfredo (09/12):** **fixo na função**, em constantes versionadas, como os outros limites; o ambiente não alimenta limites. **Global = 300 por minuto** (manhã de 09/12). Revisão prevista depois da primeira medição de tráfego real; mudança só por migration (seções 3.1.1 e 3.1.3). |
+| D11 | (Gemini, 09/12) Cupom maior que o subtotal | **Regra provisória do Alfredo (09/12, manhã), a confirmar com a pizzaria:** o desconto nunca passa do subtotal dos itens; o total mínimo é o frete. Divergências com o site (percentual sem teto na mensagem; o piso do site inclui a taxa de serviço) e com o `catalogo.cupons` (sem `CHECK`) na seção 2.1. |
 | D10 | (Gemini, 09/12) O teste da virada do minuto depende do relógio? | **Decidida pelo Alfredo (09/12):** **não**; o teste injeta o tempo (`limites.janela_atual()` trocada no banco local, relógio por parâmetro na rota). L14 a L17. |
 
 Decisão de 07/12 (Alfredo), já aplicada:
