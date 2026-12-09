@@ -75,9 +75,14 @@ data de atualização):
 - **volta e confirmação:** `redirect_url` opcional (o cliente clica em "Continuar" e volta com `receipt_url`,
   `order_nsu`, `slug`, `capture_method` e `transaction_nsu`); `webhook_url` com os eventos `created`, `paid`, `settled`,
   `canceled`, `refunded` e `payment_failed`;
-- **para a P3e (registrado, não decidido aqui):** *"O webhook não tem assinatura."* A página recomenda confirmar cada aviso
-  em `POST https://api.checkout.infinitepay.io/payment_check`. O servidor **nunca** marca um pedido como pago só pelo
-  webhook: confirma pela consulta. *"Não existe ambiente de testes (sandbox)"*: o botão de teste cria um link real.
+- **Requisitos da futura fatia de pagamento (P3e), registrados pelo Alfredo em 08/12 (noite):**
+  1. **Webhook sem assinatura:** a documentação diz *"O webhook não tem assinatura."* Então o webhook é só um **aviso**:
+     o servidor **confirma cada pagamento pela consulta de status** (`POST https://api.checkout.infinitepay.io/payment_check`)
+     antes de marcar o pedido como pago. Nunca marca como pago só pelo corpo do webhook. A consulta e a chave ficam só
+     no servidor.
+  2. **Sem ambiente de testes:** *"Não existe ambiente de testes (sandbox)"*; o botão de teste da documentação cria um
+     link real. O plano de teste da fatia inclui um **pagamento real de valor mínimo, seguido de reembolso**, com data,
+     valor e comprovante do reembolso registrados (sem dados do cartão), e OK do Alfredo antes.
 
 **Cláusula 2.2.1(h) da Cloudflare:** com só redirecionamento, a coleta do cartão acontece na propriedade da InfinitePay,
 fora da nossa. A cláusula não se coloca. (Um iframe na nossa página é que poderia ser alcançado pela leitura literal;
@@ -249,15 +254,24 @@ como ele está fora, o ponto fica encerrado.) Não é parecer jurídico.
 
 ### 6.4 Os testes
 
-**Rota de diagnóstico (só na branch):** `GET /api/host01-eco` devolve os **nomes** dos cabeçalhos recebidos; os valores
-**só** de `cf-connecting-ip`, `x-forwarded-for`, `x-real-ip`, `true-client-ip`, `forwarded`, `cf-ipcountry`;
-`sentinela_definida` (`true`/`false`, nunca o valor); o ambiente (`exp` ou `exp-previa`); e o tempo. Não lê banco, não
-usa chave, não guarda nada.
+**Rota de diagnóstico (só na branch; regras do Alfredo, 08/12, noite):** `GET /api/host01-eco`.
+- **Expõe só os cabeçalhos de IP testados**, por lista fechada: `cf-connecting-ip`, `x-forwarded-for`, `x-real-ip`,
+  `true-client-ip` e `forwarded`. **Nada de cookies, `authorization`** nem qualquer outro cabeçalho, nem a lista de nomes
+  dos cabeçalhos recebidos. Um cabeçalho da lista que não veio aparece como `null`.
+- Além disso, só dois campos que não são cabeçalhos: `sentinela_definida` (`true`/`false`, nunca o valor; teste 5) e o
+  ambiente (`exp` ou `exp-previa`).
+- **Sem cache:** `Cache-Control: no-store, private` e `CDN-Cache-Control: no-store`; a rota é dinâmica
+  (`export const dynamic = 'force-dynamic'`). O teste 6 confere os dois cabeçalhos na resposta.
+- **Tamanho limitado:** cada valor é cortado em 256 caracteres e a resposta inteira em 2 KB (acima disso, 413 sem corpo).
+  Só aceita `GET`; o resto dá 405.
+- Não lê banco, não usa chave, não guarda nada, não escreve log com os valores.
+- **É removida ao fim do experimento** (seção 6.7, passo 4), aprovado ou não: a rota só existe na branch
+  `exp/host01-cloudflare`, que nunca é mesclada e é apagada.
 
 | # | Teste | Como | Aprova se |
 |---|---|---|---|
 | 1 | **Tamanho do pacote** | Build do adaptador; anotar o tamanho **comprimido (gzip)** e o **descomprimido** que o `wrangler deploy --dry-run` mostra. A documentação diz 3 MB comprimido / 64 MB descomprimido no Free; uma versão anterior citava só 64 MiB | cabe no limite que o próprio `wrangler` aplicar no deploy de verdade. Anotar os dois números e o limite que o `wrangler` mostrou |
-| 2 | **CPU por página** (limite Free: 10 ms) | 20 chamadas de cada, frias e quentes: **página inicial**, **`/admin/login`** e a **cotação** (hoje a cotação não existe: mede-se uma rota que chama a `fn_cotar_pedido` da homologação com um pedido fixo de teste, só leitura). CPU por invocação lida nos **Workers Logs** / métricas do painel | a **mediana e o pior caso** de cada uma ficam abaixo de 10 ms, sem nenhum erro **1102**. Se passar de 10 ms, anotar: decide entre o Paid (US$ 5) e o plano B |
+| 2 | **CPU por página** (limite Free: 10 ms) | 20 chamadas de cada, frias e quentes: **página inicial** e **`/admin/login`**. **Cotação: medição por PROXY, rotulada como proxy no resultado.** A `fn_cotar_pedido` exige `service_role` e **não** é chamada no experimento (sem segredo nenhum na Cloudflare). O proxy mede, numa rota de teste da branch, o que roda no Worker na cotação: a renderização da página com o carrinho, a **leitura do cardápio público** da homologação (chave pública) e o **cálculo dos totais** em TypeScript (`src/lib`) para um pedido fixo de teste. CPU por invocação lida nos **Workers Logs** / métricas do painel | a **mediana e o pior caso** de cada uma ficam abaixo de 10 ms, sem nenhum erro **1102**. O número da cotação fica anotado como **"proxy"**: não prova a rota real. **A medição com a função real fica para a fatia de integração da cotação (ARQ-07)**, com segredo **só da homologação** e **OK separado** do Alfredo. Se passar de 10 ms, anotar: decide entre o Paid (US$ 5) e o plano B |
 | 3 | **Server Actions** | Login inválido e login válido do admin (as duas usam a Server Action `entrar`); "salvar loja" **não** é testado (escreve) | as duas respondem como no local; o login inválido aparece nos logs da homologação |
 | 4 | **Middleware** | Abrir `/admin` sem sessão (deve mandar ao login) e com sessão. Conferir no build que o middleware foi empacotado como Edge | igual ao local. O app **não** usa middleware em Node.js (não suportado pelo adaptador); se o build exigir, reprova |
 | 5 | **Isolamento das variáveis (igual ao D5)** | Publicar `exp` e conferir `sentinela_definida: true`; publicar uma versão de prévia (`exp-previa`) e conferir `false`; o log do build não mostra o valor; o JS servido tem o ref da homologação e **não** o da produção; login inválido na prévia aparece nos logs da homologação em até 2 minutos | os cinco passam |
@@ -302,6 +316,8 @@ registros de e-mail se o domínio tiver e-mail. O resultado do experimento **nã
 2. **GitHub:** se o Workers Builds foi ligado, tirar o repositório do app da Cloudflare ou desinstalá-lo; conferir os
    *webhooks*.
 3. **Computador do Alfredo:** `wrangler logout`.
-4. **Branches:** apagar `exp/host01-cloudflare`, local e no GitHub, e fechar o PR de rascunho sem mesclar.
+4. **Branches:** apagar `exp/host01-cloudflare`, local e no GitHub, e fechar o PR de rascunho sem mesclar. Com isso a
+   **rota de diagnóstico `/api/host01-eco` é removida**; conferir que ela não existe na `main` (`git grep host01-eco`
+   vazio) e que o Worker apagado não responde mais.
 5. **Homologação:** nada a desfazer. Os logins de teste ficam só no log.
 6. Registrar no cofre a data em que o experimento foi desfeito.
