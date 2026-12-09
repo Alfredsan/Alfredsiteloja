@@ -53,7 +53,11 @@ jobs:
           if grep -q '# SKIP' alvo.tap deriva.tap; then echo "caso em SKIP no Linux:"; grep '# SKIP' alvo.tap deriva.tap; exit 1; fi
 
       - name: Build
-        run: npm run build
+        # TEST-12: a saída do build fica em build.log (a / é ISR e lê o cardápio no build), conferida depois do E2E.
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee build.log
 
       - name: Instalar Chromium do Playwright
         run: npx playwright install --with-deps chromium
@@ -78,6 +82,12 @@ jobs:
         # volta a rodar aqui; o "dono entra" é pulado (sem E2E_ADMIN_* no CI).
         run: npx playwright test --reporter=list,html
 
+      - name: TEST-12 (o cardápio veio do banco, não do cardapio.json)
+        # Reprova o job se a linha "[cardápio] Supabase indisponível" aparecer no build ou no servidor. Roda mesmo com o
+        # E2E reprovado, para o motivo aparecer junto.
+        if: always()
+        run: node scripts/saida-servidor.mjs conferir build.log servidor.log
+
       - name: Upload do relatório e prints do Playwright
         if: always()
         uses: actions/upload-artifact@v7
@@ -87,4 +97,5 @@ jobs:
             playwright-report/
             test-results/
             servidor.log
+            build.log
           if-no-files-found: ignore
