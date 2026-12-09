@@ -3,7 +3,7 @@
 # Testes da ação "contar-bairros" do scripts/banco/supabase-alvo.sh (ADM-BAIRROS, PR #89; OK do Alfredo em 09/12).
 # NÃO conecta em nada: docker falso (grava os argumentos e devolve uma saída escolhida pelo teste e um código), git de
 # verdade num repositório temporário com um "origin" local (bare); na cópia do wrapper, ORIGEM_OFICIAL aponta para ele.
-# Cobre: produção recusada; travas de git (ramo publicado, origin oficial, árvore limpa); SQL no git com o SHA-256
+# Cobre: produção recusada; travas de git (só o ramo main, publicado, origin oficial, árvore limpa); registro fora do checkout; SQL no git com o SHA-256
 # registrado e rodado a partir do commit; psql com -X -q -A -t e ON_ERROR_STOP; o SQL abre a transação READ ONLY com
 # statement_timeout e termina em rollback; só as três contagens e o hash saem; saída fora do formato n|n|n = 11 e
 # não aparece; falha do psql = código dele; uma linha no registro; a senha nunca aparece.
@@ -41,8 +41,8 @@ HASH_SQL="$(grep ' \*contar-bairros\.sql$' "$REPO/supabase/conferencia/SHA256SUM
 printf '.env.local\n' > "$REPO/.gitignore"
 G() { (cd "$REPO" && "$GIT_REAL" -c user.name=teste -c user.email=teste@exemplo.invalid "$@") >/dev/null 2>&1; }
 "$GIT_REAL" init -q --bare -b main "$ORIGEM_GIT"
-G init -q -b docs/adm-bairros; G config core.autocrlf false; G add -A; G commit -q -m base
-G remote add origin "$ORIGEM_GIT"; G push -q origin docs/adm-bairros
+G init -q -b main; G config core.autocrlf false; G add -A; G commit -q -m base
+G remote add origin "$ORIGEM_GIT"; G push -q origin main
 COMMIT_T="$(cd "$REPO" && "$GIT_REAL" rev-parse HEAD)"
 
 n=0; falhas=0
@@ -98,7 +98,7 @@ if [ -n "$DET" ] && [ "$(cat "$DET")" = "Bela Aurora|3.00|t
 Itacibá|9.00|t
 Praia do Canto|18.00|f" ] && ! grep -qF "Bela Aurora" <<<"$SAIDA"; then ok "o detalhe vai para o arquivo ao lado do registro (sem o prefixo B), e não aparece na tela"
 else nok "detalhe" "arquivo: $DET; $(cat "$DET" 2>/dev/null); saída: $SAIDA"; fi
-if [ "$(registro | wc -l)" = 1 ] && registro | grep -qE "^[0-9]{8}T[0-9]{6}Z contar-bairros alvo=homolog ramo=docs/adm-bairros commit=$COMMIT_T sql_sha256=$HASH_SQL wrapper_sha256=[0-9a-f]{64} contagens=0\|0\|10 linhas=3 detalhe=.*contar-bairros-homolog-[0-9TZ]+\.txt detalhe_sha256=[0-9a-f]{64} codigo=0\$" \
+if [ "$(registro | wc -l)" = 1 ] && registro | grep -qE "^[0-9]{8}T[0-9]{6}Z contar-bairros alvo=homolog ramo=main commit=$COMMIT_T sql_sha256=$HASH_SQL wrapper_sha256=[0-9a-f]{64} contagens=0\|0\|10 linhas=3 detalhe=.*contar-bairros-homolog-[0-9TZ]+\.txt detalhe_sha256=[0-9a-f]{64} codigo=0\$" \
    && ! registro | grep -qF "Bela Aurora"; then
   ok "registro: uma linha com ramo, commit, hashes, contagens, número de linhas e hash do detalhe (sem nome de bairro)"
 else nok "registro" "$(registro)"; fi
@@ -143,25 +143,38 @@ printf -- '-- mudança local\n' >> "$REPO/supabase/conferencia/contar-bairros.sq
 espera_recusa "SQL com mudança local: recusa" "a árvore não está limpa" homolog contar-bairros
 G checkout -- supabase/conferencia/contar-bairros.sql
 G commit -q --allow-empty -m "não publicado"
-espera_recusa "commit não publicado (HEAD ≠ origin/ramo): recusa" "difere do origin/docs/adm-bairros" homolog contar-bairros
+espera_recusa "commit não publicado (HEAD ≠ origin/ramo): recusa" "difere do origin/main" homolog contar-bairros
 G reset -q --hard "$COMMIT_T"
 G checkout -q --detach
 espera_recusa "HEAD destacado: recusa" "HEAD destacado" homolog contar-bairros
-G checkout -q docs/adm-bairros
+G checkout -q main
 G remote set-url origin "https://github.com/outro/fork.git"
 espera_recusa "origin que não é o oficial: recusa" "o origin não é o repositório oficial" homolog contar-bairros
 G remote set-url origin "$ORIGEM_GIT"
 printf -- '-- alterado\n' >> "$REPO/supabase/conferencia/contar-bairros.sql"
-G commit -q -am "sql alterado"; G push -q origin docs/adm-bairros
+G commit -q -am "sql alterado"; G push -q origin main
 espera_recusa "SQL commitado com hash diferente do registrado: recusa" "não confere com o registrado" homolog contar-bairros
-G reset -q --hard "$COMMIT_T"; G push -q -f origin docs/adm-bairros
+G reset -q --hard "$COMMIT_T"; G push -q -f origin main
 grep ' \*contar-bairros\.sql$' "$REPO/supabase/conferencia/SHA256SUMS" > "$TMP/linha"; cat "$TMP/linha" >> "$REPO/supabase/conferencia/SHA256SUMS"
-G commit -q -am "duplicado"; G push -q origin docs/adm-bairros
+G commit -q -am "duplicado"; G push -q origin main
 espera_recusa "SQL registrado duas vezes: recusa" "aparece mais de uma vez" homolog contar-bairros
-G reset -q --hard "$COMMIT_T"; G push -q -f origin docs/adm-bairros
+G reset -q --hard "$COMMIT_T"; G push -q -f origin main
 REG_OK="$REGISTRO_CORRECOES"; REGISTRO_CORRECOES="$TMP/nao-existe/registro.log"
 espera_recusa "registro sem pasta: recusa antes de conectar" "não dá para gravar o registro" homolog contar-bairros
 REGISTRO_CORRECOES="$REG_OK"
+# Parecer do ChatGPT sobre o #89 (09/12): só a main, e o registro fora do checkout.
+G checkout -q -b outro-ramo; G push -q origin outro-ramo
+espera_recusa "ramo publicado que não é a main (HEAD = origin/outro-ramo): recusa" "só roda no ramo main (ramo atual: outro-ramo)" homolog contar-bairros
+G checkout -q main
+mkdir -p "$REPO/.registro-dentro/sub"
+for dentro in "$REPO/registro.log" "$REPO/.registro-dentro/sub/registro.log" "$REPO/supabase/../registro.log"; do
+  REGISTRO_CORRECOES="$dentro"
+  espera_recusa "registro dentro do checkout ($(sed "s|$REPO|<repo>|" <<<"$dentro")): recusa antes de conectar" "está dentro do checkout" homolog contar-bairros
+done
+REGISTRO_CORRECOES="$(tr '[:lower:]' '[:upper:]' <<<"${REPO:0:2}")${REPO:2}/registro.log"
+espera_recusa "registro dentro do checkout com maiúsculas trocadas: recusa" "está dentro do checkout" homolog contar-bairros
+REGISTRO_CORRECOES="$REG_OK"
+rm -rf "$REPO/.registro-dentro"
 SAIDA_FALSA="$NORMAL" rodar homolog contar-bairros
 [ $CODIGO = 0 ] && ok "depois das recusas, o caso normal volta a passar" || nok "volta ao normal" "$SAIDA"
 

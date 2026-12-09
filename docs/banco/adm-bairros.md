@@ -44,6 +44,15 @@
 >   da seção 2.6;
 > - o **teto** fica como está implementado no desenho: R$ 50,00 duro no banco; aviso e redigitação acima de R$ 18,00.
 >
+> **Ajustes do parecer do ChatGPT (09/12, manhã):**
+> 1. a ação `contar-bairros` passa a exigir a **`main`**; a rodada de 09/12 (06:22 UTC, ramo `docs/adm-bairros`) fica
+>    registrada como **exceção**, com commit e hashes (seção 2.1); teste da recusa de outro ramo;
+> 2. **registro fora do checkout:** `REGISTRO_CORRECOES` apontando para dentro do repositório é recusado, na
+>    `contar-bairros` e na `corrigir`, com teste;
+> 3. **política de `catalogo.marcos`** especificada e testada num protótipo com o Supabase modelado (seção 2.5);
+> 4. **§2.6:** lock transacional por loja e teste de concorrência;
+> 5. "nenhuma acima de R$ 18,00" descreve o **retrato atual**; não é limite de banco nem gate (seção 2.1).
+>
 > Continua **só documento**, com duas exceções autorizadas: a ação `contar-bairros` (seção 2.1, rodada na homologação em
 > 09/12, só leitura) e o protótipo da trava no Postgres local (`scripts/banco/testar-trava-ativacao-pg.sh`).
 
@@ -114,10 +123,15 @@
   - `scripts/banco/supabase-alvo.sh homolog contar-bairros [--simular]`, **só homologação** (`producao contar-bairros`
     recusa antes de ler qualquer coisa), sem ref digitado (só lê);
   - **travas antes de conectar** (recusa = código 9): `origin` = repositório oficial (as duas formas da URL); HEAD num
-    ramo, igual ao `origin/<ramo>` e ao remoto (`git ls-remote`), depois de um `git fetch`; árvore limpa; o SQL e o
-    `SHA256SUMS` no git; o SHA-256 do SQL **no commit** igual ao da linha única do `SHA256SUMS`; registro gravável.
-    **Desvio da proposta de 08/12 (que pedia o ramo `main`):** a ação roda antes do merge, então a trava exige o ramo
-    **publicado** (HEAD = remoto), não a `main`; o commit e o ramo vão para o registro;
+    ramo **`main`** (desde 09/12, manhã), igual ao `origin/main` e ao remoto (`git ls-remote`), depois de um
+    `git fetch`; árvore limpa; o SQL e o `SHA256SUMS` no git; o SHA-256 do SQL **no commit** igual ao da linha única
+    do `SHA256SUMS`; registro gravável e **fora do checkout** (caminho físico, sem diferença de maiúsculas; o registro
+    não pode ser link). Outro ramo, mesmo publicado, é recusado;
+  - **exceção registrada (parecer do ChatGPT, 09/12):** a rodada de 09/12, 06:22 UTC, foi feita **antes do merge**, no
+    ramo `docs/adm-bairros`, com a trava da época (ramo publicado): commit `62380806dd36d11ac8728bc69fcd409d057a5926`,
+    SQL `c4d44ef0dffe8cbe366cc7089bf9687bf14341730bcd13b5830d4dceaa99baa1`, wrapper
+    `c32c6b9ac1149e016a535e894b532664b3fa851ccdd0c19631834f81f0b858db`. Foi autorizada pelo Alfredo ("rodar uma vez") e
+    não se repete fora da `main`. Depois do merge, a ação só roda na `main`;
   - roda uma **cópia tirada do commit** (`git show HEAD:…`), por `psql -X -q -A -t -F '|' -v ON_ERROR_STOP=1`; o próprio
     SQL abre `begin transaction read only`, com `statement_timeout` de 10 s, e termina em `rollback`;
   - **v2 (09/12):** a 1ª linha é `C|com_polo|vizinhos_a_materializar|com_taxa`; as demais, `B|nome|taxa|ativo` (sem id,
@@ -125,8 +139,9 @@
     `nome|taxa|ativo` vão para um arquivo **fora do repositório**, ao lado do registro, para o comparador local
     `scripts/banco/comparar-bairros.py` (chave = nome; compara taxa e ativo; 0 = igual, 1 = diferença, 2 = erro).
     Saída fora do formato = código 11, e nada dela aparece. Uma linha no registro, com o SHA-256 do arquivo do detalhe;
-  - **testes:** `scripts/banco/testar-contagem.sh` (docker falso, **38** casos: produção recusada, travas de git e do
-    hash, flags do psql, formatos inválidos, detalhe fora da tela e do registro, senha nunca impressa, comparador) e
+  - **testes:** `scripts/banco/testar-contagem.sh` (docker falso, **43** casos: produção recusada, travas de git (só a
+    `main`; outro ramo publicado recusado) e do hash, registro dentro do checkout recusado (raiz, subpasta, `..` e
+    maiúsculas trocadas), flags do psql, formatos inválidos, detalhe fora da tela e do registro, senha nunca impressa, comparador) e
     `scripts/banco/testar-contagem-pg.sh` (Postgres 17 **local** e descartável, **6** casos: o arquivo de verdade dá
     `C|0|0|10` e as 10 linhas, e `C|1|1|10` com um vizinho; **INSERT, UPDATE e DELETE dentro da transação do arquivo
     falham** com "cannot execute … in a read-only transaction" e a tabela fica igual; o `statement_timeout` cancela);
@@ -192,8 +207,10 @@ cenários**:
   com os ids, nomes, cidades e taxas listados acima, `polo_id` nulo, todos ativos. Esperado depois da migration: as
   **mesmas 10 taxas**, bairro a bairro, iguais às da lista; **0 linhas materializadas** e **0 linhas no histórico** com
   `origem = 'migration'`; a `vw_bairros_web` com os mesmos 10, mesma taxa; todas as taxas dentro do `CHECK` (0 a 50,00) e
-  nenhuma acima do **alerta de R$ 18,00** (a maior é 18,00). Na produção, o retrato vem da releitura congelada do ADR-066
-  (gate acima);
+  nenhuma acima do **alerta de R$ 18,00** (a maior é 18,00). **Isto descreve o retrato atual** (esclarecido em 09/12,
+  manhã): **não é limite de banco nem gate**. O limite do banco é o `CHECK` de 0 a 50,00; o R$ 18,00 é só o alerta da
+  interface (seções 2.2 e 2.3), e uma taxa entre 18,01 e 50,00 é válida. Na produção, o retrato vem da releitura
+  congelada do ADR-066 (gate acima);
 - **cenário sintético:** os 10 mais um polo e um vizinho plantados, para exercitar a materialização;
 - **teto (09/12):** a pré-checagem da migration **para** com o código do bairro se houver taxa acima de 50,00 (cenário
   sintético com um bairro de 50,01: a migration reprova antes do passo 1, nada muda); 50,00 passa. O alerta de 18,00
@@ -328,7 +345,7 @@ Em cada cenário:
   | B15 | `vw_bairros_web` depois da migration | mostra a taxa própria; a visibilidade do vizinho é a de antes |
   | B16 | Taxa bairro a bairro, antes e depois da migration (seção 2.1), no **retrato real** (os 10 das evidências 1 e 2; na produção, o da releitura congelada do ADR-066) e no cenário sintético; teto | zero diferenças e zero linhas sem par; no retrato real, as 10 taxas iguais às da lista; com os 10 de hoje sem polo, o passo 2 muda 0 linhas e o histórico não ganha linhas; o caso negativo reprova com o código; um bairro de 50,01 faz a pré-checagem parar antes do passo 1; 50,00 passa |
 | B17 | **Trava no banco, antes do marco:** `authenticated` com papel `dono` chama `fn_ativar_bairro(…, true)` (e `false`) | `P0001` `ativacao_travada`; `ativo` igual; histórico sem linha nova |
-| B18 | `authenticated`, a role de cada função e `service_role`: `INSERT`/`UPDATE`/`DELETE` em `catalogo.marcos`; `authenticated`: `UPDATE catalogo.bairros set ativo` direto | `permission denied` em todos |
+| B18 | `anon`, `authenticated`, `service_role` (com `BYPASSRLS`) e a role de cada função: `INSERT`/`UPDATE`/`DELETE`/`TRUNCATE` em `catalogo.marcos` (e `SELECT` para os três primeiros); `authenticated`: `UPDATE catalogo.bairros set ativo` direto; dona, RLS forçada, `relacl` exato, políticas exatas e papéis (contrato de `catalogo.marcos`, seção 2.5) | `permission denied` em todos; os atributos iguais à tabela do contrato |
 | B19 | Marco com nome fora da lista conhecida, ou evidência vazia | recusado pelo `CHECK` |
 | B20 | **Depois do marco** (gravado pela migration de corte): dono ativa com a taxa certa; não dono; taxa confirmada diferente | ativa e grava histórico; `42501`; exceção, nada muda |
 
@@ -368,9 +385,31 @@ só aparece no site depois do passo 2. Por isso:
 (PR e script) dependem de gente e de ferramenta; esta vale para qualquer chamador, inclusive a tela e o script:
 - **tabela `catalogo.marcos`** (`nome text primary key`, com `CHECK` na lista fechada de marcos conhecidos, hoje só
   `'site_le_vw_bairros_web'`; `registrado_em`; `evidencia text not null`, de 10 a 500 caracteres, com o PR mesclado e o
-  commit publicado da troca de leitura). Dona: a dona da migration. **Ninguém mais escreve**: sem `INSERT`, `UPDATE` ou
-  `DELETE` para `authenticated`, `anon`, `service_role` nem as roles das funções; a `fn_ativar_bairro_dono` só tem
-  `SELECT`;
+  commit publicado da troca de leitura). **Ninguém mais escreve**: sem `INSERT`, `UPDATE` ou `DELETE` para
+  `authenticated`, `anon`, `service_role` nem as roles das funções; a `fn_ativar_bairro_dono` só tem `SELECT`;
+- **contrato de acesso de `catalogo.marcos` (parecer do ChatGPT, 09/12, manhã):**
+
+  | Item | Esperado |
+  |---|---|
+  | Dona | **`marcos_dono`**, dedicada (`NOLOGIN`, `NOBYPASSRLS`, `NOINHERIT`, não superusuário), no padrão do ADR-060; não é membro de nenhuma role |
+  | RLS | `relrowsecurity = true` e **`relforcerowsecurity = true`** (vale também para a dona) |
+  | ACL (`relacl`) | exatamente `{marcos_dono=arwdDxtm/marcos_dono,fn_ativar_bairro_dono=r/marcos_dono}`: `REVOKE ALL … FROM PUBLIC, anon, authenticated, service_role` na mesma migration, **sem depender** de o schema não ter privilégio padrão |
+  | ACL efetiva | `anon`, `authenticated`, `service_role` e `fn_ativar_bairro_dono`: nenhum `INSERT`, `UPDATE`, `DELETE`, **`TRUNCATE`**, `REFERENCES` nem `TRIGGER`; `SELECT` só para a `fn_ativar_bairro_dono` |
+  | Políticas | `marcos_ler` (`SELECT` para `fn_ativar_bairro_dono` e `marcos_dono`, `using (true)`); `marcos_corte` (`INSERT` só para `marcos_dono`, `with check (nome = 'site_le_vw_bairros_web')`); `marcos_reverter` (`DELETE` só para `marcos_dono`, mesmo nome). Nenhuma outra |
+  | Papéis | nenhuma de `anon`, `authenticated`, `service_role` e `fn_ativar_bairro_dono` é membro da `marcos_dono`, direto ou herdado (`pg_has_role … 'MEMBER'`) |
+  | Quem grava | só a **migration de corte**, com `set local role marcos_dono` (e a de reversão, igual). O `service_role` tem `BYPASSRLS` no Supabase, mas sem `GRANT` não lê nem escreve |
+
+  **Protótipo** (`scripts/banco/testar-trava-ativacao-pg.sh`, **45/45** em 09/12):
+  - **modelo do Supabase:** roles `anon`, `authenticated` e `service_role` (esta com `BYPASSRLS`); privilégios padrão
+    de tabela do Supabase no `public` e, no pior caso, também no `catalogo`;
+  - **confere tudo o que a tabela acima lista,** e tenta escrever na tabela com cada role (incluindo `TRUNCATE`);
+  - **corte e reversão:** o corte é feito como `marcos_dono`; o corte repetido para com erro (B21); a reversão volta a
+    travar ativar e desativar (B21).
+  
+  **Achado do protótipo:** com privilégio padrão no schema, uma tabela nova **sem** `revoke` nasce com escrita para
+  `anon`, `authenticated` e `service_role`. O teste prova que o modelo está ativo. Por isso, **toda tabela nova do
+  `catalogo` desta fatia (`bairros`, histórico, `marcos`) começa com `REVOKE ALL … FROM PUBLIC, anon, authenticated,
+  service_role`**, e o pgTAP confere a ACL exata, não só a ausência de um privilégio;
 - **quem grava o marco:** uma **migration de corte** própria, aplicada pela fase de produção (homologação primeiro), só
   depois que o PR da troca de leitura estiver mesclado **e** publicado, e o E2E da homologação mostrar o site lendo a
   view. A migration de corte confere, antes de gravar, que a `vw_bairros_web` existe e tem os mesmos bairros ativos do
@@ -379,7 +418,7 @@ só aparece no site depois do passo 2. Por isso:
   `raise exception 'ativacao_travada…' using errcode = 'P0001'`. Vale para **ativar e desativar** (enquanto o site lê
   `public.bairros`, nenhuma das duas aparece no site);
 - **testes:** B17 a B20 no pgTAP da migration. O mecanismo já foi **provado num protótipo** no Postgres local
-  (`scripts/banco/testar-trava-ativacao-pg.sh`, 12/12 em 09/12): antes do marco o dono não ativa nem desativa
+  (`scripts/banco/testar-trava-ativacao-pg.sh`, 12/12 na madrugada de 09/12 e 45/45 de manhã, com o Supabase modelado): antes do marco o dono não ativa nem desativa
   (`ativacao_travada`) e o bairro fica inativo; `authenticated` e a role da função não gravam o marco; `authenticated`
   não muda `ativo` direto; marco fora da lista é recusado; depois do marco o dono ativa, o não dono recebe `42501` e a
   taxa confirmada diferente é recusada; o `CHECK` aceita 50,00 e recusa 50,01 e -0,01.
@@ -416,7 +455,7 @@ aplicada:
 
 **Como desfazer.**
 - **O corte, antes de qualquer ativação:** uma migration de reversão versionada, em PR próprio, faz
-  `delete from catalogo.marcos where nome = 'site_le_vw_bairros_web'` (só a dona da migration pode; ninguém mais tem
+  `delete from catalogo.marcos where nome = 'site_le_vw_bairros_web'` (como `marcos_dono`, pela política `marcos_reverter`; ninguém mais tem
   `DELETE`). A `fn_ativar_bairro` volta a responder `ativacao_travada`. Nada mais muda.
 - **A troca de leitura do site, depois do corte:** a ordem é a **inversa**: primeiro a reversão do marco (a ativação
   trava de novo), **depois** o site volta a ler `public.bairros` (revert do PR ou volta do deploy). Nunca o site antes
@@ -424,7 +463,7 @@ aplicada:
 - **Bairros ativados ou desativados enquanto o marco existiu:** continuam como estão no `catalogo`. A reversão **não**
   os desfaz; ela grava no registro a lista das diferenças entre os ativos do `catalogo` e os do `public.bairros`, e o
   Alfredo decide o que fazer, por script de correção, se for o caso.
-- **Teste (B21, novo, a provar no protótipo antes do PR da migration):** depois da reversão, o dono volta a receber
+- **Teste (B21; provado no protótipo em 09/12, manhã, 45/45; entra no pgTAP da migration):** depois da reversão, o dono volta a receber
   `ativacao_travada` em ativar e desativar; reaplicar o corte com o marco já gravado **para** com erro, sem duplicar.
 
 **Leitura dos logs: condição mantida (09/12).** Antes da migration que revoga a escrita antiga em `public.bairros`
@@ -447,6 +486,10 @@ ChatGPT (GOV-01) audita este desenho; o uid e o OK só são pedidos depois do pa
    `scripts/banco/supabase-alvo.sh homolog corrigir …` (ADR-064: `main` = `origin/main`, árvore limpa, ref digitado,
    registro, `conferir` depois). Na produção, nunca por este caminho.
 3. **O que o script faz, numa transação, com asserções antes e depois:**
+   - **primeiro, o lock transacional da loja** (parecer do ChatGPT, 09/12, manhã):
+     `select pg_advisory_xact_lock(hashtextextended('catalogo.membros_loja:dono:' || '<loja>', 0))`, com
+     `lock_timeout` de 10 s. Duas rodadas ao mesmo tempo ficam em fila: a segunda espera a primeira terminar, depois vê o
+     dono e para. O lock é **por loja** (lojas diferentes não se bloqueiam) e solta sozinho no `commit` ou no `rollback`;
    - confere que existe **exatamente um** `auth.users` com esse uid, e que a loja `…0001` existe;
    - confere que **não** há `dono` ativo na loja (se houver, para: nada a fazer);
    - `insert into catalogo.membros_loja (loja_id, user_id, papel, ativo) values ('…0001', '<uid>', 'dono', true)`
@@ -454,6 +497,17 @@ ChatGPT (GOV-01) audita este desenho; o uid e o OK só são pedidos depois do pa
      relata, sem mudar);
    - confere depois: **um** `dono` ativo na loja, e o total de linhas de `membros_loja` aumentou de exatamente 1;
    - não toca em `public.admins` nem em nenhuma outra tabela.
+
+   **Teste de concorrência** (`scripts/banco/testar-dono-concorrencia-pg.sh`, Postgres 17 local, **6/6** em 09/12):
+   - **controle sem o lock:** duas sessões com uids diferentes criam **2 donos**; a corrida existe e o teste a enxerga;
+   - **com o lock:** exatamente **1** dono, e a segunda sessão para com `ja_ha_dono_ativo`;
+   - rodada repetida, uid inexistente e usuário já com linha param sem mudar nada;
+   - lojas diferentes não se bloqueiam.
+
+   **Restrição única: só se a regra for "exatamente um dono ativo por loja".** Hoje a regra não está decidida (uma loja
+   pode ter sócios). Se o Alfredo decidir que é exatamente um, a migration acrescenta
+   `create unique index … on catalogo.membros_loja (loja_id) where papel = 'dono' and ativo`, por cima do lock, com
+   pré-checagem e pgTAP. **Pergunta aberta para o Alfredo.**
 4. **Depois:** o `conferir` e a `deriva` (a referência não muda: `membros_loja` não está na conferência de privilégio);
    E2E da homologação com o "dono entra"; a `salvar_loja` aceita esse usuário (teste manual do Alfredo no `dev:homolog`).
 5. **Desfazer:** outro script versionado que faz `update … set ativo = false` nessa linha (sem apagar), pelo mesmo

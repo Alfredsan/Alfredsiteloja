@@ -28,8 +28,9 @@
 #                SEG-03); se divergir, parar.
 #            contar-bairros = três contagens de catalogo.bairros (ADM-BAIRROS, PR #89; OK do Alfredo em 09/12 para
 #              implementar e rodar UMA vez na homologação). Só homologação ("producao contar-bairros" recusa); só leitura;
-#              sem ref digitado. Travas antes de conectar (recusa = 9): origin = repositório oficial (ORIGEM_OFICIAL), ramo
-#              atual com HEAD = origin/<ramo> = remoto (ls-remote), depois de um git fetch, árvore limpa; o SQL
+#              sem ref digitado. Travas antes de conectar (recusa = 9): origin = repositório oficial (ORIGEM_OFICIAL), só
+#              o ramo main (desde 09/12), com HEAD = origin/main = remoto (ls-remote), depois de um git fetch, árvore limpa;
+#              registro (REGISTRO_CORRECOES) fora do checkout; o SQL
 #              (supabase/conferencia/contar-bairros.sql) no git, sem mudança local e com o SHA-256 da linha única do
 #              SHA256SUMS; roda uma cópia tirada do commit (git show), com psql -X -q -A -t -F '|' -v ON_ERROR_STOP=1;
 #              o próprio SQL abre "begin transaction read only", com statement_timeout, e termina em rollback.
@@ -147,6 +148,24 @@ RAIZ_W="$(pwd -W 2>/dev/null || pwd)"
 # "$DB_URL" como valor, sem reinterpretar.
 PSQL_NO_DOCKER=(sh -c 'exec psql "$DB_URL" "$@"' psql)
 
+# ---- registro (corrigir e contar-bairros): gravável e FORA do checkout -----------------------------------------------
+# Parecer do ChatGPT sobre o #89 (09/12): dentro do checkout, o registro sujaria a árvore e poderia ir para um commit.
+# Compara os caminhos físicos (pwd -P, links resolvidos), sem diferença de maiúsculas (Windows). O registro não pode ser
+# um link.
+preparar_registro() {
+  REGISTRO="${REGISTRO_CORRECOES:-$REGISTRO_PADRAO}"
+  DIR_REGISTRO="$(dirname "$REGISTRO")"
+  [ -d "$DIR_REGISTRO" ] && [ -w "$DIR_REGISTRO" ] && { [ ! -e "$REGISTRO" ] || [ -w "$REGISTRO" ]; } \
+    || falha "não dá para gravar o registro em $REGISTRO (pasta inexistente ou sem escrita; REGISTRO_CORRECOES muda o caminho)"
+  [ ! -L "$REGISTRO" ] || falha "o registro ($REGISTRO) é um link"
+  local raiz reg
+  raiz="$(pwd -P)"; reg="$(cd "$DIR_REGISTRO" && pwd -P)" || falha "não deu para resolver a pasta do registro ($DIR_REGISTRO)"
+  raiz="${raiz,,}"; reg="${reg,,}"
+  case "$reg/" in
+    "$raiz"/*) falha "o registro ($REGISTRO) está dentro do checkout ($(pwd -P)); REGISTRO_CORRECOES tem de apontar para fora do repositório" ;;
+  esac
+}
+
 # ---- contar-bairros (ADM-BAIRROS): travas de repositório e do SQL, antes de conectar ------------------------------
 SQL_CONTAGEM=supabase/conferencia/contar-bairros.sql
 travas_contagem() {
@@ -156,7 +175,10 @@ travas_contagem() {
   url_exp="$(git remote get-url origin 2>/dev/null)" || falha "contar-bairros exige o remote origin"
   [ "$url_cfg" = "$ORIGEM_OFICIAL" ] && [ "$url_exp" = "$ORIGEM_OFICIAL" ] \
     || falha "o origin não é o repositório oficial ($ORIGEM_OFICIAL); espelho, fork ou insteadOf não valem"
-  RAMO="$(git symbolic-ref --quiet --short HEAD 2>/dev/null)" || falha "HEAD destacado; contar-bairros exige um ramo"
+  RAMO="$(git symbolic-ref --quiet --short HEAD 2>/dev/null)" || falha "HEAD destacado; contar-bairros exige o ramo main"
+  # Parecer do ChatGPT sobre o #89 (09/12): só a main. A rodada de 09/12, 06:22 UTC, no ramo docs/adm-bairros (commit
+  # 6238080, SQL c4d44ef0…), foi feita antes do merge e fica registrada como exceção em docs/banco/adm-bairros.md.
+  [ "$RAMO" = main ] || falha "contar-bairros só roda no ramo main (ramo atual: $RAMO)"
   git fetch --quiet origin "$RAMO" 2>/dev/null || falha "git fetch origin $RAMO falhou (rede, autenticação ou ramo não publicado)"
   COMMIT="$(git rev-parse HEAD)"
   COMMIT_ORIGEM="$(git rev-parse --verify --quiet "refs/remotes/origin/$RAMO")" || falha "origin/$RAMO não existe"
@@ -187,10 +209,7 @@ print(achados[0] if len(achados) == 1 else ("DUPLICADO" if achados else ""), end
   rm -f "$COPIA_DIR/SHA256SUMS"
   COPIA_W="$(cygpath -m "$COPIA_DIR" 2>/dev/null || echo "$COPIA_DIR")"
   HASH_WRAPPER="$(sha256sum scripts/banco/supabase-alvo.sh | cut -c1-64)"
-  REGISTRO="${REGISTRO_CORRECOES:-$REGISTRO_PADRAO}"
-  DIR_REGISTRO="$(dirname "$REGISTRO")"
-  [ -d "$DIR_REGISTRO" ] && [ -w "$DIR_REGISTRO" ] && { [ ! -e "$REGISTRO" ] || [ -w "$REGISTRO" ]; } \
-    || falha "não dá para gravar o registro em $REGISTRO (pasta inexistente ou sem escrita; REGISTRO_CORRECOES muda o caminho)"
+  preparar_registro
 }
 
 PASSOS=()   # nomes dos arrays a executar, em ordem
@@ -259,10 +278,7 @@ print(achados[0] if len(achados) == 1 else ("DUPLICADO" if achados else ""), end
     git ls-files --error-unmatch -- "$ARQ" supabase/correcoes/SHA256SUMS >/dev/null 2>&1 \
       || falha "$ARQ e supabase/correcoes/SHA256SUMS têm de estar no git"
     HASH_WRAPPER="$(sha256sum scripts/banco/supabase-alvo.sh | cut -c1-64)"
-    REGISTRO="${REGISTRO_CORRECOES:-$REGISTRO_PADRAO}"
-    DIR_REGISTRO="$(dirname "$REGISTRO")"
-    [ -d "$DIR_REGISTRO" ] && [ -w "$DIR_REGISTRO" ] && { [ ! -e "$REGISTRO" ] || [ -w "$REGISTRO" ]; } \
-      || falha "não dá para gravar o registro em $REGISTRO (pasta inexistente ou sem escrita; REGISTRO_CORRECOES muda o caminho)"
+    preparar_registro
     C1=(docker run --rm -e DB_URL -v "$COPIA_W:/correcao:ro" postgres:17
         "${PSQL_NO_DOCKER[@]}" -X -v ON_ERROR_STOP=1 -f "/correcao/$NOME")
     C2=(docker run --rm -e DB_URL -v "$RAIZ_W:/repo:ro" postgres:17
