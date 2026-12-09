@@ -1,0 +1,128 @@
+# Desvio na homologação em 09/12: políticas de leitura do `anon` e o 401 do build da Vercel (proposta, sem executar)
+
+> **Autor:** Claude Code, 09/12/2026, a pedido do Alfredo. **Estado:** proposta. **Nada foi alterado** na homologação, na
+> Vercel ou na produção. Os passos que escrevem só rodam com o OK do Alfredo, e os que leem fora da `conferir` também.
+
+## 1. O que aconteceu (declarado pelo Alfredo, 09/12; só nomes, sem valores)
+
+- **Vercel:** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `POSTGRES_*`
+  passaram a apontar para a homologação, nos escopos Preview e Production. As duplicatas antigas foram removidas. O
+  Alfredo vai apagar as `POSTGRES_*` e as chaves privadas.
+- **Homologação:** o Alfredo habilitou `SELECT` para o `anon`, por política, em `public.loja`, `public.categorias`,
+  `public.bairros` e `public.cupons`. Foi uma mudança **manual**, fora do caminho do ADR-064.
+- **Sintoma:** 401 em `loja` no build da Vercel, e o site caiu no `cardapio.json`.
+
+## 2. Diagnóstico (só leitura)
+
+### 2.1 O que o código lê (só pelos nomes)
+
+- O cardápio (`src/lib/dados.ts` → `src/lib/supabase/env.ts`) lê:
+  - a URL de **`NEXT_PUBLIC_SUPABASE_URL`**;
+  - a chave de **`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`**, e só se ela estiver vazia, de `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+    **A `PUBLISHABLE` vence a `ANON`.**
+- O resto do app lê as mesmas variáveis:
+  - `src/lib/supabase/server.ts` e `middleware.ts` (sessão do painel), pelo mesmo `supabaseEnv()`;
+  - `src/lib/admin/login.ts`, a `NEXT_PUBLIC_SUPABASE_URL`.
+- **`SUPABASE_URL`, `SUPABASE_ANON_KEY` e `POSTGRES_*` não são lidas pelo app.** Elas vêm da integração da Vercel com o
+  Supabase; trocá-las não muda o que o site lê.
+- **Valores `NEXT_PUBLIC_*` entram no código no build.** Um deploy feito antes da troca continua com os valores antigos
+  até um build novo.
+
+**Um valor da produção pode ter sobrado?** Sim, por dois caminhos:
+- **(a) A `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` não está na lista do que foi trocado.** A integração da Vercel com o
+  Supabase também cria essa variável. Se ela existir com a chave da produção, ela vence a `ANON` trocada, e o build manda
+  a URL da homologação com a chave da produção. O Supabase responde **401 "Invalid API key"**. É a hipótese mais
+  provável.
+- **(b) O deploy que deu 401 pode ser anterior à troca**, ou ser um redeploy de um build antigo.
+
+### 2.2 Por que a política não explica o 401
+
+- **Sem `GRANT`:** o PostgREST responde **401 com `42501`** ("permission denied") para o `anon`. Mas o `GRANT SELECT` ao
+  `anon` nas quatro tabelas está lá: está na migration `20261005120000_cardapio.sql` e aparece na `conferir` de hoje
+  (seção 2.3).
+- **Com RLS ligada e sem política de leitura:** o PostgREST responde **200 com lista vazia**, não 401. No app, isso daria
+  "cardápio vazio (sem categorias ou sem dados da loja)", não "respondeu 401".
+- **Conclusão:** o 401 aponta para a **chave** (de outro projeto, recusada ou vencida), não para a política. A habilitação
+  manual de `SELECT` provavelmente não era necessária. O PR #92 faz o log mostrar o código e a mensagem do PostgREST,
+  para o próximo 401 dizer qual dos dois casos é.
+
+### 2.3 `conferir` na homologação (autorizada pelo Alfredo; só leitura; 09/12)
+
+- **Como rodou:** `scripts/banco/supabase-alvo.sh homolog conferir`, na `main` `4b66742`, com a árvore limpa. Saída 0.
+- **ACLs iguais à referência:** as linhas numeradas da saída são **idênticas** às de
+  `supabase/conferencia/referencia-homolog.txt` (`diff` vazio). O `anon` tem `SELECT` em `public.loja`, `categorias`,
+  `bairros` e `cupons`, como a referência espera, e nenhuma ACL mudou.
+- **Lacuna:** a `conferir` **não lê as políticas** das tabelas do `public`. Ela só lê as da `vw_bairros_web_dono` (3d).
+  Por isso, as políticas criadas em 09/12 não aparecem nela, e não dá para dizer, só com ela, se elas duplicam ou
+  substituem a "leitura pública" da migration.
+
+### 2.4 E2E da homologação: o cardápio vem da homologação ou do `cardapio.json`?
+
+- **CI** (o E2E roda contra a homologação desde o #90): nos runs da `main` `48246777018` (06:49 UTC) e do #89
+  `48264915236` (08:51 UTC, depois das mudanças manuais da manhã), a linha `[cardápio] Supabase indisponível` **não
+  aparece**. Procurei no log do build e no `servidor.log` do artefato. O run de 08:51 passou 126 testes, com 1 pulado.
+  **O E2E do CI lê a homologação, não o fallback.**
+- **E2E local** (`npm run test:e2e:homolog`): a saída do servidor vai para o terminal do Alfredo e não fica gravada; não
+  foi conferida.
+- **Card TEST-12:** **não aberto**, porque a condição (a linha do fallback no E2E) não apareceu. Ele continua útil e pode
+  ser aberto com o OK do Alfredo: nos modos de teste, falhar ou sinalizar quando o cardápio vier do `cardapio.json`.
+
+## 3. Estado esperado e o alvo
+
+- **Esperado hoje** (migrations, até a ARQ-07 e a SEG-02):
+  - política **"leitura pública"** `for select to anon, authenticated using (true)` nas 8 tabelas do cardápio do
+    `public`, **inclusive `cupons`**;
+  - `GRANT SELECT` ao `anon` e ao `authenticated` nas mesmas 8.
+
+  O site de hoje lê os cupons pelo `anon` (`CONSULTAS.cupons`).
+- **Alvo (D3 e SEG-02):** os **cupons não podem ficar legíveis pelo `anon`**.
+  - A validação do cupom fica só na cotação do servidor (ARQ-07).
+  - O site passa a ler as views (ARQ-07, seção 5).
+  - Depois, a SEG-02 revoga a leitura pública de `cupons`.
+- **Consequência:** a política manual em `public.cupons` **não pode ser levada para o alvo**. E nenhuma leitura de cupons
+  pelo `anon` deve nascer no `catalogo`.
+
+## 4. Proposta (cada passo só com o OK do Alfredo)
+
+**Passo 0. Inventário só de leitura das políticas** (precisa de OK; a `conferir` não cobre):
+- consulta `pg_policies` das quatro tabelas: nome, comando, roles e `qual`. Sem dados das linhas;
+- pela ação `contar`/`conferir` com SQL versionado e hash, no padrão da `contar-bairros`, ou pelo SQL Editor, pelo
+  Alfredo;
+- **resultado esperado:**
+  - em cada tabela, "leitura pública", "admin insere", "admin altera" e "admin apaga";
+  - **mais** as políticas criadas em 09/12, se forem novas;
+  - ou com a "leitura pública" **faltando**, se ela tiver sido trocada.
+
+**Opção A, recomendada: voltar ao estado esperado.** Um script de correção versionado
+(`supabase/correcoes/<AAAAMMDD>_politicas_anon_0912.sql`, SHA-256 no `SHA256SUMS`, PR revisado, ADR-064) faz, numa
+transação:
+- **antes:** confere que o `GRANT SELECT` do `anon` está como na referência e lista as políticas de `SELECT` das quatro
+  tabelas;
+- **se a "leitura pública" existe nas quatro:** apaga **só** as políticas criadas em 09/12, pelo nome levantado no passo
+  0, e nada mais;
+- **se a "leitura pública" falta numa delas:** recria exatamente a da migration (`for select to anon, authenticated
+  using (true)`) e apaga a manual;
+- **depois:** em cada tabela, exatamente as 4 políticas da migration; se não, a transação volta;
+- **em seguida:** `conferir`, E2E da homologação e a leitura de que o cardápio veio do banco, sem a linha do fallback.
+
+**Opção B: registrar o desvio.** As políticas ficam.
+- O ADR-064 registra os nomes, o motivo e a data.
+- A referência da `conferir` passa a cobrir políticas (abaixo), com as manuais marcadas como desvio aceito até a SEG-02.
+- **Não recomendo:** duplica a regra das migrations, e a política manual em `cupons` é uma segunda porta que a SEG-02
+  teria de lembrar de fechar.
+
+**Nas duas opções:**
+- **A `conferir` passa a ler as políticas** (seção nova "2e", `pg_policies` das tabelas do `public` e do `catalogo`), e
+  a `referencia-homolog.txt` ganha o esperado, **escrito a partir das migrations**, não copiado do banco de hoje (senão o
+  desvio vira referência).
+- **Não mexer em nada até o 401 estar explicado pela chave** (2.1, a). Primeiro, o Alfredo confere, só pelos nomes, se
+  existe `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` na Vercel, em que escopos e para qual projeto. Depois, um build novo com
+  o log do PR #92.
+
+## 5. O que fica com o Alfredo
+
+- conferir, só pelos nomes, se a `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` existe na Vercel, em quais escopos e para qual
+  projeto;
+- dizer qual deployment deu o 401 (id ou URL) e se ele foi feito depois da troca das variáveis;
+- escolher a opção A ou B e autorizar o passo 0;
+- autorizar o card TEST-12, se quiser.
