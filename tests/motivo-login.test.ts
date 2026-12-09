@@ -71,7 +71,9 @@ test('chave de outro projeto: a tela continua igual; o log diz "chave"', async (
 test('variáveis ausentes: motivo "configuracao", sem quebrar a página', async () => {
   const { linhas, log } = capturar();
   const semConfig = async () => { throw new Error('Supabase não configurado: preencha NEXT_PUBLIC_SUPABASE_URL'); };
-  const r = await tentarLogin(EMAIL, SENHA, semConfig, undefined, log);
+  // URL vazia de propósito: com `undefined`, o parâmetro cai no padrão (process.env), e no CI a URL da homologação
+  // está no ambiente (#90). O caso é "variável ausente", então a URL ausente vai explícita.
+  const r = await tentarLogin(EMAIL, SENHA, semConfig, '', log);
   assert.deepEqual(r, { ok: false, erro: 'E-mail ou senha incorretos.' });
   assert.deepEqual(JSON.parse(linhas[0]), { evento: 'admin_login_falhou', motivo: 'configuracao', status: null, code: null,
     projeto: 'sem_url' });
