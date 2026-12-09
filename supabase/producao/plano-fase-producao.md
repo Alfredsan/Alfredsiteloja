@@ -622,6 +622,46 @@ de ser o script abaixo e vira um plano novo (com ADR).
 
 Antes da execução real do inventário: ADR próprio da fase no cofre e OK do Alfredo na hora.
 
+### 9.1 Implementado em 09/12 (autorização do Alfredo: PR sem merge, só testes locais, SEM rodar contra a produção)
+
+- **`scripts/banco/producao.sh`**: só o modo `inventario`; `backup`, `ensaio-restauracao`, `reexportar`, `previa-push`,
+  `repair`, `push`, `carga` e `desfazer-carga` recusam com "ainda não implementado" (código 9) sem chamar o `psql`.
+- **`supabase/producao/inventario.sql`**: seções 4.2 (itens 1 a 10 e 12) e 10.1, mais as consultas 1 e 2a–2d do
+  `pos-aplicacao.sql` (seções "11-*", sem exigir o `catalogo`). Cada seção começa por `== <id>`; o roteiro grava um
+  SHA-256 por seção; `90 contagens` e `91 conexoes-ativas` ficam marcadas "[fora do hash]".
+- **Testes:**
+  - `scripts/banco/testar-producao.sh` (psql falso, nada conecta): **55/55**. Recusa de todo modo de escrita, do ref da
+    homologação em qualquer variável, de `PG*` já no ambiente, de porta, host, usuário ou banco errados, de URL sem
+    senha, de `psql` que não é 17, de arquivo de senha residual, de árvore suja, ramo errado, HEAD à frente do
+    `origin/main`, origin não oficial, hash de migration ou do `inventario.sql` diferente, migration fora da lista
+    fechada, linha opcional não resolvida, `COMMIT_APROVADO` vazio, fora da história ou com código mudado depois dele.
+    Senha-canário procurada em stdout, stderr, evidência e nos argumentos e no ambiente do `psql`: nunca aparece.
+    `PGPASSFILE` apagado no sucesso e no erro.
+  - `scripts/banco/testar-inventario-pg.sh` (Postgres 17 local descartável): **18/18**. Sem comando de escrita no
+    arquivo; saída 0 e determinística; aborta sem `default_transaction_read_only=on`; um `CREATE` no meio falha (READ
+    ONLY); a `vw_bairros_web` legada aparece com dono, ACL e dependências, e a 200003 colide com ela; depois das outras
+    migrations da Fase 1, a impressão **sem** `loja_id` das 8 tabelas não muda e a **com** `loja_id` muda.
+- **Interpretações para a auditoria do ChatGPT (GOV-01):**
+  1. **`COMMIT_APROVADO`:** um commit não contém o próprio hash, e a 3.1 pede ao mesmo tempo HEAD = `COMMIT_APROVADO`
+     e HEAD = `origin/main`. O roteiro aceita HEAD = `origin/main` = remoto e `COMMIT_APROVADO` = HEAD **ou** um
+     ancestral dele cujo diff até o HEAD mexe **só** neste plano (o PR que preenche a 3.4 não traz código).
+  2. **Lista fechada:** são as versões depois de `20261116112829` (a última já no histórico da produção, MIG-01); as
+     antigas não entram na 3.4.
+  3. **Hashes no `inventario`:** confere as migrations, o `inventario.sql` e o `pos-aplicacao.sql`. Os scripts de
+     desfazer e a staging ficam para os modos que os usam (ainda não existem).
+  4. **Hash do conteúdo versionado** (`git show HEAD:…`, LF), igual em qualquer máquina.
+  5. **Porta 6543 e banco `postgres` obrigatórios** (a linha do `PGPASSFILE` da 3.3 é presa a eles).
+- **Fora deste PR (manual ou para depois):** a chamada HTTP do `Accept-Profile: catalogo` (406 `PGRST106`), a
+  introspecção do `/graphql/v1` e a leitura do painel (seção 4.2, item 10); o "lado backup de 03/12" da seção 4.1 (a
+  pasta com `roles.sql`, `schema.sql` e `data.sql` não está nesta máquina; o teste local usa só o repositório); a
+  montagem do volume cifrado (7.5) e a leitura da credencial do KeePassXC (o roteiro recebe a `PROD_DB_URL` só no
+  ambiente do processo).
+- **Arquivo de senha que sobrar** (roteiro morto à força): o roteiro recusa e mostra só o caminho
+  (`PRODUCAO_DIR_CIFRADO/pgpass-prod-inventario-*` ou `%TEMP%`). O Alfredo apaga o arquivo sem abri-lo
+  (`Remove-Item <caminho>`) e roda de novo.
+- **Rodar de verdade:** só depois da auditoria do ChatGPT deste PR, do merge, do PR que preenche a 3.4, do ADR da fase no
+  cofre e de um OK do Alfredo à parte, na hora.
+
 ## 10. A `vw_bairros_web` que já existe na produção (achado de 06/12)
 
 **O que se sabe:** a exportação do Alfredo de 05–06/12 (só leitura, pelo painel; hashes no ADR-062 do cofre) trouxe um
