@@ -37,7 +37,8 @@
 >   no CI:** o "dono entra" fica só local (`test:e2e:homolog`) e continua pulado no CI pela falta de `E2E_ADMIN_*`.
 >   **Pendente do Alfredo:** criar as duas variáveis em *Settings → Secrets and variables → Actions → Variables*. Até
 >   lá, o CI deste PR falha na etapa "Conferir o alvo" (de propósito: não roda contra nada). As variáveis antigas
->   (`NEXT_PUBLIC_SUPABASE_*`, da produção) continuam servindo o CI da `main` até o merge; depois podem ser apagadas.
+>   (`NEXT_PUBLIC_SUPABASE_*`, da produção) continuam servindo o CI da `main` até o merge; depois, o Alfredo as apaga
+>   (card TEST-11, decisão de 09/12).
 > - **Saiu o alvo `E2E_ALVO=producao`:** o `test:e2e` **nunca** roda contra a produção, com ou sem `E2E_ALVO` (o único
 >   valor aceito é `homolog`). Saíram o modo "só leitura" (`E2E_SO_LEITURA`) e os dois `test.skip` que ele pedia: o
 >   **"senha errada" volta a rodar no CI**, agora contra a homologação. Os specs `admin.spec.ts` e `admin-dono.spec.ts`
@@ -199,7 +200,8 @@ referência (cada item por card, nada implementado aqui):
   O que entrou: um **aviso claro** no terminal, *"Sem NEXT_PUBLIC_SUPABASE_URL: o app local usa o cardápio salvo
   (cardapio.json), sem banco. Para falar com a homologação, use `npm run dev:homolog`."*, conferido subindo o `next dev`
   (o aviso aparece duas vezes, porque o Next lê a configuração duas vezes) e coberto por teste.
-  **Fazer o `npm run dev` falhar nesse caso é decisão do Alfredo:** quebraria o `npm run test:e2e` local, que depende dele.
+  **Decidido pelo Alfredo em 09/12:** o `npm run dev` **não** falha sem as variáveis do Supabase; o aviso continua
+  apontando para o `npm run dev:homolog`.
 
 ## 4. TEST-7: o mínimo para o login distinguir o motivo do erro, só no log do servidor
 
