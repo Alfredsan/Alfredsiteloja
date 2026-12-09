@@ -21,7 +21,7 @@
 > - **proposta para fechar o caminho antigo de escrita** em `public.bairros` por `public.admins` (seção 2.5).
 >
 > **Decisões do Alfredo (08/12, tarde):**
-> - **esperar a mudança de leitura do site; NÃO gravar em duas tabelas** (seção 2.5);
+> - **esperar a mudança de leitura do site** (seção 2.5);
 > - **trava:** a ativação de bairros (a tela e o script dos 33) **só entra depois que o site ler a `vw_bairros_web`**
 >   (seções 2.5 e 3);
 > - a pergunta "se os 10 bairros atuais não têm polo, o que a materialização faz?" está respondida na seção 2.1, com o
@@ -73,10 +73,19 @@
   6. colunas `atualizado_por uuid` e `atualizado_em timestamptz`, preenchidas **só pelas funções** (2.4).
 
 **E se os 10 bairros atuais não têm polo? (pergunta do Alfredo, 08/12)**
-- **O que os arquivos mostram:** o `public.bairros` **não tem coluna de polo**. Os 10 bairros de hoje (`supabase/seed.sql`
-  e a carga da homologação) têm **cada um a sua taxa**, e a carga do `catalogo` veio deles. Então os 10 devem estar com
-  `polo_id` nulo e `taxa` preenchida. **Não confirmei no banco:** o CSV da carga não está no repositório, e não fiz consulta
-  em banco real. A conferência é o passo 0 abaixo.
+- **Evidência medida 1 (08/12, noite, leitura autorizada pelo Alfredo de um único arquivo local, a exportação
+  `bairros_rows.sql` do `public.bairros`, de 06/12):**
+  - **colunas:** `id, posicao, cidade, nome, taxa, ativo, loja_id`. **Não há coluna de polo** no `public.bairros`;
+  - **10 bairros**, todos `ativo = true`, todos da mesma loja (`…0001`);
+  - **taxas** (R$): r1 Bela Aurora 3,00 · r2 Alto Boa Vista 8,00 · r3 Bandeirantes 7,00 · r4 Campo Grande 8,00 · r5 Itacibá
+    9,00 (Cariacica); r6 Glória 12,00 · r7 Praia da Costa 15,00 · r8 Itapuã 15,00 (Vila Velha); r9 Jardim da Penha 18,00 ·
+    r10 Praia do Canto 18,00 (Vitória). Todas dentro de 0 a 50,00.
+  - **Leitura:** a fonte da carga não tem polo, e todos os 10 têm taxa própria. Isso não prova o estado do `catalogo`
+    na homologação: para isso, a evidência 2.
+- **Evidência medida 2 (pendente; ação do wrapper a autorizar):** as contagens no `catalogo.bairros` da homologação.
+  **O wrapper não tem ação adequada:** `conferir` e `deriva` só rodam o `pos-aplicacao.sql` fixo, que não conta bairros;
+  `corrigir` escreve. A ação que falta está descrita logo abaixo ("Ação `contar-bairros`"), e **aguarda o OK do Alfredo**.
+  Nada foi executado.
 - **Nesse caso, o passo 2 (materializar) não muda nenhuma linha:** o `update … where polo_id is not null and taxa is null`
   afeta 0 linhas e não grava nada no histórico. O passo existe para o caso de haver algum vizinho (por exemplo, se os 33
   da expansão entrarem antes desta migration com polo). Hoje ele é um passo vazio, e isso tem de aparecer no relatório.
@@ -85,12 +94,36 @@
   - houver bairro **sem** polo e com `taxa` nula (o `CHECK` atual não deixa, mas a migration não confia nisso);
   - houver vizinho cujo polo tenha `taxa` nula ou esteja em outra loja;
   - a contagem de linhas materializadas no passo 2 for diferente da contagem de vizinhos com `taxa` nula do passo 0.
-- **Na homologação, antes de escrever a migration:** uma consulta só de leitura (`select count(*) filter (where polo_id is
-  not null), count(*) filter (where taxa is null), count(*) from catalogo.bairros`), feita pelo Alfredo ou pelo wrapper, e
-  registrada no PR. Esperado hoje: `0, 0, 10`.
+- **Ação `contar-bairros` (proposta; aguarda OK, nada implementado nem executado):**
+  - `scripts/banco/supabase-alvo.sh homolog contar-bairros [--simular]`, **só homologação** (`producao contar-bairros`
+    recusa), sem ref digitado, com as mesmas travas de repositório da `deriva` (ramo `main`, `origin` oficial,
+    `HEAD = origin/main`, árvore limpa);
+  - roda um arquivo **versionado**, `supabase/conferencia/contar-bairros.sql`, com SHA-256 no `SHA256SUMS`, por
+    `psql -v ON_ERROR_STOP=1 -X -A -t`, dentro de `begin transaction read only; … rollback;` (e `set
+    default_transaction_read_only = on` antes);
+  - o arquivo imprime **só três contagens**, numa linha:
+    ```sql
+    select count(*) filter (where polo_id is not null)                  as com_polo,
+           count(*) filter (where polo_id is not null and taxa is null) as vizinhos_a_materializar,
+           count(*) filter (where taxa is not null)                     as com_taxa
+      from catalogo.bairros;
+    ```
+    **Esperado: `0|0|10`.** Nenhum nome, código, taxa ou id sai na tela nem no registro;
+  - uma linha no registro, como na `deriva`: commit, SHA-256 do arquivo, as três contagens, código de saída;
+  - testes no `testar-deriva.sh` (ou num `testar-contagem.sh`), com `docker` falso: produção recusa; saída fora do
+    formato `n|n|n` dá erro; a sessão abre `read only`; nada além das três contagens é impresso.
+- O resultado entra no PR e no B16 (abaixo).
 
-**Teste B16 (taxa bairro a bairro, antes e depois):** dentro da transação da migration (e no pgTAP local, com os 10
-bairros da semente mais um vizinho e um polo plantados):
+**Teste B16 (taxa bairro a bairro, antes e depois):** dentro da transação da migration, e no pgTAP local em **dois
+cenários**:
+- **retrato real (evidência 1):** exatamente os 10 bairros de hoje, com os ids, nomes, cidades e taxas listados acima,
+  `polo_id` nulo, todos ativos. Esperado depois da migration: as **mesmas 10 taxas**, bairro a bairro, iguais às da lista;
+  **0 linhas materializadas** e **0 linhas no histórico** com `origem = 'migration'`; a `vw_bairros_web` com os mesmos 10,
+  mesma taxa. Se a evidência 2 mostrar outra coisa (por exemplo, `com_polo > 0`), o retrato é atualizado antes de
+  escrever a migration;
+- **cenário sintético:** os 10 mais um polo e um vizinho plantados, para exercitar a materialização.
+
+Em cada cenário:
 1. antes do passo 1, guardar numa tabela temporária, para **cada** bairro, `(id, codigo, taxa_efetiva)`, onde a taxa
    efetiva é a que a `vw_bairros_web` mostra hoje: `coalesce(p.taxa, b.taxa)`. Bairros fora da view (inativos, ou com
    polo inativo) entram também, com a mesma expressão, sem o filtro de visibilidade;
@@ -206,7 +239,7 @@ bairros da semente mais um vizinho e um polo plantados):
   | B13 | Roles: atributos, vínculos, `CREATE` em schema | conforme a tabela acima; nenhum `CREATE` |
   | B14 | Migration: vizinho com taxa nula | recebe a taxa atual do polo, com uma linha no histórico (`origem = 'migration'`); polo com taxa acima de 50 faz a migration parar |
   | B15 | `vw_bairros_web` depois da migration | mostra a taxa própria; a visibilidade do vizinho é a de antes |
-  | B16 | Taxa bairro a bairro, antes e depois da migration (seção 2.1) | zero diferenças e zero linhas sem par; com os 10 de hoje sem polo, o passo 2 muda 0 linhas e o histórico não ganha linhas; o caso negativo reprova com o código |
+  | B16 | Taxa bairro a bairro, antes e depois da migration (seção 2.1), no **retrato real** (os 10 da evidência 1, com as taxas listadas) e no cenário sintético | zero diferenças e zero linhas sem par; no retrato real, as 10 taxas iguais às da lista; com os 10 de hoje sem polo, o passo 2 muda 0 linhas e o histórico não ganha linhas; o caso negativo reprova com o código |
 
 ### 2.5 Fechar o caminho antigo de escrita em `public.bairros` (proposta, 08/12)
 
@@ -230,8 +263,8 @@ políticas "admin insere", "admin altera" e "admin apaga" (`using (public.is_adm
 2. **Leitura do site passa ao `catalogo`** (seção 5 do plano da ARQ-07): o site lê a `vw_bairros_web` no lugar do
    `public.bairros`. Depois disso, o `public.bairros` fica congelado e sai num PR de limpeza próprio.
 
-**Decidido pelo Alfredo (08/12): esperar. NÃO há escrita dupla.** Com a escrita só no `catalogo`, um bairro ativado só
-apareceria no site depois do passo 2. Por isso:
+**Decisão do Alfredo (08/12): esperar a leitura do site pela view.** A escrita é só no `catalogo`, e um bairro ativado
+só aparece no site depois do passo 2. Por isso:
 - **Dependência:** a ativação de bairros depende do passo 2 (o site lendo a `vw_bairros_web`).
 - **Trava:** a **tela de bairros (2.3)** e o **script de ativação dos 33 (seção 3)** só entram **depois** que o site ler a
   view. A trava é conferida de dois jeitos:
@@ -256,7 +289,7 @@ expansão antes disso. **Não há SQL direto no banco** (ADR-064), **não há se
    registrada: o documento v2.0 e a confirmação do proprietário.
 3. O Alfredo com papel `dono` no ambiente em que o script roda.
 4. **Trava (decisão de 08/12):** o site lendo os bairros da `vw_bairros_web` (seção 2.5, passo 2), já publicado. Sem
-   escrita dupla. Sem isso, o script não roda.
+   isso, o script não roda.
 
 **Entrada:** um arquivo `pedidos/bairros/AAAA-MM-DD-ativacao.csv`, guardado fora do repositório do app (pasta
 `pedidos/` local, no `.gitignore`). Ele tem **uma linha por bairro**, com estas colunas:
@@ -304,8 +337,6 @@ falha no meio para o script e o relatório mostra o que foi aplicado; nada de se
 ## 4. O que fica aberto
 - ~~Se os 33 herdam a taxa por `polo_id` ou têm taxa própria~~ **Decidido em 08/12: taxa própria, obrigatória.** O
   papel do polo (visibilidade, agrupamento) fica para uma fatia própria.
-- ~~Escrita dupla no `public.bairros` ou espera da leitura pelo `catalogo`~~ **Decidido em 08/12: esperar; sem escrita
-  dupla; trava na tela e no script** (seção 2.5).
-- Conferir na homologação, por leitura, que os 10 bairros têm `polo_id` nulo (seção 2.1, esperado `0, 0, 10`).
+- **OK do Alfredo para a ação `contar-bairros`** (seção 2.1) e a evidência 2 (esperado `0|0|10`).
 - Como o bairro do cliente é descoberto (lista ou CEP) e onde ficam os polígonos (pendências da v2.0).
 - Um usuário `dono` na homologação (seção 1).
