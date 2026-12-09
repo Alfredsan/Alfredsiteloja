@@ -82,10 +82,8 @@
     r10 Praia do Canto 18,00 (Vitória). Todas dentro de 0 a 50,00.
   - **Leitura:** a fonte da carga não tem polo, e todos os 10 têm taxa própria. Isso não prova o estado do `catalogo`
     na homologação: para isso, a evidência 2.
-- **Evidência medida 2 (pendente; ação do wrapper a autorizar):** as contagens no `catalogo.bairros` da homologação.
-  **O wrapper não tem ação adequada:** `conferir` e `deriva` só rodam o `pos-aplicacao.sql` fixo, que não conta bairros;
-  `corrigir` escreve. A ação que falta está descrita logo abaixo ("Ação `contar-bairros`"), e **aguarda o OK do Alfredo**.
-  Nada foi executado.
+- **Evidência medida 2 (ação `contar-bairros`, OK do Alfredo em 09/12):** as contagens no `catalogo.bairros` da
+  homologação, pela ação descrita logo abaixo. Resultado na seção "Resultado da contagem (09/12)".
 - **Nesse caso, o passo 2 (materializar) não muda nenhuma linha:** o `update … where polo_id is not null and taxa is null`
   afeta 0 linhas e não grava nada no histórico. O passo existe para o caso de haver algum vizinho (por exemplo, se os 33
   da expansão entrarem antes desta migration com polo). Hoje ele é um passo vazio, e isso tem de aparecer no relatório.
@@ -94,24 +92,50 @@
   - houver bairro **sem** polo e com `taxa` nula (o `CHECK` atual não deixa, mas a migration não confia nisso);
   - houver vizinho cujo polo tenha `taxa` nula ou esteja em outra loja;
   - a contagem de linhas materializadas no passo 2 for diferente da contagem de vizinhos com `taxa` nula do passo 0.
-- **Ação `contar-bairros` (proposta; aguarda OK, nada implementado nem executado):**
+- **Ação `contar-bairros` (implementada em 09/12 com o OK do Alfredo; rodar UMA vez na homologação):**
   - `scripts/banco/supabase-alvo.sh homolog contar-bairros [--simular]`, **só homologação** (`producao contar-bairros`
-    recusa), sem ref digitado, com as mesmas travas de repositório da `deriva` (ramo `main`, `origin` oficial,
-    `HEAD = origin/main`, árvore limpa);
-  - roda um arquivo **versionado**, `supabase/conferencia/contar-bairros.sql`, com SHA-256 no `SHA256SUMS`, por
-    `psql -v ON_ERROR_STOP=1 -X -A -t`, dentro de `begin transaction read only; … rollback;` (e `set
-    default_transaction_read_only = on` antes);
-  - o arquivo imprime **só três contagens**, numa linha:
+    recusa antes de ler qualquer coisa), sem ref digitado (só lê);
+  - **travas antes de conectar** (recusa = código 9): `origin` = repositório oficial (as duas formas da URL); HEAD num
+    ramo, igual ao `origin/<ramo>` e ao remoto (`git ls-remote`), depois de um `git fetch`; árvore limpa; o SQL e o
+    `SHA256SUMS` no git; o SHA-256 do SQL **no commit** igual ao da linha única do `SHA256SUMS`; registro gravável.
+    **Desvio da proposta de 08/12 (que pedia o ramo `main`):** a ação roda antes do merge, então a trava exige o ramo
+    **publicado** (HEAD = remoto), não a `main`; o commit e o ramo vão para o registro. Depois do merge, o mesmo vale
+    para a `main`;
+  - roda uma **cópia tirada do commit** (`git show HEAD:…`), não a cópia de trabalho, por
+    `psql -X -q -A -t -F '|' -v ON_ERROR_STOP=1`; o próprio SQL abre `begin transaction read only`, com
+    `statement_timeout` de 10 s, e termina em `rollback`;
+  - imprime **só** as três contagens e o SHA-256 do SQL. Saída do psql fora do formato `n|n|n` = código 11, e nada dela
+    aparece; falha do psql = o código dele, com a URL mascarada; uma linha no registro (`REGISTRO_CORRECOES`, fora do
+    repositório) com ramo, commit, SHA-256 do SQL e do wrapper, contagens e código;
+  - **testes:** `scripts/banco/testar-contagem.sh` (docker falso, 29 casos: produção recusada, travas de git e do hash,
+    flags do psql, saídas fora do formato, senha nunca impressa) e `scripts/banco/testar-contagem-pg.sh` (Postgres 17
+    **local** e descartável, 6 casos: o arquivo de verdade dá `0|0|10` e `1|1|10`; **INSERT, UPDATE e DELETE dentro da
+    transação do arquivo falham** com "cannot execute … in a read-only transaction" e a tabela fica igual; o
+    `statement_timeout` cancela uma consulta longa);
+  - **SQL versionado** (`supabase/conferencia/contar-bairros.sql`, SHA-256
+    `7b43693545c92aebb65333be7c192c81ac02c5e7f4b8c224c6847399783f2379`, LF):
     ```sql
+    -- =====================================================================================================================
+    -- contar-bairros (ADM-BAIRROS, PR #89; OK do Alfredo em 09/12): três contagens de catalogo.bairros, SÓ LEITURA.
+    -- Roda só por: scripts/banco/supabase-alvo.sh homolog contar-bairros [--simular]   ("producao contar-bairros" recusa)
+    -- O SHA-256 deste arquivo (com LF) está em supabase/conferencia/SHA256SUMS; o wrapper roda o conteúdo do commit.
+    -- psql: -X -q -A -t -F '|' -v ON_ERROR_STOP=1. Saída: UMA linha "com_polo|vizinhos_a_materializar|com_taxa".
+    -- Nenhum nome, código, taxa ou id sai. Esperado em 09/12: 0|0|10.
+    -- Leitura garantida pelo próprio Postgres: a transação é READ ONLY (escrita dá "cannot execute ... in a read-only
+    -- transaction", provado em scripts/banco/testar-contagem-pg.sh) e termina em ROLLBACK.
+    -- =====================================================================================================================
+    set default_transaction_read_only = on;
+    begin transaction read only;
+    set local statement_timeout = '10s';
+    set local lock_timeout = '2s';
+    set local idle_in_transaction_session_timeout = '15s';
     select count(*) filter (where polo_id is not null)                  as com_polo,
            count(*) filter (where polo_id is not null and taxa is null) as vizinhos_a_materializar,
            count(*) filter (where taxa is not null)                     as com_taxa
       from catalogo.bairros;
+    rollback;
     ```
-    **Esperado: `0|0|10`.** Nenhum nome, código, taxa ou id sai na tela nem no registro;
-  - uma linha no registro, como na `deriva`: commit, SHA-256 do arquivo, as três contagens, código de saída;
-  - testes no `testar-deriva.sh` (ou num `testar-contagem.sh`), com `docker` falso: produção recusa; saída fora do
-    formato `n|n|n` dá erro; a sessão abre `read only`; nada além das três contagens é impresso.
+    **Esperado: `0|0|10`.** Se der outra coisa, a fase para: relatar e não corrigir nada (decisão de 09/12).
 - O resultado entra no PR e no B16 (abaixo).
 
 **Teste B16 (taxa bairro a bairro, antes e depois):** dentro da transação da migration, e no pgTAP local em **dois
