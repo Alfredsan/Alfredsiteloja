@@ -59,9 +59,11 @@
 > - **D10, tempo injetado nos testes:** a janela do contador sai de uma função única, `limites.janela_atual()`. Nos testes
 >   do Postgres local ela é trocada por um relógio controlado pelo teste, e a rota recebe o relógio por parâmetro. Nenhum
 >   teste depende do relógio da máquina nem da virada real do minuto (L14 a L17).
-> - **D11, cupom maior que o subtotal (regra provisória, a confirmar com a pizzaria; 09/12, manhã):** o desconto nunca
->   passa do subtotal dos itens, e o total mínimo é o frete. A seção 2.1 compara com o que o site e a `fn_cotar_pedido`
->   fazem hoje e aponta as divergências.
+> - **D11, cupom maior que o subtotal (regra provisória, a confirmar com a pizzaria; corrigida pelo Alfredo em 09/12,
+>   manhã):** o desconto nunca passa do subtotal dos itens; **frete e taxa de serviço (0,99) não são descontáveis**, e o
+>   piso do total é frete + taxa de serviço, como no site de hoje. `CHECK`s em `catalogo.cupons` (percentual de 0 a 100,
+>   valor fixo >= 0) **obrigatórios na fatia de cupons, junto com a SEG-02**. Card CUP-01: a mensagem do WhatsApp nunca
+>   mostra desconto maior que o subtotal. Seção 2.1 e paridade (8.2).
 >
 > **Produção:** nada aqui toca a produção. A fase de produção do banco (PROD-01) só começa depois dos critérios da seção 10.
 
@@ -159,7 +161,8 @@ O que ela faz, nesta ordem:
    - cupom `percentual`, `valor` ou `frete`, lido de `catalogo.cupons`; inexistente, inativo e frete na retirada dão o **mesmo**
      `CUPOM_INVALIDO`;
    - **teto do desconto (D11, provisória):** `desconto_centavos = least(desconto calculado, subtotal_centavos)`, para os
-     três tipos; o desconto **nunca** toca o frete, e o total nunca fica abaixo do frete (seção 2.1);
+     três tipos; o desconto **nunca** toca o frete nem a taxa de serviço, e o total nunca fica abaixo de frete + taxa de
+     serviço (seção 2.1);
    - taxa de serviço da `catalogo.lojas`, só se houver linha;
    - horário e agendamento pelas faixas de `catalogo.horarios`, no fuso da loja (`LOJA_FECHADA`, `AGENDAMENTO_INVALIDO`);
    - modalidade que a loja não atende dá `MODALIDADE_INDISPONIVEL`.
@@ -168,7 +171,9 @@ O que ela faz, nesta ordem:
 
 ### 2.1 Cupom maior que o subtotal (D11, regra provisória do Alfredo, 09/12; a confirmar com a pizzaria)
 
-**Regra:** o desconto **nunca passa do subtotal dos itens**, e o **total mínimo é o frete**.
+**Regra (corrigida pelo Alfredo em 09/12, manhã; ainda a confirmar com a pizzaria):** o desconto **nunca passa do
+subtotal dos itens**. **Frete e taxa de serviço (0,99) não são descontáveis**, o que preserva o piso do site de hoje:
+`total >= frete + taxa de serviço`. (A frase anterior, "o total mínimo é o frete", fica substituída.)
 
 **O que existe hoje (lido no código em 09/12):**
 
@@ -182,20 +187,22 @@ O que ela faz, nesta ordem:
 1. **Percentual sem teto no site.** O total sai certo, porque o `max(0, …)` corta. Mas o `descontoProdutos` sem teto vai
    para a mensagem do WhatsApp (`Desconto (CODIGO): -R$ …`), que pode mostrar um desconto **maior que o subtotal**. Pela
    regra, o desconto exibido também tem teto.
-2. **Taxa de serviço.** No site, o piso é **frete + taxa de serviço** (0,99 no `cardapio.json`), não só o frete. "O total
-   mínimo é o frete" está certo se a taxa de serviço não entra na conta do piso; se entrar, a frase vira "frete + taxa de
-   serviço". **Pergunta para a pizzaria**, junto com a confirmação da regra. Até a resposta, a cotação segue o site (o
-   desconto só sai dos itens, e o frete e a taxa de serviço ficam inteiros), e a frase fica registrada como divergência.
+2. **Taxa de serviço: resolvida (09/12).** O site já tem o piso **frete + taxa de serviço** (0,99 no `cardapio.json`),
+   e a regra corrigida o mantém: frete e taxa não são descontáveis. Não é mais divergência; a cotação faz igual ao site.
 3. **Sem `CHECK` no `catalogo.cupons`.** O `public.cupons` tem `valor >= 0`. O `catalogo.cupons`
-   (`20261203200001_catalogo_base.sql`) não tem nem esse nem `valor <= 100` para o percentual. Proposta para a migration
-   da cotação: `check (valor >= 0 and (tipo <> 'percentual' or valor <= 100))`, com pré-checagem das linhas atuais.
-   Hoje são 3 cupons: percentual 20, valor 5 e frete 0. Mudar o site, se for o caso, é PR próprio, com teste, pela
-   regra 3.
+   (`20261203200001_catalogo_base.sql`) não tem nem esse nem `valor <= 100` para o percentual. **Exigido pelo Alfredo
+   (09/12):** os `CHECK`s entram **na fatia de cupons, junto com a SEG-02** (não na migration da cotação):
+   percentual de 0 a 100 e valor fixo >= 0, por exemplo `check (valor >= 0 and (tipo <> 'percentual' or valor <= 100))`,
+   com pré-checagem das linhas atuais (hoje 3 cupons: percentual 20, valor 5 e frete 0). Até essa fatia, o teto na
+   cotação (`least(…, subtotal)`) cobre um percentual acima de 100.
+4. **Mensagem do WhatsApp (card CUP-01, 09/12):** a mensagem nunca pode mostrar desconto maior que o subtotal. O
+   conserto do site (teto no `descontoProdutos` exibido) é PR próprio, com teste, pela regra 3; é mudança de regra de
+   negócio em `src/lib`, então só com o OK do card.
 
 **Testes (pgTAP e equivalência):**
 - percentual de 100 e de 150 (este só no banco local, sem o `CHECK`): o desconto é igual ao subtotal;
 - cupom de valor maior que o subtotal: o desconto é igual ao subtotal;
-- o total é igual a frete + taxa de serviço, nunca menor;
+- o total é igual a frete + taxa de serviço, nunca menor (frete e taxa nunca descontados);
 - cupom `frete` com subtotal pequeno: frete 0 e o desconto dos itens é 0;
 - a mensagem do WhatsApp nunca mostra um desconto maior que o subtotal;
 - meio centavo no percentual, igual ao site.
@@ -824,6 +831,15 @@ gerado por script e revisado no PR, com:
   e retirada); taxa de serviço; pedido mínimo (abaixo, igual, acima); arredondamento;
 - **diferenças intencionais registradas:** cada diferença aceita tem a regra e o ADR (exemplo: "maior dos dois sabores", ADR-044),
   numa lista fechada; uma diferença fora da lista reprova;
+- **divergências conhecidas do cupom (D11, 09/12), já na lista fechada:**
+  - **P-CUP-1, desconto exibido:** com percentual acima de 100 (ou que passe do subtotal), o TypeScript devolve
+    `descontoProdutos` maior que o subtotal; a cotação devolve `desconto_centavos = subtotal_centavos`. O **total** é
+    igual nos dois (o `max(0, …)` do site corta). A comparação do total segue exata; a do desconto aceita essa diferença
+    só nesse caso, até o CUP-01 pôr o teto no site (aí a diferença sai da lista);
+  - **P-CUP-2, piso:** nenhuma divergência; os dois lados terminam em frete + taxa de serviço. Casos obrigatórios:
+    cupom de valor e de percentual que zeram os itens, com entrega e com retirada;
+  - **P-CUP-3, `catalogo.cupons` sem `CHECK`:** casos com percentual de 150 e valor negativo só no banco local, até a
+    fatia de cupons (SEG-02); depois dela, o caso vira "insert recusado";
 - o artefato muda só por PR, e uma mudança de cardápio gera um artefato novo antes de ligar a fatia.
 
 **`PRECO_AUSENTE`, `PRECO_DUPLICADO` e `CATEGORIAS_MISTURADAS` no E2E:**
@@ -905,7 +921,7 @@ Decididas pelo Alfredo em 06/12, depois do parecer do ChatGPT (GOV-01):
 | D7 | O que acontece quando o limitador estoura (ou falha)? | **Aprovada (07/12): o limitador NUNCA impede o pedido.** A cotação não é chamada, o app volta ao aviso com o total marcado como "Estimativa", e o pedido segue pelo WhatsApp, onde uma pessoa confirma. O bloqueio rígido fica só para erro de dados e de preço. Junto: limpeza dos contadores a cada chamada, com limite de tempo, sem `pg_cron`; teste com baldes esparsos; risco residual de saturação no Hobby registrado (3.1.2). Seções 3.1, 3.1.1 e 9. **A D2 não muda** (confirmado em 07/12, noite): a frase vale só para o limitador; erro de configuração, schema, permissão ou desconhecido na cotação continua bloqueando o envio (tabela 4.1). **Precisada em 08/12 (Alfredo):** estouro = 429 "Estimativa"; falha passageira = 503 `LIMITE_INDISPONIVEL` com a mesma "Estimativa"; configuração, permissão ou esquema do limitador = 500 que bloqueia, com log (seção 3.1.4). O 429 não é usado para falha. |
 | D8 | (Gemini, 09/12) De onde sai o cookie da sessão do limitador? | **Decidida pelo Alfredo (09/12):** de uma **rota dinâmica** (`POST /api/pedido/sessao`) com `Cache-Control: private, no-store`; nunca de uma página que pode ficar em cache. Com teste ou verificação disso (seção 3.1.1). |
 | D9 | (Gemini, 09/12) O limite global vem do ambiente ou fica na função? | **Decidida pelo Alfredo (09/12):** **fixo na função**, em constantes versionadas, como os outros limites; o ambiente não alimenta limites. **Global = 300 por minuto** (manhã de 09/12). Revisão prevista depois da primeira medição de tráfego real; mudança só por migration (seções 3.1.1 e 3.1.3). |
-| D11 | (Gemini, 09/12) Cupom maior que o subtotal | **Regra provisória do Alfredo (09/12, manhã), a confirmar com a pizzaria:** o desconto nunca passa do subtotal dos itens; o total mínimo é o frete. Divergências com o site (percentual sem teto na mensagem; o piso do site inclui a taxa de serviço) e com o `catalogo.cupons` (sem `CHECK`) na seção 2.1. |
+| D11 | (Gemini, 09/12) Cupom maior que o subtotal | **Regra provisória do Alfredo (09/12, manhã, corrigida), a confirmar com a pizzaria:** o desconto nunca passa do subtotal dos itens; frete e taxa de serviço (0,99) não são descontáveis (piso = frete + taxa, como hoje). `CHECK`s em `catalogo.cupons` (percentual 0 a 100, valor fixo >= 0) obrigatórios na fatia de cupons com a SEG-02. Card CUP-01 (mensagem do WhatsApp com teto). Seção 2.1 e paridade 8.2 (P-CUP-1 a 3). |
 | D10 | (Gemini, 09/12) O teste da virada do minuto depende do relógio? | **Decidida pelo Alfredo (09/12):** **não**; o teste injeta o tempo (`limites.janela_atual()` trocada no banco local, relógio por parâmetro na rota). L14 a L17. |
 
 Decisão de 07/12 (Alfredo), já aplicada:
