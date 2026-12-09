@@ -19,7 +19,7 @@ const nula = () => new Writable({ write(_c, _e, cb) { cb(); } });
 /** Roda um "servidor" falso (node -e) pelo vigia; devolve o resultado e o arquivo gravado. */
 async function rodada(linhas: string[], codigoSaida = 0) {
   const arquivoLog = path.join(TMP, `rodada-${Math.random().toString(36).slice(2)}.log`);
-  const script = `for (const l of ${JSON.stringify(linhas)}) { (l.startsWith('ERR:') ? process.stderr : process.stdout).write(l.replace(/^ERR:/, '') + '\\n'); } process.exit(${codigoSaida});`;
+  const script = `for (const l of ${JSON.stringify(linhas)}) { (l.startsWith('ERR:') ? process.stderr : process.stdout).write(l.replace(/^ERR:/, '') + '\\n'); } process.exitCode = ${codigoSaida};`;   // sem process.exit(): no Linux ele corta a saída ainda no pipe
   const r = await vigiarProcesso(process.execPath, ['-e', script],
     { env: process.env, segredos: [CHAVE, URL_H, SENHA], arquivoLog, saida: nula(), erro: nula() });
   return { ...r, log: fs.readFileSync(arquivoLog, 'utf8') };
