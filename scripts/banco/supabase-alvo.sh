@@ -6,7 +6,7 @@
 # Uso (Git Bash; pode ser chamado de qualquer pasta, trabalha na raiz do repositório):
 #   scripts/banco/supabase-alvo.sh <alvo> <ação> [--simular]
 #   scripts/banco/supabase-alvo.sh homolog corrigir supabase/correcoes/<AAAAMMDD_nome>.sql [--simular]
-#   scripts/banco/supabase-alvo.sh homolog deriva [--simular] [--para-e2e]
+#   scripts/banco/supabase-alvo.sh homolog deriva [--simular] [--para-e2e]   (--para-e2e: a ficha ainda NÃO é trava efetiva: o lançador do E2E não a exige até a fatia 2)
 #     alvo:  homolog   → HOMOLOG_DB_URL (+ HOMOLOG_REF obrigatório)
 #            producao  → PROD_DB_URL
 #     ação:  list | repair | push | carga | conferir | corrigir | deriva
@@ -34,7 +34,9 @@
 #              conferir, normaliza (tira as linhas BEGIN, ROLLBACK e DO) e compara com diff -u. Códigos: 0 = nenhuma
 #              deriva; 10 = DERIVA (ou conferir incompleto); 11 = erro na comparação (nada declarado); o do psql se ele
 #              falhar. Uma linha no registro por execução. --para-e2e: com "nenhuma", grava a ficha do E2E
-#              (deriva-e2e-<id>.ficha, válida por 30 minutos, uso único) ao lado do registro. Testes:
+#              (deriva-e2e-<id>.ficha, válida por 30 minutos, uso único) ao lado do registro. ATENÇÃO (08/12):
+#              a ficha ainda NÃO é trava efetiva: o lançador do E2E não a exige até a fatia 2
+#              (o E2E roda sem ela); a ficha leva trava_efetiva=nao e a saída avisa. Testes:
 #              scripts/banco/testar-deriva.sh.
 #     --simular: só confere as travas e mostra os comandos, com a conexão mascarada; não conecta em nada.
 #
@@ -315,6 +317,7 @@ if [ "$ACAO" = deriva ]; then
   echo "referência: $REF_ARQ · SHA-256 $HASH_REF (= SHA256SUMS)"
   echo "wrapper SHA-256 $HASH_WRAPPER · pos-aplicacao.sql (versionado) SHA-256 $HASH_CONF"
   echo "registro: $REGISTRO${PARA_E2E:+ · com ficha do E2E se não houver deriva}"
+  [ -n "$PARA_E2E" ] && echo "AVISO: --para-e2e: a ficha ainda NÃO é trava efetiva: o lançador do E2E não a exige até a fatia 2."
   if [ "$SIMULAR" = --simular ]; then echo "SIMULAÇÃO: travas ok, nada foi executado nem registrado."; exit 0; fi
   QUANDO="$(date -u +%Y%m%dT%H%M%SZ)"
   SAIDA="$DIR_REGISTRO/deriva-$ALVO-$QUANDO.txt"
@@ -358,7 +361,7 @@ if [ "$ACAO" = deriva ]; then
     [[ "$FICHA_ID" =~ ^[0-9a-f]{24}$ ]] || erro_registrado "id_da_ficha"
     AGORA="$(date -u +%s)"
     FICHA="$DIR_REGISTRO/deriva-e2e-$FICHA_ID.ficha"
-    printf 'id=%s\ncriada_utc=%s\nexpira_utc=%s\ncommit=%s\nreferencia_sha256=%s\nsaida_sha256=%s\n' "$FICHA_ID" \
+    printf 'id=%s\ncriada_utc=%s\nexpira_utc=%s\ncommit=%s\nreferencia_sha256=%s\nsaida_sha256=%s\ntrava_efetiva=nao\n' "$FICHA_ID" \
       "$(date -u -d "@$AGORA" +%Y-%m-%dT%H:%M:%SZ)" "$(date -u -d "@$((AGORA + VALIDADE_FICHA_S))" +%Y-%m-%dT%H:%M:%SZ)" \
       "$COMMIT" "$HASH_REF" "$SAIDA_SHA" > "$TMPD/ficha" || erro_registrado "ficha"
     EXTRA_LINHA=" ficha=$FICHA_ID"
@@ -367,6 +370,7 @@ if [ "$ACAO" = deriva ]; then
   if [ -n "$PARA_E2E" ]; then
     mv "$TMPD/ficha" "$FICHA.tmp" && mv "$FICHA.tmp" "$FICHA" || erro_comparacao "não deu para gravar a ficha do E2E"
     echo "ficha do E2E: $FICHA (vale ${VALIDADE_FICHA_S}s, uso único)"
+    echo "AVISO: a ficha ainda NÃO é trava efetiva: o lançador do E2E não a exige até a fatia 2 (fatia 2)."
   fi
   echo "deriva: nenhuma (referência ${HASH_REF:0:12}, commit ${COMMIT:0:12})"
   exit 0

@@ -452,6 +452,14 @@ T11, T15, T16, T18, T19, T24, T25; o T7 com um caso em `SKIP` no Windows), 1 par
 
 **Ordem (decisão do Alfredo, 08/12, tarde):** as fatias 2 a 6 **não** começam antes da **auditoria da fatia 1**.
 
+**08/12 (noite), decisões do Alfredo:**
+- **`--para-e2e` marcado como trava NÃO efetiva** até a fatia 2 integrar a ficha ao lançador do E2E: o cabeçalho do comando,
+  a linha de plano e a saída dizem *"a ficha ainda NÃO é trava efetiva: o lançador do E2E não a exige até a fatia 2"*, e a
+  ficha leva `trava_efetiva=nao`. Coberto pelo caso 23.
+- **CI (Linux):** a etapa "Testes dos roteiros do banco" roda o `testar-supabase-alvo.sh` e o `testar-deriva.sh` e
+  **reprova se algum caso ficar em `SKIP`**. Assim o caso do link simbólico do T7 roda de verdade no CI.
+- As fatias 2 a 6 continuam paradas até a **reauditoria**.
+
 **Fica para as próximas fatias** (cada uma com PR e OK próprios, depois da auditoria da fatia 1):
 | Fatia | O que é | Testes |
 |---|---|---|

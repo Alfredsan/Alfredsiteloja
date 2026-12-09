@@ -193,6 +193,7 @@ espera_recusa "--simular repetido: recusa" "argumentos demais" homolog deriva --
 
 # ---- T15: nenhum segredo --------------------------------------------------------------------------------------------
 limpar_evid; rodar "$S/igual.txt" homolog deriva --para-e2e
+SAIDA_E2E="$SAIDA"
 TUDO="$SAIDA$(registro)$(cat "$LOG")$(cat $(fichas) 2>/dev/null)"
 if [ $CODIGO = 0 ] && ! "$GREP_REAL" -qF "$SENHA" <<<"$TUDO" && ! "$GREP_REAL" -qF "$POOLER" <<<"$(registro)$(cat "$LOG")" \
    && "$GREP_REAL" -qxF "<DB_URL>" "$LOG"; then
@@ -207,8 +208,9 @@ if [ "$(echo "$F" | wc -l)" = 1 ] && [[ "$ID" =~ ^[0-9a-f]{24}$ ]] && [ "$F" = "
    && [ $(( $(date -u -d "$EXPIRA" +%s) - $(date -u -d "$CRIADA" +%s) )) = 1800 ] \
    && "$GREP_REAL" -qxF "commit=$COMMIT_T" "$F" && "$GREP_REAL" -qxF "referencia_sha256=$HASH_REF" "$F" \
    && "$GREP_REAL" -qE "^saida_sha256=[0-9a-f]{64}\$" "$F" && registro | "$GREP_REAL" -qE "resultado=nenhuma ficha=$ID\$" \
-   && ! ls "$EVID"/*.tmp >/dev/null 2>&1; then
-  ok "--para-e2e com nenhuma: uma ficha (id, criada + 30 min, commit, referência, saída) e o mesmo id no registro"
+   && ! ls "$EVID"/*.tmp >/dev/null 2>&1 && "$GREP_REAL" -qxF "trava_efetiva=nao" "$F" \
+   && [ "$("$GREP_REAL" -c "NÃO é trava efetiva" <<<"$SAIDA_E2E")" = 2 ]; then
+  ok "--para-e2e com nenhuma: uma ficha (id, criada + 30 min, commit, referência, saída, trava_efetiva=nao), o mesmo id no registro e o aviso de que ainda não é trava"
 else nok "--para-e2e: ficha" "$F: $(cat "$F" 2>&1); registro: $(registro)"; fi
 limpar_evid; rodar "$S/mais.txt" homolog deriva --para-e2e
 if [ $CODIGO = 10 ] && [ -z "$(fichas)" ]; then ok "--para-e2e com deriva: 10 e nenhuma ficha"
