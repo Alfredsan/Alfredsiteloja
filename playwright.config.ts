@@ -1,6 +1,16 @@
 /* Teste ponta a ponta (T10): `npm run test:e2e`.
-   Usa o site rodando em localhost:3000; se não houver, sobe o `npm run dev`. */
+   Localmente, sobe o próprio `npm run dev` na porta 3000 e NUNCA reaproveita um servidor que já esteja nela (TEST-6:
+   um servidor antigo pode estar com outro alvo). Se a porta estiver ocupada, o Playwright recusa: feche o servidor.
+   No CI, o workflow sobe o `npm run start` antes e este config só o usa.
+   Alvo (TEST-6, #90): lê as variáveis do Supabase como o `next dev` as veria e NUNCA roda contra a PRODUÇÃO (decisão do
+   Alfredo, 08/12: sem o modo "produção, só leitura"). O CI aponta para a homologação e declara E2E_ALVO=homolog.
+   Localmente, `npm run test:e2e:homolog`. */
 import { defineConfig, devices } from '@playwright/test';
+import { prepararAlvoE2E } from './scripts/alvo-supabase.mjs';
+
+// Pelo `test:e2e:homolog` (E2E_HOMOLOG_TRAVADO=1) as travas do lançador já valeram; a conferência abaixo roda igual,
+// e as variáveis da homologação no ambiente têm prioridade sobre o .env.local.
+prepararAlvoE2E(process.cwd(), process.env);
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -21,10 +31,10 @@ export default defineConfig({
     launchOptions: { args: ['--font-render-hinting=none'] },
   },
   projects: [{ name: 'celular', use: { ...devices['Pixel 7'] } }],
-  webServer: {
+  webServer: process.env.CI ? undefined : {
     command: 'npm run dev',
     url: 'http://localhost:3000',
-    reuseExistingServer: true,
+    reuseExistingServer: false,   // TEST-6: nunca testar um servidor de origem desconhecida
     timeout: 120_000,
   },
 });
