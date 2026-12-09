@@ -46,6 +46,19 @@
 > falsificação. O experimento também confere se o plano gratuito tem regra de limite de requisições. A Netlify foi
 > descartada (HOST-01, 08/12).
 >
+>
+> **Revisão de 09/12, decisões do Alfredo sobre a revisão do Gemini (D8, D9 e D10 na seção 11):**
+> - **D8, cookie da sessão:** o `__Host-cotacao_sessao` sai de uma **rota dinâmica própria** (`POST /api/pedido/sessao`,
+>   `Cache-Control: private, no-store`), nunca de uma página que pode ficar em cache. A página do cardápio não emite
+>   cookie nenhum. Testes e verificação na seção 3.1.1;
+> - **D9, limites fixos na função:** os limites (sessão, IP, `sem_sessao` e global) ficam como **constantes versionadas
+>   dentro da `fn_limite_cotacao`**. A rota manda o **tipo** do balde, nunca um número. O ambiente não alimenta limite
+>   nenhum (sai a `LIMITE_GLOBAL_COTACAO`). Mudar um limite é migration nova, com revisão prevista depois da primeira
+>   medição de tráfego real (seções 3.1, 3.1.1 e 3.1.3);
+> - **D10, tempo injetado nos testes:** a janela do contador sai de uma função única, `limites.janela_atual()`. Nos testes
+>   do Postgres local ela é trocada por um relógio controlado pelo teste, e a rota recebe o relógio por parâmetro. Nenhum
+>   teste depende do relógio da máquina nem da virada real do minuto (L14 a L17).
+>
 > **Produção:** nada aqui toca a produção. A fase de produção do banco (PROD-01) só começa depois dos critérios da seção 10.
 
 ## 0. Resumo em cinco linhas
@@ -212,12 +225,17 @@ duas idas ao banco, a regra do frete e do cupom em TypeScript (contra o ADR-042)
     - **tabela `limites.cotacao_janela`**, num schema `limites` não exposto pela API, com as colunas `chave bytea` (HMAC com prefixo do tipo de balde: `ip:`, `sessao:`, `sem_sessao`, `global`; seção 3.1.1),
       `janela timestamptz` (início do minuto) e `n integer`. Chave primária `(chave, janela)`. RLS ligada, sem política para
       `anon` e `authenticated`;
-    - **função `public.fn_limite_cotacao(p_chave bytea, p_limite integer) returns jsonb`** (o `p_limite` vem de uma lista fechada na função), `volatile`, `security definer`, com `search_path =
+    - **função `public.fn_limite_cotacao(p_chave bytea, p_tipo text) returns jsonb`** (D9, 09/12: o limite de cada tipo é constante versionada dentro da função; a rota manda só o tipo), `volatile`, `security definer`, com `search_path =
       pg_catalog, limites, pg_temp` (`pg_temp` por último) e dono dedicado `fn_limite_cotacao_dono` (`NOLOGIN NOBYPASSRLS`, no
       padrão ADR-060). `EXECUTE` só para a `service_role`, com o `REVOKE` na mesma transação;
-    - a função faz **uma única instrução**: `insert … values (p_chave, date_trunc('minute', now()), 1) on conflict (chave,
+    - a função faz **uma única instrução**: `insert … values (p_chave, limites.janela_atual(), 1) on conflict (chave,
       janela) do update set n = cotacao_janela.n + 1 returning n`. Sem "ler e depois escrever", então não há corrida. Ela devolve
-      `{ permitido: n <= p_limite, n, reinicia_em }`.
+      `{ permitido: n <= limite do tipo, n, reinicia_em }`;
+    - **`limites.janela_atual()` (D10, 09/12):** `stable`, **sem** `security definer`, `set search_path = pg_catalog, pg_temp`, corpo único
+      `select date_trunc('minute', now())`, dona `limites_dono`, `EXECUTE` só para `fn_limite_cotacao_dono` (`REVOKE` de `PUBLIC`). É a **única** fonte da janela: a função e as políticas da
+      seção 3.1.3 a usam, e ninguém mais escreve `date_trunc('minute', now())`. Os testes do Postgres local trocam o corpo
+      por um relógio controlado (seção 3.1.3, L15); na homologação e na produção, o pgTAP e a `deriva` conferem que o corpo
+      é exatamente o da migration (L17).
   - **IP só como hash:** HMAC-SHA-256 do endereço com um segredo do servidor (`LIMITE_IP_SEGREDO`, Sensitive, por ambiente), feito
     na rota. O banco nunca recebe o IP (LGPD).
   - **Limpeza a cada chamada, com limite de tempo, sem depender de `pg_cron`** (D7, 07/12):
@@ -226,7 +244,7 @@ duas idas ao banco, a regra do frete e do cupom em TypeScript (contra o ADR-042)
       ```
       delete from limites.cotacao_janela where ctid in (
         select ctid from limites.cotacao_janela
-         where janela < now() - interval '10 minutes'
+         where janela < limites.janela_atual() - interval '10 minutes'
          limit 50 for update skip locked)
       ```
       O `skip locked` faz duas chamadas simultâneas nunca esperarem uma pela outra;
@@ -251,7 +269,7 @@ duas idas ao banco, a regra do frete e do cupom em TypeScript (contra o ADR-042)
     - **passageira** (tempo, conexão, gateway, servidor reiniciando, lista fechada): a rota responde **503** com
       `{ ok: false, motivo: "LIMITE_INDISPONIVEL" }` e `Retry-After`, registra no log com a classe, **não** chama a
       cotação, e a tela mostra a mesma "Estimativa" do estouro, com o envio liberado;
-    - **configuração, permissão ou esquema** (função ausente, `EXECUTE` negado, `p_limite` fora da lista, `LIMITE_MODO`
+    - **configuração, permissão ou esquema** (função ausente, `EXECUTE` negado, `p_tipo` fora da lista, `LIMITE_MODO`
       inválido, chave ausente ou recusada) e **qualquer erro não listado**: **500 `COTACAO_BLOQUEADA`**, que **bloqueia** o
       envio, com log de alerta. O WhatsApp não sai com itens nem total (como na tabela 4.1). Esconder um erro de
       configuração atrás da "Estimativa" o deixaria passar despercebido.
@@ -300,11 +318,13 @@ aqui foi aplicado**: é o contrato que a migration e o pgTAP têm de cumprir.
   | Política | Comando | Regra |
   |---|---|---|
   | `lim_ler` | `SELECT` | `USING (true)` (a função precisa ver a linha do balde e as velhas) |
-  | `lim_inserir` | `INSERT` | `WITH CHECK (n = 1 AND janela = date_trunc('minute', now()))`: só nasce a janela do minuto atual, com 1 |
-  | `lim_contar` | `UPDATE` | `USING (janela = date_trunc('minute', now()) OR janela < now() - interval '10 minutes')` e `WITH CHECK (janela = date_trunc('minute', now()) AND n >= 1)` |
-  | `lim_limpar` | `DELETE` | `USING (janela < now() - interval '10 minutes')`: só apaga janela velha |
+  | `lim_inserir` | `INSERT` | `WITH CHECK (n = 1 AND janela = limites.janela_atual())`: só nasce a janela do minuto atual, com 1 |
+  | `lim_contar` | `UPDATE` | `USING (janela = limites.janela_atual() OR janela < limites.janela_atual() - interval '10 minutes')` e `WITH CHECK (janela = limites.janela_atual() AND n >= 1)` |
+  | `lim_limpar` | `DELETE` | `USING (janela < limites.janela_atual() - interval '10 minutes')`: só apaga janela velha |
 
-  O `now()` é o início da transação, igual na função e na política; a virada do minuto não separa as duas.
+  O `now()` é o início da transação, igual na função e na política; a virada do minuto não separa as duas. Desde 09/12
+  (D10), a função e as políticas leem a janela da mesma `limites.janela_atual()`; a limpeza da seção 3.1 também passa a
+  comparar com `limites.janela_atual() - interval '10 minutes'`.
 
   **Por que o `USING` do `UPDATE` inclui as janelas velhas (correção da revisão própria de 08/12):** o `SELECT … FOR
   UPDATE` da limpeza aplica a política `USING` de **`UPDATE`**, não só a de `SELECT`. Com o `USING` só no minuto atual,
@@ -313,14 +333,26 @@ aqui foi aplicado**: é o contrato que a migration e o pgTAP têm de cumprir.
   uma linha velha só pode ser travada (para apagar), nunca recontada. O teste L9 prova a limpeza; o L10, que a linha
   velha não é recontada.
 
-**Função `public.fn_limite_cotacao(p_chave bytea, p_limite integer) returns jsonb`:**
+**Função `public.fn_limite_cotacao(p_chave bytea, p_tipo text) returns jsonb`:**
 - `SECURITY DEFINER`, dona `fn_limite_cotacao_dono`, `VOLATILE`;
 - **`SET search_path = pg_catalog, pg_temp`** (`pg_temp` por último), com **todo** nome qualificado
   (`limites.cotacao_janela`). O `limites` sai do `search_path` (antes estava na revisão de 07/12): com os nomes
   qualificados ele não é necessário, e um caminho menor é menos superfície;
 - `SET statement_timeout = '300ms'`, `SET lock_timeout = '50ms'` (D7);
-- `p_limite` fora da lista fechada da função (hoje: 10, 30 e o global) = `raise exception` (erro de **configuração**: 500
-  que bloqueia, seção 3.1.4);
+- **limites como constantes versionadas (D9, 09/12):** um `case p_tipo` dentro da função, e só ali:
+
+  | `p_tipo` | Limite por minuto | Prefixo da chave |
+  |---|---|---|
+  | `sessao` | 30 | `sessao:` |
+  | `ip` | 30 | `ip:` |
+  | `sem_sessao` | 10 | `sem_sessao` |
+  | `global` | **120** (valor inicial **proposto**; o Alfredo confirma o número no PR da migration) | `global` |
+
+  `p_tipo` fora da lista = `raise exception` (erro de **configuração**: 500 que bloqueia, seção 3.1.4). A rota não tem
+  número de limite nenhum, e nenhuma variável de ambiente alimenta limite. Mudar um valor é **migration nova** (que troca
+  a função), com pgTAP. **Revisão prevista:** depois da primeira medição de tráfego real (a semana em `sombra` ou a
+  primeira semana com a cotação ligada), o Claude Code leva ao Alfredo o maior pico por minuto medido e uma proposta; o
+  valor só muda com o OK dele, por migration;
   `p_chave` nulo ou fora do formato (32 bytes do HMAC + prefixo) = `raise exception`;
 - **`EXECUTE` seletivo:** `REVOKE ALL ON FUNCTION … FROM PUBLIC, anon, authenticated`; `GRANT EXECUTE … TO
   service_role`. Na mesma transação, para neutralizar o privilégio padrão do Supabase no `public`;
@@ -333,16 +365,19 @@ aqui foi aplicado**: é o contrato que a migration e o pgTAP têm de cumprir.
 | L2 | `SET ROLE anon` / `authenticated` / `service_role`: `SELECT`, `INSERT`, `UPDATE`, `DELETE` e `TRUNCATE` direto na tabela | `permission denied` em todos (a `service_role` só usa a função) |
 | L3 | `anon` e `authenticated`: `SELECT public.fn_limite_cotacao(…)` | `permission denied`; `service_role`: executa |
 | L4 | `proacl` explodido da função | só `service_role` com `EXECUTE` (e a dona); nenhum `PUBLIC` |
-| L5 | `prosecdef`, dona, `proconfig` | `true`; `fn_limite_cotacao_dono`; `search_path=pg_catalog, pg_temp` termina em `pg_temp`; os dois tempos presentes |
+| L5 | `prosecdef`, dona, `proconfig` | `true`; `fn_limite_cotacao_dono`; `search_path=pg_catalog, pg_temp` termina em `pg_temp`; os dois tempos presentes; assinatura `(bytea, text)`, sem parâmetro numérico de limite |
 | L6 | Roles `limites_dono` e `fn_limite_cotacao_dono` | atributos da tabela acima; nenhuma com `CREATE` em schema; vínculos só os do ADR-060 (vê-se também na V7 da `deriva`) |
 | L7 | Tabela: dona, `relrowsecurity`, `relforcerowsecurity`, `relacl` explodido | `limites_dono`; `true`; `true`; só `fn_limite_cotacao_dono` com `SELECT/INSERT/UPDATE/DELETE` |
 | L8 | Execução pela função: 1ª chamada do balde, 2ª, 31ª com limite 30 | `n` = 1, 2, 31; `permitido` = true, true, false |
 | L9 | Limpeza pela função: 120 linhas de janelas com 11 a 60 minutos (inseridas pelo teste como superusuário), depois 1 chamada; depois mais 2 | apaga exatamente 50 por chamada; linhas com menos de 10 minutos ficam |
 | L10 | `SET ROLE fn_limite_cotacao_dono` direto (simula o corpo da função): apagar linha recente, inserir com `n = 5`, inserir janela de outro minuto, mudar a `janela` ou a `chave` num `UPDATE`, `UPDATE … set n = n + 1` numa janela velha, `TRUNCATE` | todos recusados: pela política (`WITH CHECK` ou `USING`) ou pela falta de privilégio (coluna, `TRUNCATE`) |
 | L11 | `search_path` sequestrado: o chamador cria `pg_temp.cotacao_janela` e define `search_path = pg_temp, public` antes de chamar | a função grava na tabela de verdade; a temporária fica vazia |
-| L12 | `p_limite` fora da lista, `p_chave` nulo ou curto | exceção na função (a classificação na rota depende do ponto aberto abaixo) |
+| L12 | `p_tipo` fora da lista (inclusive nulo e maiúsculas), `p_chave` nulo ou curto | exceção na função (`P0001`; 500 na rota, seção 3.1.4) |
 | L13 | Homologação, só leitura: `GET /rest/v1/cotacao_janela` com `Accept-Profile: limites` e a chave pública | 406 `PGRST106` (schema não exposto) |
-| L14 | Concorrência real (já prevista acima: 200 chamadas em 20 conexões, 10 rodadas) | exatamente 30 permitidas por rodada |
+| L14 | Concorrência real (já prevista acima: 200 chamadas em 20 conexões, 10 rodadas), **com o relógio injetado parado** no meio de uma janela (D10); cada rodada avança o relógio do teste um minuto | exatamente 30 permitidas por rodada; nenhuma rodada depende da hora da máquina |
+| L15 | Relógio injetado (D10): o teste troca o corpo de `limites.janela_atual()` pelo valor de uma tabela do próprio teste (só no banco local); 31 chamadas em `12:00`, avança para `12:01`, mais 1 chamada; depois avança para `12:11` e chama 1 vez | em `12:00`: 30 permitidas e a 31ª não; em `12:01`: balde novo com `n = 1`; em `12:11`: a limpeza apaga a janela de `12:00` e não a de `12:01` |
+| L16 | Constantes da função (D9): para cada tipo da tabela acima, `limite + 1` chamadas na mesma janela injetada | permitidas exatamente `limite` (30, 30, 10 e o global); nada lido do ambiente nem de tabela |
+| L17 | Corpo de `limites.janela_atual()` e da `fn_limite_cotacao` no banco de verdade (homologação; depois a `deriva`) | `md5(prosrc)` igual ao da migration: nenhum relógio de teste sobra fora do banco local |
 
 Os casos L1 a L7 entram também na conferência da `deriva` quando ela for ampliada (seção 3 do `acao-deriva.md`, V3, V4 e V7).
 
@@ -353,7 +388,7 @@ foi decidido assim. **Lista fechada: o que não está nas linhas "passageira" é
 
 | Situação na chamada à `fn_limite_cotacao` (como se reconhece) | Classe | Resposta da rota | No cliente |
 |---|---|---|---|
-| Contador acima do limite (a função devolve `n > p_limite`, no balde do cliente ou no global) | **Estouro** | **429** `LIMITE`, `Retry-After` até o minuto virar | "Estimativa", envio liberado, "valor estimado — a loja confirma o total" (qualquer modo) |
+| Contador acima do limite (a função devolve `permitido: false`, no balde do cliente ou no global) | **Estouro** | **429** `LIMITE`, `Retry-After` até o minuto virar | "Estimativa", envio liberado, "valor estimado — a loja confirma o total" (qualquer modo) |
 | Tempo esgotado na chamada (o mesmo limite da rota), `57014` (o `statement_timeout` de 300 ms da função), `55P03` (o `lock_timeout` de 50 ms) | **Passageira** | **503** `LIMITE_INDISPONIVEL`, `Retry-After: 30` | Mesma tela do estouro: "Estimativa", envio liberado (qualquer modo) |
 | Conexão recusada ou derrubada (`ECONNRESET`, `ECONNREFUSED`, `ETIMEDOUT`, `UND_ERR_*`), gateway 502/503/504 sem corpo | **Passageira** | idem | idem |
 | `57P01`/`57P03`, `53300`, `40001`/`40P01` (depois de uma nova tentativa no servidor) | **Passageira** | idem | idem |
@@ -361,7 +396,7 @@ foi decidido assim. **Lista fechada: o que não está nas linhas "passageira" é
 | `LIMITE_MODO` ausente ou fora da lista; `LIMITE_MODO=ip` sem cabeçalho aprovado; segredo do HMAC ausente | Configuração | idem | idem |
 | Função ausente ou assinatura diferente (`PGRST202`, `42883`), schema ou tabela ausente (`PGRST106`, `42P01`, `42703`) | Esquema | idem | idem |
 | `EXECUTE` negado ou RLS negando (`42501`, `PGRST301`) | Permissão | idem | idem |
-| `raise exception` da própria função (`P0001`: `p_limite` fora da lista, `p_chave` fora do formato) | Configuração | idem | idem |
+| `raise exception` da própria função (`P0001`: `p_tipo` fora da lista, `p_chave` fora do formato) | Configuração | idem | idem |
 | Resposta fora do esquema (sem `n`, `n` não inteiro) e qualquer erro não listado | Desconhecido | idem | idem |
 
 - **O 429 nunca é usado para falha.** O 503 do limitador usa o motivo `LIMITE_INDISPONIVEL`, separado do
@@ -410,15 +445,24 @@ Vale quando nenhuma hospedagem tiver um cabeçalho de IP aprovado no teste de fa
   Valor fora da lista, ou `ip` sem cabeçalho aprovado, faz a rota **recusar** (500 `COTACAO_BLOQUEADA`). Nunca cai em
   outro modo sozinha.
 - **Limite global (vale nos dois modos):**
-  - uma chave fixa (`global`) no contador, com `LIMITE_GLOBAL_COTACAO` cotações por minuto para o site inteiro;
-  - o valor sai da semana em `sombra`: **3 vezes o maior pico por minuto medido**, nunca menos de 60;
+  - uma chave fixa (`global`) no contador, com o limite do tipo `global` **fixo na função** (D9, 09/12; seção 3.1.3), sem
+    variável de ambiente;
+  - **revisão prevista** depois da primeira medição de tráfego real: a referência para a proposta é 3 vezes o maior pico
+    por minuto medido, nunca menos de 60. A mudança é migration nova, com OK do Alfredo;
   - serve para proteger o banco e o custo, não para separar clientes;
   - uma única linha por minuto recebe todas as atualizações. No volume da pizzaria (poucas cotações por segundo), isso não
     é gargalo, e o teste de concorrência mede.
 - **Limite por sessão (modo `sem_ip`):**
-  - a página do cardápio, renderizada no servidor, grava um cookie `__Host-cotacao_sessao` (`HttpOnly`, `Secure`,
-    `SameSite=Lax`, `Path=/`). O valor tem um id aleatório de 16 bytes, o instante de emissão e um HMAC-SHA-256 com
-    `LIMITE_SESSAO_SEGREDO` (Sensitive, por ambiente);
+  - **quem emite a sessão (D8, 09/12):** uma **rota dinâmica própria**, `src/app/api/pedido/sessao/route.ts`, `POST`,
+    `export const dynamic = 'force-dynamic'`, resposta com `Cache-Control: private, no-store` e corpo vazio. **A página do
+    cardápio não emite cookie** (ela pode ser estática ou ficar em cache; um `Set-Cookie` numa resposta em cache sumiria
+    ou seria o mesmo para todo mundo, e todos cairiam no `sem_sessao`);
+  - o navegador chama essa rota uma vez, antes da primeira cotação, quando não tem sessão válida. Se a rota falhar, a
+    cotação segue sem cookie e cai no balde `sem_sessao` (e no limite global), sem erro na tela;
+  - a rota grava o cookie `__Host-cotacao_sessao` (`HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`). O valor tem um id
+    aleatório de 16 bytes, o instante de emissão e um HMAC-SHA-256 com `LIMITE_SESSAO_SEGREDO` (Sensitive, por ambiente).
+    Ela também passa pelo limitador, num balde próprio por tipo, para não virar fábrica de sessões (tipo e número no PR da
+    rota, pela regra da D9);
   - a sessão vale 12 horas;
   - a chave no contador é o HMAC do id, e o limite é de **30 cotações por minuto por sessão**;
   - **a rota da cotação nunca emite sessão.** Um pedido sem cookie válido (ausente, adulterado, vencido ou de outro
@@ -467,6 +511,16 @@ Vale quando nenhuma hospedagem tiver um cabeçalho de IP aprovado no teste de fa
   - **Rota:**
     - cookie adulterado, vencido ou assinado com o segredo de outro ambiente cai em `sem_sessao`;
     - a rota da cotação não devolve `Set-Cookie`;
+    - **sessão por rota dinâmica (D8):**
+      - a resposta de `POST /api/pedido/sessao` tem `Cache-Control` com `no-store` e `private`, e um `Set-Cookie` com
+        `__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax` e `Path=/`, sem `Domain`;
+      - duas chamadas seguidas devolvem ids diferentes (a resposta não foi servida de cache);
+      - a resposta da página do cardápio (`GET /`) **não** tem `Set-Cookie`, no unitário e no E2E;
+      - no `npm run build`, a rota aparece como dinâmica (`ƒ`), nunca como estática (`○`); o teste lê a saída do build;
+      - na prévia da hospedagem, o cabeçalho de cache da plataforma (`x-vercel-cache` ou `cf-cache-status`) da rota nunca
+        é `HIT`, em três chamadas seguidas;
+      - E2E em `http://localhost:3100`: o Chromium aceita o cookie `__Host-` (localhost é contexto seguro). Se não
+        aceitar, o PR da rota registra o desvio e o E2E local usa a prévia, sem afrouxar o prefixo;
     - a sessão estourada não conta no global;
     - `LIMITE_MODO=ip` sem cabeçalho aprovado dá 500;
     - `LIMITE_MODO` fora da lista dá 500.
@@ -483,7 +537,10 @@ Vale quando nenhuma hospedagem tiver um cabeçalho de IP aprovado no teste de fa
       `Promise.all` de um teste Node com pool de 20 conexões), repetidas 10 vezes;
     - exatamente **30 permitidas** em cada rodada, `n` final igual a 200, sem erro de chave duplicada nem número repetido;
     - outro balde em paralelo não é afetado;
-    - a virada do minuto durante a rajada abre um balde novo, sem perder contagem.
+    - a virada do minuto durante a rajada abre um balde novo, sem perder contagem. **Desde 09/12 (D10), com o relógio
+      injetado**: o teste avança `limites.janela_atual()` no meio da rajada, em vez de esperar o minuto real (L15);
+    - a rota recebe o relógio por parâmetro (`agora: () => Date`), e o `Retry-After` do 429 é calculado a partir dele; o
+      unitário fixa o relógio em `12:00:59` e em `12:00:00`, e confere `Retry-After` 1 e 60.
   - **Rota (unitários e E2E da homologação):**
     - a 31ª chamada do mesmo IP no minuto dá 429, e a cotação **não** foi chamada;
     - `x-forwarded-for` forjado pelo cliente não muda o balde;
@@ -784,7 +841,8 @@ A PROD-01 (plano no PR #78, ADR-062) **só começa** quando tudo isto estiver cu
     rajada E2E verdes. E um dos dois:
     - **modo `ip`:** `IP_CABECALHO_CONFIAVEL` **aprovado no teste de falsificação** na hospedagem que vai servir a produção
       (HOST-01);
-    - **modo `sem_ip`** (seção 3.1.1): limite global calibrado pela semana em `sombra`.
+    - **modo `sem_ip`** (seção 3.1.1): limite global fixo na função (D9), com a revisão depois da primeira medição de
+      tráfego real marcada no plano; sessão emitida pela rota dinâmica (D8), com os testes de cache verdes.
 
     Nos dois modos: teste de baldes esparsos verde; o estouro (429) e a falha passageira (503 `LIMITE_INDISPONIVEL`) levando
     à "Estimativa" sem bloquear o envio (D7); o erro de configuração do limitador bloqueando (500); teste de classificação
@@ -804,6 +862,9 @@ Decididas pelo Alfredo em 06/12, depois do parecer do ChatGPT (GOV-01):
 | D5 | Separar as variáveis da Preview da Vercel (homologação) da Production (produção) antes de qualquer chave secreta | **Sim**; o Alfredo executa o passo a passo na Vercel e avisa; o Claude Code registra no ADR-064 e confere os logs da homologação. Card VERCEL-ENV. |
 | D6 | Texto das mensagens de erro (seção 9) | **Sim**: card de texto/design, aprovado como os outros. |
 | D7 | O que acontece quando o limitador estoura (ou falha)? | **Aprovada (07/12): o limitador NUNCA impede o pedido.** A cotação não é chamada, o app volta ao aviso com o total marcado como "Estimativa", e o pedido segue pelo WhatsApp, onde uma pessoa confirma. O bloqueio rígido fica só para erro de dados e de preço. Junto: limpeza dos contadores a cada chamada, com limite de tempo, sem `pg_cron`; teste com baldes esparsos; risco residual de saturação no Hobby registrado (3.1.2). Seções 3.1, 3.1.1 e 9. **A D2 não muda** (confirmado em 07/12, noite): a frase vale só para o limitador; erro de configuração, schema, permissão ou desconhecido na cotação continua bloqueando o envio (tabela 4.1). **Precisada em 08/12 (Alfredo):** estouro = 429 "Estimativa"; falha passageira = 503 `LIMITE_INDISPONIVEL` com a mesma "Estimativa"; configuração, permissão ou esquema do limitador = 500 que bloqueia, com log (seção 3.1.4). O 429 não é usado para falha. |
+| D8 | (Gemini, 09/12) De onde sai o cookie da sessão do limitador? | **Decidida pelo Alfredo (09/12):** de uma **rota dinâmica** (`POST /api/pedido/sessao`) com `Cache-Control: private, no-store`; nunca de uma página que pode ficar em cache. Com teste ou verificação disso (seção 3.1.1). |
+| D9 | (Gemini, 09/12) O limite global vem do ambiente ou fica na função? | **Decidida pelo Alfredo (09/12):** **fixo na função**, em constantes versionadas, como os outros limites; o ambiente não alimenta limites. Revisão prevista depois da primeira medição de tráfego real; mudança só por migration (seções 3.1.1 e 3.1.3). |
+| D10 | (Gemini, 09/12) O teste da virada do minuto depende do relógio? | **Decidida pelo Alfredo (09/12):** **não**; o teste injeta o tempo (`limites.janela_atual()` trocada no banco local, relógio por parâmetro na rota). L14 a L17. |
 
 Decisão de 07/12 (Alfredo), já aplicada:
 - nenhum cabeçalho de IP é usado sem um teste de falsificação aprovado;
