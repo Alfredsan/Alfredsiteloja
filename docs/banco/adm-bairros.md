@@ -36,6 +36,14 @@
 > - **dono ativo na homologação:** passo revisado na seção 2.6, **sem executar**;
 > - a **leitura dos logs** continua condição antes de revogar a escrita antiga em `public.bairros` (seção 2.5).
 >
+> **Decisões do Alfredo (09/12, depois):**
+> - **sequência do corte:** a migration do marco `site_le_vw_bairros_web` é um **passo separado**, aplicado só depois
+>   que a versão do site que lê a view estiver **publicada e verificada**, com critério de verificação escrito e como
+>   desfazer (seção 2.5, "Sequência do corte");
+> - **dono na homologação (2.6):** o uid e o OK **não** são pedidos agora; o ChatGPT (GOV-01) audita primeiro o desenho
+>   da seção 2.6;
+> - o **teto** fica como está implementado no desenho: R$ 50,00 duro no banco; aviso e redigitação acima de R$ 18,00.
+>
 > Continua **só documento**, com duas exceções autorizadas: a ação `contar-bairros` (seção 2.1, rodada na homologação em
 > 09/12, só leitura) e o protótipo da trava no Postgres local (`scripts/banco/testar-trava-ativacao-pg.sh`).
 
@@ -376,6 +384,49 @@ só aparece no site depois do passo 2. Por isso:
   não muda `ativo` direto; marco fora da lista é recusado; depois do marco o dono ativa, o não dono recebe `42501` e a
   taxa confirmada diferente é recusada; o `CHECK` aceita 50,00 e recusa 50,01 e -0,01.
 
+**Sequência do corte (decisão do Alfredo, 09/12): a migration do marco é um passo SEPARADO.**
+
+Ordem obrigatória, por alvo (homologação primeiro, depois a produção pela PROD-01). Cada passo é um PR ou uma aplicação
+própria; **nenhum** passo vai junto com outro:
+
+| # | Passo | Estado da ativação depois do passo |
+|---|---|---|
+| 1 | Migration do 2.1 (tabelas, funções, `catalogo.marcos` **vazia**) aplicada | travada (`ativacao_travada`) |
+| 2 | PR da troca de leitura do site (site **e** contagem do painel em `src/app/admin/page.tsx` passam à `vw_bairros_web`) mesclado pelo Alfredo e **publicado** | travada |
+| 3 | **Verificação** pelo critério abaixo, escrita no PR da migration de corte, com data e evidência | travada |
+| 4 | **Migration de corte**, só com o `insert` do marco, em PR próprio, aplicada pelo wrapper | liberada |
+
+**Critério de verificação (passo 3).** Todos os itens, por alvo; se **um** falhar, a migration de corte **não** é
+aplicada:
+- **(a) versão publicada:** o deploy que serve o alvo (Production para a produção; a prévia da homologação para a
+  homologação) está pronto e foi feito de um commit que **contém** o merge do PR da troca de leitura
+  (`git merge-base --is-ancestor <merge> <commit publicado>`). O commit publicado vem do painel ou da API da hospedagem,
+  não da `main`;
+- **(b) código:** na `main`, o teste que falha se o site ou o painel lerem `public.bairros` está verde, e não há
+  leitura de `bairros` fora da view no `src/`;
+- **(c) comportamento no ar:** o E2E (homologação) ou um teste só de leitura (produção) abre o carrinho e confere que a
+  lista de bairros e as taxas são iguais às da `vw_bairros_web`, e que a rede mostra a leitura da view e **nenhum**
+  pedido a `/rest/v1/bairros`;
+- **(d) logs:** os logs da API do alvo, nas 24 horas depois da publicação, têm leituras da `vw_bairros_web` e
+  **nenhuma** leitura de `/rest/v1/bairros` vinda do site ou do painel;
+- **(e) paridade:** zero diferenças entre os bairros ativos da `vw_bairros_web` e os do `public.bairros` (nome e taxa).
+  A própria migration de corte repete esta conferência antes de gravar e para se houver diferença;
+- **(f) registro:** o PR da migration de corte cita o PR mesclado da troca de leitura, o commit publicado e a evidência
+  de (a) a (e). Sem isso, o revisor recusa.
+
+**Como desfazer.**
+- **O corte, antes de qualquer ativação:** uma migration de reversão versionada, em PR próprio, faz
+  `delete from catalogo.marcos where nome = 'site_le_vw_bairros_web'` (só a dona da migration pode; ninguém mais tem
+  `DELETE`). A `fn_ativar_bairro` volta a responder `ativacao_travada`. Nada mais muda.
+- **A troca de leitura do site, depois do corte:** a ordem é a **inversa**: primeiro a reversão do marco (a ativação
+  trava de novo), **depois** o site volta a ler `public.bairros` (revert do PR ou volta do deploy). Nunca o site antes
+  do marco, para não haver um intervalo em que se ativa um bairro que o site não mostra.
+- **Bairros ativados ou desativados enquanto o marco existiu:** continuam como estão no `catalogo`. A reversão **não**
+  os desfaz; ela grava no registro a lista das diferenças entre os ativos do `catalogo` e os do `public.bairros`, e o
+  Alfredo decide o que fazer, por script de correção, se for o caso.
+- **Teste (B21, novo, a provar no protótipo antes do PR da migration):** depois da reversão, o dono volta a receber
+  `ativacao_travada` em ativar e desativar; reaplicar o corte com o marco já gravado **para** com erro, sem duplicar.
+
 **Leitura dos logs: condição mantida (09/12).** Antes da migration que revoga a escrita antiga em `public.bairros`
 (passo 1), a leitura dos logs da API do mesmo dia, sem nenhum `POST`, `PATCH` ou `DELETE` em `/rest/v1/bairros`, é
 **condição**: sem a leitura registrada no PR, a migration não é aplicada. Se aparecer escrita, parar e ver de onde vem.
@@ -387,7 +438,8 @@ só aparece no site depois do passo 2. Por isso:
 ### 2.6 Provisionar o dono ativo na homologação (passo revisado, 09/12; **não executado**)
 
 Hoje nenhum usuário tem papel `dono` no `catalogo` da homologação (seção 1): a `salvar_loja` e as funções desta fatia
-recusam todo mundo. O passo abaixo é o caminho, e **só roda com OK do Alfredo**:
+recusam todo mundo. O passo abaixo é o caminho, e **só roda com OK do Alfredo**. **Antes do OK (decisão de 09/12):** o
+ChatGPT (GOV-01) audita este desenho; o uid e o OK só são pedidos depois do parecer.
 1. **Quem:** o usuário de teste do Auth da homologação (o mesmo do E2E). O Alfredo informa o **uid** dele (não o
    e-mail), lido no painel do Auth da homologação. O uid entra no script versionado; e-mail e senha, nunca.
 2. **Como:** um script de correção versionado, `supabase/correcoes/<AAAAMMDD>_dono_homolog.sql`, com SHA-256 no
@@ -470,5 +522,7 @@ falha no meio para o script e o relatório mostra o que foi aplicado; nada de se
 - ~~Evidência 2~~ **Medida em 09/12 (v2):** `0|0|10`, 10 bairros, 0 diferenças contra a exportação de 06/12 (seção
   2.1). A reconciliação definitiva com a produção é na releitura congelada do ADR-066 (gate).
 - Como o bairro do cliente é descoberto (lista ou CEP) e onde ficam os polígonos (pendências da v2.0).
-- Um usuário `dono` na homologação: passo revisado na seção 2.6, **aguarda OK** (e o uid) do Alfredo.
-- Migration de corte (marco `site_le_vw_bairros_web`): depende do PR da troca de leitura do site (seção 2.5).
+- Um usuário `dono` na homologação: passo revisado na seção 2.6, **aguarda a auditoria do ChatGPT** do desenho; o uid e
+  o OK do Alfredo vêm depois.
+- Migration de corte (marco `site_le_vw_bairros_web`): passo separado, só depois do site publicado e verificado pelo
+  critério da seção 2.5 ("Sequência do corte"), com reversão e B21.
