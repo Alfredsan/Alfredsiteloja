@@ -6,6 +6,14 @@
 > requisições pelo IP da plataforma (seção 3.1), paridade como artefato fechado (seção 8.2) e critérios PROD-01 atualizados (seção 10).
 > **Parte de:** `docs/arquitetura/arq-07-plano.md` (v2, com o parecer GOV-01), `ddl-alvo.md` e o que foi provado na homologação
 > (`lyxlfhoajxqsdxodlqph`).
+>
+> **Revisão de 09/12 (tarde), decisões do Alfredo (ADR-077 do cofre):**
+> - **relógio só do servidor**: nenhum campo da requisição escolhe "agora"; o `p_agora` sai da `fn_cotar_pedido_web`
+>   (seção 2.2, D12);
+> - **cupom parametrizável por loja** (especificação do Alfredo, **NÃO confirmada pela pizzaria**): categoria, tipo,
+>   valor, pedido mínimo e ativo entram na cotação; o **limite de uso fica fora do ARQ-07** (seção 2.3, D13);
+> - perguntas 6 e 7 ao dono (seção 11.1).
+>
 > **Revisão de 07/12:** a contradição entre as seções 4.1 e 8 foi corrigida (500 bloqueante para chave ausente ou recusada e
 > para erro de banco não transitório; 503 só para as transitórias enumeradas). O limitador passa a ser o contador atômico no
 > Postgres, em função e tabela separadas (seção 3.1), porque o plano Hobby da Vercel não tem regra de limite. O cabeçalho do IP é
@@ -121,9 +129,9 @@ public.fn_cotar_pedido_web(
   p_modalidade   text,         -- 'ENTREGA' | 'RETIRADA'
   p_bairro_id    text,         -- id do app; obrigatório na entrega
   p_cupom        text,         -- digitado ou null
-  p_agendamento  timestamptz,  -- null = agora
-  p_agora        timestamptz default null  -- só testes; a rota nunca preenche
+  p_agendamento  timestamptz   -- null = o quanto antes; validado contra o relógio do SERVIDOR (seção 2.2)
 ) returns jsonb
+-- sem p_agora (D12, 09/12): "agora" vem só de public.fn_cotacao_agora(), dentro da função
 -- security definer, stable; search_path especificado (abaixo); EXECUTE só para service_role
 ```
 
@@ -159,12 +167,14 @@ O que ela faz, nesta ordem:
    - pedido mínimo sobre o subtotal, antes do desconto (`PEDIDO_MINIMO`);
    - frete do bairro, ou do polo (ADR-045 e ADR-054); 0 na retirada; bairro ausente ou inativo na entrega dá `BAIRRO_INVALIDO`;
    - cupom `percentual`, `valor` ou `frete`, lido de `catalogo.cupons`; inexistente, inativo e frete na retirada dão o **mesmo**
-     `CUPOM_INVALIDO`;
+     `CUPOM_INVALIDO`. Com a especificação da seção 2.3 (a confirmar), entram também a categoria, o pedido mínimo do
+     cupom e, se a pizzaria confirmar, a validade;
    - **teto do desconto (D11, provisória):** `desconto_centavos = least(desconto calculado, subtotal_centavos)`, para os
      três tipos; o desconto **nunca** toca o frete nem a taxa de serviço, e o total nunca fica abaixo de frete + taxa de
      serviço (seção 2.1);
    - taxa de serviço da `catalogo.lojas`, só se houver linha;
-   - horário e agendamento pelas faixas de `catalogo.horarios`, no fuso da loja (`LOJA_FECHADA`, `AGENDAMENTO_INVALIDO`);
+   - horário e agendamento pelas faixas de `catalogo.horarios`, no fuso da loja (`LOJA_FECHADA`, `AGENDAMENTO_INVALIDO`),
+     sempre contra o **relógio do servidor** (seção 2.2);
    - modalidade que a loja não atende dá `MODALIDADE_INDISPONIVEL`.
 5. **Devolve** `{ ok, linhas, subtotal_centavos, desconto_centavos, frete_centavos, taxa_servico_centavos, total_centavos,
    versao_dados }`. As linhas voltam com os **ids do app**, para a tela casar linha a linha.
@@ -207,6 +217,91 @@ subtotal dos itens**. **Frete e taxa de serviço (0,99) não são descontáveis*
 - a mensagem do WhatsApp nunca mostra um desconto maior que o subtotal;
 - meio centavo no percentual, igual ao site.
 
+### 2.2 Relógio só do servidor (D12, decisão do Alfredo, 09/12, tarde)
+
+**Regra:** **nenhum campo da requisição escolhe "agora".** Nem corpo, nem query, nem cabeçalho (`Date` inclusive), nem
+cookie. Loja aberta ou fechada, validade do agendamento, vigência de preço e validade de cupom são julgadas pelo relógio do
+servidor do banco.
+
+**Como fica no desenho:**
+- **A `fn_cotar_pedido_web` não tem `p_agora`.** Antes, ele estava na assinatura "só para testes". Um parâmetro que só a
+  rota não preenche ainda é um parâmetro que um erro da rota poderia preencher; então ele sai.
+- **"Agora" vem de uma função só:** `public.fn_cotacao_agora()` (`select now()`; dona dedicada, `EXECUTE` só para a dona
+  da `fn_cotar_pedido_web`, `REVOKE` de `PUBLIC`), no padrão da `limites.janela_atual()` (D10). A `fn_cotar_pedido_web`
+  a chama uma vez e passa o valor para a `fn_cotar_pedido` já aplicada, que tem o próprio `p_agora`. **Esse `p_agora`
+  só recebe o valor da `fn_cotacao_agora()`**, nunca um valor vindo de fora.
+- **Testes (sem relógio da máquina):**
+  - no Postgres local, o teste troca o corpo da `fn_cotacao_agora()` por um valor de tabela do próprio teste, como a
+    L15 faz com a janela;
+  - na homologação e na produção, o pgTAP e a `deriva` conferem que o corpo é o da migration (`md5(prosrc)`), sem relógio
+    injetado, como a L17.
+- **Na rota (`POST /api/pedido/cotar`):**
+  - o esquema de entrada é **estrito**: campo desconhecido dá 400 (`agora`, `p_agora`, `now`, `data_hora` etc.);
+  - a rota não repassa nenhum cabeçalho de tempo;
+  - o `agora: () => Date` da rota é injeção **do código de teste** (para o `Retry-After`, D10), não da requisição.
+- **`p_agendamento` não é "agora":** é o horário que o cliente **pede**. Ele é validado contra o relógio do servidor (no
+  passado, fora das faixas ou além da antecedência máxima dá `AGENDAMENTO_INVALIDO`).
+
+**Testes a escrever antes do código:**
+- pgTAP:
+  - a assinatura da `fn_cotar_pedido_web` não tem parâmetro de tempo além do `p_agendamento`;
+  - com o relógio local parado às 23:59, `LOJA_FECHADA` muda conforme o relógio do teste, e não conforme o `p_agendamento`;
+  - na homologação, o `md5(prosrc)` da `fn_cotacao_agora()` é igual ao da migration;
+- unitário da rota:
+  - corpo com `agora` ou `p_agora` dá 400;
+  - um cabeçalho `Date` adulterado não muda a cotação (a chamada ao banco é igual com e sem ele).
+
+### 2.3 Cupom parametrizável por loja (D13; especificação do Alfredo, 09/12, tarde; **NÃO confirmada pela pizzaria**)
+
+**Regras de cupom enviadas pelo Alfredo (valem como especificação até a pizzaria confirmar):**
+- **três categorias de cupom.** O texto que chegou ao Claude Code em 09/12 cita a **categoria de produto** e o **cupom
+  Delivery**. A terceira e os nomes exatos estão no envio anterior do Alfredo, que não está no repositório. **A
+  confirmar com o Alfredo** antes da migration da fatia de cupons;
+- **um cupom por pedido**;
+- **o desconto incide só no valor da categoria do cupom** (a soma das linhas daquela categoria), nunca no resto do pedido;
+- **frete e taxa de serviço (0,99) nunca são descontados** por cupom de categoria de produto;
+- **o cupom Delivery abate só o frete**;
+- **teto (D11):** o desconto nunca passa do valor sobre o qual incide. É o subtotal da categoria, no cupom de categoria,
+  e o frete, no Delivery. O piso do total continua frete + taxa de serviço, menos o frete abatido pelo Delivery.
+
+**Texto novo do Alfredo (especificação dele, NÃO confirmada pela pizzaria):** cupons **parametrizáveis por loja**, com:
+- restrição por categoria;
+- valor mínimo de pedido;
+- checagem de ativo.
+
+**O que entra na cotação (`fn_cotar_pedido_web`):**
+
+| Campo | Hoje em `catalogo.cupons` | Uso na cotação |
+|---|---|---|
+| `loja_id` | existe | o cupom só vale na loja da cotação (`CP-MATRIZ`) |
+| `categoria` | **não existe** | escolhe o valor sobre o qual o desconto incide (categoria de produto) ou o frete (Delivery) |
+| `tipo` | existe (`percentual`, `valor`, `frete`) | como calcula; a relação entre `tipo` e `categoria` (por exemplo, `frete` = Delivery) fica para a confirmação das três categorias |
+| `valor` | existe | percentual ou valor fixo, com os `CHECK`s da D11 |
+| `pedido_minimo` | **não existe** | abaixo dele, `CUPOM_INVALIDO` (o mesmo código: não revela o motivo) |
+| `ativo` | existe | inativo dá `CUPOM_INVALIDO` |
+| `validade` | **só se a pizzaria confirmar**; hoje há `vigente_de` (coluna da staging) | fora da validade, `CUPOM_INVALIDO`, julgado pelo relógio do servidor (seção 2.2) |
+
+- As colunas novas (`categoria`, `pedido_minimo` e, se confirmada, a validade) entram por migration **na fatia de
+  cupons, junto com a SEG-02 e os `CHECK`s da D11**, não na migration 200006.
+- Tudo o que muda o resultado entra na `versao_dados` (seção 2).
+
+**Fora do ARQ-07: limite de uso (total ou por cliente).**
+- A cotação é **sem memória**: só lê, não grava (`stable`; o pgTAP compara as tabelas antes e depois). Ela **não consome
+  cupom**. Então ela não pode contar usos.
+- **Dependências:**
+  - o limite de uso depende do **modelo de pedidos** (um pedido confirmado é o que consome o cupom) e do **ADM-CUPONS**
+    (onde o dono configura o limite);
+  - o **limite por cliente** depende também da **identificação do cliente** e da **LGPD**: que dado identifica, com que
+    base legal e por quanto tempo fica guardado.
+- Nada disso entra na migration 200006 nem na rota da cotação.
+
+**Multi-tenant:** é **só** o `loja_id` que as tabelas já usam. A tese SaaS continua **hipótese** (ADR-071 do cofre),
+sem decisão; este plano não cria nada para ela.
+
+**Paridade com o site (8.2):** o site de hoje não tem categoria nem pedido mínimo de cupom. A cotação com a
+especificação acima **diverge de propósito** do site atual. Essa divergência entra na paridade como P-CUP-4, quando a
+especificação for confirmada, e a troca do site é decisão do Alfredo, com ADR e teste (regra de negócio em `src/lib`).
+
 **Por que no banco, e não na rota:** é a decisão do ADR-042 (a autoridade do preço é do PostgreSQL), e a tradução e a soma ficam na
 mesma transação de leitura. Quando o cardápio todo vier do `catalogo` (seção 5), o app passa a mandar os códigos canônicos, e o passo
 2 vira identidade. Ele sai por migration, com ADR.
@@ -218,7 +313,7 @@ duas idas ao banco, a regra do frete e do cupom em TypeScript (contra o ADR-042)
 
 | Peça | Arquivo (novo) | Regra |
 |---|---|---|
-| Cliente com a chave secreta | `src/lib/servidor/supabaseSecreto.ts` | `import 'server-only'`; **único** arquivo que lê `SUPABASE_SECRET_KEY`; exporta só `cotarPedido(entrada)`, que chama o RPC `fn_cotar_pedido_web` com `p_agora` sempre nulo; sem sessão, sem cookie, `cache: 'no-store'` |
+| Cliente com a chave secreta | `src/lib/servidor/supabaseSecreto.ts` | `import 'server-only'`; **único** arquivo que lê `SUPABASE_SECRET_KEY`; exporta só `cotarPedido(entrada)`, que chama o RPC `fn_cotar_pedido_web`, que não tem parâmetro de tempo (D12, seção 2.2); sem sessão, sem cookie, `cache: 'no-store'` |
 | Rota | `src/app/api/pedido/cotacao/route.ts` | `POST`; **primeiro o limitador** (seção 3.1, modo `ip`, ou 3.1.1, modo `sem_ip`, mais o limite global); depois valida o corpo como na seção 5 do `arq-07-plano.md` (32 KB lidos com limite, esquema estrito, inteiros finitos, preço, total ou taxa no corpo → 400); chama `cotarPedido`; responde 200 (`ok: true`), 422 (`ok: false` + código de negócio), 429 (limite), e para as falhas, **só** pela tabela de classificação da seção 4.1 (503 só para indisponibilidade transitória comprovada; o resto é 500 que bloqueia), sem vazar a mensagem do banco |
 | Limitador | seções 3.1 e 3.1.1 | 30 cotações por minuto por IP (modo `ip`, só com cabeçalho aprovado no teste de falsificação) ou por sessão (modo `sem_ip`), mais o limite global; contador atômico no Postgres em função e tabela **separadas** da cotação, chamado **antes** da cotação |
 | Chave liga/desliga | `src/lib/servidor/flags.ts` | lê `COTACAO_MODO` e `CARDAPIO_FONTE` (seção 6), **sem** `NEXT_PUBLIC_` |
@@ -751,7 +846,7 @@ segue a tabela 4.1: 503 só para a falha transitória enumerada, e 500 bloqueant
 **pgTAP, em Postgres local**, para a `fn_cotar_pedido_web`:
 1. Tradução de ids: todos os ids do `public` traduzem, e id desconhecido dá o código certo, com o `indice`.
 2. Frete, polo, retirada, cupom (os três tipos, mínimo antes do desconto, meio centavo), taxa de serviço, horário, virada do dia e
-   agendamento, com `p_agora` fixo.
+   agendamento, com o relógio injetado na `fn_cotacao_agora()` (só no banco local; D12, seção 2.2).
 3. Segurança:
    - `anon` e `authenticated` não executam;
    - `search_path` fixo;
@@ -922,11 +1017,23 @@ Decididas pelo Alfredo em 06/12, depois do parecer do ChatGPT (GOV-01):
 | D8 | (Gemini, 09/12) De onde sai o cookie da sessão do limitador? | **Decidida pelo Alfredo (09/12):** de uma **rota dinâmica** (`POST /api/pedido/sessao`) com `Cache-Control: private, no-store`; nunca de uma página que pode ficar em cache. Com teste ou verificação disso (seção 3.1.1). |
 | D9 | (Gemini, 09/12) O limite global vem do ambiente ou fica na função? | **Decidida pelo Alfredo (09/12):** **fixo na função**, em constantes versionadas, como os outros limites; o ambiente não alimenta limites. **Global = 300 por minuto** (manhã de 09/12). Revisão prevista depois da primeira medição de tráfego real; mudança só por migration (seções 3.1.1 e 3.1.3). |
 | D11 | (Gemini, 09/12) Cupom maior que o subtotal | **Regra provisória do Alfredo (09/12, manhã, corrigida), a confirmar com a pizzaria:** o desconto nunca passa do subtotal dos itens; frete e taxa de serviço (0,99) não são descontáveis (piso = frete + taxa, como hoje). `CHECK`s em `catalogo.cupons` (percentual 0 a 100, valor fixo >= 0) obrigatórios na fatia de cupons com a SEG-02. Card CUP-01 (mensagem do WhatsApp com teto). Seção 2.1 e paridade 8.2 (P-CUP-1 a 3). |
+| D12 | (Alfredo, 09/12, tarde) De onde vem o "agora" da cotação? | **Só do servidor:** nenhum campo da requisição escolhe "agora". O `p_agora` sai da `fn_cotar_pedido_web`; o tempo vem de `public.fn_cotacao_agora()`, trocada só no banco local dos testes. A rota tem esquema estrito (campo desconhecido = 400). Seção 2.2. |
+| D13 | (Alfredo, 09/12, tarde) Cupom parametrizável | **Especificação do Alfredo, NÃO confirmada pela pizzaria:** por loja, com categoria, pedido mínimo e ativo. Na cotação entram `categoria`, `tipo`, `valor`, `pedido_minimo`, `ativo` e, se a pizzaria confirmar, a validade. Um cupom por pedido; desconto só no valor da categoria; frete e taxa (0,99) nunca descontados por cupom de produto; o Delivery abate só o frete. **O limite de uso não entra no ARQ-07** (a cotação é sem memória e não consome cupom): depende do modelo de pedidos e do ADM-CUPONS, e o limite por cliente também da identificação do cliente e da LGPD. Multi-tenant = só `loja_id`; SaaS segue hipótese (ADR-071). Seção 2.3. |
 | D10 | (Gemini, 09/12) O teste da virada do minuto depende do relógio? | **Decidida pelo Alfredo (09/12):** **não**; o teste injeta o tempo (`limites.janela_atual()` trocada no banco local, relógio por parâmetro na rota). L14 a L17. |
 
 Decisão de 07/12 (Alfredo), já aplicada:
 - nenhum cabeçalho de IP é usado sem um teste de falsificação aprovado;
 - se nenhuma hospedagem tiver um cabeçalho confiável, vale o limitador sem IP (3.1.1), que não depende de hospedagem.
+
+### 11.1 Perguntas ao dono da pizzaria (abertas)
+
+- **1 a 5:** enviadas antes pelo Alfredo, **sem resposta**. O texto delas não está no repositório; o Alfredo cola aqui
+  para ficarem registradas.
+- **6.** O cupom de categoria vale para itens **dentro de combos**? Se valer, sobre que parte do preço do combo?
+- **7.** Se houver **limite de uso por cliente**, como o cliente é identificado? Pelo telefone do WhatsApp, por conta, ou
+  outro meio? (Isso depende também da LGPD; ver a seção 2.3.)
+
+Até as respostas, a seção 2.3 é **especificação do Alfredo**, não regra confirmada; nenhuma migration de cupom é escrita.
 
 ## 12. PRs previstos (cada um sem merge até o OK)
 
