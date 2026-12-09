@@ -33,8 +33,10 @@
 #              (supabase/conferencia/contar-bairros.sql) no git, sem mudança local e com o SHA-256 da linha única do
 #              SHA256SUMS; roda uma cópia tirada do commit (git show), com psql -X -q -A -t -F '|' -v ON_ERROR_STOP=1;
 #              o próprio SQL abre "begin transaction read only", com statement_timeout, e termina em rollback.
-#              Imprime só as três contagens (com_polo|vizinhos_a_materializar|com_taxa) e o SHA-256 do SQL; saída do
-#              psql fora do formato n|n|n = código 11 e nada dela aparece. Uma linha no registro por execução.
+#              v2 (OK de 09/12, versão estendida): imprime só as três contagens (com_polo|vizinhos_a_materializar|
+#              com_taxa), o número de bairros lidos e o SHA-256 do SQL; as linhas nome|taxa|ativo vão para um arquivo
+#              ao lado do registro (fora do repositório), para scripts/banco/comparar-bairros.py. Saída do psql fora do
+#              formato (C|n|n|n e B|nome|taxa|ativo) = código 11 e nada dela aparece. Uma linha no registro por execução.
 #              Testes: scripts/banco/testar-contagem.sh (docker falso) e scripts/banco/testar-contagem-pg.sh
 #              (Postgres local descartável: a escrita falha dentro da transação do SQL).
 #     --simular: só confere as travas e mostra os comandos, com a conexão mascarada; não conecta em nada.
@@ -296,14 +298,32 @@ if [ "$ACAO" = contar-bairros ]; then
     while IFS= read -r l; do printf '%s\n' "${l//"$DB_URL"/<DB_URL>}"; done < <(head -5 "$ERRO_ARQ") >&2
     exit $RC
   fi
-  LINHA="$(tr -d '\r' <<<"$BRUTA")"
-  if ! [[ "$LINHA" =~ ^[0-9]+\|[0-9]+\|[0-9]+$ ]]; then
+  LIMPA="$(tr -d '\r' <<<"$BRUTA")"
+  LINHA="$(head -1 <<<"$LIMPA")"; DETALHE="$(tail -n +2 <<<"$LIMPA")"
+  # 1ª linha C|n|n|n; as demais, B|nome|taxa|ativo (nome sem "|"; taxa com 2 casas ou "-"; ativo t/f). Qualquer outra
+  # coisa = 11, e nada da saída aparece.
+  FORMATO=1
+  [[ "$LINHA" =~ ^C\|[0-9]+\|[0-9]+\|[0-9]+$ ]] || FORMATO=0
+  NLIN=0
+  if [ $FORMATO = 1 ] && [ -n "$DETALHE" ]; then
+    while IFS= read -r l; do
+      [[ "$l" =~ ^B\|[^|]+\|([0-9]+\.[0-9]{2}|-)\|[tf]$ ]] || { FORMATO=0; break; }
+      NLIN=$((NLIN+1))
+    done <<<"$DETALHE"
+  fi
+  if [ $FORMATO = 0 ]; then
     linha_contagem fora_do_formato 11 || true
-    echo "saída do psql fora do formato n|n|n ($(wc -l <<<"$LINHA") linha(s)); ela não é mostrada. Nada foi declarado." >&2
+    echo "saída do psql fora do formato (C|n|n|n e linhas B|nome|taxa|ativo); ela não é mostrada. Nada foi declarado." >&2
     exit 11
   fi
-  linha_contagem "$LINHA" 0 || falha "não deu para gravar o registro em $REGISTRO"
-  echo "contagens (com_polo|vizinhos_a_materializar|com_taxa): $LINHA"
+  CONTAGENS="${LINHA#C|}"
+  DETALHE_ARQ="$DIR_REGISTRO/contar-bairros-$ALVO-$QUANDO.txt"
+  if [ $NLIN -gt 0 ]; then sed 's/^B|//' <<<"$DETALHE" > "$DETALHE_ARQ"; else : > "$DETALHE_ARQ"; fi \
+    || falha "não deu para gravar o detalhe em $DETALHE_ARQ"
+  DETALHE_SHA="$(sha256sum "$DETALHE_ARQ" | cut -c1-64)"
+  linha_contagem "$CONTAGENS linhas=$NLIN detalhe=$DETALHE_ARQ detalhe_sha256=$DETALHE_SHA" 0 || falha "não deu para gravar o registro em $REGISTRO"
+  echo "contagens (com_polo|vizinhos_a_materializar|com_taxa): $CONTAGENS"
+  echo "bairros lidos (nome|taxa|ativo): $NLIN, gravados em $DETALHE_ARQ (SHA-256 $DETALHE_SHA; não mostrados aqui)"
   echo "contar-bairros.sql SHA-256: $HASH_SQL"
   exit 0
 fi

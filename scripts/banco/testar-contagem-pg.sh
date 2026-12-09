@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # =====================================================================================================================
-# Prova, num Postgres 17 LOCAL e descartável (docker, sem porta publicada, sem rede com nada), de que o
+# Prova (SQL v2, 09/12), num Postgres 17 LOCAL e descartável (docker, sem porta publicada, sem rede com nada), de que o
 # supabase/conferencia/contar-bairros.sql só lê (ADM-BAIRROS, PR #89; OK do Alfredo em 09/12):
-#   1. o arquivo de verdade, com os flags do wrapper (-X -q -A -t -F '|' ON_ERROR_STOP=1), imprime só "n|n|n":
-#      0|0|10 com 10 bairros de taxa própria; 1|1|10 com um vizinho de polo e taxa nula a mais;
-#   2. escrever falha: o mesmo arquivo com o select trocado por INSERT, UPDATE ou DELETE (o preâmbulo
+#   1. o arquivo de verdade, com os flags do wrapper (-X -q -A -t -F '|' ON_ERROR_STOP=1), imprime "C|n|n|n" e as
+#      linhas "B|nome|taxa|ativo": C|0|0|10 com 10 bairros de taxa própria; C|1|1|10 com um vizinho de polo a mais;
+#   2. escrever falha: o mesmo arquivo com os selects trocados por INSERT, UPDATE ou DELETE (o preâmbulo
 #      "begin transaction read only" + statement_timeout é o do arquivo, sem mudar nada) dá
 #      "cannot execute ... in a read-only transaction", código 3, e a tabela continua igual;
 #   3. statement_timeout vale: o select trocado por pg_sleep(12) é cancelado ("statement timeout").
@@ -22,12 +22,13 @@ n=0; falhas=0
 ok()  { n=$((n+1)); echo "ok $n - $1"; }
 nok() { n=$((n+1)); falhas=$((falhas+1)); echo "not ok $n - $1"; [ -n "${2:-}" ] && sed 's/^/# /' <<<"$2"; }
 
-# Variantes: o arquivo de verdade com o bloco do select (do "select" ao "from catalogo.bairros;") trocado.
+# Variantes: o arquivo de verdade com os selects (tudo entre o último "set local" e o "rollback;") trocados; o
+# preâmbulo (default read only, begin read only, timeouts) e o rollback são os do arquivo.
 variante() {  # nome, comando
   python -I - "$(cygpath -m "$SQL" 2>/dev/null || echo "$SQL")" "$(cygpath -m "$TMP" 2>/dev/null || echo "$TMP")/$1.sql" "$2" <<'PY'
 import re, sys
 s = open(sys.argv[1], encoding="utf-8").read()
-novo, k = re.subn(r"(?ms)^select count\(\*\).*?from catalogo\.bairros;\n", sys.argv[3] + "\n", s)
+novo, k = re.subn(r"(?ms)(^set local idle_in_transaction_session_timeout = '15s';\n).*?(^rollback;\n)", lambda m: m[1] + sys.argv[3] + "\n" + m[2], s)
 assert k == 1, "select não encontrado"
 open(sys.argv[2], "w", encoding="utf-8", newline="\n").write(novo)
 PY
@@ -53,7 +54,7 @@ rodar() {  # arquivo → $SAIDA (stdout), $ERRO (stderr), $CODIGO; os mesmos fla
   ERRO="$(cat "$TMP/erro")"
 }
 psql_c "create schema catalogo;
-        create table catalogo.bairros (id serial primary key, nome text not null, polo_id int references catalogo.bairros(id), taxa numeric(10,2));
+        create table catalogo.bairros (id serial primary key, nome text not null, polo_id int references catalogo.bairros(id), taxa numeric(10,2), ativo boolean not null default true);
         insert into catalogo.bairros (nome, taxa) select 'bairro ' || g, 5 + g from generate_series(1, 10) g;" \
   || { echo "Bail out! não deu para criar a tabela de teste"; exit 1; }
 retrato() { psql_c "select count(*) || ':' || coalesce(sum(taxa), 0) from catalogo.bairros"; }
@@ -61,7 +62,9 @@ ANTES="$(retrato)"
 
 echo "TAP version 13"
 rodar real.sql
-if [ $CODIGO = 0 ] && [ "$SAIDA" = "0|0|10" ] && [ -z "$ERRO" ]; then ok "arquivo de verdade, 10 bairros de taxa própria: só a linha 0|0|10"
+ESPERADO_10="C|0|0|10
+$(for g in 1 10 2 3 4 5 6 7 8 9; do printf 'B|bairro %s|%d.00|t\n' $g $((5+g)); done)"
+if [ $CODIGO = 0 ] && [ "$SAIDA" = "$ESPERADO_10" ] && [ -z "$ERRO" ]; then ok "arquivo de verdade, 10 bairros de taxa própria: C|0|0|10 e as 10 linhas B|nome|taxa|ativo, por nome"
 else nok "0|0|10" "código $CODIGO; saída: $SAIDA; erro: $ERRO"; fi
 
 for v in insert update delete; do
@@ -77,7 +80,8 @@ else nok "statement_timeout" "código $CODIGO; erro: $ERRO"; fi
 
 psql_c "insert into catalogo.bairros (nome, polo_id, taxa) values ('vizinho', 1, null);" || nok "preparar o vizinho"
 rodar real.sql
-if [ $CODIGO = 0 ] && [ "$SAIDA" = "1|1|10" ]; then ok "com um vizinho de polo e taxa nula: 1|1|10 (a consulta conta o que deve)"
+if [ $CODIGO = 0 ] && [ "$(head -1 <<<"$SAIDA")" = "C|1|1|10" ] && grep -qxF "B|vizinho|-|t" <<<"$SAIDA" \
+   && [ "$(wc -l <<<"$SAIDA")" = 12 ]; then ok "com um vizinho de polo e taxa nula: C|1|1|10 e a linha B|vizinho|-|t (a consulta conta o que deve)"
 else nok "1|1|10" "código $CODIGO; saída: $SAIDA; erro: $ERRO"; fi
 
 echo "1..$n"

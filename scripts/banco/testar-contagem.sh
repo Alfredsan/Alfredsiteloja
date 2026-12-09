@@ -55,13 +55,14 @@ rodar() {  # rodar args… (SAIDA_FALSA, RC_FALSO e ERRO_FALSO pelo ambiente) �
   SAIDA="$(cd "$TMP" && PATH="$BIN:$PATH" bash "$REPO/scripts/banco/supabase-alvo.sh" "$@" 2>&1)"; CODIGO=$?
 }
 espera_recusa() {  # descrição, trecho, args…: código 9, docker não chamado, nada registrado
-  local d="$1" t="$2"; shift 2; SAIDA_FALSA='0|0|10\n' rodar "$@"
+  local d="$1" t="$2"; shift 2; SAIDA_FALSA="$NORMAL" rodar "$@"
   if [ $CODIGO = 9 ] && grep -qF "RECUSADO: " <<<"$SAIDA" && grep -qF -- "$t" <<<"$SAIDA" && ! grep -q '^== docker' "$LOG" \
      && [ ! -e "$REGISTRO_CORRECOES" ]; then ok "$d"
   else nok "$d" "código $CODIGO; saída: $SAIDA; log: $(cat "$LOG")"; fi
 }
 sem_senha() { ! grep -qF "$SENHA" <<<"$SAIDA" && ! registro | grep -qF "$SENHA"; }
 
+NORMAL='C|0|0|10\nB|Bela Aurora|3.00|t\nB|Itacibá|9.00|t\nB|Praia do Canto|18.00|f\n'
 echo "TAP version 13"
 # ---- o SQL versionado ----------------------------------------------------------------------------------------------
 SQL="$RAIZ/supabase/conferencia/contar-bairros.sql"
@@ -72,10 +73,12 @@ if [ "$(head -1 <<<"$CORPO")" = "set default_transaction_read_only = on;" ] \
    && [ "$(sed -n 2p <<<"$CORPO")" = "begin transaction read only;" ] \
    && [ "$(sed -n 3p <<<"$CORPO")" = "set local statement_timeout = '10s';" ] \
    && [ "$(tail -1 <<<"$CORPO")" = "rollback;" ] \
-   && ! grep -qiE '\b(commit|end|insert|update|delete|truncate|alter|create|drop|grant|revoke|copy|call|do|reset)\b' <<<"$CORPO" \
+   && ! grep -qiE '\b(commit|insert|update|delete|truncate|alter|create|drop|grant|revoke|copy|call|do|reset)\b' <<<"$CORPO" \
+   && ! grep -qiE '^\s*end\s*;' <<<"$CORPO" \
    && ! grep -qiE 'read write|transaction_read_only *= *off|set +role|set +session' <<<"$CORPO" \
-   && [ "$(grep -ciE '^\s*select\b' <<<"$CORPO")" = 1 ] && [ "$(grep -ciE '^\s*begin\b' <<<"$CORPO")" = 1 ]; then
-  ok "SQL: abre READ ONLY com statement_timeout, um só select, termina em rollback, sem commit, escrita nem troca de papel"
+   && [ "$(grep -ciE '^\s*select\b' <<<"$CORPO")" = 2 ] && [ "$(grep -ciE '^\s*begin\b' <<<"$CORPO")" = 1 ] \
+   && ! grep -qiE 'codigo|cidade|repasse|custo|loja_id|polo_id *,|\bid *,' <<<"$(sed -n '/^select .B./,/;/p' <<<"$CORPO")"; then
+  ok "SQL: READ ONLY com statement_timeout, dois selects (contagens e nome|taxa|ativo, sem id/código/cidade/custo), rollback, sem escrita"
 else nok "SQL: transação" "$CORPO"; fi
 
 # ---- produção e argumentos -----------------------------------------------------------------------------------------
@@ -85,13 +88,19 @@ espera_recusa "argumento desconhecido: recusa" "só pode vir --simular" homolog 
 espera_recusa "argumentos demais: recusa" "argumentos demais" homolog contar-bairros --simular x
 
 # ---- caso normal ---------------------------------------------------------------------------------------------------
-SAIDA_FALSA='0|0|10\n' rodar homolog contar-bairros
-ULTIMAS="$(tail -2 <<<"$SAIDA")"
-if [ $CODIGO = 0 ] && [ "$ULTIMAS" = "contagens (com_polo|vizinhos_a_materializar|com_taxa): 0|0|10
-contar-bairros.sql SHA-256: $HASH_SQL" ]; then ok "0|0|10: código 0; imprime as três contagens e o hash do SQL"
-else nok "0|0|10" "código $CODIGO; saída: $SAIDA"; fi
-if [ "$(registro | wc -l)" = 1 ] && registro | grep -qE "^[0-9]{8}T[0-9]{6}Z contar-bairros alvo=homolog ramo=docs/adm-bairros commit=$COMMIT_T sql_sha256=$HASH_SQL wrapper_sha256=[0-9a-f]{64} contagens=0\|0\|10 codigo=0\$"; then
-  ok "registro: uma linha com ramo, commit, hash do SQL e do wrapper, contagens e código"
+SAIDA_FALSA="$NORMAL" rodar homolog contar-bairros
+DET="$(ls "$EVID"/contar-bairros-homolog-*.txt 2>/dev/null | head -1)"
+if [ $CODIGO = 0 ] && [ "$(tail -3 <<<"$SAIDA" | head -1)" = "contagens (com_polo|vizinhos_a_materializar|com_taxa): 0|0|10" ] \
+   && tail -2 <<<"$SAIDA" | head -1 | grep -qE "^bairros lidos \(nome\|taxa\|ativo\): 3, gravados em .*contar-bairros-homolog-[0-9]{8}T[0-9]{6}Z\.txt" \
+   && [ "$(tail -1 <<<"$SAIDA")" = "contar-bairros.sql SHA-256: $HASH_SQL" ]; then ok "C|0|0|10 + 3 bairros: código 0; imprime as contagens, o número de bairros e o hash"
+else nok "C|0|0|10" "código $CODIGO; saída: $SAIDA"; fi
+if [ -n "$DET" ] && [ "$(cat "$DET")" = "Bela Aurora|3.00|t
+Itacibá|9.00|t
+Praia do Canto|18.00|f" ] && ! grep -qF "Bela Aurora" <<<"$SAIDA"; then ok "o detalhe vai para o arquivo ao lado do registro (sem o prefixo B), e não aparece na tela"
+else nok "detalhe" "arquivo: $DET; $(cat "$DET" 2>/dev/null); saída: $SAIDA"; fi
+if [ "$(registro | wc -l)" = 1 ] && registro | grep -qE "^[0-9]{8}T[0-9]{6}Z contar-bairros alvo=homolog ramo=docs/adm-bairros commit=$COMMIT_T sql_sha256=$HASH_SQL wrapper_sha256=[0-9a-f]{64} contagens=0\|0\|10 linhas=3 detalhe=.*contar-bairros-homolog-[0-9TZ]+\.txt detalhe_sha256=[0-9a-f]{64} codigo=0\$" \
+   && ! registro | grep -qF "Bela Aurora"; then
+  ok "registro: uma linha com ramo, commit, hashes, contagens, número de linhas e hash do detalhe (sem nome de bairro)"
 else nok "registro" "$(registro)"; fi
 if grep -qxF "<-X>" "$LOG" && grep -qxF "<-q>" "$LOG" && grep -qxF "<-A>" "$LOG" && grep -qxF "<-t>" "$LOG" \
    && grep -qxF "<ON_ERROR_STOP=1>" "$LOG" && grep -qxF "</contagem/contar-bairros.sql>" "$LOG" \
@@ -104,18 +113,18 @@ if grep -qxF "<DB_URL>" "$LOG" && sem_senha; then ok "a URL vai pela variável D
 else nok "senha" "$SAIDA"; fi
 
 # ---- simulação -----------------------------------------------------------------------------------------------------
-SAIDA_FALSA='0|0|10\n' rodar homolog contar-bairros --simular
+SAIDA_FALSA="$NORMAL" rodar homolog contar-bairros --simular
 if [ $CODIGO = 0 ] && grep -qF "SIMULAÇÃO: travas ok" <<<"$SAIDA" && ! grep -q '^== docker' "$LOG" && [ ! -e "$REGISTRO_CORRECOES" ] \
    && grep -qF "SHA-256 $HASH_SQL (= SHA256SUMS)" <<<"$SAIDA"; then ok "--simular: travas ok, docker não chamado, nada registrado"
 else nok "--simular" "código $CODIGO; $SAIDA"; fi
 
 # ---- saídas inesperadas do psql -------------------------------------------------------------------------------------
-for caso in 'Centro|12.00|x' '0|0|10\nCampo Grande|1|8.00' 'BEGIN\n0|0|10' '' '0|0' 'a|b|c' '0|0|10|1'; do
+for caso in '0|0|10' 'C|0|0|10\nCampo Grande|8|t' 'C|0|0|10\nB|Campo Grande|8.00|sim' 'C|0|0|10\nB|Campo|Grande|8.00|t' 'BEGIN\nC|0|0|10' '' 'C|0|0' 'C|a|b|c' 'C|0|0|10|1' 'C|0|0|10\nB|Centro|8.00|t\nlixo secreto'; do
   SAIDA_FALSA="$caso" rodar homolog contar-bairros
-  vis="$(printf '%b' "$caso" | tail -1)"
-  if [ $CODIGO = 11 ] && grep -qF "fora do formato n|n|n" <<<"$SAIDA" && ! grep -qF "contagens (" <<<"$SAIDA" \
+  vis="$(printf '%b' "$caso" | tail -1)"; [ "$vis" = "C|0|0|10" ] && vis=""   # a linha C sozinha não é segredo
+  if [ $CODIGO = 11 ] && grep -qF "fora do formato (C|n|n|n" <<<"$SAIDA" && ! grep -qF "contagens (" <<<"$SAIDA" \
      && { [ -z "$vis" ] || ! grep -qF -- "$vis" <<<"$SAIDA"; } \
-     && registro | grep -qE " contagens=fora_do_formato codigo=11\$"; then ok "saída \"$caso\": código 11, nada dela aparece, registro fora_do_formato"
+     && registro | grep -qE " contagens=fora_do_formato codigo=11\$" && [ -z "$(ls "$EVID"/contar-bairros-*.txt 2>/dev/null)" ]; then ok "saída \"$caso\": código 11, nada dela aparece, registro fora_do_formato"
   else nok "saída \"$caso\"" "código $CODIGO; $SAIDA; registro: $(registro)"; fi
 done
 
@@ -153,8 +162,28 @@ G reset -q --hard "$COMMIT_T"; G push -q -f origin docs/adm-bairros
 REG_OK="$REGISTRO_CORRECOES"; REGISTRO_CORRECOES="$TMP/nao-existe/registro.log"
 espera_recusa "registro sem pasta: recusa antes de conectar" "não dá para gravar o registro" homolog contar-bairros
 REGISTRO_CORRECOES="$REG_OK"
-SAIDA_FALSA='0|0|10\n' rodar homolog contar-bairros
+SAIDA_FALSA="$NORMAL" rodar homolog contar-bairros
 [ $CODIGO = 0 ] && ok "depois das recusas, o caso normal volta a passar" || nok "volta ao normal" "$SAIDA"
+
+# ---- comparador local (scripts/banco/comparar-bairros.py) ---------------------------------------------------------
+CMP="$(cygpath -m "$DIR/comparar-bairros.py" 2>/dev/null || echo "$DIR/comparar-bairros.py")"
+T="$(cygpath -m "$TMP" 2>/dev/null || echo "$TMP")"
+EXP="INSERT INTO public.bairros (id, posicao, cidade, nome, taxa, ativo, loja_id) VALUES ('r1', 0, 'Cariacica', 'Bela Aurora', '3.00', true, 'L'), ('r10', 9, 'Vitória', 'Praia do Canto', '18.00', true, 'L'), ('r5', 4, 'Cariacica', 'Itacibá', '9.00', true, 'L');"
+printf '%s\n' "$EXP" > "$TMP/exp.sql"
+comparar() { CMPS="$(python -I "$CMP" "$T/$1" "$T/exp.sql" 2>&1)"; CMPC=$?; }
+printf 'Bela Aurora|3.00|t\nItacibá|9.00|t\nPraia do Canto|18.00|t\n' > "$TMP/d-igual.txt"; comparar d-igual.txt
+[ $CMPC = 0 ] && grep -qxF "diferenças: 0" <<<"$CMPS" && grep -qxF "bairros: catalogo 3 · exportação 3" <<<"$CMPS" \
+  && ok "comparador: iguais (ordem diferente, acento NFC) = 0 e \"diferenças: 0\"" || nok "comparador iguais" "$CMPC $CMPS"
+printf 'Bela Aurora|3.50|t\nItacibá|9.00|f\nCentro|8.00|t\n' > "$TMP/d-dif.txt"; comparar d-dif.txt
+[ $CMPC = 1 ] && grep -qxF "diferenças: 4" <<<"$CMPS" && grep -qF "Bela Aurora: TAXA catalogo taxa 3,50" <<<"$CMPS" \
+  && grep -qF "Itacibá: ATIVO" <<<"$CMPS" && grep -qF "Centro: só no catalogo" <<<"$CMPS" && grep -qF "Praia do Canto: só na exportação" <<<"$CMPS" \
+  && ok "comparador: taxa, ativo, só de um lado = 1, com uma linha por bairro" || nok "comparador diferenças" "$CMPC $CMPS"
+printf 'Bela Aurora|3.00|t\nBela Aurora|3.00|t\n' > "$TMP/d-dup.txt"; comparar d-dup.txt
+[ $CMPC = 2 ] && grep -qF "nome repetido" <<<"$CMPS" && ! grep -q "^diferenças" <<<"$CMPS" && ok "comparador: nome repetido = 2, nada declarado" || nok "comparador dup" "$CMPC $CMPS"
+printf 'Bela Aurora|3|t\n' > "$TMP/d-ruim.txt"; printf 'Bela Aurora;3.00;t\n' > "$TMP/d-ruim2.txt"; comparar d-ruim2.txt
+[ $CMPC = 2 ] && ok "comparador: detalhe fora do formato = 2" || nok "comparador formato" "$CMPC $CMPS"
+printf 'INSERT INTO public.bairros (id, nome) VALUES (1, 2);\n' > "$TMP/exp.sql"; comparar d-igual.txt
+[ $CMPC = 2 ] && ok "comparador: exportação com outras colunas = 2" || nok "comparador exportação" "$CMPC $CMPS"
 
 echo "1..$n"
 [ $falhas = 0 ] && echo "# todos os $n testes passaram" || echo "# $falhas de $n falharam"
