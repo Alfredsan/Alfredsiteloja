@@ -2,8 +2,10 @@
 -- PROD-01, etapa 1: INVENTÁRIO SÓ DE LEITURA (plano supabase/producao/plano-fase-producao.md, seções 4.1, 4.2 e 10.1).
 -- Roda pelo scripts/banco/producao.sh inventario (psql -X -A -t -F '|', ON_ERROR_STOP), igual nos três lados:
 -- produção ao vivo, backup restaurado no Postgres local e homologação. Só select em catálogo do Postgres, contagens e
--- impressões digitais (hash) das 8 tabelas do cardápio; NENHUM dado de cliente (nada de pedidos, auth.users etc.; só
--- count(*) quando preciso). A transação é READ ONLY e termina em ROLLBACK.
+-- impressões digitais (hash) das 8 tabelas do cardápio, SEM EXPORTAR linhas de dados pessoais ou de clientes (nada de
+-- pedidos, auth.users etc.). Varreduras: a seção 12 lê todas as linhas das 8 tabelas do cardápio DENTRO do servidor
+-- para gerar os hashes; a seção 90 faz count(*) nelas e em public.admins. Só hashes e contagens saem na evidência.
+-- A transação é READ ONLY e termina em ROLLBACK.
 -- Formato: cada seção começa por uma linha "== <id> <título>" (\echo); o roteiro calcula um SHA-256 por seção.
 -- Seções marcadas "[fora do hash]" mudam com o uso (contagens, conexões) e não entram na comparação entre lados.
 -- Ordem: toda consulta tem order by completo, com collate "C" nos textos (seção 4.3). Sem OIDs na saída.
@@ -306,7 +308,8 @@ select 'vw_bairros_web ausente';
 \endif
 
 -- ---- 12. Impressão digital das 8 tabelas do cardápio do public (com e sem loja_id) ---------------------------------
--- Só hash: nenhuma linha sai. A versão "sem_loja_id" não pode mudar em etapa nenhuma (seção 4.2, item 12).
+-- Lê todas as linhas das 8 tabelas no servidor, mas só o hash sai. A versão "sem_loja_id" não pode mudar em etapa
+-- nenhuma (seção 4.2, item 12).
 \echo == 12 impressao-digital
 select concat_ws('|', t.nome,
                  (xpath('/row/n/text()', query_to_xml(format(
@@ -320,6 +323,7 @@ select concat_ws('|', t.nome,
  order by t.nome collate "C";
 
 -- ---- [fora do hash] contagens e conexões ativas --------------------------------------------------------------------
+-- count(*) nas 8 tabelas e em admins: só o número sai (nenhum user_id).
 \echo == 90 contagens [fora do hash]
 select concat_ws('|', t.nome,
                  (xpath('/row/n/text()', query_to_xml(format('select count(*) as n from public.%I', t.nome), false, true, '')))[1]::text)

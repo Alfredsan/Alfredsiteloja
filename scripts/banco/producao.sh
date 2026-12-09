@@ -5,8 +5,11 @@
 # locais, SEM rodar contra a produção). Rodar de verdade exige auditoria do ChatGPT (GOV-01) e um OK do Alfredo à parte.
 # Os outros modos existem só como recusa explícita.
 #
-# Uso (Git Bash, na raiz ou em qualquer pasta do repositório):
-#   PROD_DB_URL=… PRODUCAO_DIR_CIFRADO=<pasta no volume cifrado> scripts/banco/producao.sh inventario
+# Uso (Git Bash, na raiz ou em qualquer pasta do repositório). A URL com a senha vem do KeePassXC, colada num read
+# silencioso; NUNCA digitada no comando (iria para o histórico do shell):
+#   read -rs PROD_DB_URL && export PROD_DB_URL      # colar a URL copiada do KeePassXC; nada aparece nem fica no histórico
+#   PRODUCAO_DIR_CIFRADO=<pasta no volume cifrado> scripts/banco/producao.sh inventario
+#   unset PROD_DB_URL
 #
 # Não reutiliza o supabase-alvo.sh nem lê .env (seção 2). A credencial vem só do ambiente do processo (o Alfredo a
 # põe a partir do KeePassXC, em memória). O roteiro:
@@ -77,7 +80,8 @@ PASSFILE=""
 limpar() {
   local rc=$?
   if [ -n "$PASSFILE" ] && [ -e "$PASSFILE" ]; then
-    # sobrescreve antes de apagar; depois confere que sumiu
+    # sobrescreve antes de apagar; depois confere que sumiu. Em SSD isso NÃO garante apagamento forense (nivelamento de
+    # desgaste, TRIM): a proteção é o arquivo só existir dentro do volume cifrado (plano, 3.3 e 7.5).
     head -c 512 /dev/zero > "$PASSFILE" 2>/dev/null || true
     rm -f -- "$PASSFILE"
     if [ -e "$PASSFILE" ]; then echo "ATENÇÃO: o arquivo de senha NÃO foi apagado: $PASSFILE (apague à mão)" >&2; rc=13; fi

@@ -139,12 +139,19 @@ então ela aparece na lista de processos enquanto o comando roda.
   ambiente e a senha por **`PGPASSFILE`** (decisão do Alfredo, 06/12). Regras do arquivo de senhas:
   - criado pelo wrapper **dentro do volume cifrado montado** (seção 7.5), com nome aleatório, a partir do KeePassXC
     (valor lido em memória e escrito direto no arquivo, sem passar por argumento, eco nem log);
+  - **como a credencial chega ao roteiro:** pelo KeePassXC, **sem digitar a senha no comando e sem deixá-la no
+    histórico do shell**. Por exemplo, no Git Bash: `read -rs PROD_DB_URL && export PROD_DB_URL`, colar a URL copiada do
+    KeePassXC (a área de transferência ele limpa sozinho), rodar o roteiro e depois `unset PROD_DB_URL`. Nunca
+    `PROD_DB_URL=postgres://…senha… scripts/banco/producao.sh …` na mesma linha: essa forma vai para o histórico;
   - uma linha só, presa ao host, porta, banco e usuário da produção (`host:6543:postgres:postgres.rlwmeirtxlocznbpfvff:…`),
     para a senha não servir a outro alvo;
   - ACL só do usuário do Alfredo (`icacls /inheritance:r`); no Windows a libpq **não** confere as permissões do arquivo,
     então quem garante é o wrapper, que confere a ACL antes de usar;
   - apagado no fim, **inclusive em erro ou Ctrl+C** (`trap … EXIT INT TERM`), e o wrapper confere que sumiu; se sobrar um
     de execução anterior, o wrapper recusa e avisa.
+  - **Limite do apagar (ajuste do parecer, 09/12):** sobrescrever e remover o arquivo **não garante apagamento
+    forense** num SSD (nivelamento de desgaste, TRIM, cópias do sistema de arquivos). **A proteção é o volume cifrado**
+    (seção 7.5): o arquivo só existe dentro dele. Sobrescrever antes de apagar é só higiene.
   - O teste do wrapper prova com senha-canário: o valor não aparece em argumento (lista de processos), stdout, stderr,
     log, evidência nem no ambiente (`PGPASSWORD` ausente).
 - `repair` e `push` pelo CLI: `--remote=rlwmeirtxlocznbpfvff` com um **token de acesso criado para a fase**, de
@@ -184,8 +191,14 @@ staging 298343d  MANIFEST e7c860ae…  (SHA-256 completo e lista de arquivos: <p
   `begin transaction read only;` e termina em `rollback;`. A primeira consulta confere
   `current_setting('transaction_read_only') = 'on'` e **aborta** se não for.
 - O SQL é um arquivo versionado (`supabase/producao/inventario.sql`), revisado antes, só com `select` em catálogo do
-  Postgres e contagens. **Nenhum dado de cliente** (nada de `pedidos`, `auth.users` etc. além de `count(*)` quando
-  preciso).
+  Postgres, contagens e hashes. **Sem exportar linhas de dados pessoais ou de clientes** (nada de `pedidos`,
+  `auth.users` etc.).
+- **O que ele percorre (varreduras), dito sem rodeio (ajuste do parecer do ChatGPT, 09/12):**
+  - a **seção 12** (impressão digital) **lê todas as linhas** das oito tabelas do cardápio do `public` (`bairros`,
+    `categorias`, `cupons`, `grupos_opcoes`, `horarios`, `loja`, `opcoes`, `produtos`) **dentro do servidor**, para
+    gerar o SHA-256 de cada uma (com e sem `loja_id`);
+  - a **seção 90** faz `count(*)` nessas oito tabelas **e em `public.admins`**;
+  - **só hashes e contagens saem na evidência:** nenhuma linha, nenhum valor de coluna, nenhum `user_id` de `admins`.
 - Roda igual nos **três lados**, com o mesmo arquivo: produção ao vivo, backup de 03/12 restaurado no Postgres local e
   homologação. A saída de cada lado é comparada linha a linha.
 
@@ -238,6 +251,9 @@ staging 298343d  MANIFEST e7c860ae…  (SHA-256 completo e lista de arquivos: <p
       `/graphql/v1`, independentemente do `pgrst.db_schemas`. Pela API: `POST /graphql/v1` com a chave pública e uma
       introspecção (`__schema { types { name } }`), só leitura: tem de responder "pg_graphql extension is not enabled"
       **ou** não listar nenhum tipo do `catalogo` (na homologação, em 04/12: extensão desligada). Nos três lados.
+    - **O `inventario.sql` cobre só o caminho SQL.** O painel, a chamada `Accept-Profile: catalogo` e o
+      `POST /graphql/v1` são **itens separados**, com evidência própria, e não entram no resultado do inventário
+      (seção 9.2).
 11. As seções `1`, `2a`–`2d` do `conferencia/pos-aplicacao.sql`.
 12. **Impressão digital** do `public`, em duas versões: a linha inteira e **sem `loja_id`** (`to_jsonb(t) - 'loja_id'`).
     A coluna só nasce com o push (200005, nas 8 tabelas), então a impressão com a linha inteira muda no push e na
@@ -515,7 +531,8 @@ O dump do `public` e do `auth` contém dados pessoais (e-mail do dono, e o que m
 
 - **Fora do OneDrive e fora do repositório.** Nunca no cofre do Obsidian.
 - **Cifrada:** volume ou arquivo cifrado (BitLocker num disco próprio, VeraCrypt ou 7-Zip com AES-256), com a senha no
-  KeePassXC. O roteiro grava direto dentro do volume cifrado montado e recusa se ele não estiver montado.
+  KeePassXC. O roteiro grava direto dentro do volume cifrado montado e recusa se ele não estiver montado. Apagar ou
+  sobrescrever um arquivo **não garante apagamento forense em SSD**; o que protege é o volume cifrado.
 - **Acesso restrito:** ACL da pasta só para o usuário do Alfredo (`icacls`, sem herança). O Claude Code lê só os
   relatórios do inventário e os `SHA256SUMS.txt`, nunca o dump.
 - **Separação:** relatórios sem dado pessoal (hashes, inventário de catálogo, contagens) podem ir para o cofre; o dump,
@@ -661,6 +678,30 @@ Antes da execução real do inventário: ADR próprio da fase no cofre e OK do A
   (`Remove-Item <caminho>`) e roda de novo.
 - **Rodar de verdade:** só depois da auditoria do ChatGPT deste PR, do merge, do PR que preenche a 3.4, do ADR da fase no
   cofre e de um OK do Alfredo à parte, na hora.
+- **Ajustes do parecer do ChatGPT (09/12, tarde; só texto, nada executado):**
+  - (a) onde se dizia "nenhum dado de cliente", vale **"sem exportar linhas de dados pessoais ou de clientes"**: o
+    inventário lê linhas no servidor (seção 12) e conta linhas (seção 90), mas não as exporta;
+  - (b) as varreduras estão descritas na 4.1: a seção 12 percorre as oito tabelas do cardápio para gerar hashes; há
+    `count(*)` nessas tabelas e em `admins`; só hashes e contagens saem na evidência;
+  - (c) a credencial vem do KeePassXC, **sem digitar no comando nem deixar no histórico do shell** (3.3);
+  - (d) sobrescrever e remover **não garante apagamento forense em SSD**; a proteção é o volume cifrado (3.3 e 7.5);
+  - (e) o ensaio contra o backup restaurado de 03/12 e as checagens HTTP e de painel são **itens separados** (9.2).
+
+### 9.2 Itens separados do resultado do inventário (não misturar)
+
+O resultado do inventário é **só** a saída do `inventario.sql` contra a produção ao vivo (evidência do `producao.sh`,
+com SHA-256 por seção). Os itens abaixo têm **evidência e veredito próprios**, registrados à parte, e **não** entram nos
+hashes nem no veredito do inventário:
+
+| Item | O que é | Quem faz | Esperado | Situação |
+|---|---|---|---|---|
+| S1. Ensaio contra o backup restaurado de 03/12 | O mesmo `inventario.sql` contra o backup de 03/12 restaurado num Postgres local descartável (o "lado backup" da 4.1), para medir o que mudou desde o gabarito | Claude Code, quando a pasta com `roles.sql`, `schema.sql` e `data.sql` estiver montada nesta máquina | Comparação linha a linha com a produção ao vivo, por seção | **Pendente**: a pasta não está nesta máquina |
+| S2. `Accept-Profile: catalogo` | Chamada HTTP de leitura com a chave pública pedindo o perfil `catalogo` (4.2, item 10) | Alfredo ou Claude Code, com OK | **406 com `PGRST106`**; repete-se depois do push | **Pendente** |
+| S3. `/graphql/v1` | `POST /graphql/v1` com a chave pública e a introspecção `__schema { types { name } }` (4.2, item 10) | Alfredo ou Claude Code, com OK | "pg_graphql extension is not enabled" **ou** nenhum tipo do `catalogo` | **Pendente** |
+| S4. Painel | Settings → API → Exposed schemas, lido pelo Alfredo (4.2, item 10) | Alfredo | Igual ao `pgrst.db_schemas` do inventário | **Pendente** |
+
+Uma divergência num desses itens é registrada no item dele e levada ao Alfredo; ela **não** muda o veredito do
+inventário, e o inventário não é rodado de novo por causa dela.
 
 ## 10. A `vw_bairros_web` que já existe na produção (achado de 06/12)
 
