@@ -7,10 +7,11 @@
 #   scripts/banco/supabase-alvo.sh <alvo> <ação> [--simular]
 #   scripts/banco/supabase-alvo.sh homolog corrigir supabase/correcoes/<AAAAMMDD_nome>.sql [--simular]
 #   scripts/banco/supabase-alvo.sh homolog contar-bairros [--simular]
+#   scripts/banco/supabase-alvo.sh homolog deriva [--simular] [--para-e2e]   (--para-e2e: a ficha ainda NÃO é trava efetiva: o lançador do E2E não a exige até a fatia 2)
 #     alvo:  homolog   → HOMOLOG_DB_URL (+ HOMOLOG_REF obrigatório)
 #            producao  → PROD_DB_URL
-#     ação:  list | repair | push | carga | conferir
-#            list e conferir só leem; repair, push e carga escrevem (mostram o alvo e o pendente e pedem confirmação)
+#     ação:  list | repair | push | carga | conferir | corrigir | deriva
+#            list, conferir e deriva só leem; repair, push e carga escrevem (mostram o alvo e o pendente e pedem confirmação)
 #            conferir = supabase/conferencia/pos-aplicacao.sql (READ ONLY + ROLLBACK), só na homologação
 #            corrigir = script de correção de deriva (ADR-064 do cofre, card SEG-03), só na homologação; escreve:
 #              - só arquivo supabase/correcoes/<AAAAMMDD_nome>.sql, regular (não link), caminho relativo à raiz;
@@ -40,6 +41,18 @@
 #              formato (C|n|n|n e B|nome|taxa|ativo) = código 11 e nada dela aparece. Uma linha no registro por execução.
 #              Testes: scripts/banco/testar-contagem.sh (docker falso) e scripts/banco/testar-contagem-pg.sh
 #              (Postgres local descartável: a escrita falha dentro da transação do SQL).
+#            deriva = o conferir comparado com a referência versionada (SEG-03, desenho v5 em docs/banco/acao-deriva.md,
+#              implementação de 08/12, autorizada pelo Alfredo: PR sem merge, só testes locais). Só homologação; só leitura;
+#              não pede ref digitado. Travas antes de conectar (recusa = 9): ramo main, origin = repositório oficial
+#              (ORIGEM_OFICIAL), git fetch que dá certo, HEAD = origin/main = remoto (ls-remote), árvore limpa; referência
+#              regular, no git, sem CR e com o SHA-256 da linha única do SHA256SUMS; registro gravável. Depois: roda o
+#              conferir, normaliza (tira as linhas BEGIN, ROLLBACK e DO) e compara com diff -u. Códigos: 0 = nenhuma
+#              deriva; 10 = DERIVA (ou conferir incompleto); 11 = erro na comparação (nada declarado); o do psql se ele
+#              falhar. Uma linha no registro por execução. --para-e2e: com "nenhuma", grava a ficha do E2E
+#              (deriva-e2e-<id>.ficha, válida por 30 minutos, uso único) ao lado do registro. ATENÇÃO (08/12):
+#              a ficha ainda NÃO é trava efetiva: o lançador do E2E não a exige até a fatia 2
+#              (o E2E roda sem ela); a ficha leva trava_efetiva=nao e a saída avisa. Testes:
+#              scripts/banco/testar-deriva.sh.
 #     --simular: só confere as travas e mostra os comandos, com a conexão mascarada; não conecta em nada.
 #
 # Travas (parecer GOV-01 sobre o #74, 04/12):
@@ -67,16 +80,29 @@ REF_PRODUCAO=rlwmeirtxlocznbpfvff
 REF_HOMOLOG_CONHECIDO=lyxlfhoajxqsdxodlqph   # chefe-paulista-homolog (us-west-2), conferido na lista de projetos em 04/12
 CLI=(npx --yes supabase@3.5.0)               # versão fixa do CLI (nada de "latest" mexendo no comportamento)
 REGISTRO_PADRAO=/c/projetos/backups-supabase/registro-correcoes.log   # fora do repositório (a árvore fica limpa)
-ORIGEM_OFICIAL=https://github.com/Alfredsan/Alfredsiteloja.git        # contar-bairros: o origin tem de ser exatamente este
-ALVO="${1:-}"; ACAO="${2:-}"
-if [ "$ACAO" = corrigir ]; then ARQ="${3:-}"; SIMULAR="${4:-}"; EXTRA="${5:-}"; else ARQ=""; SIMULAR="${3:-}"; EXTRA="${4:-}"; fi
+ORIGEM_OFICIAL=https://github.com/Alfredsan/Alfredsiteloja.git        # deriva: o origin tem de ser exatamente este
+# (vale também para a contar-bairros)
+VALIDADE_FICHA_S=1800                                                 # deriva --para-e2e: 30 minutos (muda só por PR)
+ALVO="${1:-}"; ACAO="${2:-}"; PARA_E2E=""
+if [ "$ACAO" = corrigir ]; then ARQ="${3:-}"; SIMULAR="${4:-}"; EXTRA="${5:-}"
+elif [ "$ACAO" = deriva ]; then
+  ARQ=""; SIMULAR=""; EXTRA=""
+  for a in "${@:3}"; do
+    case "$a" in
+      --simular)  [ -z "$SIMULAR" ] && SIMULAR=--simular || EXTRA="$a" ;;
+      --para-e2e) [ -z "$PARA_E2E" ] && PARA_E2E=--para-e2e || EXTRA="$a" ;;
+      *) EXTRA="$a" ;;
+    esac
+  done
+else ARQ=""; SIMULAR="${3:-}"; EXTRA="${4:-}"; fi
 falha() { echo "RECUSADO: $*" >&2; exit 9; }
 
 case "$ALVO" in homolog) VAR=HOMOLOG_DB_URL ;; producao) VAR=PROD_DB_URL ;; *) falha "alvo deve ser homolog ou producao" ;; esac
-case "$ACAO" in list|repair|push|carga|conferir|corrigir|contar-bairros) ;; *) falha "ação deve ser list, repair, push, carga, conferir, corrigir ou contar-bairros" ;; esac
+case "$ACAO" in list|repair|push|carga|conferir|corrigir|deriva|contar-bairros) ;; *) falha "ação deve ser list, repair, push, carga, conferir, corrigir, deriva ou contar-bairros" ;; esac
 case "$SIMULAR" in ""|--simular) ;; *) falha "depois da ação (e do arquivo, no corrigir) só pode vir --simular" ;; esac
 [ -z "$EXTRA" ] || falha "argumentos demais"
 [ "$ALVO:$ACAO" = producao:corrigir ] && falha "corrigir na produção não passa por este roteiro (só homologação; ADR-064)"
+[ "$ALVO:$ACAO" = producao:deriva ] && falha "deriva na produção ainda não passa por este roteiro (vem com o conferir da produção, PROD-01)"
 [ "$ALVO:$ACAO" = producao:contar-bairros ] && falha "contar-bairros na produção não passa por este roteiro (só homologação; ADM-BAIRROS, OK de 09/12)"
 [ -e supabase/.temp/project-ref ] && falha "há um projeto ligado (supabase/.temp/project-ref); desfaça o link: este roteiro só usa conexão explícita"
 [ -f .env.local ] || falha ".env.local não encontrado na raiz do repositório"
@@ -212,6 +238,64 @@ print(achados[0] if len(achados) == 1 else ("DUPLICADO" if achados else ""), end
   preparar_registro
 }
 
+# ---- deriva (SEG-03): funções -----------------------------------------------------------------------------------
+# Erro na comparação: nunca vira sucesso nem deriva. Código 11, e "resultado=ERRO" no registro quando ele já existe.
+erro_comparacao() { echo "erro na comparação: nada foi declarado ($*)" >&2; exit 11; }
+# SHA-256 de um arquivo; qualquer falha (ferramenta, arquivo) devolve status 11 (quem chama decide o registro).
+sha_de() {
+  local h; h="$(sha256sum -- "$1" 2>/dev/null)" || return 11
+  h="${h:0:64}"; [[ "$h" =~ ^[0-9a-f]{64}$ ]] || return 11
+  printf '%s' "$h"
+}
+# Travas de repositório da deriva (desenho v5, seção 5): as do corrigir, mais o origin oficial e em dia com o remoto.
+travas_git_deriva() {
+  git rev-parse --is-inside-work-tree >/dev/null 2>&1 || falha "deriva exige o repositório git (não achei .git na raiz)"
+  local url_cfg url_exp remoto sujo
+  url_cfg="$(git config --get remote.origin.url 2>/dev/null)" || falha "deriva exige o remote origin"
+  url_exp="$(git remote get-url origin 2>/dev/null)" || falha "deriva exige o remote origin"
+  # As duas formas: a gravada e a expandida (um url.<x>.insteadOf redirecionaria o fetch para outro lugar).
+  [ "$url_cfg" = "$ORIGEM_OFICIAL" ] && [ "$url_exp" = "$ORIGEM_OFICIAL" ] \
+    || falha "o origin não é o repositório oficial ($ORIGEM_OFICIAL); espelho, fork ou insteadOf não valem"
+  RAMO="$(git symbolic-ref --quiet --short HEAD 2>/dev/null)" || falha "HEAD destacado; deriva exige o ramo main"
+  [ "$RAMO" = main ] || falha "deriva exige o ramo main (atual: $RAMO)"
+  git fetch --quiet origin main 2>/dev/null || falha "git fetch origin main falhou (rede ou autenticação); a deriva não segue com o origin/main antigo"
+  COMMIT="$(git rev-parse HEAD)"; COMMIT_ORIGEM="$(git rev-parse --verify --quiet origin/main)" || falha "origin/main não existe"
+  remoto="$(git ls-remote origin refs/heads/main 2>/dev/null)" || falha "git ls-remote origin falhou"
+  remoto="${remoto%%[[:space:]]*}"
+  [ -n "$remoto" ] && [ "$remoto" = "$COMMIT_ORIGEM" ] || falha "o origin/main local ($COMMIT_ORIGEM) não bate com o remoto (${remoto:-vazio})"
+  [ "$COMMIT" = "$COMMIT_ORIGEM" ] || falha "HEAD ($COMMIT) difere do origin/main ($COMMIT_ORIGEM); a deriva só usa o que já está no origin/main"
+  sujo="$(git status --porcelain --untracked-files=all)"
+  [ -z "$sujo" ] || falha "a árvore não está limpa (modificado ou fora do git; o .gitignore não conta): $(head -5 <<<"$sujo" | tr '\n' ' ')"
+}
+# Referência (seção 6, passo 2): regular, no git, sem mudança local, sem CR e com o hash da linha única do SHA256SUMS.
+conferir_referencia() {
+  REF_ARQ="supabase/conferencia/referencia-$ALVO.txt"; local sums=supabase/conferencia/SHA256SUMS nome registrado
+  nome="${REF_ARQ##*/}"
+  [ ! -L "$REF_ARQ" ] && [ ! -L supabase/conferencia ] || falha "a referência (ou a pasta) é um link"
+  [ -f "$REF_ARQ" ] || falha "referência não encontrada: $REF_ARQ"
+  [ -f "$sums" ] && [ ! -L "$sums" ] || falha "$sums não existe (ou é um link)"
+  git ls-files --error-unmatch -- "$REF_ARQ" "$sums" supabase/conferencia/pos-aplicacao.sql >/dev/null 2>&1 \
+    || falha "a referência, o SHA256SUMS e o pos-aplicacao.sql têm de estar no git"
+  git diff --quiet HEAD -- "$REF_ARQ" "$sums" supabase/conferencia/pos-aplicacao.sql 2>/dev/null \
+    || falha "a referência, o SHA256SUMS ou o pos-aplicacao.sql têm mudança local"
+  cmp -s "$REF_ARQ" <(tr -d '\r' < "$REF_ARQ") || falha "a referência tem CR (CRLF); ela é versionada com LF"
+  registrado="$(python -I -c '
+import re, sys
+nome, achados = sys.argv[1], []
+for l in open(sys.argv[2], encoding="utf-8"):
+    m = re.match(r"^([0-9a-f]{64}) [ *](\S+)\s*$", l)
+    if m and m[2] == nome: achados.append(m[1])
+print(achados[0] if len(achados) == 1 else ("DUPLICADO" if achados else ""), end="")' "$nome" "$sums")"
+  [ -n "$registrado" ] || falha "$nome não está registrado em $sums"
+  [ "$registrado" != DUPLICADO ] || falha "$nome aparece mais de uma vez em $sums"
+  HASH_REF="$(sha_de "$REF_ARQ")" || erro_comparacao "SHA-256 da referência"
+  [ "$HASH_REF" = "$registrado" ] || falha "SHA-256 de $nome não confere com o registrado em $sums"
+  # Hash do conteúdo versionado (o do git, LF), igual em qualquer máquina; a cópia de trabalho pode estar em CRLF.
+  HASH_CONF="$(git show HEAD:supabase/conferencia/pos-aplicacao.sql | sha256sum)" || erro_comparacao "SHA-256 do pos-aplicacao.sql"
+  HASH_CONF="${HASH_CONF:0:64}"
+  HASH_WRAPPER="$(sha_de scripts/banco/supabase-alvo.sh)" || erro_comparacao "SHA-256 do wrapper"
+}
+
 PASSOS=()   # nomes dos arrays a executar, em ordem
 case "$ALVO:$ACAO" in
   *:list)
@@ -240,6 +324,13 @@ case "$ALVO:$ACAO" in
     C1=(docker run --rm -e DB_URL -v "$COPIA_W:/contagem:ro" postgres:17
         "${PSQL_NO_DOCKER[@]}" -X -q -A -t -F '|' -v ON_ERROR_STOP=1 -f /contagem/contar-bairros.sql)
     PASSOS=(C1) ;;
+  homolog:deriva)
+    C1=(docker run --rm -e DB_URL -v "$RAIZ_W:/repo:ro" postgres:17
+        "${PSQL_NO_DOCKER[@]}" -X -At -v ON_ERROR_STOP=1 -f /repo/supabase/conferencia/pos-aplicacao.sql)
+    PASSOS=(C1)
+    travas_git_deriva     # 1. repositório
+    conferir_referencia   # 2. referência
+    preparar_registro ;;  # 3. registro (tudo antes de conectar)
   homolog:corrigir)
     [[ "$ARQ" =~ ^supabase/correcoes/[0-9]{8}_[a-z0-9_]+\.sql$ ]] \
       || falha "corrigir aceita só supabase/correcoes/<AAAAMMDD_nome>.sql (caminho relativo à raiz do repositório)"
@@ -341,6 +432,71 @@ if [ "$ACAO" = contar-bairros ]; then
   echo "contagens (com_polo|vizinhos_a_materializar|com_taxa): $CONTAGENS"
   echo "bairros lidos (nome|taxa|ativo): $NLIN, gravados em $DETALHE_ARQ (SHA-256 $DETALHE_SHA; não mostrados aqui)"
   echo "contar-bairros.sql SHA-256: $HASH_SQL"
+  exit 0
+fi
+
+if [ "$ACAO" = deriva ]; then
+  # 4. Imprime e, com --simular, para.
+  echo "git: ramo main · commit $COMMIT (= origin/main = remoto) · origin oficial · árvore limpa"
+  echo "referência: $REF_ARQ · SHA-256 $HASH_REF (= SHA256SUMS)"
+  echo "wrapper SHA-256 $HASH_WRAPPER · pos-aplicacao.sql (versionado) SHA-256 $HASH_CONF"
+  echo "registro: $REGISTRO${PARA_E2E:+ · com ficha do E2E se não houver deriva}"
+  [ -n "$PARA_E2E" ] && echo "AVISO: --para-e2e: a ficha ainda NÃO é trava efetiva: o lançador do E2E não a exige até a fatia 2."
+  if [ "$SIMULAR" = --simular ]; then echo "SIMULAÇÃO: travas ok, nada foi executado nem registrado."; exit 0; fi
+  QUANDO="$(date -u +%Y%m%dT%H%M%SZ)"
+  SAIDA="$DIR_REGISTRO/deriva-$ALVO-$QUANDO.txt"
+  TMPD="$(mktemp -d)"; trap 'rm -rf "$TMPD"' EXIT
+  FICHA_ID=""
+  linha_deriva() {  # resultado, sha da saída, [extra] → uma linha no registro (sem segredo)
+    printf '%s deriva alvo=%s commit=%s referencia_sha256=%s conferencia_sha256=%s saida=%s saida_sha256=%s resultado=%s%s\n' \
+      "$QUANDO" "$ALVO" "$COMMIT" "$HASH_REF" "$HASH_CONF" "$SAIDA" "$2" "$1" "${3:-}" >> "$REGISTRO"
+  }
+  erro_registrado() { linha_deriva ERRO "${SAIDA_SHA:--}" " motivo=$1" || true; erro_comparacao "$1"; }
+  # 5. Conferir (só leitura). psql com erro: para com o código dele e não declara nem "nenhuma" nem "deriva".
+  set +e; "${C1[@]}" > "$SAIDA"; RC=$?; set -e
+  SAIDA_SHA=""
+  if [ $RC != 0 ]; then
+    linha_deriva ERRO "$(sha_de "$SAIDA" || echo -)" " psql_codigo=$RC" || true
+    echo "o conferir falhou (código $RC do psql): nada foi declarado. Traga a mensagem acima." >&2
+    exit $RC
+  fi
+  SAIDA_SHA="$(sha_de "$SAIDA")" || erro_registrado "sha256_da_saida"
+  # 6. Normaliza (só tira as linhas exatamente BEGIN, ROLLBACK e DO) e compara. grep 1 = nada sobrou = saída vazia.
+  set +e; grep -v -x -E 'BEGIN|ROLLBACK|DO' "$SAIDA" > "$TMPD/normalizada"; RCG=$?; set -e
+  case $RCG in 0) ;; 1) : > "$TMPD/normalizada" ;; *) erro_registrado "normalizacao_grep_$RCG" ;; esac
+  if [ ! -s "$TMPD/normalizada" ] || ! grep -q '^3e veredito: OK' "$TMPD/normalizada"; then
+    linha_deriva DERIVA "$SAIDA_SHA" " motivo=conferir_incompleto" || erro_comparacao "não deu para gravar o registro"
+    echo "DERIVA DETECTADA: a fase para. conferir incompleto (saída vazia ou sem \"3e veredito: OK\"); saída em $SAIDA" >&2
+    exit 10
+  fi
+  set +e; diff -u --label "referência ($REF_ARQ)" --label "alvo agora" "$REF_ARQ" "$TMPD/normalizada" > "$TMPD/diff"; RCD=$?; set -e
+  case $RCD in
+    0) ;;
+    1) linha_deriva DERIVA "$SAIDA_SHA" || erro_comparacao "não deu para gravar o registro"
+       echo "DERIVA DETECTADA: a fase para. Diferença (referência → alvo agora; só catálogo e privilégio):" >&2
+       cat "$TMPD/diff" >&2
+       exit 10 ;;
+    *) erro_registrado "diff_$RCD" ;;
+  esac
+  # 7 e 8. Nenhuma deriva: registra; com --para-e2e, a ficha (escrita à parte e renomeada no fim).
+  EXTRA_LINHA=""
+  if [ -n "$PARA_E2E" ]; then
+    FICHA_ID="$(od -An -tx1 -N12 /dev/urandom | tr -d ' \n')"
+    [[ "$FICHA_ID" =~ ^[0-9a-f]{24}$ ]] || erro_registrado "id_da_ficha"
+    AGORA="$(date -u +%s)"
+    FICHA="$DIR_REGISTRO/deriva-e2e-$FICHA_ID.ficha"
+    printf 'id=%s\ncriada_utc=%s\nexpira_utc=%s\ncommit=%s\nreferencia_sha256=%s\nsaida_sha256=%s\ntrava_efetiva=nao\n' "$FICHA_ID" \
+      "$(date -u -d "@$AGORA" +%Y-%m-%dT%H:%M:%SZ)" "$(date -u -d "@$((AGORA + VALIDADE_FICHA_S))" +%Y-%m-%dT%H:%M:%SZ)" \
+      "$COMMIT" "$HASH_REF" "$SAIDA_SHA" > "$TMPD/ficha" || erro_registrado "ficha"
+    EXTRA_LINHA=" ficha=$FICHA_ID"
+  fi
+  linha_deriva nenhuma "$SAIDA_SHA" "$EXTRA_LINHA" || erro_comparacao "não deu para gravar o registro"
+  if [ -n "$PARA_E2E" ]; then
+    mv "$TMPD/ficha" "$FICHA.tmp" && mv "$FICHA.tmp" "$FICHA" || erro_comparacao "não deu para gravar a ficha do E2E"
+    echo "ficha do E2E: $FICHA (vale ${VALIDADE_FICHA_S}s, uso único)"
+    echo "AVISO: a ficha ainda NÃO é trava efetiva: o lançador do E2E não a exige até a fatia 2 (fatia 2)."
+  fi
+  echo "deriva: nenhuma (referência ${HASH_REF:0:12}, commit ${COMMIT:0:12})"
   exit 0
 fi
 

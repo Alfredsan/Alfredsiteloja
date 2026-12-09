@@ -504,10 +504,12 @@ ChatGPT (GOV-01) audita este desenho; o uid e o OK só são pedidos depois do pa
    - rodada repetida, uid inexistente e usuário já com linha param sem mudar nada;
    - lojas diferentes não se bloqueiam.
 
-   **Restrição única: só se a regra for "exatamente um dono ativo por loja".** Hoje a regra não está decidida (uma loja
-   pode ter sócios). Se o Alfredo decidir que é exatamente um, a migration acrescenta
-   `create unique index … on catalogo.membros_loja (loja_id) where papel = 'dono' and ativo`, por cima do lock, com
-   pré-checagem e pgTAP. **Pergunta aberta para o Alfredo.**
+   **Restrição única: decidido pelo Alfredo em 09/12, manhã: NÃO haverá restrição única de um dono por loja.** Fica só
+   o lock transacional por loja (acima), que serializa o provisionamento. Uma loja pode ter mais de um dono (sócios).
+   **Condição registrada:** o fluxo futuro de gestão de membros (painel, DES-45 ou card próprio) **não pode remover nem
+   desativar o último dono ativo** de uma loja. A checagem fica na função que desativa ou rebaixa o membro, sob o mesmo
+   lock por loja, com pgTAP (último dono → recusa; com dois donos → desativa um e sobra um; duas desativações
+   concorrentes dos dois últimos → uma passa e a outra é recusada).
 4. **Depois:** o `conferir` e a `deriva` (a referência não muda: `membros_loja` não está na conferência de privilégio);
    E2E da homologação com o "dono entra"; a `salvar_loja` aceita esse usuário (teste manual do Alfredo no `dev:homolog`).
 5. **Desfazer:** outro script versionado que faz `update … set ativo = false` nessa linha (sem apagar), pelo mesmo
@@ -578,5 +580,7 @@ falha no meio para o script e o relatório mostra o que foi aplicado; nada de se
 - Como o bairro do cliente é descoberto (lista ou CEP) e onde ficam os polígonos (pendências da v2.0).
 - Um usuário `dono` na homologação: passo revisado na seção 2.6, **aguarda a auditoria do ChatGPT** do desenho; o uid e
   o OK do Alfredo vêm depois.
+- ~~Restrição única de um dono por loja~~ **Decidido em 09/12: não haverá**; só o lock. O fluxo de gestão futuro não pode
+  remover o último dono ativo (seção 2.6).
 - Migration de corte (marco `site_le_vw_bairros_web`): passo separado, só depois do site publicado e verificado pelo
   critério da seção 2.5 ("Sequência do corte"), com reversão e B21.
