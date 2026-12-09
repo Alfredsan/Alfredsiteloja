@@ -1,0 +1,123 @@
+# Adendo v3.7 ao Documento Mestre v3.6: estado de cada funcionalidade, com evidência e data
+
+> **Autor:** Claude Code, 09/12/2026, item 7 da ordem do Alfredo de 09/12, à tarde (ADR-077 do cofre). **Estado:** só
+> documento. **Nada foi executado** na homologação nem na produção.
+>
+> **O que é:** um adendo ao `Documento Mestre de Arquitetura e Regras de Ouro v3.6`. Ele **não muda regra**: quem
+> governa é o `CLAUDE.md` da raiz e os ADRs do cofre, e a v3.6 continua sendo o destino, adotado por etapas (ADR-036).
+> O adendo diz, para cada funcionalidade, **onde ela está hoje**, **qual é a prova** e **de quando é a prova**.
+>
+> **Como ler:**
+> - "ADR-NNN" está no cofre do Obsidian; "#NN" é PR do GitHub; o commit vem quando o PR foi mergeado;
+> - "declarado" é o que o Alfredo afirmou e o Claude Code não verificou;
+> - o que não tem prova aparece como **a conferir**, nunca como feito.
+
+## 1. Legenda de estado
+
+| Estado | Significado |
+|---|---|
+| **No ar** | na `main`, publicada na Vercel. Desde 09/12, a Production da Vercel lê a **homologação**, de propósito (ADR-076) |
+| **Homologação** | aplicado no banco de homologação (`lyxlfhoajxqsdxodlqph`) por migration e wrapper |
+| **Em PR** | código ou script num PR aberto, **sem merge** |
+| **Plano** | documento aprovado ou em revisão; nada implementado |
+| **Especificação** | regra pedida pelo Alfredo, **não confirmada pela pizzaria** |
+| **Hipótese** | ideia registrada, sem decisão |
+| **Não iniciado** | está na v3.6, sem plano próprio ainda |
+
+## 2. Estado por funcionalidade (09/12/2026)
+
+### 2.1 Site e cardápio
+
+| Funcionalidade | Estado | Evidência | Data | Próximo passo |
+|---|---|---|---|---|
+| Cardápio digital e pedido pelo WhatsApp (porte da v5) | **No ar** | `main` `5498725`; régua do `verificar` (CLAUDE.md, "Referência v5") | 09/12 | — |
+| Leitura do cardápio do Supabase (`public.*`), com o `cardapio.json` de reserva | **No ar** | `src/lib/dados.ts`; CI do `bfffce7` sem a linha do fallback (ADR-076) | 09/12 | — |
+| Log do fallback só com textos estáticos | **Em PR** | #92 (`da8bb82`); 382 testes, Gemini aprovado | 09/12 | merge pelo Alfredo |
+| O E2E e o CI reprovam se o cardápio vier do `cardapio.json` (TEST-12) | **Em PR** | #96 (`e2174d0`) | 09/12 | merge pelo Alfredo |
+| Marcas de conflito reprovam no `npm test` (TEST-13) | **No ar** | #94, `5498725` | 09/12 | — |
+| Cálculo de preço, cupom, frete e horário no navegador (`src/lib`) | **No ar** | `src/lib/checkout.ts`, `pricing.ts`, `hours.ts`; `npm run equivalencia` contra a v5 | — | sai para o servidor com o ARQ-07 |
+
+### 2.2 Banco (schema `catalogo`, v3.6 §5)
+
+| Funcionalidade | Estado | Evidência | Data | Próximo passo |
+|---|---|---|---|---|
+| Fase 1: migrations `20261203200001` a `…005` | **Homologação** | ADR-065 (E2E 127/127 contra a homologação); deriva corrigida (#80, ADR-064) | 05/12 | produção pela PROD-01 |
+| `public.fn_cotar_pedido` (migration `…004`) | **Homologação** | ADR-065 | 05/12 | a função web (2.3) |
+| Políticas de RLS do `public` iguais às migrations | **Homologação**, conferido | leitura do `pg_policies` pelo Alfredo, **zero diferenças** em 33 políticas (#93, `220cdcb`; ADR-077) | 09/12 | seção "2e" da `conferir`, fatia própria |
+| Ação `deriva` (SEG-03), fatia 1 | **No ar** (no repositório) | #83, `d0bbe12`; `testar-deriva.sh` 43/43 | 09/12 | fatia 2 só depois do merge do #89 |
+| Leitura pública de `cupons` pelo `anon` | **Gate temporário** | migration `20261005120000`; D3 do ARQ-07 | 09/12 | revogar na SEG-02 |
+| Fase de produção (PROD-01): plano v4 | **Plano** (mergeado) | #78, `1d5f9b5`; escrita bloqueada até as cópias do ADR-066 | 09/12 | — |
+| PROD-01, etapa 1: inventário só de leitura (`producao.sh inventario`) | **Em PR**, **não executado** | #95 (`27bb302`); `testar-producao.sh` 55/55 e `testar-inventario-pg.sh` 18/18, só locais | 09/12 | auditoria do ChatGPT, merge, 3.4 preenchida e OK do Alfredo |
+| Backup da produção (ADR-066) | **Declarado**, não verificado | integridade do pacote cifrado no Drive declarada pelo Alfredo, método não informado (ADR-066, 09/12) | 09/12 | ensaio de restauração; tirar a pasta de projetos do backup do Drive |
+
+### 2.3 Preço no servidor (ARQ-07)
+
+| Funcionalidade | Estado | Evidência | Data | Próximo passo |
+|---|---|---|---|---|
+| `fn_cotar_pedido_web` (migration `…006`), rota `POST /api/pedido/cotar` | **Plano** | #87 (`80ecb2f`), decisões D1 a D13 | 09/12 | conferência do ChatGPT e PRs da seção 12 |
+| Relógio só do servidor (D12) | **Plano** | #87, §2.2 | 09/12 | junto com a 200006 |
+| Limitador sem IP (global 300/min; sessão; D7 a D10) | **Plano** | #87, §3.1 | 09/12 | migration do limitador |
+| Cupom parametrizável por loja (D13) | **Especificação** | #87, §2.3; perguntas 6 e 7 ao dono (§11.1) | 09/12 | confirmação da pizzaria; fatia de cupons com a SEG-02 |
+| Limite de uso de cupom | **Fora do ARQ-07** | #87, §2.3 | 09/12 | modelo de pedidos e ADM-CUPONS |
+
+### 2.4 Painel do dono
+
+| Funcionalidade | Estado | Evidência | Data | Próximo passo |
+|---|---|---|---|---|
+| Login do admin e edição da loja (`/admin/login`, `/admin/loja`) | **No ar** | `src/app/admin/`; motivo do erro só no log do servidor (#90, `1068d14`) | 09/12 | — |
+| Painel novo no app (DES-45) | **Plano** | #91 | 07/12 | em fatias, depois do login da homologação (D5) e do experimento da HOST-01 (ordem do ADR-070) |
+| Bairros: tela e ativação por script (ADM-BAIRROS) | **Plano** | #89 (`478f997`); teto de R$ 50 no banco e alerta acima de R$ 18 (ADR-074) | 09/12 | auditoria do ChatGPT e merge |
+| Cupons no painel (ADM-CUPONS) | **Card** | `KANBAN.md` (item 8 da ordem de 09/12) | 09/12 | — |
+
+### 2.5 Ambiente, testes e hospedagem
+
+| Funcionalidade | Estado | Evidência | Data | Próximo passo |
+|---|---|---|---|---|
+| Variáveis da Vercel por escopo (D5, VERCEL-ENV) | **Production fechado; Preview pendente** | prints de 16:22 (só nomes) e log do build sem a linha do fallback, **declarado** (ADR-064, 09/12) | 09/12 | publicável também em Preview, `ANON_KEY` removida e um build de preview sem a linha |
+| E2E contra a homologação (TEST-4, 6, 7, 8 e 11) | **No ar** | #79, #81, #86, #90; CI na homologação | 09/12 | — |
+| App local contra a homologação (`npm run dev:homolog`) | **No ar** | #90 | 09/12 | — |
+| Hospedagem fora da Vercel Hobby (HOST-01) | **Plano** | #88, `4b66742`: Cloudflare Workers como candidata; Netlify descartada | 09/12 | experimento (§6 do documento) |
+
+### 2.6 Módulos da v3.6 sem plano próprio
+
+| Funcionalidade (v3.6) | Estado | Evidência | Próximo passo |
+|---|---|---|---|
+| Pagamento online | **Decisão parcial** | só por redirecionamento da InfinitePay ou pelo WhatsApp, sem iframe (ADR-072, 08/12) | P3e |
+| Fidelidade (ADR-018) | **Não iniciado** | card FID-01 (item 8 da ordem de 09/12) | depende do modelo de pedidos |
+| Estoque, CMV e baixa (v3.6 §6.2 e §6.3) | **Não iniciado** | tabelas de estoque na 200002 (homologação), sem função de baixa | — |
+| Feedback com moderação (ADR-019) | **Não iniciado** | — | — |
+| Multi-loja e multi-nicho | **Hipótese** | só o `loja_id` das tabelas; tese SaaS sem decisão (ADR-071) | — |
+
+## 3. Proposta: inventário só de leitura na homologação (NÃO executado)
+
+**Por quê:** o plano da PROD-01 (seção 4.1) pede que o `inventario.sql` rode igual em três lados: produção, backup de
+03/12 restaurado e homologação. Rodar primeiro na homologação dá:
+- o gabarito da Fase 1 aplicada, para comparar com a produção depois do push;
+- um ensaio do próprio inventário contra um Supabase real, antes da produção.
+
+**O problema:** o `scripts/banco/producao.sh` **recusa** o ref da homologação de propósito. E o `inventario.sql` usa
+comandos do `psql` (`\echo`, `\gset`, `\if`), então não roda no SQL Editor.
+
+**Proposta:** uma ação **`homolog inventario`** no `scripts/banco/supabase-alvo.sh`.
+- **Reaproveita as travas que já existem:** ref da homologação, ramo `main` em dia com o remoto, árvore limpa e
+  registro fora do checkout.
+- **Arquivo e hash:** usa o mesmo `supabase/producao/inventario.sql`, com o SHA-256 conferido.
+- **Só leitura:** `PGOPTIONS='-c default_transaction_read_only=on -c statement_timeout=30s'`; o arquivo já aborta se a
+  sessão não for READ ONLY.
+- **Evidência:** a saída filtrada, um SHA-256 por seção e o `SHA256SUMS.txt`, fora do repositório e fora do cofre. O
+  que sai é só catálogo, contagens e hashes, **sem exportar linhas de dados pessoais ou de clientes**. A seção 12 lê as
+  oito tabelas do cardápio no servidor, e a 90 conta linhas, inclusive de `admins`.
+- **Testes antes de qualquer execução:** `psql` falso, recusa do ref da produção e senha-canário.
+
+**Condições para executar (nenhuma cumprida hoje):**
+1. auditoria do ChatGPT (GOV-01) e merge do #95;
+2. PR próprio com a ação nova, revisado, e merge;
+3. OK do Alfredo, na hora.
+
+**Fora desta proposta, como manda a §9.2 do plano da PROD-01:** as checagens HTTP e de painel (`Accept-Profile:
+catalogo` e `/graphql/v1`). Elas têm evidência e veredito próprios.
+
+## 4. Manutenção deste adendo
+
+- Atualizado quando um item muda de estado, com a evidência nova e a data. O que é histórico continua nos ADRs do cofre.
+- Quando todos os itens da seção 2 tiverem estado final, o conteúdo entra numa v3.7 do Documento Mestre, por ADR próprio.
