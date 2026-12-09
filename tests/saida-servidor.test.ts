@@ -40,10 +40,12 @@ test('criarFiltro: valores passados e textos com cara de chave viram <redigido>'
 });
 
 test('lançador: servidor que imprime a linha do fallback → reprova, mesmo saindo com 0', async () => {
+  // a linha vem pelo stderr (como o console.error do app); a ordem entre stdout e stderr não é garantida, então só
+  // se confere que ela foi achada uma vez
   const r = await rodada(['  ✓ 1 teste ok', `ERR:[WebServer] ${FALLBACK}`, '  1 passed']);
   assert.equal(r.codigo, 0);
   assert.equal(r.fallback, true);
-  assert.deepEqual(r.linhas, [2]);
+  assert.equal(r.linhas.length, 1);
 });
 
 test('lançador: sem a linha → passa, e o arquivo da rodada fica gravado', async () => {
@@ -54,7 +56,7 @@ test('lançador: sem a linha → passa, e o arquivo da rodada fica gravado', asy
 
 test('lançador: a linha no meio de muita outra saída → reprova', async () => {
   const antes = Array.from({ length: 200 }, (_, i) => `linha ${i}`);
-  const r = await rodada([...antes, `ERR:${FALLBACK}`, ...antes]);
+  const r = await rodada([...antes, FALLBACK, ...antes]);   // tudo no stdout: a posição é determinística
   assert.equal(r.fallback, true);
   assert.deepEqual(r.linhas, [201]);
 });

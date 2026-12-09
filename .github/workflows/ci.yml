@@ -53,6 +53,7 @@ jobs:
           if grep -q '# SKIP' alvo.tap deriva.tap; then echo "caso em SKIP no Linux:"; grep '# SKIP' alvo.tap deriva.tap; exit 1; fi
 
       - name: Build
+        id: build
         # TEST-12: a saída do build fica em build.log (a / é ISR e lê o cardápio no build), conferida depois do E2E.
         shell: bash
         run: |
@@ -83,9 +84,9 @@ jobs:
         run: npx playwright test --reporter=list,html
 
       - name: TEST-12 (o cardápio veio do banco, não do cardapio.json)
-        # Reprova o job se a linha "[cardápio] Supabase indisponível" aparecer no build ou no servidor. Roda mesmo com o
-        # E2E reprovado, para o motivo aparecer junto.
-        if: always()
+        # Reprova o job se a linha "[cardápio] Supabase indisponível" aparecer no build ou no servidor. Roda sempre que o
+        # build rodou (mesmo com o E2E reprovado, para o motivo aparecer junto); sem build, não há o que conferir.
+        if: ${{ !cancelled() && steps.build.outcome != 'skipped' }}
         run: node scripts/saida-servidor.mjs conferir build.log servidor.log
 
       - name: Upload do relatório e prints do Playwright
