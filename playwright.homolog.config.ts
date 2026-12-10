@@ -18,5 +18,7 @@ export default defineConfig({
     url: 'http://localhost:3100',
     reuseExistingServer: false,   // nunca: um servidor antigo na 3100 pode estar com o .env.local (produção)
     timeout: 180_000,
+    stdout: 'pipe',               // TEST-12: a saída do servidor entra na rodada (o lançador procura a linha do fallback)
+    stderr: 'pipe',
   },
 });

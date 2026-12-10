@@ -84,6 +84,7 @@ Fora do app, mas que falam com o Supabase:
 - `npm run dev` lê o `.env.local`, que é a **produção**;
 - `npm run test:e2e` sobe o `npm run dev` (produção) na porta 3000, ou **reaproveita** qualquer servidor que já esteja
   nela (`reuseExistingServer: true`);
+- `npm run test:e2e:homolog` exige, desde a fatia 2 da `deriva` (10/12), uma **ficha** recém-gravada por `scripts/banco/supabase-alvo.sh homolog deriva --para-e2e` (30 minutos, uso único; `docs/banco/acao-deriva.md` §13).
 - `npm run test:e2e:homolog` é o único caminho travado para a homologação, mas só roda o E2E: sobe o servidor, roda os
   testes e derruba tudo. Não serve para uso manual do painel.
 
