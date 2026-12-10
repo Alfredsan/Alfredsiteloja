@@ -324,8 +324,9 @@ O lançador não tem acesso ao banco (só a chave pública), então depende de u
     - `commit` igual ao HEAD dele, que também tem de estar igual ao `origin/main` e com a árvore limpa;
     - `referencia_sha256` igual ao do `SHA256SUMS`;
     - a linha correspondente (mesmo `id`) no registro, com `resultado=nenhuma`.
-  - **Uso único, atômico (v3):** o lançador **reivindica** a ficha renomeando `deriva-e2e-<id>.ficha` para
-    `deriva-e2e-<id>.ficha.usada` numa operação só (`rename`, na mesma pasta), **antes** de validar o resto e de subir o
+  - **Uso único, atômico (v3; meio trocado na fatia 2, ver seção 13):** o lançador **reivindica** a ficha criando
+    `deriva-e2e-<id>.ficha.usada` como **link exclusivo** da `deriva-e2e-<id>.ficha` e apagando a original (o desenho
+    dizia `rename`, que no Windows deu sucesso a dois lançadores no T27), **antes** de validar o resto e de subir o
     servidor. Só segue quem conseguiu renomear; se o arquivo de origem já não existir (outro lançador chegou antes), recusa.
     Com dois lançadores ao mesmo tempo, **no máximo um** segue. Uma segunda rodada pede uma deriva nova. Ficha reivindicada e
     depois reprovada na validação continua `.usada` (não volta).
@@ -469,3 +470,61 @@ T11, T15, T16, T18, T19, T24, T25; o T7 com um caso em `SKIP` no Windows), 1 par
 | 5 | Gates V1 a V8 (seção 2.1), `nao-se-aplica.txt`, trava local e `liberar-trava` (seção 9) | T28 a T32 |
 | 6 | Ampliação da conferência (seção 3), com `collate "C"` e o teste de determinismo em dois Postgres | T12, T22 |
 | — | Modo `inventario` do roteiro da produção | só depois do PR #78 aprovado |
+
+## 13. Implementação: fatia 2 (10/12/2026, sem merge)
+
+Liberada pelo Alfredo em 10/12, depois do merge do #89. PR próprio, a partir da `main` `2320cac`.
+
+**O que mudou:**
+- `scripts/ficha-e2e.mjs` (novo):
+  - `exigirFicha` reivindica a ficha mais recente da pasta do registro (`REGISTRO_CORRECOES`, o mesmo do wrapper,
+    padrão `C:/projetos/backups-supabase/registro-correcoes.log`);
+  - **depois** da reivindicação, valida:
+    - id igual ao do nome e `trava_efetiva=sim`;
+    - prazo de no máximo 30 minutos, não vencido e não criado no futuro;
+    - `HEAD` = `origin/main` local, árvore limpa (inclui arquivo não rastreado) e `commit` da ficha = `HEAD`;
+    - `referencia_sha256` igual à do `SHA256SUMS` **do HEAD**;
+    - **uma** linha do registro com `ficha=<id>`, `alvo=homolog`, `resultado=nenhuma` e o mesmo commit, referência e
+      `saida_sha256`;
+  - as recusas não trazem o conteúdo do registro.
+- `scripts/e2e-homolog.mjs`:
+  - a rodada de verdade chama `exigirFicha` **depois** das travas das Notes, da URL, da chave viva e da porta, e **antes**
+    de subir o servidor. Assim, uma recusa dessas travas não queima a ficha;
+  - sem ficha válida, recusa com 2 e mostra o comando;
+  - o `--so-travas` **não** consome ficha.
+- `scripts/banco/supabase-alvo.sh`:
+  - a ficha sai com `trava_efetiva=sim`;
+  - saem os avisos "a ficha ainda NÃO é trava efetiva";
+  - a ficha antiga (`=nao`) é recusada pelo lançador.
+
+**Desvio do desenho (meio da reivindicação):**
+- o desenho v3 dizia `rename`;
+- no T27, no Windows, dois `rename` da mesma ficha ao mesmo tempo deram **sucesso aos dois** lançadores (repetição 25 de
+  50, em 10/12);
+- a reivindicação passou a ser `fs.linkSync(ficha, ficha.usada)`, que falha com `EEXIST` se a `.usada` já existir e com
+  `ENOENT` se a original já tiver saído, seguida da remoção da original;
+- depois disso, 150 disputas seguidas (3 × 50) sem nenhum caso de dois seguindo;
+- o resultado pedido pelo desenho não muda (no máximo um segue; sobra só a `.usada`).
+
+**Limites:**
+- continua sendo trava de **procedimento**, não de segurança: a ficha é um arquivo local;
+- o `origin/main` é o **local**: o lançador não faz `git fetch`. A ficha já exige que o commit seja o da deriva, e a
+  deriva faz `fetch` e `ls-remote`;
+- a árvore tem de estar limpa, **inclusive** de arquivos não rastreados, como no wrapper;
+- a fatia 2 não muda o CI: o E2E do CI não passa pelo lançador local.
+
+**Testes:**
+
+| Teste | Onde | Casos |
+|---|---|---|
+| T14 | `tests/ficha-e2e.test.ts` | ficha certa segue e vira `.usada`; sem ficha; vencida (31 min, continua `.usada`); outro commit; `HEAD` fora do `origin/main`; árvore suja; outra referência; sem a linha do registro; linha com `DERIVA`; outra saída; ficha já usada; prazo forjado (24 h); `trava_efetiva=nao`; id trocado; mensagem sem o conteúdo do registro |
+| T14 (lançador) | `tests/e2e-homolog-travas.test.ts` | rodada de verdade sem ficha: 2, comando mostrado, nada sobe; `--so-travas` não consome a ficha |
+| T27 | `tests/ficha-e2e.test.ts` | dois processos disputam a mesma ficha, 50 repetições: no máximo um segue, sobra só a `.usada` |
+| Compatibilidade | `scripts/banco/testar-deriva.sh`, caso 24 | a ficha gravada pelo wrapper de verdade é aceita pelo `ficha-e2e.mjs` e vira `.usada` |
+
+**Cobertura:**
+- **T14 e T27 passam a coberto por inteiro.**
+- Somando a fatia 1: 19 dos 32 cobertos.
+- Ficam para as fatias 3, 5 e 6: T12, T13, T17, T20 a T23, T26 e T28 a T32.
+- **Nada foi executado contra a homologação nem contra a produção:** nenhum banco foi tocado, e o lançador de verdade
+  não rodou.
