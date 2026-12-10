@@ -87,7 +87,8 @@ jobs:
         # Reprova o job se a linha "[cardápio] Supabase indisponível" aparecer no build ou no servidor. Roda sempre que o
         # build rodou (mesmo com o E2E reprovado, para o motivo aparecer junto); sem build, não há o que conferir.
         # Garantia estreita: só reprova quando ENCONTRA a linha nos logs capturados. O caminho sem as variáveis do
-        # Supabase usa o cardapio.json sem emitir a linha; ele é coberto pelas travas de alvo (TEST-6/TEST-11), não aqui.
+        # Supabase usa o cardapio.json sem emitir a linha; ele é coberto pelo passo "Conferir o alvo (só a homologação)",
+        # que recusa sem a URL da homologação e sem chave pública, não aqui.
         if: ${{ !cancelled() && steps.build.outcome != 'skipped' }}
         run: node scripts/saida-servidor.mjs conferir build.log servidor.log
 

@@ -14,8 +14,9 @@
    GARANTIA (estreitada pelo parecer do ChatGPT, 10/12): este mecanismo SÓ reprova quando ENCONTRA a linha do fallback
    nos logs capturados (saída do build e do servidor). Ele não prova, sozinho, que o cardápio veio do banco:
      - o caminho SEM as variáveis do Supabase usa o cardapio.json SEM emitir a linha; esse caso é coberto por outros
-       gates do CI e do lançador (as travas de alvo do TEST-6/TEST-11, que exigem a URL e a chave da homologação antes
-       de subir o app, e o E2E da homologação, que roda só com elas);
+       gates: no CI, o passo "Conferir o alvo (só a homologação)" (scripts/conferir-alvo.mjs ci), que recusa sem a URL
+       da homologação e, desde 10/12, sem uma chave pública; no lançador local, as travas do scripts/e2e-homolog.mjs
+       (URL e chave pública da homologação, aceita pelo Auth dela, antes de subir o servidor);
      - log não capturado (por exemplo, um processo fora do vigia) não é conferido.
    A saída é decodificada por StringDecoder, um por fluxo: um caractere de vários bytes (o "á" de "[cardápio]") cortado
    entre dois blocos do pipe não vira "�".
