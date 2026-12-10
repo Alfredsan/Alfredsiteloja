@@ -16,7 +16,8 @@
 
 | Estado | Significado |
 |---|---|
-| **No ar** | na `main`, publicada na Vercel. Desde 09/12, a Production da Vercel lê a **homologação**, de propósito (ADR-076) |
+| **No ar** | na `main` **e** publicado na Vercel. A coluna Evidência separa **código/CI** (o que o repositório e o CI provam) de **publicação/configuração** (o que está de fato no deploy ou no painel; quase sempre **declarado** pelo Alfredo, porque o Claude Code não abre a Vercel). Desde 09/12, a Production da Vercel lê a **homologação**, de propósito (ADR-076) |
+| **No repositório** | implementado na `main` (código, script ou teste), **sem prova de publicação nem de execução no banco** |
 | **Homologação** | aplicado no banco de homologação (`lyxlfhoajxqsdxodlqph`) por migration e wrapper |
 | **Em PR** | código ou script num PR aberto, **sem merge** |
 | **Plano** | documento aprovado ou em revisão; nada implementado |
@@ -24,16 +25,16 @@
 | **Hipótese** | ideia registrada, sem decisão |
 | **Não iniciado** | está na v3.6, sem plano próprio ainda |
 
-## 2. Estado por funcionalidade (09/12/2026)
+## 2. Estado por funcionalidade (09/12/2026; revisto em 10/12)
 
 ### 2.1 Site e cardápio
 
 | Funcionalidade | Estado | Evidência | Data | Próximo passo |
 |---|---|---|---|---|
-| Cardápio digital e pedido pelo WhatsApp (porte da v5) | **No ar** | `main` `5498725`; régua do `verificar` (CLAUDE.md, "Referência v5") | 09/12 | — |
-| Leitura do cardápio do Supabase (`public.*`), com o `cardapio.json` de reserva | **No ar** | `src/lib/dados.ts`; CI do `bfffce7` sem a linha do fallback (ADR-076) | 09/12 | — |
-| Log do fallback só com textos estáticos | **Em PR** | #92 (`da8bb82`); 382 testes, Gemini aprovado | 09/12 | merge pelo Alfredo |
-| O E2E e o CI reprovam se o cardápio vier do `cardapio.json` (TEST-12) | **Em PR** | #96 (`e2174d0`) | 09/12 | merge pelo Alfredo |
+| Cardápio digital e pedido pelo WhatsApp (porte da v5) | **No ar** | **Código/CI:** `main` `2320cac`; régua do `verificar` (CLAUDE.md, "Referência v5"). **Publicação:** deploy de Production da Vercel a cada merge (regra 10); o Claude Code não conferiu o deploy | 10/12 | — |
+| Leitura do cardápio do Supabase (`public.*`), com o `cardapio.json` de reserva | **No ar** | **Código/CI:** `src/lib/dados.ts`; CI do `bfffce7` sem a linha do fallback, contra a homologação. **Publicação/configuração:** build de Production e de Preview sem a linha do fallback, **declarado** pelo Alfredo (ADR-064, 09/12 e 10/12); a Production lê a homologação (ADR-076) | 10/12 | — |
+| Log do fallback só com textos estáticos | **No ar** (código) | **Código/CI:** #92 mergeado, `3b56d1c`. **Publicação:** deploy do merge, não conferido pelo Claude Code | 10/12 | — |
+| O E2E e o CI reprovam se a linha do fallback aparecer nos logs capturados (TEST-12) | **Em PR** | #96 (`f5ed6fa`): `StringDecoder` por fluxo e garantia estreitada (parecer do ChatGPT, 10/12). O caminho sem variáveis do Supabase é coberto pelo TEST-6/TEST-11 | 10/12 | nova auditoria e merge pelo Alfredo |
 | Marcas de conflito reprovam no `npm test` (TEST-13) | **No ar** | #94, `5498725` | 09/12 | — |
 | Cálculo de preço, cupom, frete e horário no navegador (`src/lib`) | **No ar** | `src/lib/checkout.ts`, `pricing.ts`, `hours.ts`; `npm run equivalencia` contra a v5 | — | sai para o servidor com o ARQ-07 |
 
@@ -43,22 +44,24 @@
 |---|---|---|---|---|
 | Fase 1: migrations `20261203200001` a `…005` | **Homologação** | ADR-065 (E2E 127/127 contra a homologação); deriva corrigida (#80, ADR-064) | 05/12 | produção pela PROD-01 |
 | `public.fn_cotar_pedido` (migration `…004`) | **Homologação** | ADR-065 | 05/12 | a função web (2.3) |
-| Políticas de RLS do `public` iguais às migrations | **Homologação**, conferido | leitura do `pg_policies` pelo Alfredo, **zero diferenças** em 33 políticas (#93, `220cdcb`; ADR-077) | 09/12 | seção "2e" da `conferir`, fatia própria |
-| Ação `deriva` (SEG-03), fatia 1 | **No ar** (no repositório) | #83, `d0bbe12`; `testar-deriva.sh` 43/43 | 09/12 | fatia 2 só depois do merge do #89 |
+| Políticas de RLS do `public` iguais às migrations | **Homologação**, conferido | leitura do `pg_policies` pelo Alfredo, **zero diferenças** em 33 políticas (#93 mergeado, `2320cac`; ADR-077) | 09/12 | seção "2e" da `conferir`, fatia própria |
+| Ação `deriva` (SEG-03), fatia 1 | **No repositório** | **Código/CI:** #83, `d0bbe12`; `testar-deriva.sh` 43/43, local e no CI. **Não prova** execução da ação contra um banco real | 10/12 | fatia 2 só depois que o Alfredo avisar o merge do #89 |
 | Leitura pública de `cupons` pelo `anon` | **Gate temporário** | migration `20261005120000`; D3 do ARQ-07 | 09/12 | revogar na SEG-02 |
 | Fase de produção (PROD-01): plano v4 | **Plano** (mergeado) | #78, `1d5f9b5`; escrita bloqueada até as cópias do ADR-066 | 09/12 | — |
-| PROD-01, etapa 1: inventário só de leitura (`producao.sh inventario`) | **Em PR**, **não executado** | #95 (`27bb302`); `testar-producao.sh` 55/55 e `testar-inventario-pg.sh` 18/18, só locais | 09/12 | auditoria do ChatGPT, merge, 3.4 preenchida e OK do Alfredo |
+| PROD-01, etapa 1: inventário só de leitura (`producao.sh inventario`) | **Em PR**, **não executado** | #95 (`6f1b22d`, sincronizado com a `main`; conteúdo igual ao `27bb302` auditado e liberado); `testar-producao.sh` 55/55 e `testar-inventario-pg.sh` 18/18, só locais | 09/12 | auditoria do ChatGPT, merge, 3.4 preenchida e OK do Alfredo |
 | Backup da produção (ADR-066) | **Declarado**, não verificado | integridade do pacote cifrado no Drive declarada pelo Alfredo, método não informado (ADR-066, 09/12) | 09/12 | ensaio de restauração; tirar a pasta de projetos do backup do Drive |
 
 ### 2.3 Preço no servidor (ARQ-07)
 
 | Funcionalidade | Estado | Evidência | Data | Próximo passo |
 |---|---|---|---|---|
-| `fn_cotar_pedido_web` (migration `…006`), rota `POST /api/pedido/cotar` | **Plano** | #87 (`80ecb2f`), decisões D1 a D13 | 09/12 | conferência do ChatGPT e PRs da seção 12 |
+| `fn_cotar_pedido_web` (migration `…006`), rota `POST /api/pedido/cotar` | **Plano** | #87 (`3f0c10f`), decisões D1 a D13 | 09/12 | conferência do ChatGPT e PRs da seção 12 |
 | Relógio só do servidor (D12) | **Plano** | #87, §2.2 | 09/12 | junto com a 200006 |
 | Limitador sem IP (global 300/min; sessão; D7 a D10) | **Plano** | #87, §3.1 | 09/12 | migration do limitador |
 | Cupom parametrizável por loja (D13) | **Especificação** | #87, §2.3; perguntas 6 e 7 ao dono (§11.1) | 09/12 | confirmação da pizzaria; fatia de cupons com a SEG-02 |
-| Categorias de cupom: Pizza, Refrigerante e Delivery | **Especificação** | #87, §2.3 (`6ae3f34`); perguntas 1, 2, 5, 6 e 7 abertas em múltipla escolha (§11.1) | 09/12, noite | respostas da pizzaria; 10ª pizza grátis é o FID-01, não cupom; CPF fora do modelo |
+| Categorias de cupom: Pizza, Refrigerante e Delivery | **Especificação** (proposta do Alfredo, não confirmada pela pizzaria) | #87, §2.3 e §11.1 | 09/12, noite | confirmação da pizzaria; 10ª pizza grátis é o FID-01, não cupom; CPF fora do modelo |
+| Regras de cupom declaradas pelo Alfredo (pizza de maior valor, só desconto no refrigerante, validade, pedido mínimo, combos fora) | **Especificação** (origem e confirmação da pizzaria **pendentes**) | #87, §2.4 (`3f0c10f`); `CHECK` de 1 a 99 só como proposta | 10/12 | confirmação da pizzaria; fatia de cupons com a SEG-02 |
+| Taxa de R$ 0,99 como remuneração do desenvolvedor | **Declaração do Alfredo** | #87, §2.5; ADR-071 e HOST-01 §1.1 | 10/12 | acordo escrito com a pizzaria e tratamento contábil com o contador do Alfredo |
 | `is_admin()` sem `EXECUTE` para o `anon` | **Não iniciado** (só o card) | card SEG-04; o PR #9 não será mergeado como está | 09/12, noite | migration na sequência, pgTAP e lista fechada da PROD-01 |
 | Limite de uso de cupom | **Fora do ARQ-07** | #87, §2.3 | 09/12 | modelo de pedidos e ADM-CUPONS |
 
@@ -68,14 +71,14 @@
 |---|---|---|---|---|
 | Login do admin e edição da loja (`/admin/login`, `/admin/loja`) | **No ar** | `src/app/admin/`; motivo do erro só no log do servidor (#90, `1068d14`) | 09/12 | — |
 | Painel novo no app (DES-45) | **Plano** | #91 | 07/12 | em fatias, depois do login da homologação (D5) e do experimento da HOST-01 (ordem do ADR-070) |
-| Bairros: tela e ativação por script (ADM-BAIRROS) | **Plano** | #89 (`478f997`); teto de R$ 50 no banco e alerta acima de R$ 18 (ADR-074) | 09/12 | auditoria do ChatGPT e merge |
+| Bairros: tela e ativação por script (ADM-BAIRROS) | **Plano** (na `main`) | #89 mergeado, `2a28532`; teto de R$ 50 no banco e alerta acima de R$ 18 (ADR-074) | 10/12 | fatias de implementação, com OK |
 | Cupons no painel (ADM-CUPONS) | **Card** | `KANBAN.md` (item 8 da ordem de 09/12) | 09/12 | — |
 
 ### 2.5 Ambiente, testes e hospedagem
 
 | Funcionalidade | Estado | Evidência | Data | Próximo passo |
 |---|---|---|---|---|
-| Variáveis da Vercel por escopo (D5, VERCEL-ENV) | **Production fechado; Preview pendente** | prints de 16:22 (só nomes) e log do build sem a linha do fallback, **declarado** (ADR-064, 09/12) | 09/12 | publicável também em Preview, `ANON_KEY` removida e um build de preview sem a linha |
+| Variáveis da Vercel por escopo (D5, VERCEL-ENV) | **Fechado** em Production e Preview (**declaração do Alfredo**) | **Configuração:** publicável em Production, Preview e Development; `NEXT_PUBLIC_SUPABASE_ANON_KEY` removida; busca por "indisponível" no log completo do build de preview sem resultado. Tudo **declarado** pelo Alfredo (ADR-064, 09/12 e 10/12). **Código/CI:** o app lê a publicável e só cai na `ANON_KEY` se ela faltar; o TEST-12 (#96) vai reprovar o CI se a linha aparecer | 10/12 | — |
 | E2E contra a homologação (TEST-4, 6, 7, 8 e 11) | **No ar** | #79, #81, #86, #90; CI na homologação | 09/12 | — |
 | App local contra a homologação (`npm run dev:homolog`) | **No ar** | #90 | 09/12 | — |
 | Hospedagem fora da Vercel Hobby (HOST-01) | **Plano** | #88, `4b66742`: Cloudflare Workers como candidata; Netlify descartada | 09/12 | experimento (§6 do documento) |
