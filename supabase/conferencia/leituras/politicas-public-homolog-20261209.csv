@@ -1,0 +1,34 @@
+tablename,policyname,cmd,roles,permissive,qual,with_check
+admins,admin vê a própria linha,SELECT,{authenticated},PERMISSIVE,(user_id = ( SELECT auth.uid() AS uid)),null
+bairros,admin altera,UPDATE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),( SELECT is_admin() AS is_admin)
+bairros,admin apaga,DELETE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),null
+bairros,admin insere,INSERT,{authenticated},PERMISSIVE,null,( SELECT is_admin() AS is_admin)
+bairros,leitura pública,SELECT,"{anon,authenticated}",PERMISSIVE,true,null
+categorias,admin altera,UPDATE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),( SELECT is_admin() AS is_admin)
+categorias,admin apaga,DELETE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),null
+categorias,admin insere,INSERT,{authenticated},PERMISSIVE,null,( SELECT is_admin() AS is_admin)
+categorias,leitura pública,SELECT,"{anon,authenticated}",PERMISSIVE,true,null
+cupons,admin altera,UPDATE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),( SELECT is_admin() AS is_admin)
+cupons,admin apaga,DELETE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),null
+cupons,admin insere,INSERT,{authenticated},PERMISSIVE,null,( SELECT is_admin() AS is_admin)
+cupons,leitura pública,SELECT,"{anon,authenticated}",PERMISSIVE,true,null
+grupos_opcoes,admin altera,UPDATE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),( SELECT is_admin() AS is_admin)
+grupos_opcoes,admin apaga,DELETE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),null
+grupos_opcoes,admin insere,INSERT,{authenticated},PERMISSIVE,null,( SELECT is_admin() AS is_admin)
+grupos_opcoes,leitura pública,SELECT,"{anon,authenticated}",PERMISSIVE,true,null
+horarios,admin altera,UPDATE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),( SELECT is_admin() AS is_admin)
+horarios,admin apaga,DELETE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),null
+horarios,admin insere,INSERT,{authenticated},PERMISSIVE,null,( SELECT is_admin() AS is_admin)
+horarios,leitura pública,SELECT,"{anon,authenticated}",PERMISSIVE,true,null
+loja,admin altera,UPDATE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),( SELECT is_admin() AS is_admin)
+loja,admin apaga,DELETE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),null
+loja,admin insere,INSERT,{authenticated},PERMISSIVE,null,( SELECT is_admin() AS is_admin)
+loja,leitura pública,SELECT,"{anon,authenticated}",PERMISSIVE,true,null
+opcoes,admin altera,UPDATE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),( SELECT is_admin() AS is_admin)
+opcoes,admin apaga,DELETE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),null
+opcoes,admin insere,INSERT,{authenticated},PERMISSIVE,null,( SELECT is_admin() AS is_admin)
+opcoes,leitura pública,SELECT,"{anon,authenticated}",PERMISSIVE,true,null
+produtos,admin altera,UPDATE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),( SELECT is_admin() AS is_admin)
+produtos,admin apaga,DELETE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),null
+produtos,admin insere,INSERT,{authenticated},PERMISSIVE,null,( SELECT is_admin() AS is_admin)
+produtos,leitura pública,SELECT,"{anon,authenticated}",PERMISSIVE,true,null
