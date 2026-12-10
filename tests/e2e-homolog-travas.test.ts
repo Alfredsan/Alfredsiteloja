@@ -29,6 +29,7 @@ const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-homolog-'));
 fs.mkdirSync(path.join(TMP, 'scripts'));
 fs.copyFileSync(path.resolve('scripts/e2e-homolog.mjs'), path.join(TMP, 'scripts/e2e-homolog.mjs'));
 fs.copyFileSync(path.resolve('scripts/alvo-supabase.mjs'), path.join(TMP, 'scripts/alvo-supabase.mjs'));   // refs (#90)
+fs.copyFileSync(path.resolve('scripts/saida-servidor.mjs'), path.join(TMP, 'scripts/saida-servidor.mjs'));   // TEST-12
 fs.copyFileSync(path.resolve('scripts/ficha-e2e.mjs'), path.join(TMP, 'scripts/ficha-e2e.mjs'));   // ficha da deriva (SEG-03, fatia 2)
 fs.writeFileSync(path.join(TMP, '.env.local'), [
   `NEXT_PUBLIC_SUPABASE_URL=https://${P}.supabase.co`, `NEXT_PUBLIC_SUPABASE_ANON_KEY=${jwt({ role: 'anon', ref: P })}`,
