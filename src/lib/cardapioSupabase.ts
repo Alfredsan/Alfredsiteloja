@@ -135,23 +135,87 @@ type Buscar = (url: string, init?: RequestInit & { next?: { revalidate?: number;
 /** Busca as 5 tabelas em paralelo e monta o cardápio. Lança erro se algo falhar
  *  ou se o banco estiver vazio — quem chama decide o que fazer (dados.ts usa o
  *  cardápio salvo no projeto). */
+/* Diagnóstico do fallback (09/12, decisão do Alfredo): o erro e o log só levam TEXTOS ESTÁTICOS, escolhidos pelo
+   status HTTP, pela tabela (das CONSULTAS acima) e pelo `code` do PostgREST. Do corpo da resposta só se lê o `code`, e só
+   se ele tiver o formato de um SQLSTATE ou de um PGRSTnnn; `message`, `details` e `hint` nunca são lidos (podem trazer
+   valores de linhas ou a chave). Falha de rede e resposta que não é JSON também viram texto fixo, sem a mensagem
+   original (que pode trazer o endereço). */
+const CODIGO_POSTGREST = /^(?:[0-9A-Z]{5}|PGRST\d{3})$/;
+const TEXTO_POR_CODIGO: Readonly<Record<string, string>> = {
+  '42501': 'sem permissão: falta GRANT ou política para o papel',
+  '42P01': 'tabela não existe',
+  '42703': 'coluna não existe (esquema atrasado?)',
+  PGRST106: 'schema não exposto na API',
+  PGRST204: 'coluna não encontrada no cache do esquema',
+  PGRST205: 'tabela não encontrada no cache do esquema',
+  PGRST301: 'JWT inválido',
+  PGRST303: 'JWT com claims inválidas',
+};
+
+export type TipoFalhaCardapio = 'http' | 'rede' | 'resposta' | 'vazio';
+/** Falha conhecida da leitura do cardápio; a `message` é sempre um texto estático (ver acima). */
+export class ErroCardapio extends Error {
+  constructor(readonly tipo: TipoFalhaCardapio, mensagem: string,
+              readonly status?: number, readonly tabela?: string, readonly codigo?: string) {
+    super(mensagem);
+    this.name = 'ErroCardapio';
+  }
+}
+
+/** Só o `code` do corpo de erro, se tiver o formato esperado; nada mais do corpo é lido. */
+export function codigoDoErroPostgrest(corpo: string): string | undefined {
+  let json: unknown;
+  try { json = JSON.parse(corpo.slice(0, 4000)); } catch { return undefined; }
+  if (!json || typeof json !== 'object' || Array.isArray(json)) return undefined;
+  const { code } = json as Record<string, unknown>;
+  return typeof code === 'string' && CODIGO_POSTGREST.test(code) ? code : undefined;
+}
+
+/** Texto estático para um status e um código (este, já validado por `codigoDoErroPostgrest`). */
+export function textoDaFalha(status: number, codigo?: string): string {
+  if (codigo) return TEXTO_POR_CODIGO[codigo] ? `${codigo}: ${TEXTO_POR_CODIGO[codigo]}` : `${codigo}: código sem texto mapeado`;
+  if (status === 401) return 'sem código: provável chave inválida';
+  if (status === 404) return 'sem código: rota ou tabela não encontrada';
+  if (status >= 500) return 'sem código: erro no servidor do Supabase';
+  return 'sem código';
+}
+
+/** Linha do log do fallback: a `message` de um ErroCardapio (estática) ou um texto fixo para qualquer outro erro. */
+export function descreverFalhaCardapio(erro: unknown): string {
+  return erro instanceof ErroCardapio ? erro.message : 'erro inesperado ao montar o cardápio';
+}
+
 export async function buscarCardapioSupabase(url: string, chave: string, buscar: Buscar = fetch): Promise<Cardapio> {
   const base = url.replace(/\/+$/, '');
   const pegar = async (consulta: string) => {
-    const resp = await buscar(`${base}/rest/v1/${consulta}`, {
-      headers: { apikey: chave, Authorization: `Bearer ${chave}`, Accept: 'application/json' },
-      /* Next.js guarda a resposta por 60 s; a edição no painel invalida a etiqueta 'cardapio'. */
-      next: { revalidate: 60, tags: ['cardapio'] },
-    });
-    if (!resp.ok) throw Object.assign(new Error(`Supabase respondeu ${resp.status} em ${consulta.split('?')[0]}`), { status: resp.status });
-    return resp.json();
+    const tabela = consulta.split('?')[0];
+    let resp: Response;
+    try {
+      resp = await buscar(`${base}/rest/v1/${consulta}`, {
+        headers: { apikey: chave, Authorization: `Bearer ${chave}`, Accept: 'application/json' },
+        /* Next.js guarda a resposta por 60 s; a edição no painel invalida a etiqueta 'cardapio'. */
+        next: { revalidate: 60, tags: ['cardapio'] },
+      });
+    } catch {
+      throw new ErroCardapio('rede', `falha de rede ao buscar ${tabela}`, undefined, tabela);
+    }
+    if (!resp.ok) {
+      const codigo = codigoDoErroPostgrest(await resp.text().catch(() => ''));
+      throw new ErroCardapio('http', `Supabase respondeu ${resp.status} em ${tabela} (${textoDaFalha(resp.status, codigo)})`,
+        resp.status, tabela, codigo);
+    }
+    try {
+      return await resp.json();
+    } catch {
+      throw new ErroCardapio('resposta', `resposta de ${tabela} não é JSON`, resp.status, tabela);
+    }
   };
   const [categorias, loja, horarios, bairros, cupons] = await Promise.all([
     pegar(CONSULTAS.categorias), pegar(CONSULTAS.loja), pegar(CONSULTAS.horarios),
     pegar(CONSULTAS.bairros), pegar(CONSULTAS.cupons),
   ]);
   if (!Array.isArray(categorias) || !categorias.length || !Array.isArray(loja) || !loja.length) {
-    throw new Error('Supabase: cardápio vazio (sem categorias ou sem dados da loja)');
+    throw new ErroCardapio('vazio', 'Supabase: cardápio vazio (sem categorias ou sem dados da loja)');
   }
   return montarCardapio({ categorias, loja, horarios, bairros, cupons });
 }
