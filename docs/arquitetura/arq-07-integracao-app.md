@@ -14,6 +14,16 @@
 >   valor, pedido mínimo e ativo entram na cotação; o **limite de uso fica fora do ARQ-07** (seção 2.3, D13);
 > - perguntas 6 e 7 ao dono (seção 11.1).
 >
+> **Revisão de 10/12 (ajustes do parecer do ChatGPT, respostas do Alfredo; ADR-080 do cofre):**
+> - **D13 atualizada** (seção 11): categoria **Bebida** (`categoria_produto = 'bebida'`, sem migration) e **validade obrigatória**,
+>   conforme a seção 2.4;
+> - `CUPOM_INVALIDO` e `CUPOM_PEDIDO_MINIMO` continuam **propostas de código** (seção 9); nenhum dos dois existe hoje no banco ou no app;
+> - **GATE DA COBRANÇA REAL:** falta a confirmação da pizzaria e o tratamento contábil da taxa de R$ 0,99. Não bloqueia o
+>   desenvolvimento; bloqueia a primeira cobrança real (seção 2.5);
+> - **CI deste PR: instabilidade pendente.** Na rodada do head `bd193ea` (10/12), o E2E falhou uma vez no teste da mola da barra
+>   de progresso (`tests/e2e/barra-progresso.spec.ts:62`, perfil celular, linha 67) e passou na repetição do job. **Causa não
+>   determinada**; card **TEST-14** (estabilizar o teste, sem alterá-lo agora). A rodada **não** conta como aprovação limpa.
+>
 > **Revisão de 10/12 (manhã), decisões do Alfredo (ADR-080 do cofre); para revisão do ChatGPT:**
 > - as regras de cupom passam a ser **decisão do produto (Alfredo, 10/12; sem confirmação da pizzaria registrada)**. As perguntas 1, 2, 5, 6 e 7 ao dono ficam **fechadas como decididas**
 >   (seção 11.1);
@@ -326,7 +336,7 @@ servidor do banco.
 | `ativo` | existe | inativo dá `CUPOM_INVALIDO` |
 | `validade` (`valido_ate`) | **não existe**; hoje há `vigente_de` (coluna da staging); **obrigatória** (decisão do produto, 10/12) | fora da validade, `CUPOM_INVALIDO`, julgado pelo relógio do servidor (seção 2.2) |
 
-- As colunas novas (`categoria`, `pedido_minimo` e, se confirmada, a validade) entram por migration **na fatia de
+- As colunas novas (`categoria`, `pedido_minimo` e a validade `valido_ate`, obrigatória desde 10/12) entram por migration **na fatia de
   cupons, junto com a SEG-02 e os `CHECK`s da D11**, não na migration 200006.
 - Tudo o que muda o resultado entra na `versao_dados` (seção 2).
 
@@ -440,7 +450,7 @@ duas idas ao banco, a regra do frete e do cupom em TypeScript (contra o ADR-042)
   - linha de combo **fica fora da base** de qualquer cupom de produto;
   - as escolhas dentro dela nunca viram linha de pizza ou de refrigerante.
 - **Cupom sem item elegível (decisão do Alfredo, 10/12, manhã; para revisão do ChatGPT):** um pedido com cupom de Pizza
-  ou de Refrigerante e nenhuma linha elegível dá `CUPOM_INVALIDO`, com **mensagem fixa**. **Nunca** há desconto zero
+  ou de Bebida e nenhuma linha elegível dá `CUPOM_INVALIDO`, com **mensagem fixa**. **Nunca** há desconto zero
   silencioso. Vale também para o Delivery na retirada.
 - **Testes:**
   - pgTAP: só combo + cupom Pizza dá `CUPOM_INVALIDO`;
@@ -476,6 +486,11 @@ duas idas ao banco, a regra do frete e do cupom em TypeScript (contra o ADR-042)
 
 **Sem acordo escrito nem tratamento contábil definido nesta etapa** (decisão do Alfredo). Este plano não dá orientação
 jurídica nem fiscal.
+
+**GATE DA COBRANÇA REAL (10/12, parecer do ChatGPT aceito pelo Alfredo):** a taxa de R$ 0,99 **não é cobrada de cliente real**
+antes de haver (1) **confirmação da pizzaria** registrada e (2) **tratamento contábil** definido para ela. O gate **não bloqueia o
+desenvolvimento**: a cotação, os testes e a homologação seguem com a taxa como está. Ele entra nos critérios da PROD-01 (seção 10)
+como item a conferir antes da primeira cobrança real.
 
 **No desenho:**
 - a cotação **continua devolvendo a taxa como componente separado**, e a conta do cupom **não muda**;
@@ -1129,7 +1144,7 @@ gerado por script e revisado no PR, com:
 | `CATEGORIAS_MISTURADAS` | A tela não deixa; se vier, é deriva de dados ou carrinho adulterado | "Essa combinação de sabores não está disponível." | Log de alerta |
 | `SABORES_ACIMA_DO_LIMITE`, `SELECAO_INVALIDA`, `OPCAO_REPETIDA` | Idem | "Revise as escolhas deste item." | Log |
 | `ITENS_DEMAIS`, `QUANTIDADE_INVALIDA`, `SELECOES_DEMAIS` | Pedido grande | "Pedidos com mais de 30 itens ou 20 unidades de um item são feitos direto com a loja." e botão "Falar com a loja" (WhatsApp sem total) | A tela já confere antes de chamar |
-| `PEDIDO_MINIMO`, `BAIRRO_INVALIDO`, `MODALIDADE_INDISPONIVEL`, `LOJA_FECHADA`, `AGENDAMENTO_INVALIDO`, `CUPOM_INVALIDO` | Regras da loja | As mensagens que a tela já tem para esses casos | Log comum |
+| `PEDIDO_MINIMO`, `BAIRRO_INVALIDO`, `MODALIDADE_INDISPONIVEL`, `LOJA_FECHADA`, `AGENDAMENTO_INVALIDO`; `CUPOM_INVALIDO` (**proposta de código**, para revisão do ChatGPT: não existe hoje no banco nem no app) | Regras da loja | As mensagens que a tela já tem para esses casos | Log comum |
 | `CUPOM_PEDIDO_MINIMO` (10/12, decisão do Alfredo; proposta de código, para revisão do ChatGPT) | Pedido abaixo do mínimo do cupom | Mensagem própria, de texto fixo, com o valor mínimo do cupom | Log comum |
 | `ENTRADA_INVALIDA`, `LOJA_INVALIDA`, `CANAL_INVALIDO`, 400 | Defeito do app ou adulteração | "Não deu para conferir o pedido. Recarregue a página." | Log de alerta |
 | 503 `COTACAO_INDISPONIVEL` (transitória), 500 `COTACAO_BLOQUEADA` (bloqueante) | Infra ou configuração, da cotação ou do limitador | Seção 4, passo 6, e tabelas 4.1 e 3.1.4 | Log com a classe |
@@ -1176,7 +1191,9 @@ A PROD-01 (plano no PR #78, ADR-062) **só começa** quando tudo isto estiver cu
     Nos dois modos: teste de baldes esparsos verde; o estouro (429) e a falha passageira (503 `LIMITE_INDISPONIVEL`) levando
     à "Estimativa" sem bloquear o envio (D7); o erro de configuração do limitador bloqueando (500); teste de classificação
     da seção 3.1.4 verde.
-13. **OK do Alfredo** para a PROD-01, por escrito.
+13. **Gate da cobrança real (10/12):** antes da primeira cobrança real da taxa de R$ 0,99, confirmação da pizzaria registrada
+    e tratamento contábil definido (seção 2.5). Não bloqueia o desenvolvimento nem a homologação.
+14. **OK do Alfredo** para a PROD-01, por escrito.
 
 ## 11. Decisões pedidas ao Alfredo
 
@@ -1195,7 +1212,7 @@ Decididas pelo Alfredo em 06/12, depois do parecer do ChatGPT (GOV-01):
 | D9 | (Gemini, 09/12) O limite global vem do ambiente ou fica na função? | **Decidida pelo Alfredo (09/12):** **fixo na função**, em constantes versionadas, como os outros limites; o ambiente não alimenta limites. **Global = 300 por minuto** (manhã de 09/12). Revisão prevista depois da primeira medição de tráfego real; mudança só por migration (seções 3.1.1 e 3.1.3). |
 | D11 | (Gemini, 09/12) Cupom maior que o subtotal | **Regra do Alfredo (09/12, manhã, corrigida); **decisão do produto (Alfredo, 10/12; sem confirmação da pizzaria registrada)**:** o desconto nunca passa do subtotal dos itens; frete e taxa de serviço (0,99) não são descontáveis (piso = frete + taxa, como hoje). `CHECK`s em `catalogo.cupons` (percentual 0 a 100, valor fixo >= 0) obrigatórios na fatia de cupons com a SEG-02. Card CUP-01 (mensagem do WhatsApp com teto). Seção 2.1 e paridade 8.2 (P-CUP-1 a 3). |
 | D12 | (Alfredo, 09/12, tarde) De onde vem o "agora" da cotação? | **Só do servidor:** nenhum campo da requisição escolhe "agora". O `p_agora` sai da `fn_cotar_pedido_web`; o tempo vem de `public.fn_cotacao_agora()`, trocada só no banco local dos testes. A rota tem esquema estrito (campo desconhecido = 400). Seção 2.2. |
-| D13 | (Alfredo, 09/12, tarde) Cupom parametrizável | **decisão do produto (Alfredo, 10/12; sem confirmação da pizzaria registrada):** por loja, com categoria, pedido mínimo e ativo. Na cotação entram `categoria`, `tipo`, `valor`, `pedido_minimo`, `ativo` e, se a pizzaria confirmar, a validade. **Categorias (09/12, noite; decisão do produto em 10/12): Pizza (percentual), Refrigerante e Delivery (frete grátis ou desconto fixo só no frete, nunca acima do frete: regra própria do Alfredo).** **10/12, regras de cupom = decisão do produto (Alfredo, 10/12; sem confirmação da pizzaria registrada) (seção 2.4):** Pizza só na pizza de maior valor (uma unidade, teto no preço dela); Refrigerante só desconto, sem item grátis; `CHECK` de 1 a 99 nos cupons de produto; Refrigerante só `categoria_produto = 'refrigerante'` (bloqueada: o valor não existe no `catalogo`); sem item elegível = `CUPOM_INVALIDO` com mensagem fixa; pedido mínimo do cupom com mensagem própria; validade obrigatória, com 30 dias, 50 usos e R$ 30,00 só como sugestões do painel; pedido mínimo sobre o subtotal de produtos antes do desconto; combos e itens de combo fora; limites de uso fora do ARQ-07. Taxa de 0,99: regra de produto, cobrada do cliente final, sem mensalidade ao lojista, em linha separada e nunca descontada; sem acordo escrito nem tratamento contábil definido nesta etapa (seção 2.5). A 10ª pizza grátis é o FID-01, não cupom. Taxa de 0,99 e qualquer taxa de pagamento nunca descontadas. CPF fora do modelo. Um cupom por pedido; desconto só no valor da categoria; frete e taxa (0,99) nunca descontados por cupom de produto; o Delivery abate só o frete. **O limite de uso não entra no ARQ-07** (a cotação é sem memória e não consome cupom): depende do modelo de pedidos e do ADM-CUPONS, e o limite por cliente também da identificação do cliente e da LGPD. Multi-tenant = só `loja_id`; SaaS segue hipótese (ADR-071). Seção 2.3. |
+| D13 | (Alfredo, 09/12, tarde) Cupom parametrizável | **decisão do produto (Alfredo, 10/12; sem confirmação da pizzaria registrada):** por loja, com categoria, pedido mínimo e ativo. Na cotação entram `categoria`, `tipo`, `valor`, `pedido_minimo`, `ativo` `valido_ate` (**validade obrigatória**, seção 2.4). **Categorias (09/12, noite; decisão do produto em 10/12; Bebida em 10/12, madrugada): Pizza (percentual), Bebida e Delivery (frete grátis ou desconto fixo só no frete, nunca acima do frete: regra própria do Alfredo).** **10/12, regras de cupom = decisão do produto (Alfredo, 10/12; sem confirmação da pizzaria registrada) (seção 2.4):** Pizza só na pizza de maior valor (uma unidade, teto no preço dela); Bebida só desconto, sem item grátis; `CHECK` de 1 a 99 nos cupons de produto; **Bebida = `categoria_produto = 'bebida'`, sem migration**, rótulo "Bebida" no painel (hoje as 12 bebidas são refrigerantes; gate de marcador próprio por migration nova antes de bebida que não seja refrigerante ou de tela de produtos, seção 2.4 b); sem item elegível = `CUPOM_INVALIDO` com mensagem fixa; pedido mínimo do cupom com mensagem própria; validade obrigatória, com 30 dias, 50 usos e R$ 30,00 só como sugestões do painel; pedido mínimo sobre o subtotal de produtos antes do desconto; combos e itens de combo fora; limites de uso fora do ARQ-07. Taxa de 0,99: regra de produto, cobrada do cliente final, sem mensalidade ao lojista, em linha separada e nunca descontada; sem acordo escrito nem tratamento contábil definido nesta etapa; **gate da cobrança real**, que não bloqueia o desenvolvimento (seção 2.5). Códigos `CUPOM_INVALIDO` e `CUPOM_PEDIDO_MINIMO`: **propostas** (seção 9). A 10ª pizza grátis é o FID-01, não cupom. Taxa de 0,99 e qualquer taxa de pagamento nunca descontadas. CPF fora do modelo. Um cupom por pedido; desconto só no valor da categoria; frete e taxa (0,99) nunca descontados por cupom de produto; o Delivery abate só o frete. **O limite de uso não entra no ARQ-07** (a cotação é sem memória e não consome cupom): depende do modelo de pedidos e do ADM-CUPONS, e o limite por cliente também da identificação do cliente e da LGPD. Multi-tenant = só `loja_id`; SaaS segue hipótese (ADR-071). Seção 2.3. |
 | D10 | (Gemini, 09/12) O teste da virada do minuto depende do relógio? | **Decidida pelo Alfredo (09/12):** **não**; o teste injeta o tempo (`limites.janela_atual()` trocada no banco local, relógio por parâmetro na rota). L14 a L17. |
 
 Decisão de 07/12 (Alfredo), já aplicada:
