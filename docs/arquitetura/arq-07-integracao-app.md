@@ -23,8 +23,11 @@
 >   constantes. O Alfredo corrige se a leitura estiver errada;
 > - **cupom sem item elegível:** `CUPOM_INVALIDO`, com mensagem fixa, sem desconto zero silencioso. **Pedido mínimo do cupom
 >   não atingido:** mensagem própria (`CUPOM_PEDIDO_MINIMO`, seção 2.4 d);
-> - **Refrigerante = só `categoria_produto = 'refrigerante'`:** decisão do Alfredo, mas **BLOQUEADA**. O `catalogo` **não
->   tem** esse valor; refrigerante, suco e outras bebidas são todos `bebida` (seção 2.4 b). Espera o Alfredo;
+> - **Refrigerante → categoria `bebida` (decisão do Alfredo, 10/12, madrugada; proposta do planejamento confirmada por
+>   ele):** sem migration no `catalogo`. A categoria do cupom é `bebida`, igual à `categoria_produto`, com rótulo "Bebida"
+>   no painel. Hoje isso equivale a refrigerante: no export da produção de 06/12 e na staging de 02/12, as 12 bebidas são
+>   todas refrigerantes. **Gate:** antes de cadastrar qualquer bebida que não seja refrigerante, ou de haver tela de
+>   produtos no painel, desenhar e aplicar um marcador próprio por migration nova (seção 2.4 b);
 > - **taxa de 0,99:** **regra de produto**. É cobrada do cliente final no checkout, sem mensalidade ao lojista, e aparece
 >   em linha separada. Não há **acordo escrito nem tratamento contábil definido nesta etapa** (decisão do Alfredo) (seção
 >   2.5);
@@ -293,7 +296,8 @@ servidor do banco.
 - **três categorias de cupom** (nomes de 09/12, noite):
   - **Pizza:** percentual sobre o valor das pizzas. Se vale sobre todas as pizzas do pedido ou sobre uma só é a
     pergunta 1 (seção 11.1). A **10ª pizza grátis** do fidelidade **não é cupom**: é o card FID-01;
-  - **Refrigerante:** a forma do desconto (percentual, valor fixo ou refrigerante grátis) é a pergunta 2;
+  - **Bebida** (era "Refrigerante"; 10/12, madrugada): só desconto no valor do item, sem item grátis; vale para
+    `categoria_produto = 'bebida'`, que hoje só tem refrigerantes (seção 2.4 b, com o gate);
   - **Delivery:** frete grátis ou desconto fixo **só no frete**. O desconto **nunca passa do frete**: regra do Alfredo,
     que não depende da pizzaria;
 - **um cupom por pedido**;
@@ -316,7 +320,7 @@ servidor do banco.
 |---|---|---|
 | `loja_id` | existe | o cupom só vale na loja da cotação (`CP-MATRIZ`) |
 | `categoria` | **não existe** | escolhe o valor sobre o qual o desconto incide (categoria de produto) ou o frete (Delivery) |
-| `tipo` | existe (`percentual`, `valor`, `frete`) | como calcula. Pizza: `percentual`. Delivery: `frete` (frete grátis) ou `valor` (desconto fixo, com teto no frete). Refrigerante: depende da pergunta 2; "refrigerante grátis" pediria um tipo novo |
+| `tipo` | existe (`percentual`, `valor`, `frete`) | como calcula. Pizza: `percentual`. Delivery: `frete` (frete grátis) ou `valor` (desconto fixo, com teto no frete). Bebida: `percentual` ou `valor`, sem item grátis (seção 2.4 b) |
 | `valor` | existe | percentual ou valor fixo, com os `CHECK`s da D11 |
 | `pedido_minimo` | **não existe** | abaixo dele, `CUPOM_PEDIDO_MINIMO`, com mensagem própria (decisão de 10/12; seção 2.4 d) |
 | `ativo` | existe | inativo dá `CUPOM_INVALIDO` |
@@ -379,24 +383,29 @@ duas idas ao banco, a regra do frete e do cupom em TypeScript (contra o ADR-042)
 - **Teto:** o desconto **nunca passa do preço dessa unidade**. Com o `CHECK` proposto em (b), ele é sempre menor.
 - **Pizza dentro de combo não conta** (regra e).
 
-**(b) Refrigerante: só desconto no valor do item, sem item grátis.**
-- O desconto incide no valor dos refrigerantes do pedido (soma das linhas de refrigerante fora de combo). Não existe
-  "refrigerante grátis".
-- **Decisão do Alfredo (10/12, manhã): o cupom de Refrigerante vale só para `categoria_produto = 'refrigerante'`;**
-  sucos e outras bebidas ficam de fora. **BLOQUEADA, aguardando o Alfredo:** esse valor **não existe** no `catalogo`.
-  - **Valores permitidos** de `categoria_produto` (`CHECK` da `20261203200001_catalogo_base.sql`): `pizza`, `borda`,
-    `bebida`, `adicional` e `combo`. Refrigerante, suco e outras bebidas seriam todos `bebida`.
-  - **Na staging de 02/12** (`07_produtos.csv`, só cadastro de produtos, sem dados de cliente): pizza 42, borda 3,
-    bebida 12, adicional 11 e combo 4.
-    - As 12 `bebida` são **todas refrigerantes** (Coca-Cola, Coca-Cola Zero e guaranás, de 350 ml a 2,5 L). Não há suco.
-    - `categoria_sabor` das bebidas: "Refrigerantes – lata e 600 ml" (3), "Refrigerantes – 1,5 L" (2), "Refrigerantes –
-      2 L e 2,5 L" (5) e vazio (2). `faixa_volume`: "lata/600 ml" (3), "1,5 L" (4) e "2 L/2,5 L" (5).
-  - **Caminhos possíveis, para o Alfredo escolher:**
-    1. acrescentar `refrigerante` ao `CHECK` por migration e reclassificar as 12 bebidas;
-    2. manter `bebida` e marcar o refrigerante por outra coluna;
-    3. outro.
-  - Nada é escrito antes da escolha.
-- **`CHECK` de 1 a 99 nos cupons de produto (Pizza e Refrigerante):** decisão do produto (10/12, manhã; antes era
+**(b) Bebida (era "Refrigerante"): só desconto no valor do item, sem item grátis.**
+- O desconto incide no valor das bebidas do pedido (soma das linhas de `categoria_produto = 'bebida'` fora de combo). Não
+  existe "bebida grátis".
+- **Decisão do Alfredo (10/12, madrugada; proposta do planejamento, confirmada por ele):**
+  - **sem migration no `catalogo`.** A categoria do cupom é `bebida`, igual à `categoria_produto` (valores permitidos
+    pelo `CHECK` da `20261203200001_catalogo_base.sql`: `pizza`, `borda`, `bebida`, `adicional` e `combo`), com rótulo
+    **"Bebida"** no painel;
+  - substitui a decisão de 10/12, manhã ("só `categoria_produto = 'refrigerante'`"), que estava bloqueada porque esse
+    valor não existe.
+- **Hoje `bebida` equivale a refrigerante:**
+  - **export da produção de 06/12** (`produtos_rows.sql`, só esse arquivo, SHA-256 conferido com o ADR-062 do cofre;
+    `public.produtos`, só cadastro): 23 produtos, **12 bebidas, todas refrigerantes**, nas categorias `c-lata` (3),
+    `c-15` (4) e `c-2l` (5):
+    - Coca-Cola 350 ml, Coca-Cola 600 ml, Coca-Cola Zero 600 ml;
+    - Coca-Cola 1,5 L, Coca-Cola Zero 1,5 L, Guaraná Antarctica 1,5 L, Guaraná Coroa 1,5 L;
+    - Coca-Cola 2 L, Coca-Cola Zero 2 L, Guaraná Antarctica 2 L, Guaraná Coroa / UAI 2 L, Coca-Cola 2,5 L;
+  - **staging de 02/12** (`07_produtos.csv`): as mesmas 12 `bebida`, todas refrigerantes. Não há suco nem água.
+- **Gate (antes de qualquer bebida que não seja refrigerante):** antes de cadastrar qualquer bebida que não seja
+  refrigerante (suco, água, cerveja…), **ou** de haver tela de produtos no painel, **desenhar e aplicar um marcador
+  próprio de refrigerante por migration nova** (valor novo no `CHECK`, outra coluna ou outro desenho, por ADR). Sem
+  isso, o cupom "Bebida" passaria a dar desconto também nessas bebidas. **Proposta, para a revisão do ChatGPT:** um teste da
+  fatia de cupons trava a lista de bebidas da seed, e uma bebida nova reprova até o gate ser cumprido.
+- **`CHECK` de 1 a 99 nos cupons de produto (Pizza e Bebida):** decisão do produto (10/12, manhã; antes era
   proposta).
   - Gratuidade total da pizza é do **FID-01**.
   - Frete grátis é o tipo `frete` do **Delivery**.
@@ -1201,7 +1210,7 @@ ficam abaixo como histórico.
 | Pergunta | Decisão (10/12) |
 |---|---|
 | 1. Pizza: sobre quais pizzas? | (b) **uma só, a de maior valor** (seção 2.4 a) |
-| 2. Refrigerante: como é o desconto? | **só desconto no valor do item, sem item grátis**; só `categoria_produto = 'refrigerante'` (**bloqueada**: o valor não existe no `catalogo`, seção 2.4 b) |
+| 2. Refrigerante: como é o desconto? | **só desconto no valor do item, sem item grátis**; categoria do cupom `bebida`, rótulo "Bebida", sem migration (10/12, madrugada); hoje só há refrigerantes; gate do marcador próprio antes de outra bebida ou da tela de produtos (seção 2.4 b) |
 | 5. Validade, limite de usos, pedido mínimo | validade **obrigatória**; pedido mínimo é **campo do cupom**; os números são editáveis no painel (30 dias, R$ 30,00 e 50 usos são sugestões); **limites de uso fora do ARQ-07** |
 | 6. Combos | (a) **combos e itens de combo fora** |
 | 7. Identificação do cliente | **fora do ARQ-07**: depende do modelo de pedidos e de identificação com gate de LGPD (base legal, retenção, exclusão). **CPF fora do modelo** |
@@ -1253,8 +1262,8 @@ gerado por outra IA, **não da pizzaria**. Ficam registradas só como **texto n�
 O texto integral não foi copiado para este documento, porque não vale como resposta.
 
 Desde 10/12, as seções 2.3 e 2.4 são decisão do produto (Alfredo; sem confirmação da pizzaria registrada). Nenhuma
-migration de cupom entra neste PR: a fatia de cupons vem em PR próprio, com a SEG-02, depois de decidido o valor de
-`categoria_produto` do refrigerante.
+migration de cupom entra neste PR: a fatia de cupons vem em PR próprio, com a SEG-02, com a categoria `bebida` para o cupom
+"Bebida" (decidida em 10/12, madrugada) e o gate da seção 2.4 b.
 
 ## 12. PRs previstos (cada um sem merge até o OK)
 
