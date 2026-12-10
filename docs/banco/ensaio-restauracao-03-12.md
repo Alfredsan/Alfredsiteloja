@@ -1,6 +1,18 @@
-# Ensaio de restauração do backup de 03/12 (RASCUNHO, NÃO EXECUTAR)
+# Ensaio de restauração do backup de 03/12
 
-> **Estado:** rascunho de roteiro, só documento. **Nada foi executado.** Pedido pelo Alfredo em 10/12 (madrugada).
+> **Atualização de 10/12, manhã:**
+> - **Liberado pelo Alfredo.** O roteiro existe e foi testado com backup **sintético** (seção 7). O ensaio de verdade
+>   espera o Alfredo informar a pasta dos arquivos de 03/12.
+> - **Correção do Alfredo: o dump de 03/12 é a ÚNICA cópia da produção.** O Supabase **não** gerencia backups da
+>   produção: o plano é Free, sem backup da plataforma (ADR-066 do cofre). O dump só existe no disco local do Alfredo.
+>   - **Risco:** perder esse disco perde a única cópia. Os arquivos têm dados reais, inclusive e-mails de admin.
+>   - **Recomendação:** fazer uma cópia **cifrada** fora da máquina **antes** de subir qualquer coisa ao Drive (nunca os
+>     `.sql` em claro), e conferir o hash do pacote baixado de volta.
+> - **Versão major:** sai da linha `Dumped from database version` do próprio `schema.sql`, que foi gerado pela
+>   produção. O inventário do #95 **nunca rodou na produção**, então não há leitura do `server_version` dela. O
+>   inventário roda sobre o restaurado e registra a versão local (seção `09`).
+>
+> **Estado original (10/12, madrugada):** rascunho de roteiro, só documento; nada executado.
 > **Depende de:** OK explícito do Alfredo **e** acesso à pasta do backup de 03/12, que hoje não está nesta máquina
 > (plano da PROD-01, `supabase/producao/plano-fase-producao.md`, item S1 da seção 9.2, no PR #95).
 > **Relação com o plano da PROD-01:**
@@ -132,3 +144,43 @@ sem dado real. Casos:
 2. PR com o roteiro e os testes da seção 5, **sem rodar** com o backup de verdade.
 3. OK do Alfredo e a pasta do backup montada.
 4. Ensaio de verdade e resumo no cofre.
+
+## 7. Roteiro implementado (10/12, manhã)
+
+**Arquivos:**
+- `scripts/banco-local/ensaio-restauracao.sh <backup> <evidência> [<export de 06/12>]`;
+- teste: `scripts/banco-local/testar-ensaio-restauracao.sh`.
+
+**O que o roteiro faz, na ordem:**
+1. Hash de cada arquivo:
+   - procura na pasta uma lista da época (nome com `sha256`, `hashes` ou `checksum`) e confere com ela;
+   - sem lista, avisa que os hashes valem "a partir de hoje".
+2. Cópia para uma pasta temporária **fora do repositório**, conferida por hash.
+3. Leitura do `inventario.sql` do commit do #95 (`git show`).
+4. Versão pelo cabeçalho do dump.
+5. `postgres:<major>` com `--network none`, **sem porta publicada**, volume nomeado e senha aleatória não impressa.
+6. Restauração de `roles.sql`, extensões, `schema-supabase-internos.sql` (se existir), `schema.sql` e `data.sql` (com
+   `session_replication_role = replica`):
+   - cada etapa com `ON_ERROR_STOP`;
+   - o erro sai só como `arquivo:linha:SQLSTATE` (`VERBOSITY=sqlstate`).
+7. Contagens de toda tabela (`schema.tabela|linhas`).
+8. Linhas por arquivo do export de 06/12, contadas sem imprimir nada do conteúdo, e a tabela de comparação.
+9. Inventário com `default_transaction_read_only=on`:
+   - **só** o SHA-256 por seção e as linhas `nome|hash` e `nome|contagem` das seções 12 e 90 vão para a evidência;
+   - a saída completa fica na cópia temporária, que é apagada.
+10. `trap` apaga container, volume e cópia temporária e **confere** que sumiram. Se algo sobrar, a saída é 3.
+
+**A pasta de evidência** é recusada dentro do repositório.
+
+**Teste com backup sintético (12/12):**
+- montagem: roles do Supabase sem senha, migrations antigas, `seed.sql` e um e-mail-canário;
+- certo:
+  - restaura, conta e compara com um export sintético (com aspas e parênteses dentro de valores);
+  - roda o inventário;
+- hash trocado: para antes do container;
+- sem linha de versão: para;
+- constraint violada: para com `23505`, sem o valor;
+- nada sobra depois de cada caso;
+- o canário não aparece na saída nem na evidência;
+- evidência dentro do repositório: recusada.
+
