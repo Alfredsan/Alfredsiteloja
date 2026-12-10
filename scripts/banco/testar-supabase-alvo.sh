@@ -267,6 +267,9 @@ espera_recusa "corrigir com arquivo registrado mas fora do git (no .gitignore): 
 COMMIT_T="$(cd "$REPO" && git rev-parse HEAD)"
 REGISTRO_CORRECOES="$TMP/sem-pasta/registro.log" espera_recusa "corrigir sem pasta gravável para o registro: recusa antes do ref" \
   "não dá para gravar o registro" homolog corrigir "$ARQ_C"
+# Parecer do ChatGPT sobre o #89 (09/12): o registro tem de ficar fora do checkout (sujaria a árvore e poderia ir a um commit).
+REGISTRO_CORRECOES="$REPO/registro-correcoes.log" espera_recusa "corrigir com o registro dentro do checkout: recusa antes do ref" \
+  "está dentro do checkout" homolog corrigir "$ARQ_C"
 
 rodar "errado" homolog corrigir "$ARQ_C"
 if [ $CODIGO = 9 ] && grep -qF "confirmação não confere" <<<"$SAIDA" && [ ! -s "$LOG" ]; then
