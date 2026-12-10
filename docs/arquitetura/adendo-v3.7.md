@@ -58,6 +58,8 @@
 | Relógio só do servidor (D12) | **Plano** | #87, §2.2 | 09/12 | junto com a 200006 |
 | Limitador sem IP (global 300/min; sessão; D7 a D10) | **Plano** | #87, §3.1 | 09/12 | migration do limitador |
 | Cupom parametrizável por loja (D13) | **Especificação** | #87, §2.3; perguntas 6 e 7 ao dono (§11.1) | 09/12 | confirmação da pizzaria; fatia de cupons com a SEG-02 |
+| Categorias de cupom: Pizza, Refrigerante e Delivery | **Especificação** | #87, §2.3 (`6ae3f34`); perguntas 1, 2, 5, 6 e 7 abertas em múltipla escolha (§11.1) | 09/12, noite | respostas da pizzaria; 10ª pizza grátis é o FID-01, não cupom; CPF fora do modelo |
+| `is_admin()` sem `EXECUTE` para o `anon` | **Não iniciado** (só o card) | card SEG-04; o PR #9 não será mergeado como está | 09/12, noite | migration na sequência, pgTAP e lista fechada da PROD-01 |
 | Limite de uso de cupom | **Fora do ARQ-07** | #87, §2.3 | 09/12 | modelo de pedidos e ADM-CUPONS |
 
 ### 2.4 Painel do dono
