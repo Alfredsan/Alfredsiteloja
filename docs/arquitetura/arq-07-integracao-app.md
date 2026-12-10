@@ -20,8 +20,8 @@
 > - `CUPOM_INVALIDO` e `CUPOM_PEDIDO_MINIMO` continuam **propostas de código** (seção 9); nenhum dos dois existe hoje no banco ou no app;
 > - **GATE DA COBRANÇA REAL** (aceito pelo Alfredo): falta a confirmação da pizzaria e o tratamento contábil e fiscal da taxa de R$ 0,99. Não bloqueia o
 >   desenvolvimento; bloqueia a primeira cobrança real (seção 2.5);
-> - **Taxa confirmada (10/12, tarde): R$ 0,99 por pedido.** Fecha a contradição com "R$ 0,90 por pizza", que o Alfredo
->   confirmou ser erro de digitação. Nada muda no valor nem na base, e o gate da cobrança real continua (seção 2.5);
+> - **Taxa confirmada (10/12, tarde): R$ 0,99 por pedido.** Fecha a contradição com "R$ 0,90 por pizza", que fica
+>   descartado. Nada muda no valor nem na base, e o gate da cobrança real continua (seção 2.5);
 > - **CI deste PR: instabilidade pendente.** Na rodada do head `bd193ea` (10/12), o E2E falhou uma vez no teste da mola da barra
 >   de progresso (`tests/e2e/barra-progresso.spec.ts:62`, perfil celular, linha 67) e passou na repetição do job. **Causa não
 >   determinada**; card **TEST-14** (estabilizar o teste, sem alterá-lo agora). A rodada **não** conta como aprovação limpa.
@@ -481,8 +481,8 @@ duas idas ao banco, a regra do frete e do cupom em TypeScript (contra o ADR-042)
 ### 2.5 Taxa de R$ 0,99 (regra de produto, decisão do Alfredo, 10/12)
 
 **Regra de produto (decisão do Alfredo, 10/12, manhã):**
-- a taxa é de **R$ 0,99 por pedido** (base e valor confirmados pelo Alfredo em 10/12, à tarde; "R$ 0,90 por pizza" foi erro de
-  digitação);
+- a taxa é de **R$ 0,99 por pedido** (base e valor confirmados pelo Alfredo em 10/12, à tarde; "R$ 0,90 por pizza" fica
+  descartado);
 - ela é **cobrada do cliente final no checkout**;
 - **não há mensalidade** ao lojista;
 - ela aparece **em linha separada** na cotação, no comprovante e no resumo do WhatsApp;
