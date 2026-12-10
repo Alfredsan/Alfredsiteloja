@@ -1,6 +1,7 @@
 # Adendo v3.7 ao Documento Mestre v3.6: estado de cada funcionalidade, com evidência e data
 
-> **Autor:** Claude Code, 09/12/2026, item 7 da ordem do Alfredo de 09/12, à tarde (ADR-077 do cofre). **Estado:** só
+> **Autor:** Claude Code, criado em 09/12/2026 (item 7 da ordem do Alfredo de 09/12, à tarde, ADR-077 do cofre) e **revisto em
+> 10/12/2026** (parecer do ChatGPT e respostas do Alfredo, ADR-080). **Estado:** só
 > documento. **Nada foi executado** na homologação nem na produção.
 >
 > **O que é:** um adendo ao `Documento Mestre de Arquitetura e Regras de Ouro v3.6`. Ele **não muda regra**: quem
@@ -16,7 +17,7 @@
 
 | Estado | Significado |
 |---|---|
-| **No ar** | na `main` **e** publicado na Vercel. A coluna Evidência separa **código/CI** (o que o repositório e o CI provam) de **publicação/configuração** (o que está de fato no deploy ou no painel; quase sempre **declarado** pelo Alfredo, porque o Claude Code não abre a Vercel). Desde 09/12, a Production da Vercel lê a **homologação**, de propósito (ADR-076) |
+| **No ar** | na `main` **e** publicado na Vercel. A coluna Evidência separa **código/CI** (o que o repositório e o CI provam) de **publicação/configuração** (o que está de fato no deploy ou no painel; quase sempre **declarado** pelo Alfredo, porque o Claude Code não abre a Vercel; desde 10/12, a publicação do código é conferida pelo registro de deployment que a Vercel grava no GitHub, que prova o deploy, não o comportamento). Desde 09/12, a Production da Vercel lê a **homologação**, de propósito (ADR-076) |
 | **No repositório** | implementado na `main` (código, script ou teste), **sem prova de publicação nem de execução no banco** |
 | **Homologação** | aplicado no banco de homologação (`lyxlfhoajxqsdxodlqph`) por migration e wrapper |
 | **Em PR** | código ou script num PR aberto, **sem merge** |
@@ -27,18 +28,18 @@
 | **Hipótese** | ideia registrada, sem decisão |
 | **Não iniciado** | está na v3.6, sem plano próprio ainda |
 
-## 2. Estado por funcionalidade (09/12/2026; revisto em 10/12)
+## 2. Estado por funcionalidade (10/12/2026)
 
 ### 2.1 Site e cardápio
 
 | Funcionalidade | Estado | Evidência | Data | Próximo passo |
 |---|---|---|---|---|
-| Cardápio digital e pedido pelo WhatsApp (porte da v5) | **No ar** | **Código/CI:** `main` `2320cac`; régua do `verificar` (CLAUDE.md, "Referência v5"). **Publicação:** deploy de Production da Vercel a cada merge (regra 10); o Claude Code não conferiu o deploy | 10/12 | — |
+| Cardápio digital e pedido pelo WhatsApp (porte da v5) | **No ar** | **Código/CI:** `main` `88f9644`; régua do `verificar` (CLAUDE.md, "Referência v5"). **Publicação:** deployment de Production do `88f9644` (`main` depois do #98) com estado `success`, registrado pelo `vercel[bot]` no GitHub (deployment `8435280942`, 10/12, 08:30 UTC); prova que o código foi publicado, **não** que o comportamento no ar foi testado | 10/12 | — |
 | Leitura do cardápio do Supabase (`public.*`), com o `cardapio.json` de reserva | **No ar** | **Código/CI:** `src/lib/dados.ts`; CI do `bfffce7` sem a linha do fallback, contra a homologação. **Publicação/configuração:** build de Production e de Preview sem a linha do fallback, **declarado** pelo Alfredo (ADR-064, 09/12 e 10/12); a Production lê a homologação (ADR-076) | 10/12 | — |
-| Log do fallback só com textos estáticos | **No ar** (código) | **Código/CI:** #92 mergeado, `3b56d1c`. **Publicação:** deploy do merge, não conferido pelo Claude Code | 10/12 | — |
-| O E2E e o CI reprovam se a linha do fallback aparecer nos logs capturados (TEST-12) | **Em PR** | #96 (`262e544`): `StringDecoder` por fluxo, garantia estreitada (parecer do ChatGPT, 10/12) e o passo "Conferir o alvo" do CI exigindo também a chave pública. O caminho sem variáveis do Supabase é coberto por esse passo e pelas travas do lançador local; o TEST-11 é só limpeza, não gate | 10/12 | nova auditoria e merge pelo Alfredo |
-| Marcas de conflito reprovam no `npm test` (TEST-13) | **No ar** | #94, `5498725` | 09/12 | — |
-| Cálculo de preço, cupom, frete e horário no navegador (`src/lib`) | **No ar** | `src/lib/checkout.ts`, `pricing.ts`, `hours.ts`; `npm run equivalencia` contra a v5 | — | sai para o servidor com o ARQ-07 |
+| Log do fallback só com textos estáticos | **No ar** | **Código/CI:** #92 mergeado, `3b56d1c`. **Publicação:** deployment de Production do `88f9644` (`main` depois do #98) com estado `success`, registrado pelo `vercel[bot]` no GitHub (deployment `8435280942`, 10/12, 08:30 UTC); prova que o código foi publicado, **não** que o comportamento no ar foi testado | 10/12 | — |
+| O E2E e o CI reprovam se a linha do fallback aparecer nos logs capturados (TEST-12) | **No repositório** | #96 mergeado, `e1c4b15` (auditado em `262e544`): `StringDecoder` por fluxo, garantia estreitada (parecer do ChatGPT, 10/12) e o passo "Conferir o alvo" do CI exigindo também a chave pública. O caminho sem variáveis do Supabase é coberto por esse passo e pelas travas do lançador local; o TEST-11 é só limpeza, não gate | 10/12 | — |
+| Marcas de conflito reprovam no `npm test` (TEST-13) | **No repositório** | #94, `5498725`; roda no `npm test` local e no CI (teste, não há o que publicar) | 10/12 | — |
+| Cálculo de preço, cupom, frete e horário no navegador (`src/lib`) | **No ar** | **Código/CI:** `src/lib/checkout.ts`, `pricing.ts`, `hours.ts`; `npm run equivalencia` contra a v5. **Publicação:** deployment de Production do `88f9644` (`main` depois do #98) com estado `success`, registrado pelo `vercel[bot]` no GitHub (deployment `8435280942`, 10/12, 08:30 UTC); prova que o código foi publicado, **não** que o comportamento no ar foi testado | 10/12 | sai para o servidor com o ARQ-07 |
 
 ### 2.2 Banco (schema `catalogo`, v3.6 §5)
 
@@ -47,11 +48,12 @@
 | Fase 1: migrations `20261203200001` a `…005` | **Homologação** | ADR-065 (E2E 127/127 contra a homologação); deriva corrigida (#80, ADR-064) | 05/12 | produção pela PROD-01 |
 | `public.fn_cotar_pedido` (migration `…004`) | **Homologação** | ADR-065 | 05/12 | a função web (2.3) |
 | Políticas de RLS do `public` iguais às migrations | **Homologação**, conferido | leitura do `pg_policies` pelo Alfredo, **zero diferenças** em 33 políticas (#93 mergeado, `2320cac`; ADR-077) | 09/12 | seção "2e" da `conferir`, fatia própria |
-| Ação `deriva` (SEG-03), fatia 1 | **No repositório** | **Código/CI:** #83, `d0bbe12`; `testar-deriva.sh` 43/43, local e no CI. **Não prova** execução da ação contra um banco real | 10/12 | fatia 2 só depois que o Alfredo avisar o merge do #89 |
+| Ação `deriva` (SEG-03), fatias 1 e 2 | **No repositório** | **Código/CI:** fatia 1 #83, `d0bbe12`; fatia 2 #98 mergeado, `88f9644` (o lançador do E2E da homologação exige e consome a ficha); `testar-deriva.sh` 44/44, local e no CI. **Não prova** execução da ação contra um banco real | 10/12 | — |
 | Leitura pública de `cupons` pelo `anon` | **Gate temporário** | migration `20261005120000`; D3 do ARQ-07 | 09/12 | revogar na SEG-02 |
 | Fase de produção (PROD-01): plano v4 | **Plano** (mergeado) | #78, `1d5f9b5`; escrita bloqueada até as cópias do ADR-066 | 09/12 | — |
-| PROD-01, etapa 1: inventário só de leitura (`producao.sh inventario`) | **Em PR**, **não executado** | #95 (`6f1b22d`, sincronizado com a `main`; conteúdo igual ao `27bb302` auditado e liberado); `testar-producao.sh` 55/55 e `testar-inventario-pg.sh` 18/18, só locais | 09/12 | auditoria do ChatGPT, merge, 3.4 preenchida e OK do Alfredo |
-| Backup da produção (ADR-066) | **Declarado**, não verificado | integridade do pacote cifrado no Drive declarada pelo Alfredo, método não informado (ADR-066, 09/12) | 09/12 | ensaio de restauração; tirar a pasta de projetos do backup do Drive |
+| PROD-01, etapa 1: inventário só de leitura (`producao.sh inventario`) | **Em PR**, **não executado** | #95 (`7972108`, sincronizado com a `main` depois do #98; diff próprio igual ao do `6f1b22d`, que tem o conteúdo do `27bb302` auditado e liberado); `testar-producao.sh` 55/55 e `testar-inventario-pg.sh` 18/18, só locais | 09/12 | auditoria do ChatGPT, merge, 3.4 preenchida e OK do Alfredo |
+| Pacote cifrado da chave Ed25519 no Drive (ADR-066) | **Fechado** (verificação do Alfredo) | SHA-256 do pacote conferido pelo Alfredo contra o registro do KeePassXC (10/12); declarado, não visto pelo Claude Code. O item é o pacote da chave, **não** o banco | 10/12 | — |
+| Dump da produção de 03/12 (ADR-066) | **Declarado**, não verificado | **Única cópia** do banco: o plano Free do Supabase não tem backup da plataforma (correção de 10/12). Está no disco local do Alfredo; **cópia cifrada no pendrive declarada** (o Alfredo vai testá-la e anotar o hash no cofre); algo no Google Drive, aberto ou cifrado a confirmar | 10/12 | ensaio de restauração (#99, em PR, **não executado**); cópia cifrada fora da máquina; tirar a pasta de projetos do backup do Drive |
 
 ### 2.3 Preço no servidor (ARQ-07)
 
@@ -71,7 +73,7 @@
 
 | Funcionalidade | Estado | Evidência | Data | Próximo passo |
 |---|---|---|---|---|
-| Login do admin e edição da loja (`/admin/login`, `/admin/loja`) | **No ar** | `src/app/admin/`; motivo do erro só no log do servidor (#90, `1068d14`) | 09/12 | — |
+| Login do admin e edição da loja (`/admin/login`, `/admin/loja`) | **No repositório** (publicado; login **declarado** só contra a homologação) | **Código/CI:** `src/app/admin/`; motivo do erro só no log do servidor (#90, `1068d14`). **Publicação:** deployment de Production do `88f9644` (`main` depois do #98) com estado `success`, registrado pelo `vercel[bot]` no GitHub (deployment `8435280942`, 10/12, 08:30 UTC); prova que o código foi publicado, **não** que o comportamento no ar foi testado. **Declaração do Alfredo (09/12):** o login funciona no deploy da Vercel apontando para a **homologação** (a Production lê a homologação, ADR-076). É declaração, não verificada pelo Claude Code, e **não** é login contra o banco de produção | 10/12 | login contra a produção só depois da PROD-01 |
 | Painel novo no app (DES-45) | **Plano** | #91 | 07/12 | em fatias, depois do login da homologação (D5) e do experimento da HOST-01 (ordem do ADR-070) |
 | Bairros: tela e ativação por script (ADM-BAIRROS) | **Plano** (na `main`) | #89 mergeado, `2a28532`; teto de R$ 50 no banco e alerta acima de R$ 18 (ADR-074) | 10/12 | fatias de implementação, com OK |
 | Cupons no painel (ADM-CUPONS) | **Card** | `KANBAN.md` (item 8 da ordem de 09/12) | 09/12 | — |
@@ -81,8 +83,8 @@
 | Funcionalidade | Estado | Evidência | Data | Próximo passo |
 |---|---|---|---|---|
 | Variáveis da Vercel por escopo (D5, VERCEL-ENV) | **Fechado** em Production e Preview (**declaração do Alfredo**) | **Configuração:** publicável em Production, Preview e Development; `NEXT_PUBLIC_SUPABASE_ANON_KEY` removida; busca por "indisponível" no log completo do build de preview sem resultado. Tudo **declarado** pelo Alfredo (ADR-064, 09/12 e 10/12). **Código/CI:** o app lê a publicável e só cai na `ANON_KEY` se ela faltar; o TEST-12 (#96) vai reprovar o CI se a linha aparecer | 10/12 | — |
-| E2E contra a homologação (TEST-4, 6, 7, 8 e 11) | **No ar** | #79, #81, #86, #90; CI na homologação | 09/12 | — |
-| App local contra a homologação (`npm run dev:homolog`) | **No ar** | #90 | 09/12 | — |
+| E2E contra a homologação (TEST-4, 6, 7, 8 e 11) | **No repositório** | #79, #81, #86, #90; roda no CI contra a homologação (teste, não há o que publicar). Instabilidade pendente: TEST-14 (mola da barra de progresso, perfil celular) | 10/12 | TEST-14 |
+| App local contra a homologação (`npm run dev:homolog`) | **No repositório** | #90; comando local, não é publicado | 10/12 | — |
 | Hospedagem fora da Vercel Hobby (HOST-01) | **Plano** | #88, `4b66742`: Cloudflare Workers como candidata; Netlify descartada | 09/12 | experimento (§6 do documento) |
 
 ### 2.6 Módulos da v3.6 sem plano próprio
