@@ -80,3 +80,45 @@ test('outro erro do Supabase (500) em desenvolvimento: cai no cardápio salvo se
   assert.equal(c.menu.length, 10);
   assert.equal(avisos.length, 0);
 });
+
+/* Log do fallback (09/12): só texto estático; um dado-canário dentro da `message` (e a chave) nunca chegam ao log. */
+async function logDoFallback(resposta: () => Promise<Response>) {
+  const antes = { url: process.env.NEXT_PUBLIC_SUPABASE_URL, chave: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    pub: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, fetch: globalThis.fetch, erro: console.error };
+  process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://exemplo.supabase.co';
+  delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'chave-de-teste-xyz';
+  globalThis.fetch = resposta as typeof fetch;
+  const linhas: string[] = [];
+  console.error = (...a: unknown[]) => { linhas.push(a.map(String).join(' ')); };
+  try {
+    const c = await carregarCardapio();
+    assert.equal(c.loja.nome, 'Pizzaria Chefe Paulista');
+    const log = linhas.find((l) => l.startsWith('[cardápio] Supabase indisponível'));
+    assert.ok(log, 'sem a linha do fallback');
+    assert.doesNotMatch(linhas.join('\n'), /CANARIO|chave-de-teste-xyz/);
+    return log!;
+  } finally {
+    if (antes.url === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL; else process.env.NEXT_PUBLIC_SUPABASE_URL = antes.url;
+    if (antes.chave === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY; else process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = antes.chave;
+    if (antes.pub !== undefined) process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = antes.pub;
+    globalThis.fetch = antes.fetch; console.error = antes.erro;
+  }
+}
+
+test('log do fallback: 401 com 42501 e canário na message → texto estático do código', async () => {
+  const log = await logDoFallback(async () => new Response(JSON.stringify(
+    { code: '42501', message: 'permission denied for table loja CANARIO-dados chave-de-teste-xyz', details: 'CANARIO', hint: 'CANARIO' }), { status: 401 }));
+  assert.match(log, /respondeu 401 em \w+ \(42501: sem permissão: falta GRANT ou política para o papel\)$/);
+});
+
+test('log do fallback: 401 sem código → "provável chave inválida"', async () => {
+  const log = await logDoFallback(async () => new Response(JSON.stringify({ message: 'Invalid API key CANARIO' }), { status: 401 }));
+  assert.match(log, /respondeu 401 em \w+ \(sem código: provável chave inválida\)$/);
+});
+
+test('log do fallback: falha de rede → texto fixo', async () => {
+  const log = await logDoFallback(async () => { throw new TypeError('fetch failed CANARIO exemplo.supabase.co'); });
+  assert.match(log, /falha de rede ao buscar \w+$/);
+  assert.doesNotMatch(log, /exemplo\.supabase\.co/);
+});

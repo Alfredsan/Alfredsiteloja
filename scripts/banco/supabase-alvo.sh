@@ -6,6 +6,7 @@
 # Uso (Git Bash; pode ser chamado de qualquer pasta, trabalha na raiz do repositório):
 #   scripts/banco/supabase-alvo.sh <alvo> <ação> [--simular]
 #   scripts/banco/supabase-alvo.sh homolog corrigir supabase/correcoes/<AAAAMMDD_nome>.sql [--simular]
+#   scripts/banco/supabase-alvo.sh homolog contar-bairros [--simular]
 #   scripts/banco/supabase-alvo.sh homolog deriva [--simular] [--para-e2e]   (--para-e2e: a ficha ainda NÃO é trava efetiva: o lançador do E2E não a exige até a fatia 2)
 #     alvo:  homolog   → HOMOLOG_DB_URL (+ HOMOLOG_REF obrigatório)
 #            producao  → PROD_DB_URL
@@ -26,6 +27,20 @@
 #                um arquivo ao lado do registro. Sem registro gravável, recusa antes de pedir o ref.
 #              - depois do conferir, o E2E continua bloqueado até a saída ser comparada com a referência (ação deriva,
 #                SEG-03); se divergir, parar.
+#            contar-bairros = três contagens de catalogo.bairros (ADM-BAIRROS, PR #89; OK do Alfredo em 09/12 para
+#              implementar e rodar UMA vez na homologação). Só homologação ("producao contar-bairros" recusa); só leitura;
+#              sem ref digitado. Travas antes de conectar (recusa = 9): origin = repositório oficial (ORIGEM_OFICIAL), só
+#              o ramo main (desde 09/12), com HEAD = origin/main = remoto (ls-remote), depois de um git fetch, árvore limpa;
+#              registro (REGISTRO_CORRECOES) fora do checkout; o SQL
+#              (supabase/conferencia/contar-bairros.sql) no git, sem mudança local e com o SHA-256 da linha única do
+#              SHA256SUMS; roda uma cópia tirada do commit (git show), com psql -X -q -A -t -F '|' -v ON_ERROR_STOP=1;
+#              o próprio SQL abre "begin transaction read only", com statement_timeout, e termina em rollback.
+#              v2 (OK de 09/12, versão estendida): imprime só as três contagens (com_polo|vizinhos_a_materializar|
+#              com_taxa), o número de bairros lidos e o SHA-256 do SQL; as linhas nome|taxa|ativo vão para um arquivo
+#              ao lado do registro (fora do repositório), para scripts/banco/comparar-bairros.py. Saída do psql fora do
+#              formato (C|n|n|n e B|nome|taxa|ativo) = código 11 e nada dela aparece. Uma linha no registro por execução.
+#              Testes: scripts/banco/testar-contagem.sh (docker falso) e scripts/banco/testar-contagem-pg.sh
+#              (Postgres local descartável: a escrita falha dentro da transação do SQL).
 #            deriva = o conferir comparado com a referência versionada (SEG-03, desenho v5 em docs/banco/acao-deriva.md,
 #              implementação de 08/12, autorizada pelo Alfredo: PR sem merge, só testes locais). Só homologação; só leitura;
 #              não pede ref digitado. Travas antes de conectar (recusa = 9): ramo main, origin = repositório oficial
@@ -66,6 +81,7 @@ REF_HOMOLOG_CONHECIDO=lyxlfhoajxqsdxodlqph   # chefe-paulista-homolog (us-west-2
 CLI=(npx --yes supabase@3.5.0)               # versão fixa do CLI (nada de "latest" mexendo no comportamento)
 REGISTRO_PADRAO=/c/projetos/backups-supabase/registro-correcoes.log   # fora do repositório (a árvore fica limpa)
 ORIGEM_OFICIAL=https://github.com/Alfredsan/Alfredsiteloja.git        # deriva: o origin tem de ser exatamente este
+# (vale também para a contar-bairros)
 VALIDADE_FICHA_S=1800                                                 # deriva --para-e2e: 30 minutos (muda só por PR)
 ALVO="${1:-}"; ACAO="${2:-}"; PARA_E2E=""
 if [ "$ACAO" = corrigir ]; then ARQ="${3:-}"; SIMULAR="${4:-}"; EXTRA="${5:-}"
@@ -82,11 +98,12 @@ else ARQ=""; SIMULAR="${3:-}"; EXTRA="${4:-}"; fi
 falha() { echo "RECUSADO: $*" >&2; exit 9; }
 
 case "$ALVO" in homolog) VAR=HOMOLOG_DB_URL ;; producao) VAR=PROD_DB_URL ;; *) falha "alvo deve ser homolog ou producao" ;; esac
-case "$ACAO" in list|repair|push|carga|conferir|corrigir|deriva) ;; *) falha "ação deve ser list, repair, push, carga, conferir, corrigir ou deriva" ;; esac
+case "$ACAO" in list|repair|push|carga|conferir|corrigir|deriva|contar-bairros) ;; *) falha "ação deve ser list, repair, push, carga, conferir, corrigir, deriva ou contar-bairros" ;; esac
 case "$SIMULAR" in ""|--simular) ;; *) falha "depois da ação (e do arquivo, no corrigir) só pode vir --simular" ;; esac
 [ -z "$EXTRA" ] || falha "argumentos demais"
 [ "$ALVO:$ACAO" = producao:corrigir ] && falha "corrigir na produção não passa por este roteiro (só homologação; ADR-064)"
 [ "$ALVO:$ACAO" = producao:deriva ] && falha "deriva na produção ainda não passa por este roteiro (vem com o conferir da produção, PROD-01)"
+[ "$ALVO:$ACAO" = producao:contar-bairros ] && falha "contar-bairros na produção não passa por este roteiro (só homologação; ADM-BAIRROS, OK de 09/12)"
 [ -e supabase/.temp/project-ref ] && falha "há um projeto ligado (supabase/.temp/project-ref); desfaça o link: este roteiro só usa conexão explícita"
 [ -f .env.local ] || falha ".env.local não encontrado na raiz do repositório"
 
@@ -157,6 +174,70 @@ RAIZ_W="$(pwd -W 2>/dev/null || pwd)"
 # "$DB_URL" como valor, sem reinterpretar.
 PSQL_NO_DOCKER=(sh -c 'exec psql "$DB_URL" "$@"' psql)
 
+# ---- registro (corrigir e contar-bairros): gravável e FORA do checkout -----------------------------------------------
+# Parecer do ChatGPT sobre o #89 (09/12): dentro do checkout, o registro sujaria a árvore e poderia ir para um commit.
+# Compara os caminhos físicos (pwd -P, links resolvidos), sem diferença de maiúsculas (Windows). O registro não pode ser
+# um link.
+preparar_registro() {
+  REGISTRO="${REGISTRO_CORRECOES:-$REGISTRO_PADRAO}"
+  DIR_REGISTRO="$(dirname "$REGISTRO")"
+  [ -d "$DIR_REGISTRO" ] && [ -w "$DIR_REGISTRO" ] && { [ ! -e "$REGISTRO" ] || [ -w "$REGISTRO" ]; } \
+    || falha "não dá para gravar o registro em $REGISTRO (pasta inexistente ou sem escrita; REGISTRO_CORRECOES muda o caminho)"
+  [ ! -L "$REGISTRO" ] || falha "o registro ($REGISTRO) é um link"
+  local raiz reg
+  raiz="$(pwd -P)"; reg="$(cd "$DIR_REGISTRO" && pwd -P)" || falha "não deu para resolver a pasta do registro ($DIR_REGISTRO)"
+  raiz="${raiz,,}"; reg="${reg,,}"
+  case "$reg/" in
+    "$raiz"/*) falha "o registro ($REGISTRO) está dentro do checkout ($(pwd -P)); REGISTRO_CORRECOES tem de apontar para fora do repositório" ;;
+  esac
+}
+
+# ---- contar-bairros (ADM-BAIRROS): travas de repositório e do SQL, antes de conectar ------------------------------
+SQL_CONTAGEM=supabase/conferencia/contar-bairros.sql
+travas_contagem() {
+  git rev-parse --is-inside-work-tree >/dev/null 2>&1 || falha "contar-bairros exige o repositório git (não achei .git na raiz)"
+  local url_cfg url_exp remoto sujo sums=supabase/conferencia/SHA256SUMS nome registrado
+  url_cfg="$(git config --get remote.origin.url 2>/dev/null)" || falha "contar-bairros exige o remote origin"
+  url_exp="$(git remote get-url origin 2>/dev/null)" || falha "contar-bairros exige o remote origin"
+  [ "$url_cfg" = "$ORIGEM_OFICIAL" ] && [ "$url_exp" = "$ORIGEM_OFICIAL" ] \
+    || falha "o origin não é o repositório oficial ($ORIGEM_OFICIAL); espelho, fork ou insteadOf não valem"
+  RAMO="$(git symbolic-ref --quiet --short HEAD 2>/dev/null)" || falha "HEAD destacado; contar-bairros exige o ramo main"
+  # Parecer do ChatGPT sobre o #89 (09/12): só a main. A rodada de 09/12, 06:22 UTC, no ramo docs/adm-bairros (commit
+  # 6238080, SQL c4d44ef0…), foi feita antes do merge e fica registrada como exceção em docs/banco/adm-bairros.md.
+  [ "$RAMO" = main ] || falha "contar-bairros só roda no ramo main (ramo atual: $RAMO)"
+  git fetch --quiet origin "$RAMO" 2>/dev/null || falha "git fetch origin $RAMO falhou (rede, autenticação ou ramo não publicado)"
+  COMMIT="$(git rev-parse HEAD)"
+  COMMIT_ORIGEM="$(git rev-parse --verify --quiet "refs/remotes/origin/$RAMO")" || falha "origin/$RAMO não existe"
+  remoto="$(git ls-remote origin "refs/heads/$RAMO" 2>/dev/null)" || falha "git ls-remote origin falhou"
+  remoto="${remoto%%[[:space:]]*}"
+  [ -n "$remoto" ] && [ "$remoto" = "$COMMIT_ORIGEM" ] || falha "o origin/$RAMO local ($COMMIT_ORIGEM) não bate com o remoto (${remoto:-vazio})"
+  [ "$COMMIT" = "$COMMIT_ORIGEM" ] || falha "HEAD ($COMMIT) difere do origin/$RAMO ($COMMIT_ORIGEM); a contagem só roda o que já foi publicado"
+  sujo="$(git status --porcelain --untracked-files=all)"
+  [ -z "$sujo" ] || falha "a árvore não está limpa (modificado ou fora do git; o .gitignore não conta): $(head -5 <<<"$sujo" | tr '\n' ' ')"
+  [ ! -L "$SQL_CONTAGEM" ] && [ ! -L supabase/conferencia ] && [ ! -L "$sums" ] || falha "o SQL, a pasta ou o SHA256SUMS é um link"
+  git ls-files --error-unmatch -- "$SQL_CONTAGEM" "$sums" >/dev/null 2>&1 || falha "$SQL_CONTAGEM e $sums têm de estar no git"
+  # O que roda é o conteúdo do commit (LF), não a cópia de trabalho.
+  COPIA_DIR="$(mktemp -d)"; ERRO_ARQ="$COPIA_DIR.erro"; trap 'rm -rf "$COPIA_DIR" "$ERRO_ARQ"' EXIT   # o erro fica fora da pasta montada
+  nome="${SQL_CONTAGEM##*/}"
+  git show "HEAD:$SQL_CONTAGEM" > "$COPIA_DIR/$nome" 2>/dev/null || falha "não deu para ler $SQL_CONTAGEM do commit"
+  git show "HEAD:$sums" > "$COPIA_DIR/SHA256SUMS" 2>/dev/null || falha "não deu para ler $sums do commit"
+  registrado="$(python -I -c '
+import re, sys
+nome, achados = sys.argv[1], []
+for l in open(sys.argv[2], encoding="utf-8"):
+    m = re.match(r"^([0-9a-f]{64}) [ *](\S+)\s*$", l)
+    if m and m[2] == nome: achados.append(m[1])
+print(achados[0] if len(achados) == 1 else ("DUPLICADO" if achados else ""), end="")' "$nome" "$(cygpath -m "$COPIA_DIR/SHA256SUMS" 2>/dev/null || echo "$COPIA_DIR/SHA256SUMS")")"
+  [ -n "$registrado" ] || falha "$nome não está registrado em $sums"
+  [ "$registrado" != DUPLICADO ] || falha "$nome aparece mais de uma vez em $sums"
+  HASH_SQL="$(sha256sum -- "$COPIA_DIR/$nome" | cut -c1-64)"
+  [ "$HASH_SQL" = "$registrado" ] || falha "SHA-256 de $nome no commit ($HASH_SQL) não confere com o registrado em $sums ($registrado)"
+  rm -f "$COPIA_DIR/SHA256SUMS"
+  COPIA_W="$(cygpath -m "$COPIA_DIR" 2>/dev/null || echo "$COPIA_DIR")"
+  HASH_WRAPPER="$(sha256sum scripts/banco/supabase-alvo.sh | cut -c1-64)"
+  preparar_registro
+}
+
 # ---- deriva (SEG-03): funções -----------------------------------------------------------------------------------
 # Erro na comparação: nunca vira sucesso nem deriva. Código 11, e "resultado=ERRO" no registro quando ele já existe.
 erro_comparacao() { echo "erro na comparação: nada foi declarado ($*)" >&2; exit 11; }
@@ -214,12 +295,6 @@ print(achados[0] if len(achados) == 1 else ("DUPLICADO" if achados else ""), end
   HASH_CONF="${HASH_CONF:0:64}"
   HASH_WRAPPER="$(sha_de scripts/banco/supabase-alvo.sh)" || erro_comparacao "SHA-256 do wrapper"
 }
-preparar_registro() {
-  REGISTRO="${REGISTRO_CORRECOES:-$REGISTRO_PADRAO}"
-  DIR_REGISTRO="$(dirname "$REGISTRO")"
-  [ -d "$DIR_REGISTRO" ] && [ -w "$DIR_REGISTRO" ] && { [ ! -e "$REGISTRO" ] || [ -w "$REGISTRO" ]; } \
-    || falha "não dá para gravar o registro em $REGISTRO (pasta inexistente ou sem escrita; REGISTRO_CORRECOES muda o caminho)"
-}
 
 PASSOS=()   # nomes dos arrays a executar, em ordem
 case "$ALVO:$ACAO" in
@@ -243,6 +318,11 @@ case "$ALVO:$ACAO" in
   homolog:conferir)
     C1=(docker run --rm -e DB_URL -v "$RAIZ_W:/repo:ro" postgres:17
         "${PSQL_NO_DOCKER[@]}" -X -At -v ON_ERROR_STOP=1 -f /repo/supabase/conferencia/pos-aplicacao.sql)
+    PASSOS=(C1) ;;
+  homolog:contar-bairros)
+    travas_contagem
+    C1=(docker run --rm -e DB_URL -v "$COPIA_W:/contagem:ro" postgres:17
+        "${PSQL_NO_DOCKER[@]}" -X -q -A -t -F '|' -v ON_ERROR_STOP=1 -f /contagem/contar-bairros.sql)
     PASSOS=(C1) ;;
   homolog:deriva)
     C1=(docker run --rm -e DB_URL -v "$RAIZ_W:/repo:ro" postgres:17
@@ -289,10 +369,7 @@ print(achados[0] if len(achados) == 1 else ("DUPLICADO" if achados else ""), end
     git ls-files --error-unmatch -- "$ARQ" supabase/correcoes/SHA256SUMS >/dev/null 2>&1 \
       || falha "$ARQ e supabase/correcoes/SHA256SUMS têm de estar no git"
     HASH_WRAPPER="$(sha256sum scripts/banco/supabase-alvo.sh | cut -c1-64)"
-    REGISTRO="${REGISTRO_CORRECOES:-$REGISTRO_PADRAO}"
-    DIR_REGISTRO="$(dirname "$REGISTRO")"
-    [ -d "$DIR_REGISTRO" ] && [ -w "$DIR_REGISTRO" ] && { [ ! -e "$REGISTRO" ] || [ -w "$REGISTRO" ]; } \
-      || falha "não dá para gravar o registro em $REGISTRO (pasta inexistente ou sem escrita; REGISTRO_CORRECOES muda o caminho)"
+    preparar_registro
     C1=(docker run --rm -e DB_URL -v "$COPIA_W:/correcao:ro" postgres:17
         "${PSQL_NO_DOCKER[@]}" -X -v ON_ERROR_STOP=1 -f "/correcao/$NOME")
     C2=(docker run --rm -e DB_URL -v "$RAIZ_W:/repo:ro" postgres:17
@@ -310,6 +387,53 @@ rodar_passos() { local n; for n in "${PASSOS[@]}"; do local -n arr="$n"; "${arr[
 
 echo "alvo: $ALVO · ref $REF · conexão $FORMA · host $HOST · usuário $USUARIO · porta ${PORTA:-padrão} · banco ${BANCO:-padrão} (senha não exibida)"
 echo "comandos:"; for n in "${PASSOS[@]}"; do declare -n arr="$n"; mostrar "${arr[@]}"; done
+
+if [ "$ACAO" = contar-bairros ]; then
+  echo "git: ramo $RAMO · commit $COMMIT (= origin/$RAMO = remoto) · origin oficial · árvore limpa · wrapper SHA-256 $HASH_WRAPPER"
+  echo "SQL: $SQL_CONTAGEM (cópia do commit) · SHA-256 $HASH_SQL (= SHA256SUMS) · transação READ ONLY com statement_timeout"
+  echo "registro: $REGISTRO"
+  if [ "$SIMULAR" = --simular ]; then echo "SIMULAÇÃO: travas ok, nada foi executado nem registrado."; exit 0; fi
+  QUANDO="$(date -u +%Y%m%dT%H%M%SZ)"
+  linha_contagem() {  # contagens, código → uma linha no registro (sem segredo, sem nome de bairro)
+    printf '%s contar-bairros alvo=%s ramo=%s commit=%s sql_sha256=%s wrapper_sha256=%s contagens=%s codigo=%s\n' \
+      "$QUANDO" "$ALVO" "$RAMO" "$COMMIT" "$HASH_SQL" "$HASH_WRAPPER" "$1" "$2" >> "$REGISTRO"
+  }
+  set +e; BRUTA="$("${C1[@]}" 2>"$ERRO_ARQ")"; RC=$?; set -e
+  if [ $RC != 0 ]; then
+    linha_contagem - "$RC" || true
+    echo "a contagem falhou (código $RC do psql); nada foi contado. Mensagem do psql:" >&2
+    while IFS= read -r l; do printf '%s\n' "${l//"$DB_URL"/<DB_URL>}"; done < <(head -5 "$ERRO_ARQ") >&2
+    exit $RC
+  fi
+  LIMPA="$(tr -d '\r' <<<"$BRUTA")"
+  LINHA="$(head -1 <<<"$LIMPA")"; DETALHE="$(tail -n +2 <<<"$LIMPA")"
+  # 1ª linha C|n|n|n; as demais, B|nome|taxa|ativo (nome sem "|"; taxa com 2 casas ou "-"; ativo t/f). Qualquer outra
+  # coisa = 11, e nada da saída aparece.
+  FORMATO=1
+  [[ "$LINHA" =~ ^C\|[0-9]+\|[0-9]+\|[0-9]+$ ]] || FORMATO=0
+  NLIN=0
+  if [ $FORMATO = 1 ] && [ -n "$DETALHE" ]; then
+    while IFS= read -r l; do
+      [[ "$l" =~ ^B\|[^|]+\|([0-9]+\.[0-9]{2}|-)\|[tf]$ ]] || { FORMATO=0; break; }
+      NLIN=$((NLIN+1))
+    done <<<"$DETALHE"
+  fi
+  if [ $FORMATO = 0 ]; then
+    linha_contagem fora_do_formato 11 || true
+    echo "saída do psql fora do formato (C|n|n|n e linhas B|nome|taxa|ativo); ela não é mostrada. Nada foi declarado." >&2
+    exit 11
+  fi
+  CONTAGENS="${LINHA#C|}"
+  DETALHE_ARQ="$DIR_REGISTRO/contar-bairros-$ALVO-$QUANDO.txt"
+  if [ $NLIN -gt 0 ]; then sed 's/^B|//' <<<"$DETALHE" > "$DETALHE_ARQ"; else : > "$DETALHE_ARQ"; fi \
+    || falha "não deu para gravar o detalhe em $DETALHE_ARQ"
+  DETALHE_SHA="$(sha256sum "$DETALHE_ARQ" | cut -c1-64)"
+  linha_contagem "$CONTAGENS linhas=$NLIN detalhe=$DETALHE_ARQ detalhe_sha256=$DETALHE_SHA" 0 || falha "não deu para gravar o registro em $REGISTRO"
+  echo "contagens (com_polo|vizinhos_a_materializar|com_taxa): $CONTAGENS"
+  echo "bairros lidos (nome|taxa|ativo): $NLIN, gravados em $DETALHE_ARQ (SHA-256 $DETALHE_SHA; não mostrados aqui)"
+  echo "contar-bairros.sql SHA-256: $HASH_SQL"
+  exit 0
+fi
 
 if [ "$ACAO" = deriva ]; then
   # 4. Imprime e, com --simular, para.
