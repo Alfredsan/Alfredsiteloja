@@ -17,7 +17,7 @@
 
 | Estado | Significado |
 |---|---|
-| **No ar** | na `main` **e** publicado na Vercel. A coluna Evidência separa **código/CI** (o que o repositório e o CI provam) de **publicação/configuração** (o que está de fato no deploy ou no painel; quase sempre **declarado** pelo Alfredo, porque o Claude Code não abre a Vercel; desde 10/12, a publicação do código é conferida pelo registro de deployment que a Vercel grava no GitHub, que prova o deploy, não o comportamento). Desde 09/12, a Production da Vercel lê a **homologação**, de propósito (ADR-076) |
+| **No ar** | na `main` **e** publicado na Vercel. A coluna Evidência separa **código/CI** (o que o repositório e o CI provam) de **publicação/configuração** (o que está de fato no deploy ou no painel; quase sempre **declarado** pelo Alfredo, porque o Claude Code não abre a Vercel; desde 10/12, a publicação do código é conferida pelo registro de deployment que a Vercel grava no GitHub, que prova o deploy, não o comportamento). Desde 09/12, a Production da Vercel lê a **homologação**, de propósito (ADR-076). **A Vercel é ambiente de visualização e homologação, não o site real da pizzaria** (Alfredo, 10/12): "No ar" quer dizer publicado nesse deploy, não site em uso pelos clientes da pizzaria |
 | **No repositório** | implementado na `main` (código, script ou teste), **sem prova de publicação nem de execução no banco** |
 | **Homologação** | aplicado no banco de homologação (`lyxlfhoajxqsdxodlqph`) por migration e wrapper |
 | **Em PR** | código ou script num PR aberto, **sem merge** |
