@@ -1,5 +1,21 @@
 # Ensaio de restauração do backup de 03/12
 
+> **Atualização de 10/12, tarde (respostas do Alfredo; nada novo implementado, o ensaio continua parado):**
+> - **Pacote do dump de 03/12 (declarado pelo Alfredo):**
+>   - cifrado com 7-Zip (zip AES-256), e a cópia aberta foi apagada;
+>   - o SHA-256 do pacote cifrado é idêntico entre `C:\Projetos\backups-supabase\chefe-paulista-2026-12-03` e o
+>     pendrive, e está anotado no KeePass dele (não repetido aqui);
+>   - extração de teste feita, e a pasta temporária apagada.
+> - **Limitação:** não existem hashes da época dos arquivos abertos (`roles`/`schema`/`data`). O roteiro calcula os hashes
+>   na execução, e eles valem como ensaio do pacote recebido (seção 3.0).
+> - **Schema `auth`:** quando o ensaio rodar, o relatório diz se o `data.sql` traz tabelas do schema `auth`, **só com
+>   nomes e contagens**, sem valores. Serve para decidir se a senha do admin de produção deve ser trocada. O roteiro já
+>   conta as tabelas de `auth` que vierem no backup (seção 3.5); não foi preciso mudar o script.
+> - **Variante em memória (seção 9):** só com decisão do Alfredo por escrito. O roteiro continua exigindo disco cifrado,
+>   ainda sem confirmação de criptografia do dispositivo.
+> - **OneDrive:** risco aberto até o Alfredo conferir pelo navegador (arquivos e lixeira) se o dump esteve sincronizado em
+>   claro.
+
 > **Atualização de 10/12, manhã (respostas do Alfredo):**
 > - **Condições para rodar o ensaio, todas juntas:**
 >   1. parecer do ChatGPT sobre o head novo deste PR;
@@ -208,7 +224,8 @@ sem dado real. Casos:
 3. O Alfredo informa o **caminho exato** da pasta.
 4. O Alfredo **confirma de novo no chat**.
 5. A pasta: listar nome e tamanho, pedir acesso só de leitura; mais de um conjunto, parar e perguntar.
-6. Ensaio de verdade e resumo no cofre (só contagens e hashes).
+6. Ensaio de verdade e resumo no cofre (só contagens e hashes). O resumo diz também se o `data.sql` traz tabelas do
+   schema `auth`, com nomes e contagens, sem valores (pedido do Alfredo em 10/12, à tarde).
 
 ## 7. Roteiro implementado (10/12, manhã)
 
