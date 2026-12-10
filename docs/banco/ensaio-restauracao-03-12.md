@@ -1,5 +1,42 @@
 # Ensaio de restauração do backup de 03/12
 
+> **Atualização de 10/12, tarde (parecer do ChatGPT: #99 `799e385` NÃO liberado; correções no script e no roteiro):**
+> - **Ainda NÃO executar.** As condições continuam as quatro de baixo, e o head novo precisa de nova auditoria.
+> - **(1) Stub de disco só com backup sintético.** `ENSAIO_DISCO_CMD` (e `ENSAIO_ICACLS`) só valem se a 1ª linha de
+>   `roles.sql`, `schema.sql` e `data.sql` for o marcador `-- ENSAIO-SINTETICO-SEM-DADO-REAL`. Com qualquer outro
+>   backup, o roteiro recusa na etapa 0, antes de copiar qualquer arquivo. Com o backup sintético, a rodada sai sempre
+>   como "ENSAIO DE TESTE", nunca "APROVADO".
+>
+>   Pôr o marcador no dump real muda o hash dele, que deixa de bater com o hash anotado no KeePass do Alfredo. E o
+>   veredito sai "de teste" do mesmo jeito.
+> - **(2) Local dos dados do Docker conferido pelo Docker.** `ENSAIO_DOCKER_DADOS` é recusada. O roteiro exige, e
+>   confere pelo próprio Docker:
+>   - Docker Desktop com WSL2 (`docker info`), sem `DOCKER_HOST`;
+>   - disco no local padrão (`docker_data.vhdx`), sem local trocado nas configurações;
+>   - esse disco cifrado.
+>
+>   Depois de subir, confere pelo `docker inspect` e pelo `show data_directory` que o PGDATA está no volume do ensaio.
+>   Para a variante em memória, a conferência equivalente (PGDATA em `tmpfs`) fica só na especificação (seção 9.3).
+> - **(3) ACL positiva, com falha fechada.** O roteiro aplica à cópia temporária **e à evidência** uma ACL só do usuário
+>   atual, sem herança, e confere a lista: só pode haver a entrada do usuário. Para sem copiar nada se:
+>   - o `icacls` estiver ausente ou falhar;
+>   - a lista tiver outra entrada;
+>   - a saída não der para conferir.
+>
+>   O teste com o `%TEMP%` desta máquina mostrou por que a checagem antiga, que só procurava `Todos`/`Usuários`, não
+>   bastava: a pasta herdava `Modificar` para um grupo `CodexSandboxUsers` e para um SID sem nome.
+> - **(4) Hash não é anonimização.** O hash de campo de baixa entropia (nome de bairro, taxa, preço) pode ser confirmado
+>   por palpite. A evidência é **restrita** e não deve ser tratada como livre de informação inferível (seções 2 e 8, e
+>   uma linha no veredito).
+> - **Testes: 28/28**, com 9 casos negativos que provam que os contornos não funcionam (seção 7).
+> - **Disco:** esta máquina não tem criptografia do dispositivo (provavelmente por ser Windows Home). O Alfredo ainda
+>   decide entre:
+>   - **(A)** volume VeraCrypt com a variante em memória, aceitando por escrito o resíduo da paginação, e com a
+>     hibernação e o swap do WSL desligados;
+>   - **(B)** adiar o ensaio para a fase de produção.
+>
+>   A variante continua **só especificação**.
+
 > **Atualização de 10/12, tarde (respostas do Alfredo; nada novo implementado, o ensaio continua parado):**
 > - **Pacote do dump de 03/12 (declarado pelo Alfredo):**
 >   - cifrado com 7-Zip (zip AES-256), e a cópia aberta foi apagada;
@@ -102,8 +139,14 @@
   Apagar um arquivo não apaga os blocos: o dado pode ficar no espaço livre do NTFS e do disco virtual até ser
   sobrescrito. Por isso, a etapa 0 do roteiro, **antes de copiar qualquer arquivo**:
   - exige `BitLockerProtection = 1` (cifragem ligada) no disco da cópia temporária e no disco dos dados do Docker;
-  - exige que a cópia temporária não seja legível por outros usuários (`icacls`, sem `Todos`/`Everyone` nem `Usuários`);
+  - confere **pelo próprio Docker** onde ficam os dados (seção 7, "Etapa 0"); nenhuma variável escolhe esse local;
+  - aplica à cópia temporária e à evidência uma ACL **só do usuário atual**, sem herança, e confere que a lista tem só
+    essa entrada. `icacls` ausente, que falha, ou saída que não dá para conferir: **para** (falha fechada);
   - recusa começar se houver **restos** de um ensaio anterior (container, volume ou pasta `ensaio-0312-*`), com saída 3.
+- **Hash não é anonimização (10/12, tarde).** Os hashes da reconciliação (seção 8) e do inventário servem para comparar,
+  não para esconder. Num campo de baixa entropia, como nome de bairro, taxa ou preço, dá para confirmar um palpite
+  recalculando o hash. A evidência é **restrita**: fica na pasta com ACL só do usuário, e vai para o cofre só o resumo.
+  Não deve ser tratada como livre de informação inferível.
 - **Limite do `trap`:** ele cobre o fim normal, os erros, o Ctrl+C e o fechamento do terminal (`INT`, `TERM`, `HUP`).
   **Não cobre** `kill -9`, queda de energia, travamento do Windows ou do Docker Desktop. Nesses casos, sobram o
   container, o volume ou a cópia temporária, e o próximo ensaio recusa começar até alguém apagá-los à mão. O disco
@@ -196,7 +239,11 @@ Vai para o cofre um **resumo** (contagens e hashes) e o veredito. **Nenhuma linh
 
 | Situação | O que acontece |
 |---|---|
-| Disco da cópia temporária ou do Docker sem cifragem confirmada; cópia temporária legível por outros | Para na etapa 0, antes de copiar qualquer arquivo |
+| Disco da cópia temporária ou do Docker sem cifragem confirmada | Para na etapa 0, antes de copiar qualquer arquivo |
+| Docker que não é o Docker Desktop com WSL2, `DOCKER_HOST` definido, disco do Docker fora do local padrão, ou `ENSAIO_DOCKER_DADOS` definida | Para na etapa 0 |
+| `ENSAIO_DISCO_CMD` ou `ENSAIO_ICACLS` com backup que não é o sintético | Para na etapa 0 |
+| ACL da cópia temporária ou da evidência não aplicada, com outra entrada, ou impossível de conferir (`icacls` ausente ou com falha) | Para na etapa 0 (falha fechada) |
+| PGDATA fora do volume do ensaio (`docker inspect`, `show data_directory`) | Para e apaga tudo |
 | Restos de um ensaio anterior | Para na etapa 0, saída 3, com os nomes; apagar à mão e rodar de novo |
 | Hash diferente ou arquivo faltando | Para antes de subir o container |
 | Hash de um arquivo do export diferente da lista da pasta do export (ADR-062) | Para antes de subir o container |
@@ -256,7 +303,20 @@ sem dado real. Casos:
 
 **A pasta de evidência** é recusada dentro do repositório.
 
-**Teste com backup sintético (18/18, 10/12):**
+**Etapa 0 depois do parecer de 10/12, tarde:**
+- **Modo de teste:** o backup sintético tem o marcador na 1ª linha dos três arquivos. Só com ele valem os *stubs*
+  `ENSAIO_DISCO_CMD` (que recebe o caminho Windows) e `ENSAIO_ICACLS`.
+- **Dados do Docker:**
+  - `docker info` precisa dizer `docker-desktop`, `Docker Desktop` e kernel WSL2, sem `DOCKER_HOST`;
+  - o `settings-store.json` do Docker Desktop não pode ter `CustomWslDistroDir`. O roteiro só procura o nome da
+    chave, sem ler nem mostrar valores;
+  - o disco é `%LOCALAPPDATA%\Docker\wsl\disk\docker_data.vhdx`, e o roteiro confere a cifragem dele.
+- **ACL:**
+  - `icacls /inheritance:r /grant:r DOMÍNIO\usuário:(OI)(CI)F`, com o `icacls` do `System32`;
+  - a releitura só pode listar esse usuário. O usuário vem do `whoami` do Windows, porque o do Git Bash não traz o
+    domínio.
+
+**Teste com backup sintético (28/28, 10/12, tarde):**
 - montagem: roles do Supabase sem senha, migrations antigas, `seed.sql` e um e-mail-canário;
 - certo:
   - restaura, conta e compara com um export sintético (com aspas e parênteses dentro de valores);
@@ -275,10 +335,22 @@ sem dado real. Casos:
     aparece em lugar nenhum;
   - `admins` só com contagem;
 - disco sem cifragem: para na etapa 0, sem copiar nada;
-- restos de um ensaio anterior: para na etapa 0, com saída 3.
+- restos de um ensaio anterior: para na etapa 0, com saída 3;
+- no caso certo, a evidência fica com ACL só do usuário (conferida por fora, pelo próprio teste). O local do Docker
+  sai do Docker, o PGDATA está no volume, e o veredito traz o aviso de baixa entropia;
+- **negativos (os contornos não funcionam)**, todos parando na etapa 0, sem copiar nada e sem sobra:
+  - `ENSAIO_DISCO_CMD` que devolve 1, com backup sem o marcador;
+  - `ENSAIO_DISCO_CMD` com o marcador só no `data.sql`;
+  - `ENSAIO_ICACLS` com backup sem o marcador;
+  - `ENSAIO_DOCKER_DADOS` definida;
+  - disco dos dados do Docker sem cifragem, com o da cópia temporária cifrado;
+  - `icacls` ausente;
+  - `icacls` que falha;
+  - ACL com outra entrada (`Todos`);
+  - saída do `icacls` que não dá para conferir.
 
-Nos testes, a conferência de cifragem é trocada por um *stub* (`ENSAIO_DISCO_CMD`). A rodada sai marcada como
-**"ENSAIO DE TESTE"**, nunca como "ENSAIO APROVADO", e a troca fica registrada no veredito.
+Nos testes, a conferência de cifragem é trocada por um *stub* (`ENSAIO_DISCO_CMD`), **só com o backup sintético**. A
+rodada sai marcada como **"ENSAIO DE TESTE"**, nunca como "ENSAIO APROVADO".
 
 ## 8. Reconciliação por tabela com o export de 06/12 (10/12, parecer do ChatGPT)
 
@@ -318,7 +390,9 @@ Ao fim sai o resumo `reconciliação: N iguais, N esperadas, N NÃO explicadas, 
 por PR.
 
 **Vai para a evidência:** contagens, nomes de tabela e coluna, e hashes (`reconciliacao-hashes.txt`:
-`tabela|coluna|hash backup|hash export`). **Não vai:** nenhuma linha, nenhum valor, nenhum código de cupom, nada de
+`tabela|coluna|hash backup|hash export`). **Hash não é anonimização (seção 2):** coluna de baixa entropia (nome de
+bairro, taxa, preço) pode ser confirmada por palpite. A evidência fica restrita (ACL só do usuário) e não deve ser
+tratada como livre de informação inferível. **Não vai:** nenhuma linha, nenhum valor, nenhum código de cupom, nada de
 `admins` além da contagem.
 
 ## 9. Variante documentada: PGDATA em memória e backup num volume cifrado (10/12, só avaliação)
@@ -363,8 +437,16 @@ e, do jeito que está, **recusa** esta variante na etapa 0.
   Configurações > Privacidade e segurança. Com C: cifrado, swap, paginação, hibernação e despejos ficam todos cifrados.
 - A variante só faz sentido se a criptografia do dispositivo não estiver disponível, e com o resíduo da paginação
   **aceito por escrito** pelo Alfredo.
-- Se ela for escolhida, o roteiro muda antes do ensaio, numa alteração própria com testes e nova auditoria do ChatGPT:
-  - etapa 0 aceitando volume cifrado indicado por variável;
-  - `--tmpfs` no lugar do volume;
+- **Estado (10/12, tarde):** esta máquina não tem criptografia do dispositivo. O Alfredo decide entre (A) VeraCrypt com
+  esta variante e (B) adiar o ensaio para a fase de produção. Até a decisão **por escrito**, a variante é só
+  especificação.
+- Se ela for escolhida, o roteiro muda antes do ensaio, numa alteração própria com testes (negativos incluídos) e nova
+  auditoria do ChatGPT:
+  - etapa 0 aceitando o volume cifrado só depois de conferi-lo: montado, do VeraCrypt ou do BitLocker To Go, nunca
+    "por palavra";
+  - `--tmpfs` no lugar do volume, com a conferência **pelo Docker** de que o PGDATA é `tmpfs`:
+    - `docker inspect` com o destino em `.HostConfig.Tmpfs`;
+    - o tipo `tmpfs` do ponto de montagem visto de dentro do container;
+    - `show data_directory` sob ele;
   - `--log-driver none`;
   - conferência de `swap=0` e da hibernação desligada.

@@ -11,7 +11,13 @@
 #     não pessoais das tabelas listadas em ensaio-reconciliacao.conf (admins: só contagem); diferenças esperadas em
 #     ensaio-diferencas-esperadas.conf (ENSAIO_DIFERENCAS troca o arquivo, para teste).
 #   - INVENTARIO_COMMIT (padrão 6f1b22d, head do #95): de onde vem o supabase/producao/inventario.sql (git show).
-#   - ENSAIO_DISCO_CMD: SÓ PARA TESTE, troca a conferência de cifragem do disco; o ensaio sai marcado como "de teste".
+#   - SÓ PARA TESTE, e só com o backup SINTÉTICO (a 1ª linha de roles.sql, schema.sql e data.sql é o marcador
+#     "-- ENSAIO-SINTETICO-SEM-DADO-REAL"); com qualquer outro backup, o roteiro recusa na etapa 0:
+#       ENSAIO_DISCO_CMD: troca a leitura de cifragem (recebe o caminho Windows; imprime o BitLockerProtection);
+#       ENSAIO_ICACLS: troca o icacls (padrão: o do System32).
+#     Com o backup sintético, o ensaio sai sempre marcado como "de teste".
+#   - O local dos dados do Docker NÃO vem de variável: sai do próprio Docker (Docker Desktop com WSL2, sem DOCKER_HOST,
+#     disco no lugar padrão); ENSAIO_DOCKER_DADOS é recusada.
 #
 # Regras (seção 2 do documento):
 #   - os arquivos são copiados para uma pasta temporária fora do repositório; o container lê a cópia, só leitura;
@@ -20,8 +26,9 @@
 #   - container, volume e cópia temporária são apagados no fim (trap), e o roteiro confere que sumiram. O trap NÃO cobre
 #     kill -9, queda de energia, travamento da máquina ou do Docker: por isso a etapa 0 exige disco cifrado e recusa
 #     começar se houver restos de um ensaio anterior;
-#   - etapa 0: o disco da cópia temporária e o do Docker precisam ter BitLocker/criptografia de dispositivo ligada, e a
-#     cópia temporária não pode ser legível por outros usuários.
+#   - etapa 0: o disco da cópia temporária e o do Docker precisam ter BitLocker/criptografia de dispositivo ligada; a
+#     cópia temporária e a evidência recebem uma ACL só do usuário (sem herança), conferida; icacls ausente ou ACL que
+#     não dá para conferir = para (falha fechada).
 # Saída: 0 = ensaio aprovado; 2 = parou (com a etapa); 3 = algo sobrou depois da limpeza, ou restos de ensaio anterior.
 # =====================================================================================================================
 set -uo pipefail
@@ -53,24 +60,60 @@ trap 'exit 130' INT TERM HUP   # Ctrl+C, fechar o terminal: o trap EXIT roda. ki
 parar() { echo "PAROU na etapa $1: $2"; exit 2; }
 sha() { sha256sum "$1" | cut -c1-64; }
 janelas() { cygpath -m "$1" 2>/dev/null || echo "$1"; }
+MARCA="-- ENSAIO-SINTETICO-SEM-DADO-REAL"
+sintetico() {  # o backup é o sintético dos testes: o marcador é a 1ª linha dos três arquivos
+  local f; for f in roles.sql schema.sql data.sql; do
+    [ -f "$BACKUP/$f" ] && [ "$(head -n1 "$BACKUP/$f" | tr -d '\r')" = "$MARCA" ] || return 1
+  done
+}
 cifrado() {  # $1 = caminho; imprime o BitLockerProtection do disco (1 = ligado)
   local letra; letra="$(janelas "$1" | cut -c1-2)"
-  if [ -n "${ENSAIO_DISCO_CMD:-}" ]; then "$ENSAIO_DISCO_CMD" "$letra"; return; fi
+  if [ -n "${ENSAIO_DISCO_CMD:-}" ]; then "$ENSAIO_DISCO_CMD" "$(janelas "$1")"; return; fi
   command -v powershell.exe >/dev/null 2>&1 || { echo "?"; return; }
   powershell.exe -NoProfile -NonInteractive -Command \
     "(New-Object -ComObject Shell.Application).NameSpace('$letra\').Self.ExtendedProperty('System.Volume.BitLockerProtection')" 2>/dev/null | tr -d '\r '
 }
 
+dados_docker() {  # imprime o disco virtual onde o Docker guarda os volumes, conferido pelo próprio Docker; senão, falha
+  [ -z "${DOCKER_HOST:-}" ] || { echo "DOCKER_HOST definido (o Docker pode ser outra máquina)"; return 1; }
+  local info; info="$(docker info --format '{{.Name}}|{{.OperatingSystem}}|{{.KernelVersion}}' 2>/dev/null)"
+  case "$info" in "docker-desktop|Docker Desktop|"*WSL2*) ;; *) echo "o Docker não é o Docker Desktop com WSL2 (${info:-sem resposta})"; return 1;; esac
+  grep -q '"CustomWslDistroDir"' "${APPDATA:-/nao-existe}/Docker/settings-store.json" 2>/dev/null \
+    && { echo "o disco do Docker Desktop está num local trocado nas configurações; o roteiro só aceita o local padrão"; return 1; }
+  local vhdx="${LOCALAPPDATA:-/nao-existe}/Docker/wsl/disk/docker_data.vhdx"
+  [ -f "$vhdx" ] || { echo "não achei o disco do Docker Desktop no local padrão"; return 1; }
+  echo "$vhdx"
+}
+ICACLS="${SYSTEMROOT:-C:/Windows}/System32/icacls.exe"
+so_do_usuario() {  # $1 = pasta: ACL só do usuário atual, sem herança, e conferida; qualquer dúvida = falha
+  local w eu bruto linhas outros
+  [ -n "${ENSAIO_ICACLS:-}" ] && ICACLS="$ENSAIO_ICACLS"
+  [ -x "$ICACLS" ] || command -v "$ICACLS" >/dev/null 2>&1 || { echo "icacls não encontrado ($ICACLS)"; return 1; }
+  eu="$("${SYSTEMROOT:-C:/Windows}/System32/whoami.exe" 2>/dev/null | tr -d '\r')"   # DOMÍNIO\usuário (o whoami do Git Bash não traz o domínio)
+  case "$eu" in *\\*) ;; *) echo "não deu para saber o usuário do Windows (${eu:-vazio})"; return 1;; esac
+  w="$(janelas "$1")"
+  "$ICACLS" "$w" /inheritance:r /grant:r "$eu:(OI)(CI)F" >/dev/null 2>&1 || { echo "o icacls não aplicou a ACL"; return 1; }
+  bruto="$("$ICACLS" "$w" 2>/dev/null)" || { echo "o icacls não leu a ACL"; return 1; }
+  linhas="$(tr -d '\r' <<<"$bruto" | sed "s|^$w||I" | { grep -E ':\(' || true; } | sed -E 's/^[[:space:]]+//; s/:\(.*$//')"
+  [ -n "$linhas" ] || { echo "a ACL veio vazia ou num formato que não dá para conferir"; return 1; }
+  outros="$(grep -viFx "$eu" <<<"$linhas")"
+  [ -z "$outros" ] || { echo "a ACL tem outras entradas além de $eu: $(tr '\n' ' ' <<<"$outros")"; return 1; }
+}
+
 # ---- 0. disco cifrado, acesso restrito e restos de ensaio anterior (antes de copiar qualquer arquivo) ----------------
 [ -d "$BACKUP" ] || parar 0 "a pasta do backup não existe"
+[ -z "${ENSAIO_DOCKER_DADOS:-}" ] || parar 0 "ENSAIO_DOCKER_DADOS não é aceita: o local dos dados do Docker é conferido pelo próprio Docker"
+if sintetico; then TESTE=1
+elif [ -n "${ENSAIO_DISCO_CMD:-}${ENSAIO_ICACLS:-}" ]; then
+  parar 0 "ENSAIO_DISCO_CMD/ENSAIO_ICACLS só valem com o backup sintético dos testes (marcador na 1ª linha dos três arquivos); este backup não é o sintético"
+fi
 docker version >/dev/null 2>&1 || parar 0 "o Docker não está rodando"
+DOCKER_DADOS="$(dados_docker)" || parar 0 "local dos dados do Docker não confirmado: $DOCKER_DADOS"
 mkdir -p "$BASE_TMP" || parar 0 "não dá para criar $BASE_TMP"
-DOCKER_DADOS="${ENSAIO_DOCKER_DADOS:-${LOCALAPPDATA:-$BASE_TMP}/Docker}"
 for alvo in "$BASE_TMP|cópia temporária" "$DOCKER_DADOS|dados do Docker (volume do Postgres)"; do
   cam="${alvo%%|*}"; rot="${alvo#*|}"; v="$(cifrado "$cam")"
-  [ "$v" = 1 ] || parar 0 "o disco $(janelas "$cam" | cut -c1-2) ($rot) não tem cifragem confirmada (BitLockerProtection=${v:-?}; só 1 = ligada vale). Ligue o BitLocker ou a criptografia de dispositivo, ou indique outro disco cifrado em ENSAIO_TMP/ENSAIO_DOCKER_DADOS"
+  [ "$v" = 1 ] || parar 0 "o disco $(janelas "$cam" | cut -c1-2) ($rot) não tem cifragem confirmada (BitLockerProtection=${v:-?}; só 1 = ligada vale). Ligue o BitLocker ou a criptografia de dispositivo, ou indique em ENSAIO_TMP uma pasta num disco cifrado"
 done
-[ -n "${ENSAIO_DISCO_CMD:-}" ] && TESTE=1
 RESTOS="$( { docker ps -a --filter "name=^ensaio-0312-" --format '{{.Names}}'; docker volume ls -q --filter "name=^ensaio-0312-"; ls -d "$BASE_TMP"/ensaio-0312-* 2>/dev/null; } | tr '\n' ' ')"
 if [ -n "${RESTOS// /}" ]; then
   echo "PAROU na etapa 0: restos de um ensaio anterior (encerrado à força?): $RESTOS"
@@ -79,16 +122,14 @@ if [ -n "${RESTOS// /}" ]; then
 fi
 TMPD="$(mktemp -d "$BASE_TMP/ensaio-0312-XXXXXX")" || parar 0 "mktemp"
 chmod 700 "$TMPD"
-if command -v icacls >/dev/null 2>&1; then
-  icacls "$(janelas "$TMPD")" 2>/dev/null | grep -qiE 'Everyone|Todos|\\Users:|\\Usu.{1,2}rios:|Authenticated Users|Usu.{1,2}rios autenticados' \
-    && parar 0 "a cópia temporária ($TMPD) é legível por outros usuários da máquina"
-fi
-echo "== 0. disco cifrado (cópia temporária e Docker), cópia temporária só do usuário, nenhum resto de ensaio anterior$([ -n "$TESTE" ] && echo "; CONFERÊNCIA DE DISCO SUBSTITUÍDA (ENSAIO_DISCO_CMD): ensaio de teste")"
+msg="$(so_do_usuario "$TMPD")" || parar 0 "cópia temporária sem acesso restrito conferido: $msg"
+mkdir -p "$EVID" || parar 0 "não dá para criar a pasta de evidência"
+case "$(cd "$EVID" && pwd)/" in "$RAIZ"/*) parar 0 "a pasta de evidência não pode ficar dentro do repositório";; esac
+msg="$(so_do_usuario "$EVID")" || parar 0 "evidência sem acesso restrito conferido: $msg"
+echo "== 0. disco cifrado (cópia temporária e dados do Docker em $(janelas "$DOCKER_DADOS")), cópia temporária e evidência só do usuário (ACL conferida), nenhum resto de ensaio anterior$([ -n "$TESTE" ] && echo "; BACKUP SINTÉTICO: ensaio de teste")"
 
 # ---- 1. arquivos e hashes ----------------------------------------------------------------------------------------
 for f in roles.sql schema.sql data.sql; do [ -f "$BACKUP/$f" ] || parar 1 "falta $f na pasta do backup"; done
-mkdir -p "$EVID" || parar 1 "não dá para criar a pasta de evidência"
-case "$(cd "$EVID" && pwd)/" in "$RAIZ"/*) parar 1 "a pasta de evidência não pode ficar dentro do repositório";; esac
 ARQS="roles.sql schema.sql data.sql"; [ -f "$BACKUP/schema-supabase-internos.sql" ] && ARQS="roles.sql schema-supabase-internos.sql schema.sql data.sql"
 : > "$EVID/hashes-backup.txt"
 for f in $ARQS; do printf '%s  %s  %s bytes\n' "$(sha "$BACKUP/$f")" "$f" "$(wc -c < "$BACKUP/$f" | tr -d ' ')" >> "$EVID/hashes-backup.txt"; done
@@ -149,7 +190,11 @@ done
 [ $pronto = 1 ] || parar 3 "o Postgres local não ficou pronto"
 LOCAL="$(docker exec "$NOME" psql -U postgres -XtAc "show server_version" | tr -d '\r ')"
 [ "${LOCAL%%.*}" = "$MAJOR" ] || parar 3 "o container é $LOCAL, não $MAJOR"
-echo "== 3. container $NOME: Postgres $LOCAL, sem rede, sem porta publicada, volume $VOL"
+PGD="$(docker exec "$NOME" psql -U postgres -XtAc "show data_directory" | tr -d '\r ')"
+MONT="$(docker inspect -f '{{range .Mounts}}{{.Type}}|{{.Name}}|{{.Destination}} {{end}}' "$NOME" 2>/dev/null)"
+case " $MONT" in *" volume|$VOL|/var/lib/postgresql/data "*) ;; *) parar 3 "o volume $VOL não está montado onde se espera (conferido pelo docker inspect)";; esac
+case "$PGD/" in /var/lib/postgresql/data/*) ;; *) parar 3 "o PGDATA ($PGD) não está no volume $VOL";; esac
+echo "== 3. container $NOME: Postgres $LOCAL, sem rede, sem porta publicada, PGDATA no volume $VOL (docker inspect)"
 
 # ---- 4. restauração --------------------------------------------------------------------------------------------------
 restaurar() {  # $1 = etapa, $2.. = argumentos do psql
@@ -304,6 +349,7 @@ SQL
 fi
 
 echo "integridade histórica do backup: $INTEGRIDADE" | tee "$EVID/veredito.txt"
+echo "evidência RESTRITA: hash de campo de baixa entropia (nomes de bairro, taxas, preços) não é anonimização; dá para confirmar um palpite recalculando o hash. Não tratar como livre de informação inferível." | tee -a "$EVID/veredito.txt"
 if [ -n "$TESTE" ]; then
   echo "== ENSAIO DE TESTE (conferência de disco substituída): não vale como ensaio do backup. Evidência em $EVID" | tee -a "$EVID/veredito.txt"
 else

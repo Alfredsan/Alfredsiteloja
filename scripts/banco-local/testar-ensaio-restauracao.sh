@@ -13,7 +13,15 @@
 #      (cupons.codigo com canário) e admins só com contagem;
 #   8. disco sem cifragem confirmada: para na etapa 0, antes de copiar qualquer arquivo;
 #   9. restos de um ensaio anterior (encerrado à força): para na etapa 0 com saída 3.
-# A conferência de cifragem é trocada por ENSAIO_DISCO_CMD (stub): os casos saem como "ENSAIO DE TESTE".
+#  10. NEGATIVOS (parecer do ChatGPT, 10/12, tarde): os contornos não funcionam.
+#      a. ENSAIO_DISCO_CMD com backup que não é o sintético (sem o marcador, ou com o marcador só num arquivo): recusa;
+#      b. ENSAIO_ICACLS com backup que não é o sintético: recusa;
+#      c. ENSAIO_DOCKER_DADOS: recusada sempre (o local sai do próprio Docker);
+#      d. disco dos dados do Docker (achado pelo Docker) sem cifragem: para, mesmo com o da cópia temporária cifrado;
+#      e. icacls ausente, que falha, que devolve outra entrada na ACL ou saída que não dá para conferir: para
+#         (falha fechada), antes de copiar qualquer arquivo.
+# O backup sintético tem o marcador "-- ENSAIO-SINTETICO-SEM-DADO-REAL" na 1ª linha dos três arquivos; só com ele a
+# conferência de cifragem pode ser trocada por ENSAIO_DISCO_CMD (stub). Os casos saem como "ENSAIO DE TESTE".
 # Uso (Git Bash, Docker ligado): scripts/banco-local/testar-ensaio-restauracao.sh   → TAP; 0 só se tudo passar.
 # =====================================================================================================================
 set -uo pipefail
@@ -21,9 +29,14 @@ export MSYS_NO_PATHCONV=1
 cd "$(dirname "$0")/../.."
 S=scripts/banco-local/ensaio-restauracao.sh
 TMP="$(mktemp -d)"; trap 'rm -rf "${TMP:?}"' EXIT
-export ENSAIO_TMP="$TMP" ENSAIO_DOCKER_DADOS="$TMP"
+export ENSAIO_TMP="$TMP"; unset ENSAIO_DOCKER_DADOS ENSAIO_ICACLS
+MARCA="-- ENSAIO-SINTETICO-SEM-DADO-REAL"
 printf '#!/bin/sh\necho 1\n' > "$TMP/disco-cifrado"; printf '#!/bin/sh\necho 2\n' > "$TMP/disco-sem-cifra"
-chmod +x "$TMP/disco-cifrado" "$TMP/disco-sem-cifra"
+printf '#!/bin/sh\ncase "$1" in *docker_data.vhdx) echo 0;; *) echo 1;; esac\n' > "$TMP/disco-docker-sem-cifra"
+printf '#!/bin/sh\nexit 1\n' > "$TMP/icacls-falha"
+printf '#!/bin/sh\n[ "$2" = /inheritance:r ] && exit 0\necho "$1 Todos:(OI)(CI)(R)"\n' > "$TMP/icacls-todos"
+printf '#!/bin/sh\n[ "$2" = /inheritance:r ] && exit 0\necho "Processados com sucesso 1 arquivos"\n' > "$TMP/icacls-mudo"
+chmod +x "$TMP"/disco-* "$TMP"/icacls-*
 export ENSAIO_DISCO_CMD="$TMP/disco-cifrado"
 CUPOM_CANARIO="CANARIOCUPOM7F3A"
 CANARIO="canario-ensaio-7f3a9c@exemplo.invalid"
@@ -35,18 +48,19 @@ echo "TAP version 13"
 
 montar() {  # $1 = pasta
   mkdir -p "$1"
-  cat > "$1/roles.sql" <<'R'
+  { echo "$MARCA"; cat <<'R'
 create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
 create role authenticator login noinherit; grant anon, authenticated, service_role to authenticator;
 R
-  { echo "-- Dumped from database version 17.6"; echo "-- Dumped by pg_dump version 17.6"
+  } > "$1/roles.sql"
+  { echo "$MARCA"; echo "-- Dumped from database version 17.6"; echo "-- Dumped by pg_dump version 17.6"
     echo "create schema auth; create table auth.users (id uuid primary key, email text unique);"
     echo 'create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;'
     for m in 20261005120000_cardapio.sql 20261005130000_visitante_so_le.sql 20261116112829_arq03_passo1_colunas_imagem_id_nova_sem_fundo.sql; do
       cat "supabase/migrations/$m"; echo; done
     echo "create view public.vw_bairros_web as select nome, taxa from public.bairros;"
   } > "$1/schema.sql"
-  { cat supabase/seed.sql; echo
+  { echo "$MARCA"; cat supabase/seed.sql; echo
     echo "insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000aa', '$CANARIO');"
     echo "insert into public.admins (user_id) values ('00000000-0000-0000-0000-0000000000aa');"
   } > "$1/data.sql"
@@ -93,6 +107,12 @@ if ! grep -rqF "$CUPOM_CANARIO" "$E" && ! grep -qF "$CUPOM_CANARIO" <<<"$SAIDA";
 sobrou && nok "caso 1: sobrou container, volume ou cópia" || ok "caso 1: nada sobrou (container, volume, cópia)"
 if ! canario_em "$E" && ! grep -qF "$CANARIO" <<<"$SAIDA"; then ok "caso 1: o canário (que está no data.sql) não aparece na saída nem na evidência"; else nok "caso 1: canário vazou"; fi
 if grep -rqE 'INSERT|insert into|@' "$E"; then nok "caso 1: a evidência tem comando SQL ou e-mail"; else ok "caso 1: a evidência não tem comando SQL nem e-mail"; fi
+EU="$("${SYSTEMROOT:-C:/Windows}/System32/whoami.exe" | tr -d '\r')"
+ACL="$("${SYSTEMROOT:-C:/Windows}/System32/icacls.exe" "$(cygpath -m "$E")" | tr -d '\r' | grep -E ':\(' | sed -E "s|^$(cygpath -m "$E")||I; s/^[[:space:]]+//; s/:\(.*$//")"
+if [ -n "$ACL" ] && ! grep -viFxq "$EU" <<<"$ACL" && grep -q "PGDATA no volume" <<<"$SAIDA" && grep -q "dados do Docker em .*docker_data.vhdx" <<<"$SAIDA" \
+   && grep -q "^evidência RESTRITA: hash de campo de baixa entropia" "$E/veredito.txt"; then
+  ok "caso 1: evidência com ACL só do usuário (conferida pelo icacls), local do Docker achado pelo Docker, PGDATA no volume, aviso de baixa entropia"
+else nok "caso 1: ACL, local do Docker, PGDATA ou aviso" "$ACL"; fi
 
 # ---- caso 2: hash trocado ----------------------------------------------------------------------------------------
 B="$TMP/b2"; E="$TMP/e2"; montar "$B"; (cd "$B" && sha256sum roles.sql schema.sql data.sql > SHA256SUMS); echo "-- mudou" >> "$B/data.sql"
@@ -102,7 +122,7 @@ SAIDA="$(bash "$S" "$B" "$E" 2>&1)"; COD=$?
 sobrou && nok "caso 2: sobrou algo" || ok "caso 2: nada sobrou"
 
 # ---- caso 3: sem linha de versão ---------------------------------------------------------------------------------
-B="$TMP/b3"; E="$TMP/e3"; montar "$B"; sed -i '1,2d' "$B/schema.sql"
+B="$TMP/b3"; E="$TMP/e3"; montar "$B"; sed -i '/^-- Dump/d' "$B/schema.sql"
 SAIDA="$(bash "$S" "$B" "$E" 2>&1)"; COD=$?
 [ $COD = 2 ] && grep -q "PAROU na etapa 2" <<<"$SAIDA" && grep -q "SEM lista de hashes da época" <<<"$SAIDA" \
   && grep -q "PACOTE RECEBIDO" <<<"$SAIDA" && grep -q "NÃO validam a integridade histórica" <<<"$SAIDA" \
@@ -138,6 +158,27 @@ docker volume rm -f ensaio-0312-resto-teste >/dev/null
 [ $COD = 3 ] && grep -q "PAROU na etapa 0: restos de um ensaio anterior" <<<"$SAIDA" && grep -q "ensaio-0312-resto-teste" <<<"$SAIDA" \
   && [ ! -e "$E/hashes-backup.txt" ] && ok "caso 7: restos de ensaio anterior param na etapa 0 (saída 3)" || nok "caso 7 (saída $COD)" "$SAIDA"
 sobrou && nok "caso 7: sobrou algo" || ok "caso 7: nada sobrou"
+
+# ---- caso 10: NEGATIVOS, os contornos não funcionam -----------------------------------------------------------------
+negativo() {  # $1 = descrição, $2 = texto esperado na saída, $3 = pasta do backup, resto = VAR=valor para o roteiro
+  local desc="$1" esp="$2" b="$3" e="$TMP/e-neg-$n"; shift 3
+  SAIDA="$(env "$@" bash "$S" "$b" "$e" 2>&1)"; COD=$?
+  if [ $COD = 2 ] && grep -q "PAROU na etapa 0: .*$esp" <<<"$SAIDA" && [ ! -e "$e/hashes-backup.txt" ] && ! grep -q "== 1" <<<"$SAIDA" && ! sobrou; then
+    ok "caso 10: $desc"
+  else nok "caso 10: $desc (saída $COD)" "$SAIDA"; fi
+}
+REAL="$TMP/real"; montar "$REAL"; for f in roles.sql schema.sql data.sql; do sed -i '1d' "$REAL/$f"; done   # sem o marcador
+METADE="$TMP/metade"; montar "$METADE"; sed -i '1d' "$METADE/roles.sql" "$METADE/schema.sql"                # marcador só no data.sql
+SINT="$TMP/sint"; montar "$SINT"
+negativo "ENSAIO_DISCO_CMD devolvendo 1 com backup sem o marcador: recusa" "só valem com o backup sintético" "$REAL" ENSAIO_DISCO_CMD="$TMP/disco-cifrado"
+negativo "ENSAIO_DISCO_CMD com o marcador só no data.sql: recusa" "só valem com o backup sintético" "$METADE" ENSAIO_DISCO_CMD="$TMP/disco-cifrado"
+negativo "ENSAIO_ICACLS com backup sem o marcador: recusa" "só valem com o backup sintético" "$REAL" -u ENSAIO_DISCO_CMD ENSAIO_ICACLS="$TMP/icacls-todos"
+negativo "ENSAIO_DOCKER_DADOS não é aceita por palavra" "ENSAIO_DOCKER_DADOS não é aceita" "$SINT" ENSAIO_DOCKER_DADOS="$TMP"
+negativo "disco dos dados do Docker (achado pelo Docker) sem cifragem para, mesmo com a cópia temporária cifrada" "dados do Docker (volume do Postgres)) não tem cifragem confirmada (BitLockerProtection=0" "$SINT" ENSAIO_DISCO_CMD="$TMP/disco-docker-sem-cifra"
+negativo "icacls ausente: falha fechada" "icacls não encontrado" "$SINT" ENSAIO_ICACLS="$TMP/nao-existe/icacls.exe"
+negativo "icacls que falha: falha fechada" "o icacls não aplicou a ACL" "$SINT" ENSAIO_ICACLS="$TMP/icacls-falha"
+negativo "ACL com outra entrada (Todos): para" "a ACL tem outras entradas além de .*Todos" "$SINT" ENSAIO_ICACLS="$TMP/icacls-todos"
+negativo "ACL que não dá para conferir: falha fechada" "num formato que não dá para conferir" "$SINT" ENSAIO_ICACLS="$TMP/icacls-mudo"
 
 echo "1..$n"
 [ $falhas = 0 ] && echo "# todos os $n passaram" || echo "# $falhas de $n falharam"
