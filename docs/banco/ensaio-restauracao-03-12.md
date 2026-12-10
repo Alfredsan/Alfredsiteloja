@@ -1,5 +1,23 @@
 # Ensaio de restauração do backup de 03/12
 
+> **Atualização de 10/12, manhã (respostas do Alfredo):**
+> - **Condições para rodar o ensaio, todas juntas:**
+>   1. parecer do ChatGPT sobre o head novo deste PR;
+>   2. disco ou volume cifrado confirmado;
+>   3. caminho exato da pasta informado pelo Alfredo;
+>   4. novo OK dele no chat.
+> - **Exigência de disco cifrado mantida.** O Alfredo vai tentar ligar a criptografia do dispositivo ou criar um volume
+>   cifrado. A seção 9 avalia uma **variante só documentada**: PGDATA em memória (`tmpfs`), com o backup lido só leitura
+>   de um volume cifrado montado, e os resíduos que ainda sobram. O roteiro **não** foi mudado para ela.
+> - **Google Drive:** o dump que estava lá foi removido pelo Alfredo (declarado).
+> - **Pendrive:** continua pendente o teste da cópia cifrada do dump:
+>   - descriptografar;
+>   - comparar o SHA-256 com o arquivo em Documentos;
+>   - anotar o hash no cofre dele.
+> - **Documentos está dentro do OneDrive.** Nesta máquina, a pasta Documentos do usuário aponta para
+>   `OneDrive\Documentos` (`User Shell Folders`, lido em 10/12; nenhum arquivo foi listado nem aberto). Se o dump de 03/12
+>   está ali, ele pode estar sincronizado em claro com a nuvem do OneDrive. **A conferir pelo Alfredo.**
+
 > **Atualização de 10/12, ajustes do parecer do ChatGPT (head novo, NÃO auditado):**
 > - **NÃO executar** até o ChatGPT liberar a execução **deste head** e o Alfredo **confirmar de novo no chat**. A
 >   liberação de 10/12, manhã, vale para o head anterior (`a3d4a2f`), que não foi auditado.
@@ -185,10 +203,12 @@ sem dado real. Casos:
 ## 6. Próximo passo
 
 1. Auditoria do ChatGPT (GOV-01) **deste head**, com liberação da execução.
-2. **Disco cifrado** confirmado na máquina (hoje a leitura dá `BitLockerProtection = 0` em C: e D:).
-3. O Alfredo **confirma de novo no chat**.
-4. A pasta: listar nome e tamanho, pedir acesso só de leitura; mais de um conjunto, parar e perguntar.
-5. Ensaio de verdade e resumo no cofre (só contagens e hashes).
+2. **Disco ou volume cifrado** confirmado na máquina (hoje a leitura dá `BitLockerProtection = 0` em C: e D:). Se for a
+   variante da seção 9, o roteiro precisa de mudança antes, com nova auditoria.
+3. O Alfredo informa o **caminho exato** da pasta.
+4. O Alfredo **confirma de novo no chat**.
+5. A pasta: listar nome e tamanho, pedir acesso só de leitura; mais de um conjunto, parar e perguntar.
+6. Ensaio de verdade e resumo no cofre (só contagens e hashes).
 
 ## 7. Roteiro implementado (10/12, manhã)
 
@@ -284,3 +304,50 @@ por PR.
 `tabela|coluna|hash backup|hash export`). **Não vai:** nenhuma linha, nenhum valor, nenhum código de cupom, nada de
 `admins` além da contagem.
 
+## 9. Variante documentada: PGDATA em memória e backup num volume cifrado (10/12, só avaliação)
+
+**Estado:** só documento. **Não implementada e não executada.** O roteiro atual continua exigindo disco cifrado (seção 2)
+e, do jeito que está, **recusa** esta variante na etapa 0.
+
+### 9.1 Como seria
+
+- **PGDATA em memória.** O container sobe com `--tmpfs /var/lib/postgresql/data:rw,size=<limite>,mode=0700` em vez do
+  volume com nome. Os dados restaurados ficam na memória da máquina virtual do WSL2, que o Docker Desktop usa, e não no
+  `docker_data.vhdx`. Somem quando o container para.
+- **Backup só leitura de um volume cifrado montado.** Os arquivos de 03/12 ficam num volume cifrado, por exemplo:
+  - um container do VeraCrypt;
+  - um pendrive com BitLocker To Go.
+
+  O volume é montado como unidade, e a pasta vai para o container com `:ro`.
+- **Sem cópia em disco sem cifra.** Hoje o roteiro copia os arquivos para a pasta temporária (`ENSAIO_TMP`). Na
+  variante, essa pasta também fica no volume cifrado, junto com:
+  - as tabelas do export de 06/12 reescritas para a reconciliação;
+  - a evidência.
+- **Log do container desligado** (`--log-driver none`). Hoje o log do Postgres vai para um arquivo dentro do
+  `docker_data.vhdx`, e uma mensagem de erro pode citar um valor de linha (`Key (id)=(...)`).
+
+### 9.2 Resíduos que ainda sobrariam
+
+| Resíduo | Por quê | Como reduzir | Sobra mesmo assim? |
+|---|---|---|---|
+| Swap do WSL2 (`swap.vhdx`, no `%TEMP%` do usuário, em C:) | O `tmpfs` vive na memória da máquina virtual, e ela pode mandar páginas para o swap. Nesta máquina não há `.wslconfig`, então vale o padrão: swap ligado | `.wslconfig` com `swap=0` e `wsl --shutdown` antes do ensaio (mexe na configuração da máquina: decisão do Alfredo) | Não, com `swap=0` |
+| Arquivo de paginação do Windows (`pagefile.sys`, em C:) | A memória da máquina virtual é memória do Windows, que pode paginá-la para o disco | Mais RAM livre durante o ensaio; limpeza na hora de desligar (`ClearPageFileAtShutdown`, pede administrador) | **Sim, enquanto a máquina estiver ligada.** C: e D: não têm cifragem, e o Windows não deixa pôr o arquivo de paginação num volume do VeraCrypt |
+| Hibernação (`hiberfil.sys`, em C:) | Hibernar grava a RAM inteira no disco. Nesta máquina, Hibernar e Inicialização Rápida estão disponíveis (`powercfg /a`, 10/12) | Não hibernar nem suspender durante o ensaio; `powercfg /h off` desliga as duas (pede administrador) | Não, com a hibernação desligada |
+| Despejo de memória de falha (`MEMORY.DMP`, despejos do Docker e do WSL) | Uma tela azul ou o travamento de um processo pode gravar a memória no disco | Não há controle prático no ensaio | **Sim, se houver falha** |
+| Índice de busca do Windows (`Windows.edb`, em C:) | Se o volume cifrado for indexado, pedaços do texto dos `.sql` vão para o índice | Tirar o volume da indexação antes de copiar os arquivos | Não, sem indexação |
+| Arquivo do volume cifrado dentro do OneDrive | Se o container do VeraCrypt ficar numa pasta sincronizada, vai para a nuvem (cifrado, mas fora da máquina) | Pôr o arquivo do volume fora do OneDrive | Não |
+
+### 9.3 Avaliação
+
+- A variante **tira o dado restaurado do `docker_data.vhdx`**, que é o maior resíduo de hoje.
+- Mas **não chega ao mesmo nível do disco cifrado.** O arquivo de paginação e os despejos de falha ficam em C:, sem
+  cifra, e nenhum dos dois é controlável dentro do ensaio.
+- **Recomendação: ligar a criptografia do dispositivo** em C:, se o hardware aceitar; no Windows 11 Home ela fica em
+  Configurações > Privacidade e segurança. Com C: cifrado, swap, paginação, hibernação e despejos ficam todos cifrados.
+- A variante só faz sentido se a criptografia do dispositivo não estiver disponível, e com o resíduo da paginação
+  **aceito por escrito** pelo Alfredo.
+- Se ela for escolhida, o roteiro muda antes do ensaio, numa alteração própria com testes e nova auditoria do ChatGPT:
+  - etapa 0 aceitando volume cifrado indicado por variável;
+  - `--tmpfs` no lugar do volume;
+  - `--log-driver none`;
+  - conferência de `swap=0` e da hibernação desligada.
