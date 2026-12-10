@@ -118,7 +118,7 @@ if [ -n "$EXPORT" ]; then   # export de 06/12: confere com a lista da própria p
       [ "$esp" = "$(sha "$f")" ] || parar 1 "o hash de $b (export) não confere com $LX"
     fi
     t="public.${b%_rows.sql}"
-    if grep -qE "^$t\|hash\|" "$CONF_REC"; then
+    if tr -d '\r' < "$CONF_REC" | grep -qE "^$t\|hash\|"; then
       sed -E 's/^INSERT INTO ("?public"?)\./INSERT INTO exp0612./' "$f" > "$TMPD/x/$b" || parar 1 "cópia de $b"
     fi
   done
@@ -259,7 +259,8 @@ SQL
       nb="$(docker exec "$NOME" psql -U postgres -X -At -c "select count(*) from $t" 2>/dev/null | tr -d '\r')"; nb="${nb:-ausente}"
     fi
     if [[ "$nb" =~ ^[0-9]+$ ]]; then dif=$((ne - nb)); else dif="—"; fi
-    linha="$(grep -m1 -E "^$t\|" "$CONF_REC" || true)"; modo="$(cut -d'|' -f2 <<<"$linha")"; excl="$(cut -d'|' -f3 <<<"$linha")"
+    # os .conf podem vir com CRLF (autocrlf do Windows): o \r sai antes de comparar
+    linha="$(grep -m1 -E "^$t\|" "$CONF_REC" | tr -d '\r' || true)"; modo="$(cut -d'|' -f2 <<<"$linha")"; excl="$(cut -d'|' -f3 <<<"$linha")"
     [ "$modo" = hash ] || modo=contagem
     itens=""
     [ "$dif" = 0 ] || itens="linhas"
@@ -286,7 +287,7 @@ SQL
       else
         falta=""; motivos=""
         for it in ${itens//,/ }; do
-          base="${it%%(*}"; m="$(grep -m1 -E "^$t\|($base|\*)\|" "$CONF_ESP" 2>/dev/null | cut -d'|' -f3-)"
+          base="${it%%(*}"; m="$(grep -m1 -E "^$t\|($base|\*)\|" "$CONF_ESP" 2>/dev/null | cut -d'|' -f3- | tr -d '\r')"
           if [ -n "$m" ]; then motivos="${motivos:+$motivos; }$base: $m"; else falta="${falta:+$falta,}$it"; fi
         done
         if [ -z "$falta" ]; then res="diferente, ESPERADA ($motivos)"; esperadas=$((esperadas+1))
@@ -294,7 +295,7 @@ SQL
       fi
     fi
     [ "$modo" = contagem ] && [ "$dif" != 0 ] && [ "$nb" != ausente ] && {
-      m="$(grep -m1 -E "^$t\|(linhas|\*)\|" "$CONF_ESP" 2>/dev/null | cut -d'|' -f3-)"
+      m="$(grep -m1 -E "^$t\|(linhas|\*)\|" "$CONF_ESP" 2>/dev/null | cut -d'|' -f3- | tr -d '\r')"
       if [ -n "$m" ]; then res="$res, ESPERADA (linhas: $m)"; else res="$res, NÃO EXPLICADA: linhas"; nao=$((nao+1)); fi; }
     printf '%s|%s|%s|%s|%s|%s\n' "$t" "$nb" "$ne" "$dif" "$modo" "$res" >> "$EVID/reconciliacao.txt"
   done 3< "$EVID/contagens-export.txt"

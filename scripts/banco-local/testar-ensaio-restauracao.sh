@@ -68,7 +68,7 @@ juntar bairros > "$X/bairros_rows.sql"                                          
 juntar categorias | sed "s/'Super Promoção'/'Super Promoção (troca)'/" > "$X/categorias_rows.sql"   # esperada
 juntar cupons | sed "s/'PIZZA20'/'$CUPOM_CANARIO'/" > "$X/cupons_rows.sql"                   # codigo fora do hash: igual
 (cd "$X" && sha256sum *_rows.sql > hashes_sql_sha256.txt)
-printf 'public.categorias|titulo|teste: título trocado de propósito\n' > "$TMP/esperadas.conf"
+printf 'public.categorias|titulo|teste: título trocado de propósito\r\n' > "$TMP/esperadas.conf"   # CRLF de propósito
 SAIDA="$(ENSAIO_DIFERENCAS="$TMP/esperadas.conf" bash "$S" "$B" "$E" "$X" 2>&1)"; COD=$?
 if [ $COD = 0 ] && grep -q "ENSAIO DE TESTE" <<<"$SAIDA" && ! grep -q "ENSAIO APROVADO" <<<"$SAIDA" \
    && grep -q "hashes conferidos com a lista SHA256SUMS" <<<"$SAIDA" && grep -qx "integridade histórica do backup: validada pela lista da época" "$E/veredito.txt" \
