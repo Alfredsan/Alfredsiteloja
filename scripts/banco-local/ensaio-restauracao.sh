@@ -7,15 +7,22 @@
 #   scripts/banco-local/ensaio-restauracao.sh <pasta do backup> <pasta de evidência> [<pasta do export de 06/12>]
 #   - backup: roles.sql, schema.sql, data.sql (e schema-supabase-internos.sql, se existir). Só leitura.
 #   - evidência: fora do repositório; recebe SÓ nomes, contagens e hashes.
-#   - export de 06/12 (opcional): os *_rows.sql; deles sai só a contagem de linhas por tabela.
+#   - export de 06/12 (opcional): os *_rows.sql. Reconciliação por tabela (etapa 7): contagem de todas; hash só das colunas
+#     não pessoais das tabelas listadas em ensaio-reconciliacao.conf (admins: só contagem); diferenças esperadas em
+#     ensaio-diferencas-esperadas.conf (ENSAIO_DIFERENCAS troca o arquivo, para teste).
 #   - INVENTARIO_COMMIT (padrão 6f1b22d, head do #95): de onde vem o supabase/producao/inventario.sql (git show).
+#   - ENSAIO_DISCO_CMD: SÓ PARA TESTE, troca a conferência de cifragem do disco; o ensaio sai marcado como "de teste".
 #
 # Regras (seção 2 do documento):
 #   - os arquivos são copiados para uma pasta temporária fora do repositório; o container lê a cópia, só leitura;
 #   - erros do psql saem só como arquivo:linha:SQLSTATE (VERBOSITY=sqlstate); o resto do stderr não é mostrado;
 #   - ON_ERROR_STOP em toda etapa: qualquer erro para o ensaio;
-#   - container, volume e cópia temporária são apagados no fim (trap), e o roteiro confere que sumiram.
-# Saída: 0 = ensaio aprovado; 2 = parou (com a etapa); 3 = algo sobrou depois da limpeza.
+#   - container, volume e cópia temporária são apagados no fim (trap), e o roteiro confere que sumiram. O trap NÃO cobre
+#     kill -9, queda de energia, travamento da máquina ou do Docker: por isso a etapa 0 exige disco cifrado e recusa
+#     começar se houver restos de um ensaio anterior;
+#   - etapa 0: o disco da cópia temporária e o do Docker precisam ter BitLocker/criptografia de dispositivo ligada, e a
+#     cópia temporária não pode ser legível por outros usuários.
+# Saída: 0 = ensaio aprovado; 2 = parou (com a etapa); 3 = algo sobrou depois da limpeza, ou restos de ensaio anterior.
 # =====================================================================================================================
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
@@ -24,25 +31,61 @@ BACKUP="$1"; EVID="$2"; EXPORT="${3:-}"
 RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"; RAIZ_W="$(cd "$RAIZ" && (pwd -W 2>/dev/null || pwd))"   # o git (Windows) precisa do C:/...
 INV_COMMIT="${INVENTARIO_COMMIT:-6f1b22d}"
 NOME="ensaio-0312-$$"; VOL="$NOME-dados"
-TMPD="$(mktemp -d "${ENSAIO_TMP:-${TMPDIR:-/tmp}}/ensaio-0312-XXXXXX")"
-SUBIU=""
+BASE_TMP="${ENSAIO_TMP:-${TMPDIR:-/tmp}}"
+CONF_REC="$RAIZ/scripts/banco-local/ensaio-reconciliacao.conf"
+CONF_ESP="${ENSAIO_DIFERENCAS:-$RAIZ/scripts/banco-local/ensaio-diferencas-esperadas.conf}"
+TMPD=""; SUBIU=""; TESTE=""; INTEGRIDADE="validada pela lista da época"
 
 limpar() {
   if [ -n "$SUBIU" ]; then docker rm -f -v "$NOME" >/dev/null 2>&1; docker volume rm -f "$VOL" >/dev/null 2>&1; fi
-  rm -rf "${TMPD:?}"
+  [ -n "$TMPD" ] && rm -rf "${TMPD:?}"
   local sobra=""
-  [ -n "$(docker ps -aq --filter "name=^${NOME}\$" 2>/dev/null)" ] && sobra="container $NOME"
-  [ -n "$(docker volume ls -q --filter "name=^${VOL}\$" 2>/dev/null)" ] && sobra="$sobra volume $VOL"
-  [ -e "$TMPD" ] && sobra="$sobra cópia temporária"
+  if [ -n "$SUBIU" ]; then
+    [ -n "$(docker ps -aq --filter "name=^${NOME}\$" 2>/dev/null)" ] && sobra="container $NOME"
+    [ -n "$(docker volume ls -q --filter "name=^${VOL}\$" 2>/dev/null)" ] && sobra="$sobra volume $VOL"
+  fi
+  [ -n "$TMPD" ] && [ -e "$TMPD" ] && sobra="$sobra cópia temporária"
   if [ -n "$sobra" ]; then echo "LIMPEZA: SOBROU $sobra. Ensaio reprovado até conferir."; exit 3; fi
   echo "limpeza: container, volume e cópia temporária apagados (conferido)."
 }
 trap limpar EXIT
+trap 'exit 130' INT TERM HUP   # Ctrl+C, fechar o terminal: o trap EXIT roda. kill -9 e queda de energia: não (etapa 0).
 parar() { echo "PAROU na etapa $1: $2"; exit 2; }
 sha() { sha256sum "$1" | cut -c1-64; }
+janelas() { cygpath -m "$1" 2>/dev/null || echo "$1"; }
+cifrado() {  # $1 = caminho; imprime o BitLockerProtection do disco (1 = ligado)
+  local letra; letra="$(janelas "$1" | cut -c1-2)"
+  if [ -n "${ENSAIO_DISCO_CMD:-}" ]; then "$ENSAIO_DISCO_CMD" "$letra"; return; fi
+  command -v powershell.exe >/dev/null 2>&1 || { echo "?"; return; }
+  powershell.exe -NoProfile -NonInteractive -Command \
+    "(New-Object -ComObject Shell.Application).NameSpace('$letra\').Self.ExtendedProperty('System.Volume.BitLockerProtection')" 2>/dev/null | tr -d '\r '
+}
+
+# ---- 0. disco cifrado, acesso restrito e restos de ensaio anterior (antes de copiar qualquer arquivo) ----------------
+[ -d "$BACKUP" ] || parar 0 "a pasta do backup não existe"
+docker version >/dev/null 2>&1 || parar 0 "o Docker não está rodando"
+mkdir -p "$BASE_TMP" || parar 0 "não dá para criar $BASE_TMP"
+DOCKER_DADOS="${ENSAIO_DOCKER_DADOS:-${LOCALAPPDATA:-$BASE_TMP}/Docker}"
+for alvo in "$BASE_TMP|cópia temporária" "$DOCKER_DADOS|dados do Docker (volume do Postgres)"; do
+  cam="${alvo%%|*}"; rot="${alvo#*|}"; v="$(cifrado "$cam")"
+  [ "$v" = 1 ] || parar 0 "o disco $(janelas "$cam" | cut -c1-2) ($rot) não tem cifragem confirmada (BitLockerProtection=${v:-?}; só 1 = ligada vale). Ligue o BitLocker ou a criptografia de dispositivo, ou indique outro disco cifrado em ENSAIO_TMP/ENSAIO_DOCKER_DADOS"
+done
+[ -n "${ENSAIO_DISCO_CMD:-}" ] && TESTE=1
+RESTOS="$( { docker ps -a --filter "name=^ensaio-0312-" --format '{{.Names}}'; docker volume ls -q --filter "name=^ensaio-0312-"; ls -d "$BASE_TMP"/ensaio-0312-* 2>/dev/null; } | tr '\n' ' ')"
+if [ -n "${RESTOS// /}" ]; then
+  echo "PAROU na etapa 0: restos de um ensaio anterior (encerrado à força?): $RESTOS"
+  echo "  apague com: docker rm -f -v <container>; docker volume rm <volume>; rm -rf <pasta>; e rode de novo."
+  exit 3
+fi
+TMPD="$(mktemp -d "$BASE_TMP/ensaio-0312-XXXXXX")" || parar 0 "mktemp"
+chmod 700 "$TMPD"
+if command -v icacls >/dev/null 2>&1; then
+  icacls "$(janelas "$TMPD")" 2>/dev/null | grep -qiE 'Everyone|Todos|\\Users:|\\Usu.{1,2}rios:|Authenticated Users|Usu.{1,2}rios autenticados' \
+    && parar 0 "a cópia temporária ($TMPD) é legível por outros usuários da máquina"
+fi
+echo "== 0. disco cifrado (cópia temporária e Docker), cópia temporária só do usuário, nenhum resto de ensaio anterior$([ -n "$TESTE" ] && echo "; CONFERÊNCIA DE DISCO SUBSTITUÍDA (ENSAIO_DISCO_CMD): ensaio de teste")"
 
 # ---- 1. arquivos e hashes ----------------------------------------------------------------------------------------
-[ -d "$BACKUP" ] || parar 1 "a pasta do backup não existe"
 for f in roles.sql schema.sql data.sql; do [ -f "$BACKUP/$f" ] || parar 1 "falta $f na pasta do backup"; done
 mkdir -p "$EVID" || parar 1 "não dá para criar a pasta de evidência"
 case "$(cd "$EVID" && pwd)/" in "$RAIZ"/*) parar 1 "a pasta de evidência não pode ficar dentro do repositório";; esac
@@ -58,11 +101,29 @@ if [ -n "$LISTA" ]; then
     [ -n "$esperado" ] || parar 1 "$f não está na lista $LISTA"
     [ "$esperado" = "$(sha "$BACKUP/$f")" ] || parar 1 "o hash de $f não confere com a lista $LISTA"
   done
-  echo "hashes conferidos com a lista da época ($LISTA)." | tee -a "$EVID/hashes-backup.txt"
+  echo "hashes conferidos com a lista $LISTA (o roteiro não confere a data da lista: o Alfredo confirma que é da época)." | tee -a "$EVID/hashes-backup.txt"
 else
-  echo "SEM lista de hashes na pasta: os hashes acima valem a partir de $(date +%d/%m/%Y) (provam só que os arquivos não mudam daqui em diante)." | tee -a "$EVID/hashes-backup.txt"
+  INTEGRIDADE="NÃO validada (sem lista da época)"
+  echo "SEM lista de hashes da época na pasta. Os hashes acima registram o PACOTE RECEBIDO em $(date +%d/%m/%Y): valem como ensaio deste pacote e provam só que ele não muda daqui em diante. NÃO validam a integridade histórica (não provam que são os arquivos gerados em 03/12)." | tee -a "$EVID/hashes-backup.txt"
 fi
 for f in $ARQS; do cp "$BACKUP/$f" "$TMPD/$f" || parar 1 "cópia de $f"; [ "$(sha "$TMPD/$f")" = "$(sha "$BACKUP/$f")" ] || parar 1 "a cópia de $f não confere"; done
+if [ -n "$EXPORT" ]; then   # export de 06/12: confere com a lista da própria pasta (ADR-062) e copia só as tabelas com hash
+  [ -d "$EXPORT" ] || parar 1 "a pasta do export não existe"
+  LX="$(cd "$EXPORT" && ls -1 2>/dev/null | grep -iE 'sha256|hashes|checksum' | head -1)"
+  mkdir -p "$TMPD/x"
+  for f in "$EXPORT"/*_rows.sql; do
+    [ -f "$f" ] || continue; b="$(basename "$f")"
+    if [ -n "$LX" ]; then
+      esp="$(grep -iE "[\\/ *]$b[[:space:]]*\$" "$EXPORT/$LX" | grep -oiE '[0-9a-f]{64}' | head -1 | tr 'A-F' 'a-f')"
+      [ "$esp" = "$(sha "$f")" ] || parar 1 "o hash de $b (export) não confere com $LX"
+    fi
+    t="public.${b%_rows.sql}"
+    if grep -qE "^$t\|hash\|" "$CONF_REC"; then
+      sed -E 's/^INSERT INTO ("?public"?)\./INSERT INTO exp0612./' "$f" > "$TMPD/x/$b" || parar 1 "cópia de $b"
+    fi
+  done
+  echo "export de 06/12: $( [ -n "$LX" ] && echo "hashes conferidos com $LX" || echo "SEM lista de hashes na pasta" )" | tee "$EVID/export-origem.txt"
+fi
 git -C "$RAIZ_W" show "$INV_COMMIT:supabase/producao/inventario.sql" > "$TMPD/inventario.sql" 2>/dev/null || parar 1 "não achei o inventario.sql no commit $INV_COMMIT"
 echo "inventario.sql: commit $INV_COMMIT, SHA-256 $(sha "$TMPD/inventario.sql")" | tee "$EVID/inventario-origem.txt"
 
@@ -73,8 +134,7 @@ MAJOR="${VERSAO%%.*}"
 echo "== 2. versão da produção no dump: $VERSAO (major $MAJOR); imagem postgres:$MAJOR" | tee "$EVID/versao.txt"
 
 # ---- 3. Postgres descartável ---------------------------------------------------------------------------------------
-docker version >/dev/null 2>&1 || parar 3 "o Docker não está rodando"
-TMPD_W="$(cygpath -m "$TMPD" 2>/dev/null || echo "$TMPD")"
+TMPD_W="$(janelas "$TMPD")"
 SENHA="$(head -c 18 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')"
 SUBIU=1
 docker run -d --name "$NOME" --network none --mount "type=volume,src=$VOL,dst=/var/lib/postgresql/data" \
@@ -119,12 +179,30 @@ select format('select %L || ''|'' || count(*) from %I.%I', n.nspname || '.' || c
 SQL
 cat "$EVID/contagens-backup.txt"
 
+# ---- 6. inventário do #95 sobre o restaurado -----------------------------------------------------------------------
+echo "== 6. inventario.sql ($INV_COMMIT) sobre o restaurado: SHA-256 por seção"
+docker exec -e PGOPTIONS='-c default_transaction_read_only=on -c statement_timeout=30s' "$NOME" \
+  psql -U postgres -X -A -t -F '|' -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -f /b/inventario.sql > "$TMPD/inventario-saida.txt" 2>"$TMPD/erro.txt" \
+  || parar 6 "inventário ($(grep -oE '^psql:/b/[a-z._]+:[0-9]+: (ERROR|FATAL): +[0-9A-Z]{5}' "$TMPD/erro.txt" | head -1))"
+awk -v saida="$EVID/inventario-hashes.txt" '
+  /^== / { if (sec != "") { close(cmd) } sec = substr($0, 4); cmd = "sha256sum | cut -c1-64 | sed \"s|^|" sec " · |\" >> \"" saida "\""; next }
+  sec != "" { print | cmd }
+  END { if (sec != "") close(cmd) }' "$TMPD/inventario-saida.txt"
+echo "seções: $(grep -c '^== ' "$TMPD/inventario-saida.txt"); a saída completa fica só na cópia temporária e é apagada."
+cat "$EVID/inventario-hashes.txt"
+for sec in 12 90; do   # impressões digitais e contagens: só hashes e números
+  awk -v s="== $sec" '$0 ~ "^== " { dentro = (index($0, s) == 1); next } dentro' "$TMPD/inventario-saida.txt" \
+    | grep -E '^[A-Za-z0-9_.]+\|[0-9a-f]{64}(\|[0-9a-f]{64})?$|^[A-Za-z0-9_.]+\|[0-9]+$' > "$EVID/inventario-secao-$sec.txt"
+  echo "seção $sec (só nome|hash ou nome|contagem):"; cat "$EVID/inventario-secao-$sec.txt"
+done
+
+# ---- 7. reconciliação com o export de 06/12 (depois do inventário, para não entrar nele) ----------------------------
 if [ -n "$EXPORT" ]; then
-  echo "== 5b. export de 06/12: linhas por arquivo (só a contagem) e comparação"
+  echo "== 7. reconciliação com o export de 06/12 (contagens; hash das colunas não pessoais; diferenças esperadas)"
   : > "$EVID/contagens-export.txt"
   for f in "$EXPORT"/*_rows.sql; do
     [ -f "$f" ] || continue
-    n="$(PYTHONUTF8=1 python -I - "$(cygpath -m "$f" 2>/dev/null || echo "$f")" <<'PY'
+    n="$(PYTHONUTF8=1 python -I - "$(janelas "$f")" <<'PY'
 import sys
 s = open(sys.argv[1], encoding='utf-8').read()
 i = s.find(' VALUES ')
@@ -146,36 +224,87 @@ while k < len(s):
 print(n)
 PY
 )"
-    [[ "$n" =~ ^[0-9]+$ ]] || parar 5 "não deu para contar as linhas de $(basename "$f")"
-    t="$(basename "$f" _rows.sql)"; echo "public.$t|$n" >> "$EVID/contagens-export.txt"
+    [[ "$n" =~ ^[0-9]+$ ]] || parar 7 "não deu para contar as linhas de $(basename "$f")"
+    echo "public.$(basename "$f" _rows.sql)|$n" >> "$EVID/contagens-export.txt"
   done
-  printf '%-28s %14s %14s %s\n' "tabela" "backup 03/12" "export 06/12" "diferença" | tee "$EVID/comparacao.txt"
-  while IFS='|' read -r t ne; do
+  psqlr() { docker exec -i "$NOME" psql -U postgres -X -At -q -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate "$@" 2>"$TMPD/erro.txt"; }
+  psqlr <<'SQL' >/dev/null || parar 7 "funções de hash ($(grep -oE '(ERROR|FATAL): +[0-9A-Z]{5}' "$TMPD/erro.txt" | head -1))"
+create schema exp0612; create schema ensaio;
+create function ensaio.h(rel text, expr text) returns text language plpgsql as $f$
+declare r text;
+begin
+  execute format('select encode(sha256(convert_to(coalesce(string_agg(x, E''\n'' order by x collate "C"), ''''), ''UTF8'')), ''hex'') from (select %s as x from %s) q', expr, rel) into r;
+  return r;
+end $f$;
+create function ensaio.reconciliar(tab text, excl text[]) returns setof text language plpgsql as $f$
+declare esq text := split_part(tab, '.', 1); nome text := split_part(tab, '.', 2); cols text[]; c text; e text;
+begin
+  select array_agg(attname::text order by attnum) into cols from pg_attribute
+   where attrelid = format('exp0612.%I', nome)::regclass and attnum > 0 and not attisdropped and attname::text <> all(excl);
+  if cols is null then return; end if;
+  e := 'row(' || (select string_agg(quote_ident(x), ',') from unnest(cols) x) || ')::text';
+  return next '*|' || ensaio.h(format('%I.%I', esq, nome), e) || '|' || ensaio.h(format('exp0612.%I', nome), e);
+  foreach c in array cols loop
+    e := format('coalesce(%I::text, ''<nulo>'')', c);
+    return next c || '|' || ensaio.h(format('%I.%I', esq, nome), e) || '|' || ensaio.h(format('exp0612.%I', nome), e);
+  end loop;
+end $f$;
+SQL
+  : > "$EVID/reconciliacao-hashes.txt"
+  printf 'tabela|backup 03/12|export 06/12|diferença|modo|resultado\n' > "$EVID/reconciliacao.txt"
+  iguais=0; esperadas=0; nao=0; so=0
+  while IFS='|' read -r t ne <&3; do   # fd 3: o docker exec -i não come a lista
     nb="$(grep -m1 "^$t|" "$EVID/contagens-backup.txt" | cut -d'|' -f2)"
     if [ -z "$nb" ]; then
       nb="$(docker exec "$NOME" psql -U postgres -X -At -c "select count(*) from $t" 2>/dev/null | tr -d '\r')"; nb="${nb:-ausente}"
-      [ "$nb" != ausente ] && t="$t (view)"
     fi
     if [[ "$nb" =~ ^[0-9]+$ ]]; then dif=$((ne - nb)); else dif="—"; fi
-    printf '%-28s %14s %14s %s\n' "$t" "$nb" "$ne" "$dif" | tee -a "$EVID/comparacao.txt"
-  done < "$EVID/contagens-export.txt"
+    linha="$(grep -m1 -E "^$t\|" "$CONF_REC" || true)"; modo="$(cut -d'|' -f2 <<<"$linha")"; excl="$(cut -d'|' -f3 <<<"$linha")"
+    [ "$modo" = hash ] || modo=contagem
+    itens=""
+    [ "$dif" = 0 ] || itens="linhas"
+    if [ "$nb" = ausente ]; then
+      res="ausente no backup"; nao=$((nao+1))
+    elif [ "$modo" = contagem ]; then
+      res="só contagem ($( [ "$dif" = 0 ] && echo igual || echo diferente))"; so=$((so+1))
+      [ "$dif" = 0 ] || itens="linhas"
+    else
+      b="${t#public.}"
+      if ! psqlr -c "create table exp0612.\"$b\" as select * from $t limit 0" >/dev/null; then
+        itens="estrutura"
+      elif ! docker exec "$NOME" psql -U postgres -X -q -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -f "/b/x/${b}_rows.sql" >/dev/null 2>"$TMPD/erro.txt"; then
+        itens="${itens:+$itens,}estrutura($(grep -oE '(ERROR|FATAL): +[0-9A-Z]{5}' "$TMPD/erro.txt" | head -1 | grep -oE '[0-9A-Z]{5}$'))"
+      else
+        psqlr -c "select * from ensaio.reconciliar('$t', '{${excl}}')" > "$TMPD/rec.txt" || parar 7 "hash de $t"
+        sed "s|^|$t\||" "$TMPD/rec.txt" >> "$EVID/reconciliacao-hashes.txt"
+        cols="$(awk -F'|' '$1 != "*" && $2 != $3 {print $1}' "$TMPD/rec.txt" | paste -sd, -)"
+        tab="$(awk -F'|' '$1 == "*" && $2 != $3 {print "conteúdo"}' "$TMPD/rec.txt")"
+        [ -n "$cols" ] && itens="${itens:+$itens,}$cols"
+        [ -n "$tab" ] && [ -z "$cols" ] && itens="${itens:+$itens,}conteúdo"
+      fi
+      if [ -z "$itens" ]; then res="igual (contagem e hash)"; iguais=$((iguais+1))
+      else
+        falta=""; motivos=""
+        for it in ${itens//,/ }; do
+          base="${it%%(*}"; m="$(grep -m1 -E "^$t\|($base|\*)\|" "$CONF_ESP" 2>/dev/null | cut -d'|' -f3-)"
+          if [ -n "$m" ]; then motivos="${motivos:+$motivos; }$base: $m"; else falta="${falta:+$falta,}$it"; fi
+        done
+        if [ -z "$falta" ]; then res="diferente, ESPERADA ($motivos)"; esperadas=$((esperadas+1))
+        else res="diferente, NÃO EXPLICADA: $falta"; nao=$((nao+1)); fi
+      fi
+    fi
+    [ "$modo" = contagem ] && [ "$dif" != 0 ] && [ "$nb" != ausente ] && {
+      m="$(grep -m1 -E "^$t\|(linhas|\*)\|" "$CONF_ESP" 2>/dev/null | cut -d'|' -f3-)"
+      if [ -n "$m" ]; then res="$res, ESPERADA (linhas: $m)"; else res="$res, NÃO EXPLICADA: linhas"; nao=$((nao+1)); fi; }
+    printf '%s|%s|%s|%s|%s|%s\n' "$t" "$nb" "$ne" "$dif" "$modo" "$res" >> "$EVID/reconciliacao.txt"
+  done 3< "$EVID/contagens-export.txt"
+  column -t -s'|' "$EVID/reconciliacao.txt" 2>/dev/null || cat "$EVID/reconciliacao.txt"
+  echo "reconciliação: $iguais iguais, $esperadas diferentes esperadas, $nao NÃO explicadas, $so só contagem" | tee -a "$EVID/reconciliacao.txt"
 fi
 
-# ---- 6. inventário do #95 sobre o restaurado -----------------------------------------------------------------------
-echo "== 6. inventario.sql ($INV_COMMIT) sobre o restaurado: SHA-256 por seção"
-docker exec -e PGOPTIONS='-c default_transaction_read_only=on -c statement_timeout=30s' "$NOME" \
-  psql -U postgres -X -A -t -F '|' -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -f /b/inventario.sql > "$TMPD/inventario-saida.txt" 2>"$TMPD/erro.txt" \
-  || parar 6 "inventário ($(grep -oE '^psql:/b/[a-z._]+:[0-9]+: (ERROR|FATAL): +[0-9A-Z]{5}' "$TMPD/erro.txt" | head -1))"
-awk -v saida="$EVID/inventario-hashes.txt" '
-  /^== / { if (sec != "") { close(cmd) } sec = substr($0, 4); cmd = "sha256sum | cut -c1-64 | sed \"s|^|" sec " · |\" >> \"" saida "\""; next }
-  sec != "" { print | cmd }
-  END { if (sec != "") close(cmd) }' "$TMPD/inventario-saida.txt"
-echo "seções: $(grep -c '^== ' "$TMPD/inventario-saida.txt"); a saída completa fica só na cópia temporária e é apagada."
-cat "$EVID/inventario-hashes.txt"
-for sec in 12 90; do   # impressões digitais e contagens: só hashes e números
-  awk -v s="== $sec" '$0 ~ "^== " { dentro = (index($0, s) == 1); next } dentro' "$TMPD/inventario-saida.txt" \
-    | grep -E '^[A-Za-z0-9_.]+\|[0-9a-f]{64}(\|[0-9a-f]{64})?$|^[A-Za-z0-9_.]+\|[0-9]+$' > "$EVID/inventario-secao-$sec.txt"
-  echo "seção $sec (só nome|hash ou nome|contagem):"; cat "$EVID/inventario-secao-$sec.txt"
-done
-
-echo "== ENSAIO APROVADO: restaurado sem erro, contado e inventariado. Evidência (só nomes, contagens e hashes) em $EVID"
+echo "integridade histórica do backup: $INTEGRIDADE" | tee "$EVID/veredito.txt"
+if [ -n "$TESTE" ]; then
+  echo "== ENSAIO DE TESTE (conferência de disco substituída): não vale como ensaio do backup. Evidência em $EVID" | tee -a "$EVID/veredito.txt"
+else
+  echo "== ENSAIO APROVADO: restaurado sem erro, contado e inventariado. Evidência (só nomes, contagens e hashes) em $EVID" | tee -a "$EVID/veredito.txt"
+fi

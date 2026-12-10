@@ -8,7 +8,12 @@
 #   3. schema.sql sem a linha de versão: para na etapa 2;
 #   4. data.sql que viola uma constraint: para na etapa 4, e a saída não traz o valor da linha (só o SQLSTATE);
 #   5. depois de cada caso, nenhum container nem volume do ensaio sobra, e a cópia temporária sumiu;
-#   6. o valor-canário nunca aparece na saída nem na pasta de evidência.
+#   6. o valor-canário nunca aparece na saída nem na pasta de evidência;
+#   7. reconciliação (seção 8): tabela igual, diferença esperada, diferença NÃO explicada, coluna excluída do hash
+#      (cupons.codigo com canário) e admins só com contagem;
+#   8. disco sem cifragem confirmada: para na etapa 0, antes de copiar qualquer arquivo;
+#   9. restos de um ensaio anterior (encerrado à força): para na etapa 0 com saída 3.
+# A conferência de cifragem é trocada por ENSAIO_DISCO_CMD (stub): os casos saem como "ENSAIO DE TESTE".
 # Uso (Git Bash, Docker ligado): scripts/banco-local/testar-ensaio-restauracao.sh   → TAP; 0 só se tudo passar.
 # =====================================================================================================================
 set -uo pipefail
@@ -16,7 +21,11 @@ export MSYS_NO_PATHCONV=1
 cd "$(dirname "$0")/../.."
 S=scripts/banco-local/ensaio-restauracao.sh
 TMP="$(mktemp -d)"; trap 'rm -rf "${TMP:?}"' EXIT
-export ENSAIO_TMP="$TMP"
+export ENSAIO_TMP="$TMP" ENSAIO_DOCKER_DADOS="$TMP"
+printf '#!/bin/sh\necho 1\n' > "$TMP/disco-cifrado"; printf '#!/bin/sh\necho 2\n' > "$TMP/disco-sem-cifra"
+chmod +x "$TMP/disco-cifrado" "$TMP/disco-sem-cifra"
+export ENSAIO_DISCO_CMD="$TMP/disco-cifrado"
+CUPOM_CANARIO="CANARIOCUPOM7F3A"
 CANARIO="canario-ensaio-7f3a9c@exemplo.invalid"
 docker version >/dev/null 2>&1 || { echo "Bail out! Docker não está rodando"; exit 1; }
 n=0; falhas=0
@@ -51,14 +60,36 @@ B="$TMP/b1"; E="$TMP/e1"; X="$TMP/x1"; montar "$B"; mkdir -p "$X"
 (cd "$B" && sha256sum roles.sql schema.sql data.sql > SHA256SUMS)
 printf "INSERT INTO public.produtos (id, titulo) VALUES ('p1', 'A (1)'), ('p2', 'B'');(x'), ('p3', 'C');\n" > "$X/produtos_rows.sql"
 printf "INSERT INTO public.admins (user_id) VALUES ('u1');\n" > "$X/admins_rows.sql"
-SAIDA="$(bash "$S" "$B" "$E" "$X" 2>&1)"; COD=$?
-if [ $COD = 0 ] && grep -q "ENSAIO APROVADO" <<<"$SAIDA" && grep -q "hashes conferidos com a lista da época (SHA256SUMS)" <<<"$SAIDA" \
+juntar() {  # $1 = tabela: as linhas do seed.sql num INSERT só, no formato do export do painel
+  local cab; cab="$(tr -d '\r' < supabase/seed.sql | grep -m1 "^insert into public.$1 " | sed -E 's/\) values \(.*$/)/; s/^insert into/INSERT INTO/')"
+  printf '%s VALUES %s;\n' "$cab" "$(tr -d '\r' < supabase/seed.sql | grep "^insert into public.$1 " | sed -E 's/^.*\) values //; s/;[[:space:]]*$//' | paste -sd, -)"
+}
+juntar bairros > "$X/bairros_rows.sql"                                                       # igual
+juntar categorias | sed "s/'Super Promoção'/'Super Promoção (troca)'/" > "$X/categorias_rows.sql"   # esperada
+juntar cupons | sed "s/'PIZZA20'/'$CUPOM_CANARIO'/" > "$X/cupons_rows.sql"                   # codigo fora do hash: igual
+(cd "$X" && sha256sum *_rows.sql > hashes_sql_sha256.txt)
+printf 'public.categorias|titulo|teste: título trocado de propósito\n' > "$TMP/esperadas.conf"
+SAIDA="$(ENSAIO_DIFERENCAS="$TMP/esperadas.conf" bash "$S" "$B" "$E" "$X" 2>&1)"; COD=$?
+if [ $COD = 0 ] && grep -q "ENSAIO DE TESTE" <<<"$SAIDA" && ! grep -q "ENSAIO APROVADO" <<<"$SAIDA" \
+   && grep -q "hashes conferidos com a lista SHA256SUMS" <<<"$SAIDA" && grep -qx "integridade histórica do backup: validada pela lista da época" "$E/veredito.txt" \
    && grep -q "major 17" <<<"$SAIDA" && grep -qE '^public\.produtos\|[0-9]+$' "$E/contagens-backup.txt" \
    && grep -qx 'public.produtos|3' "$E/contagens-export.txt" && grep -qx 'public.admins|1' "$E/contagens-export.txt" \
-   && grep -qE '^public\.admins +1 +1 0$' "$E/comparacao.txt" \
+   && grep -qx 'public.admins|1|1|0|contagem|só contagem (igual)' "$E/reconciliacao.txt" \
    && grep -q '^12 impressao-digital · [0-9a-f]\{64\}$' "$E/inventario-hashes.txt" && [ -s "$E/inventario-secao-90.txt" ]; then
   ok "caso 1: backup sintético certo restaura, conta, compara com o export (aspas e parênteses dentro de valores) e roda o inventário"
 else nok "caso 1 (saída $COD)" "$SAIDA"; fi
+R="$E/reconciliacao.txt"
+if grep -qx 'public.bairros|10|10|0|hash|igual (contagem e hash)' "$R" \
+   && grep -qE '^public\.categorias\|[0-9]+\|[0-9]+\|0\|hash\|diferente, ESPERADA \(titulo: teste: título trocado de propósito\)$' "$R" \
+   && grep -qE '^public\.produtos\|[0-9]+\|3\|-?[0-9]+\|hash\|diferente, NÃO EXPLICADA: linhas,' "$R" \
+   && grep -qx 'public.cupons|3|3|0|hash|igual (contagem e hash)' "$R" \
+   && grep -q '^reconciliação: 2 iguais, 1 diferentes esperadas, 1 NÃO explicadas, 1 só contagem$' "$R" \
+   && grep -q "hashes conferidos com hashes_sql_sha256.txt" "$E/export-origem.txt" \
+   && grep -qE '^public\.bairros\|\*\|[0-9a-f]{64}\|[0-9a-f]{64}$' "$E/reconciliacao-hashes.txt" \
+   && ! grep -q '^public\.cupons|codigo|' "$E/reconciliacao-hashes.txt" && ! grep -q '^public\.admins|' "$E/reconciliacao-hashes.txt"; then
+  ok "caso 1: reconciliação distingue igual, esperada e NÃO explicada; cupons.codigo fora do hash; admins só contagem"
+else nok "caso 1: reconciliação" "$(cat "$R" "$E/export-origem.txt" 2>&1)"; fi
+if ! grep -rqF "$CUPOM_CANARIO" "$E" && ! grep -qF "$CUPOM_CANARIO" <<<"$SAIDA"; then ok "caso 1: o código de cupom (canário) não aparece na saída nem na evidência"; else nok "caso 1: código de cupom vazou"; fi
 sobrou && nok "caso 1: sobrou container, volume ou cópia" || ok "caso 1: nada sobrou (container, volume, cópia)"
 if ! canario_em "$E" && ! grep -qF "$CANARIO" <<<"$SAIDA"; then ok "caso 1: o canário (que está no data.sql) não aparece na saída nem na evidência"; else nok "caso 1: canário vazou"; fi
 if grep -rqE 'INSERT|insert into|@' "$E"; then nok "caso 1: a evidência tem comando SQL ou e-mail"; else ok "caso 1: a evidência não tem comando SQL nem e-mail"; fi
@@ -73,8 +104,9 @@ sobrou && nok "caso 2: sobrou algo" || ok "caso 2: nada sobrou"
 # ---- caso 3: sem linha de versão ---------------------------------------------------------------------------------
 B="$TMP/b3"; E="$TMP/e3"; montar "$B"; sed -i '1,2d' "$B/schema.sql"
 SAIDA="$(bash "$S" "$B" "$E" 2>&1)"; COD=$?
-[ $COD = 2 ] && grep -q "PAROU na etapa 2" <<<"$SAIDA" && grep -q "SEM lista de hashes" <<<"$SAIDA" \
-  && ok "caso 3: sem a linha de versão para na etapa 2 (e sem lista, avisa que o hash vale daqui em diante)" || nok "caso 3 (saída $COD)" "$SAIDA"
+[ $COD = 2 ] && grep -q "PAROU na etapa 2" <<<"$SAIDA" && grep -q "SEM lista de hashes da época" <<<"$SAIDA" \
+  && grep -q "PACOTE RECEBIDO" <<<"$SAIDA" && grep -q "NÃO validam a integridade histórica" <<<"$SAIDA" \
+  && ok "caso 3: sem a linha de versão para na etapa 2 (e sem lista, o hash vale como ensaio do pacote recebido, não da integridade histórica)" || nok "caso 3 (saída $COD)" "$SAIDA"
 sobrou && nok "caso 3: sobrou algo" || ok "caso 3: nada sobrou"
 
 # ---- caso 4: constraint violada, sem vazar o valor ---------------------------------------------------------------
@@ -90,6 +122,22 @@ sobrou && nok "caso 4: sobrou algo" || ok "caso 4: nada sobrou"
 B="$TMP/b5"; montar "$B"
 SAIDA="$(bash "$S" "$B" "$(pwd)/tmp-evidencia-teste" 2>&1)"; COD=$?; rm -rf tmp-evidencia-teste
 [ $COD = 2 ] && grep -q "dentro do repositório" <<<"$SAIDA" && ok "caso 5: evidência dentro do repositório é recusada" || nok "caso 5" "$SAIDA"
+
+# ---- caso 6: disco sem cifragem confirmada -------------------------------------------------------------------------
+B="$TMP/b6"; E="$TMP/e6"; montar "$B"
+SAIDA="$(ENSAIO_DISCO_CMD="$TMP/disco-sem-cifra" bash "$S" "$B" "$E" 2>&1)"; COD=$?
+[ $COD = 2 ] && grep -q "PAROU na etapa 0: o disco .* não tem cifragem confirmada (BitLockerProtection=2" <<<"$SAIDA" \
+  && ! ls -d "$TMP"/ensaio-0312-* >/dev/null 2>&1 && [ ! -e "$E/hashes-backup.txt" ] \
+  && ok "caso 6: disco sem cifragem para na etapa 0, antes de copiar qualquer arquivo" || nok "caso 6 (saída $COD)" "$SAIDA"
+sobrou && nok "caso 6: sobrou algo" || ok "caso 6: nada sobrou"
+
+# ---- caso 7: restos de um ensaio anterior --------------------------------------------------------------------------
+B="$TMP/b7"; E="$TMP/e7"; montar "$B"; docker volume create ensaio-0312-resto-teste >/dev/null
+SAIDA="$(bash "$S" "$B" "$E" 2>&1)"; COD=$?
+docker volume rm -f ensaio-0312-resto-teste >/dev/null
+[ $COD = 3 ] && grep -q "PAROU na etapa 0: restos de um ensaio anterior" <<<"$SAIDA" && grep -q "ensaio-0312-resto-teste" <<<"$SAIDA" \
+  && [ ! -e "$E/hashes-backup.txt" ] && ok "caso 7: restos de ensaio anterior param na etapa 0 (saída 3)" || nok "caso 7 (saída $COD)" "$SAIDA"
+sobrou && nok "caso 7: sobrou algo" || ok "caso 7: nada sobrou"
 
 echo "1..$n"
 [ $falhas = 0 ] && echo "# todos os $n passaram" || echo "# $falhas de $n falharam"
