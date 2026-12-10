@@ -5,6 +5,10 @@ export declare const LINHA_FALLBACK: string;
 export declare const ARQUIVO_RODADA: string;
 export declare function criarFiltro(segredos?: string[]): (texto: string) => string;
 export declare function linhasComFallback(texto: string): number[];
+export declare function criarJuntadorDeLinhas(filtrar: (texto: string) => string): {
+  empurrar(buf: Buffer | string): string;
+  terminar(): string;
+};
 export declare function vigiarProcesso(
   comando: string,
   args: string[],

@@ -10,8 +10,18 @@
        deles (a / é ISR, então o cardápio é lido no build e de novo no servidor).
    O filtro troca por <redigido> os valores passados (URL, chaves, login do admin de teste) e qualquer coisa com cara de
    chave ou de URL de banco. Não muda o app.
+
+   GARANTIA (estreitada pelo parecer do ChatGPT, 10/12): este mecanismo SÓ reprova quando ENCONTRA a linha do fallback
+   nos logs capturados (saída do build e do servidor). Ele não prova, sozinho, que o cardápio veio do banco:
+     - o caminho SEM as variáveis do Supabase usa o cardapio.json SEM emitir a linha; esse caso é coberto por outros
+       gates do CI e do lançador (as travas de alvo do TEST-6/TEST-11, que exigem a URL e a chave da homologação antes
+       de subir o app, e o E2E da homologação, que roda só com elas);
+     - log não capturado (por exemplo, um processo fora do vigia) não é conferido.
+   A saída é decodificada por StringDecoder, um por fluxo: um caractere de vários bytes (o "á" de "[cardápio]") cortado
+   entre dois blocos do pipe não vira "�".
    ===================================================================================================================== */
 import { spawn } from 'node:child_process';
+import { StringDecoder } from 'node:string_decoder';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,6 +53,30 @@ export function linhasComFallback(texto) {
 }
 
 /**
+ * Junta os blocos de um fluxo em linhas inteiras e filtradas. Os bytes passam por um StringDecoder (UTF-8), que guarda
+ * o pedaço de um caractere cortado no fim de um bloco até o bloco seguinte. Corta por linha inteira: um segredo cortado
+ * entre dois blocos não escapa do filtro. `empurrar(buf)` devolve as linhas completas (com "\n"); `terminar()` devolve o
+ * resto, com "\n" no fim, ou "" se não houver resto.
+ */
+export function criarJuntadorDeLinhas(filtrar) {
+  const decodificador = new StringDecoder('utf8');
+  let resto = '';
+  return {
+    empurrar(buf) {
+      const texto = resto + (typeof buf === 'string' ? buf : decodificador.write(buf));
+      const corte = texto.lastIndexOf('\n') + 1;
+      resto = texto.slice(corte);
+      return corte ? filtrar(texto.slice(0, corte)) : '';
+    },
+    terminar() {
+      const texto = resto + decodificador.end();
+      resto = '';
+      return texto ? filtrar(texto) + '\n' : '';
+    },
+  };
+}
+
+/**
  * Roda um processo, repassa a saída (filtrada) para o terminal, grava a saída filtrada em `arquivoLog` no fim e diz se
  * a linha do fallback apareceu. Devolve { codigo, fallback, linhas }. O arquivo é gravado DEPOIS do processo terminar,
  * porque o Playwright limpa a pasta de saída (test-results/homolog) quando começa.
@@ -50,14 +84,10 @@ export function linhasComFallback(texto) {
 export function vigiarProcesso(comando, args, { env, cwd, segredos = [], arquivoLog, saida = process.stdout, erro = process.stderr } = {}) {
   const filtrar = criarFiltro(segredos);
   const pedacos = [];
-  const resto = { out: '', err: '' };
+  const juntadores = { out: criarJuntadorDeLinhas(filtrar), err: criarJuntadorDeLinhas(filtrar) };
   const repassar = (qual, destino) => (buf) => {
-    // por linha inteira: um segredo cortado entre dois pedaços não escapa do filtro
-    const texto = resto[qual] + buf.toString('utf8');
-    const corte = texto.lastIndexOf('\n') + 1;
-    resto[qual] = texto.slice(corte);
-    if (!corte) return;
-    const limpo = filtrar(texto.slice(0, corte));
+    const limpo = juntadores[qual].empurrar(buf);
+    if (!limpo) return;
     pedacos.push(limpo);
     destino.write(limpo);
   };
@@ -67,7 +97,8 @@ export function vigiarProcesso(comando, args, { env, cwd, segredos = [], arquivo
     filho.stderr.on('data', repassar('err', erro));
     const fim = (codigo) => {
       for (const [qual, destino] of [['out', saida], ['err', erro]]) {
-        if (resto[qual]) { const limpo = filtrar(resto[qual]) + '\n'; pedacos.push(limpo); destino.write(limpo); resto[qual] = ''; }
+        const limpo = juntadores[qual].terminar();
+        if (limpo) { pedacos.push(limpo); destino.write(limpo); }
       }
       const tudo = pedacos.join('');
       if (arquivoLog) { fs.mkdirSync(path.dirname(arquivoLog), { recursive: true }); fs.writeFileSync(arquivoLog, tudo); }

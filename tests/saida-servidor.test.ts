@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Writable } from 'node:stream';
-import { criarFiltro, linhasComFallback, vigiarProcesso, LINHA_FALLBACK } from '../scripts/saida-servidor.mjs';
+import { criarFiltro, criarJuntadorDeLinhas, linhasComFallback, vigiarProcesso, LINHA_FALLBACK } from '../scripts/saida-servidor.mjs';
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'test-12-'));
 const FALLBACK = '[cardápio] Supabase indisponível, usando o cardápio salvo: Supabase respondeu 401 em loja (sem código: provável chave inválida)';
@@ -85,4 +85,31 @@ test('CLI do CI: conferir build.log e servidor.log', () => {
   assert.match(r.stderr, /servidor-ruim\.log:2: a linha do fallback/);
   assert.equal(cli('conferir', path.join(TMP, 'nao-existe.log')).status, 2);   // sem arquivo, não dá para provar: falha
   assert.equal(cli().status, 2);
+});
+
+/* Parecer do ChatGPT (10/12): o "á" de "[cardápio]" tem 2 bytes em UTF-8 (0xC3 0xA1). Se um bloco do pipe terminar no
+   meio dele, converter cada bloco sozinho vira "�" e a busca falha. Os dois testes cortam exatamente ali. */
+const BYTES_FALLBACK = Buffer.from(`${FALLBACK}\n`, 'utf8');
+const CORTE_NO_A = BYTES_FALLBACK.indexOf(Buffer.from('á', 'utf8')) + 1;   // depois do 0xC3, antes do 0xA1
+
+test('criarJuntadorDeLinhas: "á" cortado entre dois blocos continua inteiro (sem "�")', () => {
+  assert.equal(BYTES_FALLBACK[CORTE_NO_A - 1], 0xc3);
+  const j = criarJuntadorDeLinhas(criarFiltro([CHAVE]));
+  const a = j.empurrar(BYTES_FALLBACK.subarray(0, CORTE_NO_A));
+  const b = j.empurrar(BYTES_FALLBACK.subarray(CORTE_NO_A));
+  const texto = a + b + j.terminar();
+  assert.ok(!texto.includes('�'), texto);
+  assert.deepEqual(linhasComFallback(texto), [1]);
+});
+
+test('lançador: o servidor escreve a linha em dois blocos cortados no meio do "á" → reprova', async () => {
+  const arquivoLog = path.join(TMP, 'rodada-corte.log');
+  const bytes = JSON.stringify([...BYTES_FALLBACK]);
+  // escreve o primeiro pedaço, espera o pipe entregar, escreve o resto: os blocos chegam separados ao vigia
+  const script = `const b = Buffer.from(${bytes}); process.stdout.write(b.subarray(0, ${CORTE_NO_A}), () => setTimeout(() => process.stdout.write(b.subarray(${CORTE_NO_A})), 150));`;
+  const r = await vigiarProcesso(process.execPath, ['-e', script], { env: process.env, arquivoLog, saida: nula(), erro: nula() });
+  const log = fs.readFileSync(arquivoLog, 'utf8');
+  assert.ok(!log.includes('�'), log);
+  assert.equal(r.fallback, true);
+  assert.deepEqual(r.linhas, [1]);
 });
