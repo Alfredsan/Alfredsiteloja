@@ -25,8 +25,11 @@
    E2E_HOMOLOG_CLI (padrão o keepassxc-cli do KeePassXC; um .mjs roda com o node: só para o teste, com Notes falsas).
    Teste das travas: tests/e2e-homolog-travas.test.ts (npm test).
    TEST-8: antes e depois da rodada, avisa (sem abrir nem apagar) se há trace.zip de teste que digita a senha do admin.
+   TEST-12: a saída da rodada (Playwright + servidor) é gravada, filtrada (valores das Notes e qualquer coisa com cara de
+   chave viram <redigido>), em test-results/homolog/servidor-rodada.log; se aparecer a linha do fallback do cardápio
+   ("[cardápio] Supabase indisponível"), a rodada sai com 1, mesmo com os testes verdes (scripts/saida-servidor.mjs).
    ===================================================================================================================== */
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
@@ -34,6 +37,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 import { HOMOLOG_REF, PROD_REF } from './alvo-supabase.mjs';   // fonte única dos refs (TEST-6, #90)
+import { ARQUIVO_RODADA, LINHA_FALLBACK, vigiarProcesso } from './saida-servidor.mjs';   // TEST-12
 export { HOMOLOG_REF, PROD_REF };
 export const PORTA = 3100;
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -228,9 +232,18 @@ async function main() {
 
   fs.rmSync(path.join(RAIZ, '.next-homolog'), { recursive: true, force: true });   // cópia limpa: a conferência lê dela
   const cliPw = createRequire(import.meta.url).resolve('@playwright/test/cli');
-  const filho = spawn(process.execPath, [cliPw, 'test', '-c', 'playwright.homolog.config.ts', ...args],
-    { cwd: RAIZ, env, stdio: 'inherit', shell: false });
-  filho.on('close', (codigo) => { process.exitCode = codigo ?? 1; avisarTracesComSenha('depois da rodada'); });
+  const { codigo, fallback, linhas } = await vigiarProcesso(process.execPath,
+    [cliPw, 'test', '-c', 'playwright.homolog.config.ts', ...args],
+    { cwd: RAIZ, env, segredos: Object.values(vars), arquivoLog: path.join(RAIZ, ARQUIVO_RODADA) });
+  process.exitCode = codigo;
+  if (fallback) {
+    console.error(`TEST-12 REPROVADO: o cardápio veio do cardapio.json ("${LINHA_FALLBACK}" nas linhas ` +
+      `${linhas.join(', ')} de ${ARQUIVO_RODADA}). A rodada não vale, mesmo com os testes verdes.`);
+    process.exitCode = 1;
+  } else {
+    console.log(`TEST-12 ok: nenhuma linha "${LINHA_FALLBACK}" na rodada (${ARQUIVO_RODADA}).`);
+  }
+  avisarTracesComSenha('depois da rodada');
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
