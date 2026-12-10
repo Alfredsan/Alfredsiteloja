@@ -1,5 +1,30 @@
 # Ensaio de restauração do backup de 03/12
 
+> **Atualização de 10/12, noite (escolha A do Alfredo: variante em memória implementada; NÃO auditada; NÃO executar):**
+> - **Variante em memória implementada** (`--memoria`, seção 10). Os bloqueios do `e157a42` continuam todos, no modo
+>   normal e na variante.
+> - **Onde estão os arquivos:** o Alfredo moveu os arquivos abertos do dump de 03/12 para um volume VeraCrypt, na
+>   unidade B:, em `B:\chefe-paulista-2026-12-03`. O roteiro não guarda esse caminho; ele é passado na execução.
+> - **Conferido nesta máquina em 10/12, noite, sem abrir a pasta do backup:**
+>   - o Windows diz que B: é `\Device\VeraCryptVolumeB` (`QueryDosDevice`);
+>   - **B: está em FAT32.** FAT32 não tem ACL, então a variante **para na etapa 0** até o volume ser recriado em NTFS. É
+>     a falha fechada do `e157a42`, agora com uma mensagem própria;
+>   - a **hibernação está ligada** (`C:\hiberfil.sys` existe), e o **swap do WSL** está no padrão (ligado), porque não há
+>     `.wslconfig`. O Alfredo disse que vai desligar os dois.
+> - **Repositório:** o Alfredo disse que atualizou "referências no projeto" para o caminho novo. O `git status` da `main`
+>   estava limpo, e nenhum arquivo versionado cita `B:`. O único que cita a pasta de 03/12,
+>   `docs/arquitetura/estado-atual.md`, ainda traz o caminho antigo, sem mudança desde 03/12. Ou seja, nada mudou no
+>   repositório; se ele mudou referências, foi fora dele.
+> - **Antes de executar, todas juntas:**
+>   1. parecer do ChatGPT sobre o `e157a42` e sobre esta variante (head novo);
+>   2. aceite por escrito do Alfredo, no chat, do resíduo do arquivo de paginação e dos despejos de memória em C:, só para
+>      este ensaio;
+>   3. hibernação e swap do WSL desligados (o roteiro confere os dois e para se não estiverem);
+>   4. volume B: em NTFS (o roteiro confere);
+>   5. novo OK do Alfredo.
+>
+>   Na execução, pedir acesso **só de leitura** à pasta do backup e **escrita só na pasta de evidência**, ambas em B:.
+
 > **Atualização de 10/12, tarde (parecer do ChatGPT: #99 `799e385` NÃO liberado; correções no script e no roteiro):**
 > - **Ainda NÃO executar.** As condições continuam as quatro de baixo, e o head novo precisa de nova auditoria.
 > - **(1) Stub de disco só com backup sintético.** `ENSAIO_DISCO_CMD` (e `ENSAIO_ICACLS`) só valem se a 1ª linha de
@@ -397,8 +422,8 @@ tratada como livre de informação inferível. **Não vai:** nenhuma linha, nenh
 
 ## 9. Variante documentada: PGDATA em memória e backup num volume cifrado (10/12, só avaliação)
 
-**Estado:** só documento. **Não implementada e não executada.** O roteiro atual continua exigindo disco cifrado (seção 2)
-e, do jeito que está, **recusa** esta variante na etapa 0.
+**Estado (10/12, noite):** escolhida pelo Alfredo (opção A) e **implementada** na seção 10. Não executada. Esta seção
+fica como a avaliação que levou à escolha.
 
 ### 9.1 Como seria
 
@@ -450,3 +475,75 @@ e, do jeito que está, **recusa** esta variante na etapa 0.
     - `show data_directory` sob ele;
   - `--log-driver none`;
   - conferência de `swap=0` e da hibernação desligada.
+
+## 10. Variante em memória implementada (10/12, noite; NÃO auditada; NÃO executar)
+
+Escolha A do Alfredo. Uso, com o volume B: montado **antes** de iniciar o Docker:
+
+```bash
+ENSAIO_TMP=B:/ensaio-tmp scripts/banco-local/ensaio-restauracao.sh --memoria \
+  B:/chefe-paulista-2026-12-03 B:/ensaio-evidencia [<pasta do export de 06/12>]
+```
+
+### 10.1 O que a etapa 0 confere (antes de copiar qualquer arquivo)
+
+- Os bloqueios do `e157a42` continuam iguais nos dois modos:
+  - os *stubs* só valem com o backup sintético;
+  - `ENSAIO_DOCKER_DADOS` é recusada;
+  - Docker Desktop com WSL2, sem `DOCKER_HOST`;
+  - ACL só do usuário, aplicada e conferida, com falha fechada;
+  - restos de um ensaio anterior param o ensaio.
+- **Mesmo volume para tudo:** backup, cópia temporária (`ENSAIO_TMP`, obrigatória na variante) e evidência ficam na
+  mesma unidade. Se não ficarem, o roteiro para.
+- **Volume do VeraCrypt, conferido pelo Windows:** o `QueryDosDevice` da unidade precisa responder
+  `\Device\VeraCryptVolume<letra>`.
+  - Outro dispositivo: para.
+  - Se não der para saber, o roteiro pede no terminal um aceite digitado
+    (`ACEITO: B: é o volume cifrado do VeraCrypt do ensaio`) e o grava na evidência. Sem terminal, para.
+  - **Nenhuma variável de ambiente substitui o aceite** (teste negativo).
+- **NTFS:** um volume FAT ou exFAT para o ensaio, porque não tem ACL. Esta conferência só é pulada com o backup
+  sintético dos testes, que fica em C:.
+- **Hibernação desligada:** se o `hiberfil.sys` existir em C:, ou se o registro disser que a hibernação está ligada, o
+  roteiro para.
+- **O disco cifrado do Docker** (`docker_data.vhdx`) deixa de ser exigido nesta variante, porque o dado restaurado não vai
+  para ele.
+
+### 10.2 O que a etapa 3 confere (antes de restaurar, sem dado nenhum no banco)
+
+- **PGDATA em tmpfs**, montado no lugar do volume que a imagem declara (`docker image inspect`), com o PGDATA na raiz do
+  tmpfs. Conferido assim:
+  - `.HostConfig.Tmpfs` no `docker inspect`;
+  - **nenhum** volume em `.Mounts`;
+  - `stat -f` = `tmpfs` de dentro do container;
+  - `show data_directory` sob o tmpfs.
+- **Log do container desligado** (`--log-driver none`), conferido pelo `docker inspect`. A espera pelo Postgres deixou
+  de ler o log: o roteiro espera o `listen_addresses` = `*`, que só o servidor definitivo tem. Isso vale nos dois modos.
+- **Swap do WSL zerado:** `SwapTotal` = 0 no `/proc/meminfo` da máquina virtual, lido de dentro do container. Se não for
+  zero, para e pede `swap=0` no `.wslconfig`, `wsl --shutdown` e Docker de novo.
+- **O container vê a cópia em B::** o hash de cada arquivo, lido de dentro do container, precisa bater com o da cópia. O
+  WSL só enxerga unidades montadas antes de o Docker iniciar.
+
+### 10.3 O que a variante não resolve
+
+- **O arquivo de paginação e um eventual despejo de memória de falha ficam em C:, sem cifra.** O roteiro não os controla
+  e escreve isso no veredito. Só vale com o aceite por escrito do Alfredo, só para este ensaio.
+- A leitura do export de 06/12 continua no lugar onde ele estiver. A cópia reescrita dele vai para a cópia temporária,
+  em B:.
+
+### 10.4 Testes (caso 11 de `testar-ensaio-restauracao.sh`)
+
+Tudo com o backup sintético. Os *stubs* de volume, hibernação e swap só valem com ele.
+
+- **Positivo:** restaura com o PGDATA num tmpfs **de verdade**, sem volume e com o log desligado (conferidos pelo Docker),
+  sem vazar o canário, e não sobra nada.
+- **Negativos (o ensaio para, e nada é criado fora do volume):**
+  - `ENSAIO_VOLUME_CMD`, `ENSAIO_HIBERNACAO_CMD` ou `ENSAIO_SWAP_CMD` com backup sem o marcador;
+  - volume que não é do VeraCrypt;
+  - volume que não dá para conferir, sem terminal, mesmo com variáveis inventadas de "aceite" definidas;
+  - evidência ou cópia temporária fora do volume do backup;
+  - `ENSAIO_TMP` ausente;
+  - hibernação ligada;
+  - swap ligado (para na etapa 3, antes de restaurar);
+  - `ENSAIO_DOCKER_DADOS` e `icacls` que falha também param na variante.
+- **Sem teste automático:** o B: em FAT32 (a ACL falha fechada, já testada) e a unidade que o container não enxerga (o
+  hash na etapa 3 cobre esse caso; simulá-lo exigiria desmontar uma unidade com o Docker ligado).

@@ -31,9 +31,26 @@
 #     não dá para conferir = para (falha fechada).
 # Saída: 0 = ensaio aprovado; 2 = parou (com a etapa); 3 = algo sobrou depois da limpeza, ou restos de ensaio anterior.
 # =====================================================================================================================
+#
+# Variante em memória (--memoria; seção 10 do documento, escolha A do Alfredo em 10/12, noite):
+#   - PGDATA em tmpfs (no lugar do volume declarado pela imagem), conferido pelo Docker: .HostConfig.Tmpfs, nenhum
+#     volume em .Mounts, tipo tmpfs visto de dentro do container e show data_directory sob ele;
+#   - log do container desligado (--log-driver none), conferido pelo docker inspect;
+#   - backup, cópia temporária (ENSAIO_TMP, obrigatória) e evidência no MESMO volume, que precisa ser do VeraCrypt
+#     (o Windows diz \Device\VeraCryptVolumeX) e NTFS (para a ACL). Se não der para saber se é VeraCrypt, o roteiro pede
+#     um aceite digitado no terminal e o grava na evidência; sem terminal, para. Nenhuma variável aceita no lugar;
+#   - hibernação desligada (sem hiberfil.sys) e swap do WSL zerado (SwapTotal da máquina virtual, lido de dentro do
+#     container, antes de restaurar);
+#   - o container precisa ver a cópia em B: (hash conferido de dentro dele): o WSL só enxerga unidades montadas ANTES de
+#     o Docker iniciar;
+#   - o disco cifrado do Docker (docker_data.vhdx) deixa de ser exigido: o dado restaurado não vai para ele. Continua
+#     exigido o Docker Desktop com WSL2, sem DOCKER_HOST.
+#   SÓ PARA TESTE, e só com o backup sintético: ENSAIO_VOLUME_CMD (imprime o dispositivo do Windows da unidade),
+#   ENSAIO_HIBERNACAO_CMD (imprime 1 = ligada) e ENSAIO_SWAP_CMD (imprime o SwapTotal em kB).
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
-[ $# -ge 2 ] || { echo "uso: $0 <pasta do backup> <pasta de evidência> [<pasta do export de 06/12>]"; exit 2; }
+MEMORIA=""; [ "${1:-}" = --memoria ] && { MEMORIA=1; shift; }
+[ $# -ge 2 ] || { echo "uso: $0 [--memoria] <pasta do backup> <pasta de evidência> [<pasta do export de 06/12>]"; exit 2; }
 BACKUP="$1"; EVID="$2"; EXPORT="${3:-}"
 RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"; RAIZ_W="$(cd "$RAIZ" && (pwd -W 2>/dev/null || pwd))"   # o git (Windows) precisa do C:/...
 INV_COMMIT="${INVENTARIO_COMMIT:-6f1b22d}"
@@ -99,21 +116,68 @@ so_do_usuario() {  # $1 = pasta: ACL só do usuário atual, sem herança, e conf
   outros="$(grep -viFx "$eu" <<<"$linhas")"
   [ -z "$outros" ] || { echo "a ACL tem outras entradas além de $eu: $(tr '\n' ' ' <<<"$outros")"; return 1; }
 }
+letra() { janelas "$1" | cut -c1-2 | tr 'a-z' 'A-Z'; }
+dispositivo() {  # $1 = letra (B:); imprime o dispositivo do Windows por trás dela (QueryDosDevice); vazio = não deu
+  if [ -n "${ENSAIO_VOLUME_CMD:-}" ]; then "$ENSAIO_VOLUME_CMD" "$1"; return; fi
+  command -v powershell.exe >/dev/null 2>&1 || return 0
+  powershell.exe -NoProfile -NonInteractive -Command "Add-Type -Namespace E -Name K -MemberDefinition '[DllImport(\"kernel32.dll\",CharSet=CharSet.Unicode)] public static extern uint QueryDosDevice(string d, System.Text.StringBuilder b, int n);'; \$s = New-Object System.Text.StringBuilder 1024; if ([E.K]::QueryDosDevice('$1', \$s, 1024) -gt 0) { \$s.ToString() }" 2>/dev/null | tr -d '\r' | head -1
+}
+formato() {  # $1 = letra; imprime o sistema de arquivos (NTFS, FAT32...)
+  command -v powershell.exe >/dev/null 2>&1 || return 0
+  powershell.exe -NoProfile -NonInteractive -Command "([System.IO.DriveInfo]'$1').DriveFormat" 2>/dev/null | tr -d '\r '
+}
+hibernacao() {  # imprime 1 se a hibernação pode gravar a RAM em C: (hiberfil.sys existe ou o registro diz ligada), 0 se não
+  if [ -n "${ENSAIO_HIBERNACAO_CMD:-}" ]; then "$ENSAIO_HIBERNACAO_CMD"; return; fi
+  local sd; sd="$(cygpath -u "${SYSTEMDRIVE:-C:}/" 2>/dev/null || echo /c/)"
+  [ -e "${sd%/}/hiberfil.sys" ] && { echo 1; return; }
+  "${SYSTEMROOT:-C:/Windows}/System32/reg.exe" query 'HKLM\SYSTEM\CurrentControlSet\Control\Power' /v HibernateEnabled 2>/dev/null \
+    | tr -d '\r' | grep -qiE 'HibernateEnabled[[:space:]]+REG_DWORD[[:space:]]+0x0*1$' && { echo 1; return; }
+  echo 0
+}
+swap_kb() {  # SwapTotal da máquina virtual do Docker (WSL2), lido de dentro do container do ensaio
+  if [ -n "${ENSAIO_SWAP_CMD:-}" ]; then "$ENSAIO_SWAP_CMD"; return; fi
+  docker exec "$NOME" awk '/^SwapTotal:/ {print $2}' /proc/meminfo 2>/dev/null | tr -d '\r '
+}
 
 # ---- 0. disco cifrado, acesso restrito e restos de ensaio anterior (antes de copiar qualquer arquivo) ----------------
 [ -d "$BACKUP" ] || parar 0 "a pasta do backup não existe"
 [ -z "${ENSAIO_DOCKER_DADOS:-}" ] || parar 0 "ENSAIO_DOCKER_DADOS não é aceita: o local dos dados do Docker é conferido pelo próprio Docker"
 if sintetico; then TESTE=1
-elif [ -n "${ENSAIO_DISCO_CMD:-}${ENSAIO_ICACLS:-}" ]; then
-  parar 0 "ENSAIO_DISCO_CMD/ENSAIO_ICACLS só valem com o backup sintético dos testes (marcador na 1ª linha dos três arquivos); este backup não é o sintético"
+elif [ -n "${ENSAIO_DISCO_CMD:-}${ENSAIO_ICACLS:-}${ENSAIO_VOLUME_CMD:-}${ENSAIO_HIBERNACAO_CMD:-}${ENSAIO_SWAP_CMD:-}" ]; then
+  parar 0 "ENSAIO_DISCO_CMD/ENSAIO_ICACLS/ENSAIO_VOLUME_CMD/ENSAIO_HIBERNACAO_CMD/ENSAIO_SWAP_CMD só valem com o backup sintético dos testes (marcador na 1ª linha dos três arquivos); este backup não é o sintético"
 fi
 docker version >/dev/null 2>&1 || parar 0 "o Docker não está rodando"
 DOCKER_DADOS="$(dados_docker)" || parar 0 "local dos dados do Docker não confirmado: $DOCKER_DADOS"
-mkdir -p "$BASE_TMP" || parar 0 "não dá para criar $BASE_TMP"
+ACEITE=""
+if [ -n "$MEMORIA" ]; then
+  [ -n "${ENSAIO_TMP:-}" ] || parar 0 "na variante em memória, ENSAIO_TMP é obrigatória e precisa estar no volume cifrado do backup"
+  L="$(letra "$BACKUP")"
+  [ "$(letra "$BASE_TMP")" = "$L" ] || parar 0 "a cópia temporária (ENSAIO_TMP) não está no volume do backup ($L)"
+  [ "$(letra "$EVID")" = "$L" ] || parar 0 "a pasta de evidência não está no volume do backup ($L)"
+  dev="$(dispositivo "$L")"
+  if [[ "$dev" =~ ^\\Device\\VeraCryptVolume[A-Z]$ ]]; then
+    VOLUME="VeraCrypt ($dev)"
+  elif [ -n "$dev" ] && [ "$dev" != "?" ]; then
+    parar 0 "o volume $L não é do VeraCrypt (o Windows diz $dev)"
+  else
+    [ -t 0 ] || parar 0 "não deu para conferir se $L é um volume do VeraCrypt, e não há terminal para o aceite por escrito"
+    echo "Não deu para conferir se $L é um volume do VeraCrypt. Para seguir, digite exatamente:"
+    echo "  ACEITO: $L é o volume cifrado do VeraCrypt do ensaio"
+    IFS= read -r ACEITE || ACEITE=""
+    [ "$ACEITE" = "ACEITO: $L é o volume cifrado do VeraCrypt do ensaio" ] || parar 0 "aceite por escrito não confirmado"
+    VOLUME="NÃO conferido; aceite por escrito em $(date '+%d/%m/%Y %H:%M')"
+  fi
+  if [ -z "$TESTE" ]; then   # nos testes a pasta fica em C:; o formato real é conferido sempre fora deles
+    fs="$(formato "$L")"; [ "$fs" = NTFS ] || parar 0 "o volume $L está em ${fs:-formato desconhecido}; precisa ser NTFS (a ACL só do usuário não existe em FAT/exFAT)"
+  fi
+  [ "$(hibernacao)" = 0 ] || parar 0 "a hibernação está ligada (hiberfil.sys em C:): desligue com powercfg /h off (administrador) antes do ensaio"
+else
 for alvo in "$BASE_TMP|cópia temporária" "$DOCKER_DADOS|dados do Docker (volume do Postgres)"; do
   cam="${alvo%%|*}"; rot="${alvo#*|}"; v="$(cifrado "$cam")"
   [ "$v" = 1 ] || parar 0 "o disco $(janelas "$cam" | cut -c1-2) ($rot) não tem cifragem confirmada (BitLockerProtection=${v:-?}; só 1 = ligada vale). Ligue o BitLocker ou a criptografia de dispositivo, ou indique em ENSAIO_TMP uma pasta num disco cifrado"
 done
+fi
+mkdir -p "$BASE_TMP" || parar 0 "não dá para criar $BASE_TMP"
 RESTOS="$( { docker ps -a --filter "name=^ensaio-0312-" --format '{{.Names}}'; docker volume ls -q --filter "name=^ensaio-0312-"; ls -d "$BASE_TMP"/ensaio-0312-* 2>/dev/null; } | tr '\n' ' ')"
 if [ -n "${RESTOS// /}" ]; then
   echo "PAROU na etapa 0: restos de um ensaio anterior (encerrado à força?): $RESTOS"
@@ -126,7 +190,14 @@ msg="$(so_do_usuario "$TMPD")" || parar 0 "cópia temporária sem acesso restrit
 mkdir -p "$EVID" || parar 0 "não dá para criar a pasta de evidência"
 case "$(cd "$EVID" && pwd)/" in "$RAIZ"/*) parar 0 "a pasta de evidência não pode ficar dentro do repositório";; esac
 msg="$(so_do_usuario "$EVID")" || parar 0 "evidência sem acesso restrito conferido: $msg"
+if [ -n "$MEMORIA" ]; then
+  { echo "variante em memória: backup, cópia temporária e evidência em $L, volume $VOLUME"
+    [ -n "$ACEITE" ] && echo "aceite por escrito: $ACEITE"
+    echo "hibernação desligada (conferida); swap do WSL conferido na etapa 3, antes de restaurar"; } | tee "$EVID/variante-memoria.txt"
+  echo "== 0. variante em memória: volume $L ($VOLUME$([ -z "$TESTE" ] && echo ", NTFS")), hibernação desligada, cópia temporária e evidência só do usuário (ACL conferida), nenhum resto de ensaio anterior$([ -n "$TESTE" ] && echo "; BACKUP SINTÉTICO: ensaio de teste")"
+else
 echo "== 0. disco cifrado (cópia temporária e dados do Docker em $(janelas "$DOCKER_DADOS")), cópia temporária e evidência só do usuário (ACL conferida), nenhum resto de ensaio anterior$([ -n "$TESTE" ] && echo "; BACKUP SINTÉTICO: ensaio de teste")"
+fi
 
 # ---- 1. arquivos e hashes ----------------------------------------------------------------------------------------
 for f in roles.sql schema.sql data.sql; do [ -f "$BACKUP/$f" ] || parar 1 "falta $f na pasta do backup"; done
@@ -177,24 +248,51 @@ echo "== 2. versão da produção no dump: $VERSAO (major $MAJOR); imagem postgr
 # ---- 3. Postgres descartável ---------------------------------------------------------------------------------------
 TMPD_W="$(janelas "$TMPD")"
 SENHA="$(head -c 18 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')"
-SUBIU=1
-docker run -d --name "$NOME" --network none --mount "type=volume,src=$VOL,dst=/var/lib/postgresql/data" \
-  -e POSTGRES_PASSWORD="$SENHA" -v "$TMPD_W:/b:ro" "postgres:$MAJOR" >/dev/null 2>&1 || parar 3 "não subiu o postgres:$MAJOR"
+if [ -n "$MEMORIA" ]; then   # PGDATA em tmpfs no lugar do volume que a imagem declara; log desligado
+  docker image inspect "postgres:$MAJOR" >/dev/null 2>&1 || docker pull -q "postgres:$MAJOR" >/dev/null 2>&1 || parar 3 "não baixou a imagem postgres:$MAJOR"
+  DEST="$(docker image inspect -f '{{range $k, $v := .Config.Volumes}}{{$k}} {{end}}' "postgres:$MAJOR" 2>/dev/null | tr -d '\r' | xargs)"
+  case "$DEST" in /var/lib/postgresql|/var/lib/postgresql/data) ;; *) parar 3 "a imagem postgres:$MAJOR declara volumes inesperados (${DEST:-nenhum})";; esac
+  SUBIU=1
+  docker run -d --name "$NOME" --network none --log-driver none \
+    --tmpfs "$DEST:rw,size=${ENSAIO_TMPFS_TAM:-1g},mode=0700" -e PGDATA="$DEST" \
+    -e POSTGRES_PASSWORD="$SENHA" -v "$TMPD_W:/b:ro" "postgres:$MAJOR" >/dev/null 2>&1 || parar 3 "não subiu o postgres:$MAJOR"
+else
+  SUBIU=1
+  docker run -d --name "$NOME" --network none --mount "type=volume,src=$VOL,dst=/var/lib/postgresql/data" \
+    -e POSTGRES_PASSWORD="$SENHA" -v "$TMPD_W:/b:ro" "postgres:$MAJOR" >/dev/null 2>&1 || parar 3 "não subiu o postgres:$MAJOR"
+fi
 unset SENHA
 pronto=0
-for _ in $(seq 1 90); do
-  if docker logs "$NOME" 2>&1 | grep -q "PostgreSQL init process complete" \
-     && docker exec "$NOME" psql -U postgres -XtAc "select 1" >/dev/null 2>&1; then pronto=1; break; fi
+for _ in $(seq 1 90); do   # o servidor temporário da inicialização tem listen_addresses vazio; só o definitivo tem '*'
+  [ "$(docker exec "$NOME" psql -U postgres -XtAc "show listen_addresses" 2>/dev/null | tr -d '\r ')" = "*" ] && { pronto=1; break; }
   sleep 1
 done
 [ $pronto = 1 ] || parar 3 "o Postgres local não ficou pronto"
 LOCAL="$(docker exec "$NOME" psql -U postgres -XtAc "show server_version" | tr -d '\r ')"
 [ "${LOCAL%%.*}" = "$MAJOR" ] || parar 3 "o container é $LOCAL, não $MAJOR"
 PGD="$(docker exec "$NOME" psql -U postgres -XtAc "show data_directory" | tr -d '\r ')"
-MONT="$(docker inspect -f '{{range .Mounts}}{{.Type}}|{{.Name}}|{{.Destination}} {{end}}' "$NOME" 2>/dev/null)"
-case " $MONT" in *" volume|$VOL|/var/lib/postgresql/data "*) ;; *) parar 3 "o volume $VOL não está montado onde se espera (conferido pelo docker inspect)";; esac
-case "$PGD/" in /var/lib/postgresql/data/*) ;; *) parar 3 "o PGDATA ($PGD) não está no volume $VOL";; esac
-echo "== 3. container $NOME: Postgres $LOCAL, sem rede, sem porta publicada, PGDATA no volume $VOL (docker inspect)"
+if [ -n "$MEMORIA" ]; then   # tudo conferido pelo Docker e de dentro do container, ANTES de restaurar
+  [ "$(docker inspect -f '{{.HostConfig.LogConfig.Type}}' "$NOME" 2>/dev/null | tr -d '\r')" = none ] || parar 3 "o log do container não está desligado (docker inspect)"
+  docker inspect -f '{{range $k, $v := .HostConfig.Tmpfs}}{{$k}}{{"\n"}}{{end}}' "$NOME" 2>/dev/null | tr -d '\r' | grep -qxF "$DEST" \
+    || parar 3 "o docker inspect não mostra tmpfs em $DEST"
+  MONT="$(docker inspect -f '{{range .Mounts}}{{.Type}}|{{.Destination}} {{end}}' "$NOME" 2>/dev/null)"
+  case " $MONT" in *" volume|"*) parar 3 "há volume do Docker no container ($MONT): o dado iria para o docker_data.vhdx";; esac
+  [ "$(docker exec "$NOME" stat -f -c %T "$DEST" 2>/dev/null | tr -d '\r ')" = tmpfs ] || parar 3 "$DEST não é tmpfs visto de dentro do container"
+  case "$PGD/" in "$DEST"/*) ;; *) parar 3 "o PGDATA ($PGD) não está no tmpfs $DEST";; esac
+  sw="$(swap_kb)"
+  [ "$sw" = 0 ] || parar 3 "o swap do WSL está ligado (SwapTotal=${sw:-?} kB): ponha swap=0 no .wslconfig, rode wsl --shutdown e inicie o Docker de novo (com o volume já montado)"
+  for f in $ARQS; do
+    [ "$(docker exec "$NOME" sha256sum "/b/$f" 2>/dev/null | cut -c1-64)" = "$(sha "$TMPD/$f")" ] \
+      || parar 3 "o container não vê a cópia de $f no volume $L (o WSL só enxerga unidades montadas antes de o Docker iniciar)"
+  done
+  echo "tmpfs em $DEST (docker inspect e stat -f), PGDATA $PGD, log do container: none, SwapTotal 0 kB, cópia vista pelo container (hash)" | tee -a "$EVID/variante-memoria.txt"
+  echo "== 3. container $NOME: Postgres $LOCAL, sem rede, sem porta publicada, PGDATA em tmpfs, sem volume, log desligado, swap 0"
+else
+  MONT="$(docker inspect -f '{{range .Mounts}}{{.Type}}|{{.Name}}|{{.Destination}} {{end}}' "$NOME" 2>/dev/null)"
+  case " $MONT" in *" volume|$VOL|/var/lib/postgresql/data "*) ;; *) parar 3 "o volume $VOL não está montado onde se espera (conferido pelo docker inspect)";; esac
+  case "$PGD/" in /var/lib/postgresql/data/*) ;; *) parar 3 "o PGDATA ($PGD) não está no volume $VOL";; esac
+  echo "== 3. container $NOME: Postgres $LOCAL, sem rede, sem porta publicada, PGDATA no volume $VOL (docker inspect)"
+fi
 
 # ---- 4. restauração --------------------------------------------------------------------------------------------------
 restaurar() {  # $1 = etapa, $2.. = argumentos do psql
@@ -350,6 +448,7 @@ fi
 
 echo "integridade histórica do backup: $INTEGRIDADE" | tee "$EVID/veredito.txt"
 echo "evidência RESTRITA: hash de campo de baixa entropia (nomes de bairro, taxas, preços) não é anonimização; dá para confirmar um palpite recalculando o hash. Não tratar como livre de informação inferível." | tee -a "$EVID/veredito.txt"
+[ -n "$MEMORIA" ] && echo "variante em memória: o arquivo de paginação e um eventual despejo de memória de falha ficam em C:, sem cifra; o roteiro não os controla (resíduo aceito por escrito pelo Alfredo, fora do roteiro)." | tee -a "$EVID/veredito.txt"
 if [ -n "$TESTE" ]; then
   echo "== ENSAIO DE TESTE (conferência de disco substituída): não vale como ensaio do backup. Evidência em $EVID" | tee -a "$EVID/veredito.txt"
 else

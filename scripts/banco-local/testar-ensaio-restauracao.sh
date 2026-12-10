@@ -20,6 +20,11 @@
 #      d. disco dos dados do Docker (achado pelo Docker) sem cifragem: para, mesmo com o da cópia temporária cifrado;
 #      e. icacls ausente, que falha, que devolve outra entrada na ACL ou saída que não dá para conferir: para
 #         (falha fechada), antes de copiar qualquer arquivo.
+#  11. VARIANTE EM MEMÓRIA (--memoria; escolha A do Alfredo, 10/12, noite): restaura com PGDATA num tmpfs de verdade,
+#      sem volume e com o log desligado (conferidos pelo Docker); NEGATIVOS: stubs de volume/hibernação/swap com backup
+#      que não é o sintético, volume que não é do VeraCrypt, volume que não dá para conferir sem terminal (nenhuma
+#      variável aceita no lugar do aceite), evidência ou cópia temporária fora do volume, ENSAIO_TMP ausente,
+#      hibernação ligada, swap ligado (para na etapa 3, antes de restaurar), ENSAIO_DOCKER_DADOS e icacls que falha.
 # O backup sintético tem o marcador "-- ENSAIO-SINTETICO-SEM-DADO-REAL" na 1ª linha dos três arquivos; só com ele a
 # conferência de cifragem pode ser trocada por ENSAIO_DISCO_CMD (stub). Os casos saem como "ENSAIO DE TESTE".
 # Uso (Git Bash, Docker ligado): scripts/banco-local/testar-ensaio-restauracao.sh   → TAP; 0 só se tudo passar.
@@ -179,6 +184,54 @@ negativo "icacls ausente: falha fechada" "icacls não encontrado" "$SINT" ENSAIO
 negativo "icacls que falha: falha fechada" "o icacls não aplicou a ACL" "$SINT" ENSAIO_ICACLS="$TMP/icacls-falha"
 negativo "ACL com outra entrada (Todos): para" "a ACL tem outras entradas além de .*Todos" "$SINT" ENSAIO_ICACLS="$TMP/icacls-todos"
 negativo "ACL que não dá para conferir: falha fechada" "num formato que não dá para conferir" "$SINT" ENSAIO_ICACLS="$TMP/icacls-mudo"
+
+# ---- caso 11: variante em memória (--memoria; escolha A do Alfredo, 10/12, noite) -----------------------------------
+# Os stubs de volume, hibernação e swap só valem com o backup sintético (como o de disco); o tmpfs, o log desligado e a
+# ausência de volume são conferidos pelo Docker de verdade.
+cat > "$TMP/vol-veracrypt" <<'X'
+#!/bin/sh
+printf '\\Device\\VeraCryptVolume%s\n' "$(printf %s "$1" | cut -c1)"
+X
+cat > "$TMP/vol-comum" <<'X'
+#!/bin/sh
+printf '\\Device\\HarddiskVolume3\n'
+X
+printf '#!/bin/sh\necho "?"\n' > "$TMP/vol-desconhecido"
+printf '#!/bin/sh\necho 0\n' > "$TMP/hib-desligada"; printf '#!/bin/sh\necho 1\n' > "$TMP/hib-ligada"
+printf '#!/bin/sh\necho 0\n' > "$TMP/swap-zero"; printf '#!/bin/sh\necho 2097152\n' > "$TMP/swap-ligado"
+chmod +x "$TMP"/vol-* "$TMP"/hib-* "$TMP"/swap-*
+MEM=(ENSAIO_VOLUME_CMD="$TMP/vol-veracrypt" ENSAIO_HIBERNACAO_CMD="$TMP/hib-desligada" ENSAIO_SWAP_CMD="$TMP/swap-zero")
+B="$TMP/bm"; E="$TMP/em"; montar "$B"
+SAIDA="$(env "${MEM[@]}" bash "$S" --memoria "$B" "$E" 2>&1)"; COD=$?
+V="$E/variante-memoria.txt"
+if [ $COD = 0 ] && grep -q "ENSAIO DE TESTE" <<<"$SAIDA" && grep -q "PGDATA em tmpfs, sem volume, log desligado, swap 0" <<<"$SAIDA" \
+   && grep -qE '^tmpfs em /var/lib/postgresql(/data)? \(docker inspect e stat -f\), PGDATA /var/lib/postgresql(/data)?, log do container: none' "$V" \
+   && grep -q "volume VeraCrypt (.Device.VeraCryptVolumeC)" "$V" && grep -q "^variante em memória: o arquivo de paginação" "$E/veredito.txt" \
+   && grep -qE '^public\.produtos\|[0-9]+$' "$E/contagens-backup.txt" && ! grep -qF "$CANARIO" <<<"$SAIDA" && ! canario_em "$E"; then
+  ok "caso 11: variante em memória restaura com PGDATA em tmpfs, sem volume, log desligado e swap 0 (conferidos pelo Docker), sem vazar o canário"
+else nok "caso 11: variante em memória (saída $COD)" "$SAIDA"; fi
+sobrou && nok "caso 11: sobrou container, volume ou cópia" || ok "caso 11: nada sobrou (container, cópia)"
+memneg() {  # $1 = descrição, $2 = etapa, $3 = texto esperado, $4 = backup, $5 = evidência, resto = VAR=valor
+  local desc="$1" et="$2" esp="$3" b="$4" e="$5"; shift 5
+  SAIDA="$(env "$@" bash "$S" --memoria "$b" "$e" </dev/null 2>&1)"; COD=$?
+  if [ $COD = 2 ] && grep -q "PAROU na etapa $et: .*$esp" <<<"$SAIDA" && ! grep -q "ok: roles.sql" <<<"$SAIDA" && ! sobrou \
+     && { [ "$et" != 0 ] || [ ! -e "$e/hashes-backup.txt" ]; }; then
+    ok "caso 11: $desc"
+  else nok "caso 11: $desc (saída $COD)" "$SAIDA"; fi
+}
+memneg "ENSAIO_VOLUME_CMD com backup sem o marcador: recusa" 0 "só valem com o backup sintético" "$REAL" "$TMP/en1" "${MEM[@]}"
+memneg "ENSAIO_HIBERNACAO_CMD com backup sem o marcador: recusa" 0 "só valem com o backup sintético" "$REAL" "$TMP/en2" -u ENSAIO_DISCO_CMD ENSAIO_HIBERNACAO_CMD="$TMP/hib-desligada"
+memneg "ENSAIO_SWAP_CMD com backup sem o marcador: recusa" 0 "só valem com o backup sintético" "$REAL" "$TMP/en3" -u ENSAIO_DISCO_CMD ENSAIO_SWAP_CMD="$TMP/swap-zero"
+memneg "volume que não é do VeraCrypt: para" 0 "não é do VeraCrypt (o Windows diz .Device.HarddiskVolume3)" "$SINT" "$TMP/en4" "${MEM[@]}" ENSAIO_VOLUME_CMD="$TMP/vol-comum"
+memneg "volume que não dá para conferir, sem terminal para o aceite: para (nenhuma variável aceita no lugar)" 0 "não há terminal para o aceite por escrito" "$SINT" "$TMP/en5" "${MEM[@]}" ENSAIO_VOLUME_CMD="$TMP/vol-desconhecido" ENSAIO_ACEITE=sim ACEITE="ACEITO: C: é o volume cifrado do VeraCrypt do ensaio"
+memneg "evidência fora do volume do backup: para" 0 "a pasta de evidência não está no volume do backup" "$SINT" "/z/evidencia-ensaio" "${MEM[@]}"
+memneg "cópia temporária fora do volume do backup: para" 0 "a cópia temporária (ENSAIO_TMP) não está no volume do backup" "$SINT" "$TMP/en7" "${MEM[@]}" ENSAIO_TMP="/z/tmp-ensaio"
+memneg "ENSAIO_TMP ausente: para" 0 "ENSAIO_TMP é obrigatória" "$SINT" "$TMP/en8" -u ENSAIO_TMP "${MEM[@]}"
+memneg "hibernação ligada: para" 0 "a hibernação está ligada" "$SINT" "$TMP/en9" "${MEM[@]}" ENSAIO_HIBERNACAO_CMD="$TMP/hib-ligada"
+memneg "swap do WSL ligado: para na etapa 3, antes de restaurar" 3 "o swap do WSL está ligado (SwapTotal=2097152 kB)" "$SINT" "$TMP/en10" "${MEM[@]}" ENSAIO_SWAP_CMD="$TMP/swap-ligado"
+memneg "ENSAIO_DOCKER_DADOS continua recusada na variante" 0 "ENSAIO_DOCKER_DADOS não é aceita" "$SINT" "$TMP/en11" "${MEM[@]}" ENSAIO_DOCKER_DADOS="$TMP"
+memneg "icacls que falha continua falha fechada na variante" 0 "o icacls não aplicou a ACL" "$SINT" "$TMP/en12" "${MEM[@]}" ENSAIO_ICACLS="$TMP/icacls-falha"
+[ ! -e /z/evidencia-ensaio ] && [ ! -e /z/tmp-ensaio ] && ok "caso 11: nada foi criado fora do volume (Z:)" || nok "caso 11: criou pasta fora do volume"
 
 echo "1..$n"
 [ $falhas = 0 ] && echo "# todos os $n passaram" || echo "# $falhas de $n falharam"
