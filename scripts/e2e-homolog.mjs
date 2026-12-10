@@ -28,6 +28,10 @@
    TEST-12: a saída da rodada (Playwright + servidor) é gravada, filtrada (valores das Notes e qualquer coisa com cara de
    chave viram <redigido>), em test-results/homolog/servidor-rodada.log; se aparecer a linha do fallback do cardápio
    ("[cardápio] Supabase indisponível"), a rodada sai com 1, mesmo com os testes verdes (scripts/saida-servidor.mjs).
+   SEG-03, fatia 2 (10/12): depois das travas acima e antes de subir o servidor, a rodada EXIGE e CONSOME a ficha da
+   `supabase-alvo.sh homolog deriva --para-e2e` (scripts/ficha-e2e.mjs: uso único, 30 minutos, mesmo commit = origin/main,
+   árvore limpa, mesma referência, linha do registro com resultado=nenhuma). Sem ficha válida, recusa com 2. O
+   --so-travas NÃO consome ficha (não sobe nada). Trava de procedimento, não de segurança (a ficha é um arquivo local).
    ===================================================================================================================== */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -38,6 +42,7 @@ import { fileURLToPath } from 'node:url';
 
 import { HOMOLOG_REF, PROD_REF } from './alvo-supabase.mjs';   // fonte única dos refs (TEST-6, #90)
 import { ARQUIVO_RODADA, LINHA_FALLBACK, vigiarProcesso } from './saida-servidor.mjs';   // TEST-12
+import { caminhoRegistro, exigirFicha, RecusaFicha } from './ficha-e2e.mjs';
 export { HOMOLOG_REF, PROD_REF };
 export const PORTA = 3100;
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -227,7 +232,9 @@ async function main() {
   console.log(`Variáveis das Notes passadas ao servidor: ${Object.keys(vars).sort().join(', ')}`);
   console.log(`Chaves do .env.local anuladas (vazias) para o servidor: ${anuladas.join(', ') || '(nenhuma)'}`);
   console.log(`Login do admin: ${vars.E2E_ADMIN_EMAIL ? 'definido' : 'ausente (o teste do admin fica pulado)'}`);
-  if (soTravas) { console.log('travas ok (--so-travas: nada foi iniciado)'); return; }
+  if (soTravas) { console.log('travas ok (--so-travas: nada foi iniciado)'); console.log('(a ficha da deriva não é consumida no --so-travas)'); return; }
+  const ficha = exigirFicha({ registro: caminhoRegistro(), raiz: RAIZ });
+  console.log(`Ficha da deriva ok e consumida (${ficha.id}): sem deriva na homologação, mesmo commit e referência.`);
   avisarTracesComSenha('antes da rodada');
 
   fs.rmSync(path.join(RAIZ, '.next-homolog'), { recursive: true, force: true });   // cópia limpa: a conferência lê dela
@@ -248,7 +255,7 @@ async function main() {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch((e) => {
-    if (e instanceof Recusa) { console.error(`RECUSADO: ${e.message}. Nada foi iniciado.`); process.exitCode = 2; }
+    if (e instanceof Recusa || e instanceof RecusaFicha) { console.error(`RECUSADO: ${e.message}. Nada foi iniciado.`); process.exitCode = 2; }
     else { console.error(`Erro inesperado (${e?.name ?? 'erro'}); nada foi iniciado.`); process.exitCode = 1; }
   });
 }
