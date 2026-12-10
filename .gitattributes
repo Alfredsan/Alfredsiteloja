@@ -23,3 +23,6 @@ supabase/correcoes/* text eol=lf
 # Referência versionada da conferência (ação deriva, SEG-03): o SHA-256 registrado é do arquivo com LF.
 supabase/conferencia/referencia-* text eol=lf
 supabase/conferencia/SHA256SUMS text eol=lf
+
+# Contagem dos bairros (ADM-BAIRROS, ação contar-bairros): o SHA-256 registrado é do arquivo com LF.
+supabase/conferencia/contar-bairros.sql text eol=lf
