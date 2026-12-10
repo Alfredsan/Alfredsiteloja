@@ -175,6 +175,14 @@ test('CI: só a homologação passa; produção, outro projeto ou variável ause
   recusa(() => conferirAlvoCI(vazio, { ...homolog, NEXT_PUBLIC_SUPABASE_ANON_KEY: ANON_P }));   // mistura = produção
 });
 
+test('CI: URL da homologação sem chave pública recusa (o app usaria o cardapio.json sem emitir a linha do TEST-12)', () => {
+  const vazio = pastaFalsa([]);
+  const msg = recusa(() => conferirAlvoCI(vazio, { NEXT_PUBLIC_SUPABASE_URL: URL_H }));
+  assert.match(msg, /chave pública/);
+  assert.ok(!msg.includes(URL_H));   // nenhum valor na mensagem
+  recusa(() => conferirAlvoCI(vazio, { NEXT_PUBLIC_SUPABASE_URL: URL_H, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: '   ' }));
+});
+
 test('conferir-alvo.mjs: recusa com saída 2 e sem valores; modo desconhecido recusa', () => {
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) if (v !== undefined && !/SUPABASE|E2E_|ALVO/.test(k)) env[k] = v;

@@ -114,10 +114,20 @@ export const AVISO_SEM_SUPABASE = '[alvo] Sem NEXT_PUBLIC_SUPABASE_URL: o app lo
     Limite da garantia: confere a URL (o ref do host). A chave não é vinculada aqui; o Supabase só aceita a chave do
     projeto da URL, então uma chave de outro projeto falha nas chamadas, não nesta etapa. */
 export function conferirAlvoCI(raiz, ambiente) {
-  const alvo = classificarAlvo(envSupabaseDe(raiz, ambiente, 'production'));
+  const env = envSupabaseDe(raiz, ambiente, 'production');
+  const alvo = classificarAlvo(env);
   if (alvo !== 'homologacao') {
     throw new RecusaAlvo(`o CI tem de apontar para a HOMOLOGAÇÃO (alvo lido: ${alvo}). Confira as variáveis do ` +
       'repositório HOMOLOG_SUPABASE_URL e HOMOLOG_SUPABASE_PUBLISHABLE_KEY. Esta etapa garante URL de homologação; a chave só é aceita pelo projeto da URL');
+  }
+  /* TEST-12 (parecer do ChatGPT, 10/12): sem chave pública o app usa o cardapio.json SEM emitir a linha do fallback
+     (src/lib/supabase/env.ts devolve null e dados.ts nem tenta o banco), e o passo TEST-12 não teria o que achar. Então o
+     CI exige também uma chave pública não vazia. Só a presença: o valor não é lido nem impresso aqui. */
+  const temChave = [env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, env.NEXT_PUBLIC_SUPABASE_ANON_KEY]
+    .some((v) => String(v ?? '').trim() !== '');
+  if (!temChave) {
+    throw new RecusaAlvo('o CI tem a URL da homologação, mas nenhuma chave pública (NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY). ' +
+      'Sem ela o app usaria o cardapio.json sem avisar. Confira a variável do repositório HOMOLOG_SUPABASE_PUBLISHABLE_KEY');
   }
   return alvo;
 }
