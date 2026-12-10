@@ -22,6 +22,8 @@
 | **Em PR** | código ou script num PR aberto, **sem merge** |
 | **Plano** | documento aprovado ou em revisão; nada implementado |
 | **Especificação** | regra pedida pelo Alfredo, **não confirmada pela pizzaria** |
+| **Decisão do produto** | regra decidida pelo Alfredo como dono do produto, **sem confirmação da pizzaria registrada** |
+| **Regra de produto** | regra de cobrança decidida pelo Alfredo para o produto |
 | **Hipótese** | ideia registrada, sem decisão |
 | **Não iniciado** | está na v3.6, sem plano próprio ainda |
 
@@ -34,7 +36,7 @@
 | Cardápio digital e pedido pelo WhatsApp (porte da v5) | **No ar** | **Código/CI:** `main` `2320cac`; régua do `verificar` (CLAUDE.md, "Referência v5"). **Publicação:** deploy de Production da Vercel a cada merge (regra 10); o Claude Code não conferiu o deploy | 10/12 | — |
 | Leitura do cardápio do Supabase (`public.*`), com o `cardapio.json` de reserva | **No ar** | **Código/CI:** `src/lib/dados.ts`; CI do `bfffce7` sem a linha do fallback, contra a homologação. **Publicação/configuração:** build de Production e de Preview sem a linha do fallback, **declarado** pelo Alfredo (ADR-064, 09/12 e 10/12); a Production lê a homologação (ADR-076) | 10/12 | — |
 | Log do fallback só com textos estáticos | **No ar** (código) | **Código/CI:** #92 mergeado, `3b56d1c`. **Publicação:** deploy do merge, não conferido pelo Claude Code | 10/12 | — |
-| O E2E e o CI reprovam se a linha do fallback aparecer nos logs capturados (TEST-12) | **Em PR** | #96 (`f5ed6fa`): `StringDecoder` por fluxo e garantia estreitada (parecer do ChatGPT, 10/12). O caminho sem variáveis do Supabase é coberto pelo TEST-6/TEST-11 | 10/12 | nova auditoria e merge pelo Alfredo |
+| O E2E e o CI reprovam se a linha do fallback aparecer nos logs capturados (TEST-12) | **Em PR** | #96 (`262e544`): `StringDecoder` por fluxo, garantia estreitada (parecer do ChatGPT, 10/12) e o passo "Conferir o alvo" do CI exigindo também a chave pública. O caminho sem variáveis do Supabase é coberto por esse passo e pelas travas do lançador local; o TEST-11 é só limpeza, não gate | 10/12 | nova auditoria e merge pelo Alfredo |
 | Marcas de conflito reprovam no `npm test` (TEST-13) | **No ar** | #94, `5498725` | 09/12 | — |
 | Cálculo de preço, cupom, frete e horário no navegador (`src/lib`) | **No ar** | `src/lib/checkout.ts`, `pricing.ts`, `hours.ts`; `npm run equivalencia` contra a v5 | — | sai para o servidor com o ARQ-07 |
 
@@ -58,10 +60,10 @@
 | `fn_cotar_pedido_web` (migration `…006`), rota `POST /api/pedido/cotar` | **Plano** | #87 (`3f0c10f`), decisões D1 a D13 | 09/12 | conferência do ChatGPT e PRs da seção 12 |
 | Relógio só do servidor (D12) | **Plano** | #87, §2.2 | 09/12 | junto com a 200006 |
 | Limitador sem IP (global 300/min; sessão; D7 a D10) | **Plano** | #87, §3.1 | 09/12 | migration do limitador |
-| Cupom parametrizável por loja (D13) | **Especificação** | #87, §2.3; perguntas 6 e 7 ao dono (§11.1) | 09/12 | confirmação da pizzaria; fatia de cupons com a SEG-02 |
-| Categorias de cupom: Pizza, Refrigerante e Delivery | **Especificação** (proposta do Alfredo, não confirmada pela pizzaria) | #87, §2.3 e §11.1 | 09/12, noite | confirmação da pizzaria; 10ª pizza grátis é o FID-01, não cupom; CPF fora do modelo |
-| Regras de cupom declaradas pelo Alfredo (pizza de maior valor, só desconto no refrigerante, validade, pedido mínimo, combos fora) | **Especificação** (origem e confirmação da pizzaria **pendentes**) | #87, §2.4 (`3f0c10f`); `CHECK` de 1 a 99 só como proposta | 10/12 | confirmação da pizzaria; fatia de cupons com a SEG-02 |
-| Taxa de R$ 0,99 como remuneração do desenvolvedor | **Declaração do Alfredo** | #87, §2.5; ADR-071 e HOST-01 §1.1 | 10/12 | acordo escrito com a pizzaria e tratamento contábil com o contador do Alfredo |
+| Cupom parametrizável por loja (D13) | **Decisão do produto** (Alfredo, 10/12; sem confirmação da pizzaria registrada) | #87, §2.3 e §2.4 | 10/12 | fatia de cupons com a SEG-02 |
+| Categorias de cupom: Pizza, Refrigerante e Delivery | **Decisão do produto** (Alfredo, 10/12; sem confirmação da pizzaria registrada) | #87, §2.3 e §11.1 | 10/12 | Refrigerante = `categoria_produto = 'refrigerante'` **bloqueado**: o valor não existe no `catalogo` (só `bebida`); 10ª pizza grátis é o FID-01; CPF fora |
+| Regras de cupom (pizza de maior valor, sem item grátis, combos fora, um cupom por pedido, taxa intocável, `CHECK` de 1 a 99; validade e pedido mínimo como campos do cupom) | **Decisão do produto** (Alfredo, 10/12; sem confirmação da pizzaria registrada) | #87, §2.4 (`b408008`); perguntas 1, 2, 5, 6 e 7 fechadas (§11.1); sem item elegível = `CUPOM_INVALIDO` com mensagem fixa; mínimo do cupom com mensagem própria | 10/12 | revisão do ChatGPT; fatia de cupons com a SEG-02 |
+| Taxa de R$ 0,99 cobrada do cliente final, sem mensalidade ao lojista, em linha separada | **Regra de produto** (decisão do Alfredo, 10/12) | #87, §2.5; ADR-071 e HOST-01 §1.1 | 10/12 | sem acordo escrito nem tratamento contábil definido nesta etapa (decisão do Alfredo) |
 | `is_admin()` sem `EXECUTE` para o `anon` | **Não iniciado** (só o card) | card SEG-04; o PR #9 não será mergeado como está | 09/12, noite | migration na sequência, pgTAP e lista fechada da PROD-01 |
 | Limite de uso de cupom | **Fora do ARQ-07** | #87, §2.3 | 09/12 | modelo de pedidos e ADM-CUPONS |
 

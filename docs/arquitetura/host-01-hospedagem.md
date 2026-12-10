@@ -84,10 +84,10 @@ data de atualização):
      link real. O plano de teste da fatia inclui um **pagamento real de valor mínimo, seguido de reembolso**, com data,
      valor e comprovante do reembolso registrados (sem dados do cartão), e OK do Alfredo antes.
 
-**Taxa de R$ 0,99 e repasse (declaração do Alfredo, 10/12):**
-- **O que o Alfredo declara:** a taxa de R$ 0,99 é remuneração do desenvolvedor/SaaS, fora do faturamento da pizzaria e
-  intocável. O acordo escrito com a pizzaria e o tratamento contábil e fiscal estão pendentes com o contador dele. Isto
-  não é orientação jurídica nem fiscal.
+**Taxa de R$ 0,99 e repasse (regra de produto, decisão do Alfredo, 10/12):**
+- **Regra:** a taxa de R$ 0,99 é cobrada do cliente final no checkout, **sem mensalidade** ao lojista, em linha separada,
+  e nunca é descontada. **Não há acordo escrito nem tratamento contábil definido nesta etapa** (decisão do Alfredo).
+  Isto não é orientação jurídica nem fiscal.
 - **O que isso muda no pagamento:** com o redirecionamento acima, o pagamento pela InfinitePay cai **inteiro na conta da
   pizzaria, sem divisão**. Então o **repasse ao desenvolvedor fica fora do app**: nenhuma hospedagem nem fatia de
   pagamento divide valores.
