@@ -5,9 +5,10 @@
 # temporário com um "origin" local (bare), e ferramentas falsas (git ls-remote, sha256sum, grep, diff) que só mudam de
 # comportamento quando o teste pede. Na cópia do wrapper, a constante ORIGEM_OFICIAL aponta para esse origin local
 # (o resto do script é o de verdade).
-# Cobre: T1 a T11, T15, T16, T18, T19, T24, T25 e a ficha do --para-e2e (gravação). Ficam para as próximas fatias
-# (ver o PR): T12 (determinismo em dois Postgres), T13/T17/T26 (referência anterior no push), T14/T27 (o lançador do
-# E2E consome a ficha), T20 a T23 (deriva dentro do push e da carga), T28 a T32 (gates V1 a V8, trava).
+# Cobre: T1 a T11, T15, T16, T18, T19, T24, T25 e a ficha do --para-e2e (gravação, trava_efetiva=sim desde a fatia 2).
+# O consumo da ficha pelo lançador (T14 e T27) é testado em tests/ficha-e2e.test.ts e tests/e2e-homolog-travas.test.ts
+# (npm test). Ficam para as próximas fatias: T12 (determinismo em dois Postgres), T13/T17/T26 (referência anterior no
+# push), T20 a T23 (deriva dentro do push e da carga), T28 a T32 (gates V1 a V8, trava).
 # Uso (Git Bash): scripts/banco/testar-deriva.sh      → imprime TAP e sai com 0 só se tudo passar.
 # =====================================================================================================================
 set -uo pipefail
@@ -208,10 +209,25 @@ if [ "$(echo "$F" | wc -l)" = 1 ] && [[ "$ID" =~ ^[0-9a-f]{24}$ ]] && [ "$F" = "
    && [ $(( $(date -u -d "$EXPIRA" +%s) - $(date -u -d "$CRIADA" +%s) )) = 1800 ] \
    && "$GREP_REAL" -qxF "commit=$COMMIT_T" "$F" && "$GREP_REAL" -qxF "referencia_sha256=$HASH_REF" "$F" \
    && "$GREP_REAL" -qE "^saida_sha256=[0-9a-f]{64}\$" "$F" && registro | "$GREP_REAL" -qE "resultado=nenhuma ficha=$ID\$" \
-   && ! ls "$EVID"/*.tmp >/dev/null 2>&1 && "$GREP_REAL" -qxF "trava_efetiva=nao" "$F" \
-   && [ "$("$GREP_REAL" -c "NÃO é trava efetiva" <<<"$SAIDA_E2E")" = 2 ]; then
-  ok "--para-e2e com nenhuma: uma ficha (id, criada + 30 min, commit, referência, saída, trava_efetiva=nao), o mesmo id no registro e o aviso de que ainda não é trava"
+   && ! ls "$EVID"/*.tmp >/dev/null 2>&1 && "$GREP_REAL" -qxF "trava_efetiva=sim" "$F" \
+   && "$GREP_REAL" -qF -- "--para-e2e: sem deriva, grava a ficha que o lançador do E2E exige" <<<"$SAIDA_E2E" \
+   && "$GREP_REAL" -qF "o lançador do E2E (npm run test:e2e:homolog) exige e consome esta ficha" <<<"$SAIDA_E2E" \
+   && [ "$("$GREP_REAL" -c "NÃO é trava efetiva" <<<"$SAIDA_E2E")" = 0 ]; then
+  ok "--para-e2e com nenhuma: uma ficha (id, criada + 30 min, commit, referência, saída, trava_efetiva=sim), o mesmo id no registro e o aviso de que o lançador a exige (fatia 2)"
 else nok "--para-e2e: ficha" "$F: $(cat "$F" 2>&1); registro: $(registro)"; fi
+# Fatia 2: a ficha que o wrapper de verdade grava é aceita pelo módulo do lançador (scripts/ficha-e2e.mjs), com o mesmo
+# commit e a mesma referência, e vira .usada. Prova que os formatos (datas, campos, linha do registro) batem.
+MOD_FICHA="$(cygpath -m "$(dirname "$ORIGEM")/../ficha-e2e.mjs" 2>/dev/null || echo "$(dirname "$ORIGEM")/../ficha-e2e.mjs")"
+REG_W="$(cygpath -m "$REGISTRO_CORRECOES" 2>/dev/null || echo "$REGISTRO_CORRECOES")"
+SAIDA_NODE="$(node --input-type=module -e "
+  import { pathToFileURL } from 'node:url';
+  const { exigirFicha } = await import(pathToFileURL(process.argv[1]).href);
+  const r = exigirFicha({ registro: process.argv[2], referenciaSha256: process.argv[3],
+    git: { head: process.argv[4], origemMain: process.argv[4], limpo: true } });
+  console.log('aceita ' + r.id);" "$MOD_FICHA" "$REG_W" "$HASH_REF" "$COMMIT_T" 2>&1)"
+if [ "$SAIDA_NODE" = "aceita $ID" ] && [ -f "$EVID/deriva-e2e-$ID.ficha.usada" ] && [ -z "$(fichas)" ]; then
+  ok "fatia 2: a ficha do wrapper é aceita pelo lançador (scripts/ficha-e2e.mjs) e vira .usada"
+else nok "fatia 2: ficha do wrapper no lançador" "$SAIDA_NODE"; fi
 limpar_evid; rodar "$S/mais.txt" homolog deriva --para-e2e
 if [ $CODIGO = 10 ] && [ -z "$(fichas)" ]; then ok "--para-e2e com deriva: 10 e nenhuma ficha"
 else nok "--para-e2e com deriva" "código $CODIGO; $(fichas)"; fi

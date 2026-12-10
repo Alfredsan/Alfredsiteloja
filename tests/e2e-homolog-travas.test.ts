@@ -29,6 +29,7 @@ const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-homolog-'));
 fs.mkdirSync(path.join(TMP, 'scripts'));
 fs.copyFileSync(path.resolve('scripts/e2e-homolog.mjs'), path.join(TMP, 'scripts/e2e-homolog.mjs'));
 fs.copyFileSync(path.resolve('scripts/alvo-supabase.mjs'), path.join(TMP, 'scripts/alvo-supabase.mjs'));   // refs (#90)
+fs.copyFileSync(path.resolve('scripts/ficha-e2e.mjs'), path.join(TMP, 'scripts/ficha-e2e.mjs'));   // ficha da deriva (SEG-03, fatia 2)
 fs.writeFileSync(path.join(TMP, '.env.local'), [
   `NEXT_PUBLIC_SUPABASE_URL=https://${P}.supabase.co`, `NEXT_PUBLIC_SUPABASE_ANON_KEY=${jwt({ role: 'anon', ref: P })}`,
   `SUPABASE_SERVICE_ROLE_KEY=${SEGREDOS_LOCAIS[0]}`, `PROD_DB_URL=${SEGREDOS_LOCAIS[1]}`, `GEMINI_API_KEY=${SEGREDOS_LOCAIS[2]}`,
@@ -239,4 +240,29 @@ test('TEST-8: tracesComSenha lista só trace.zip de pasta de teste com senha, se
   ].sort());
   for (const a of achados) assert.ok(fs.existsSync(path.join(raiz, a)), 'não pode apagar');
   fs.rmSync(raiz, { recursive: true, force: true });
+});
+
+test('SEG-03, fatia 2: rodada de verdade sem ficha da deriva → recusa com 2, mostra o comando e não sobe nada', () => {
+  const vazio = fs.mkdtempSync(path.join(os.tmpdir(), 'registro-sem-ficha-'));
+  const arq = path.join(TMP, `notas-${++n}.txt`);
+  fs.writeFileSync(arq, Object.entries(NOTAS_OK).map(([k, v]) => `${k}=${v}`).join('\n'));
+  const env = { PATH: process.env.PATH ?? '', SystemRoot: process.env.SystemRoot ?? '', E2E_HOMOLOG_CLI: CLI, FALSO_NOTAS: arq,
+    FETCH_CHAVE_ACEITA: CHAVE, REGISTRO_CORRECOES: path.join(vazio, 'registro-correcoes.log') } as unknown as NodeJS.ProcessEnv;
+  const r = spawnSync(process.execPath, ['--import', pathToFileURL(FETCH_FALSO).href, path.join(TMP, 'scripts/e2e-homolog.mjs')],
+    { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  const saida = `${r.stdout}${r.stderr}`;
+  for (const v of NAO_PODE_VAZAR) assert.ok(!saida.includes(v), `vazou um valor secreto falso na saída: ${saida}`);
+  assert.equal(r.status, 2, saida);
+  assert.match(saida, /RECUSADO: não há ficha do E2E .*supabase-alvo\.sh homolog deriva --para-e2e/);
+  assert.match(saida, /Nada foi iniciado/);
+  assert.doesNotMatch(saida, /Ficha da deriva ok|Running \d+ test/);
+  assert.ok(!fs.existsSync(path.join(TMP, '.next-homolog')), 'não pode ter começado a rodada');
+});
+
+test('SEG-03, fatia 2: --so-travas não consome a ficha', () => {
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'registro-com-ficha-'));
+  const ficha = path.join(pasta, 'deriva-e2e-0123456789abcdef01234567.ficha');
+  fs.writeFileSync(ficha, 'id=0123456789abcdef01234567\n');
+  passa(rodar(NOTAS_OK, { REGISTRO_CORRECOES: path.join(pasta, 'registro-correcoes.log') }));
+  assert.ok(fs.existsSync(ficha) && !fs.existsSync(`${ficha}.usada`));
 });
