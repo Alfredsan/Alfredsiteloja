@@ -5,6 +5,7 @@
 > v1: PR #61 (`15cfd17`, rota do Next com as funções de `src/lib`). v2: 02/12/2026, depois do parecer.
 > Decisões: ADR-041 a ADR-055 no cofre (`30 Decisões`). Parecer integral: `docs/arquitetura/arq-07-parecer-gov01.md` (auditou a v1,
 > `main` em `0117fa2`). DDL de destino: `docs/arquitetura/ddl-alvo.md`.
+> **Integração no app (05/12):** `docs/arquitetura/arq-07-integracao-app.md` (plano, sem código).
 
 ## 1. Objetivo
 
@@ -69,7 +70,7 @@ create function public.fn_cotar_pedido(
   p_bairro_id    text,         -- obrigatório na entrega; taxa lida do banco (ADR-045)
   p_cupom        text,         -- texto digitado ou null
   p_agendamento  timestamptz,  -- null = agora
-  p_agora        timestamptz default null  -- só para testes; a rota NUNCA preenche (null = now())
+  p_agora        timestamptz default null  -- SUPERADO em 09/12 (D12): sai da fn_cotar_pedido_web; "agora" só do servidor (arq-07-integracao-app.md, 2.2)
 ) returns jsonb
 language plpgsql
 stable
@@ -121,7 +122,7 @@ revoke execute on function public.fn_cotar_pedido(text, text, jsonb, text, text,
   não pelo cabeçalho; os 16 KB da v2 não cabem o pior carrinho real: 30 Combos 3 com bordas dão ~19,4 KB); JSON inválido → 400; esquema **estrito** (campo extra → 400; preço, total ou taxa no corpo → 400); números só
   inteiros finitos (`NaN`, infinito, string numérica e fração → 400); 1 a 30 itens, quantidade 1 a 20, até 16 seleções por item,
   cupom até 40 caracteres, ids até 64.
-- Chama `fn_cotar_pedido` com a credencial do servidor (nunca `NEXT_PUBLIC_*`), com `p_agora` **sempre** nulo. Devolve a saída da
+- Chama `fn_cotar_pedido` com a credencial do servidor (nunca `NEXT_PUBLIC_*`), com `p_agora` **sempre** nulo (superado em 09/12 pela D12: a função web nem tem `p_agora`; ver `arq-07-integracao-app.md`, 2.2). Devolve a saída da
   função como está: 200 (`ok: true`) ou 422 (`ok: false` com o código).
 - **Supabase fora ou sem variável → 503** ("cotação indisponível"); a tela manda o cliente para o WhatsApp. O `cardapio.json`
   **nunca** serve para cotar.
