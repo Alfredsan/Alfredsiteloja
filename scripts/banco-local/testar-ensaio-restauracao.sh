@@ -14,7 +14,8 @@
 #   8. disco sem cifragem confirmada: para na etapa 0, antes de copiar qualquer arquivo;
 #   9. restos de um ensaio anterior (encerrado à força): para na etapa 0 com saída 3.
 #  10. NEGATIVOS (parecer do ChatGPT, 10/12, tarde): os contornos não funcionam.
-#      a. ENSAIO_DISCO_CMD com backup que não é o sintético (sem o marcador, ou com o marcador só num arquivo): recusa;
+#      a. ENSAIO_DISCO_CMD com backup que não é o sintético: recusa. Inclui (parecer do ChatGPT, 11/12) uma cópia de dump
+#         com o antigo comentário "-- ENSAIO-SINTETICO-SEM-DADO-REAL" acrescentado e uma fixture alterada em 1 byte;
 #      b. ENSAIO_ICACLS com backup que não é o sintético: recusa;
 #      c. ENSAIO_DOCKER_DADOS: recusada sempre (o local sai do próprio Docker);
 #      d. disco dos dados do Docker (achado pelo Docker) sem cifragem: para, mesmo com o da cópia temporária cifrado;
@@ -24,10 +25,15 @@
 #      sem volume e com o log desligado (conferidos pelo Docker); NEGATIVOS: stubs de volume/hibernação/swap com backup
 #      que não é o sintético, volume que não é do VeraCrypt, volume que não dá para conferir sem terminal (nenhuma
 #      variável aceita no lugar do aceite), evidência ou cópia temporária fora do volume, ENSAIO_TMP ausente,
-#      hibernação ligada, swap ligado (para na etapa 3, antes de restaurar), ENSAIO_DOCKER_DADOS e icacls que falha.
-# O backup sintético tem o marcador "-- ENSAIO-SINTETICO-SEM-DADO-REAL" na 1ª linha dos três arquivos; só com ele a
-# conferência de cifragem pode ser trocada por ENSAIO_DISCO_CMD (stub). Os casos saem como "ENSAIO DE TESTE".
+#      hibernação ligada, paginação em uso (11/12), swap ligado (para na etapa 3, antes de restaurar),
+#      ENSAIO_DOCKER_DADOS e icacls que falha.
+#  12. FIXTURES (parecer do ChatGPT, 11/12): as fixtures são geradas aqui, de forma determinística (fim de linha
+#      normalizado), e o trio de SHA-256 de cada uma precisa bater com a lista fixa scripts/banco-local/
+#      ensaio-sinteticos.sha256, a mesma que o roteiro lê do commit. Só um backup cujo trio está nessa lista deixa
+#      trocar as conferências por stubs; os casos saem como "ENSAIO DE TESTE", mas esse rótulo não é o freio.
 # Uso (Git Bash, Docker ligado): scripts/banco-local/testar-ensaio-restauracao.sh   → TAP; 0 só se tudo passar.
+#      --hashes (sem Docker): imprime as linhas da lista fixa a partir das fixtures geradas agora (para revisar e
+#      versionar quando o seed.sql ou as migrations usadas mudarem; a lista só vale depois de commitada).
 # =====================================================================================================================
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
@@ -35,7 +41,43 @@ cd "$(dirname "$0")/../.."
 S=scripts/banco-local/ensaio-restauracao.sh
 TMP="$(mktemp -d)"; trap 'rm -rf "${TMP:?}"' EXIT
 export ENSAIO_TMP="$TMP"; unset ENSAIO_DOCKER_DADOS ENSAIO_ICACLS
-MARCA="-- ENSAIO-SINTETICO-SEM-DADO-REAL"
+LISTA_SINT=scripts/banco-local/ensaio-sinteticos.sha256
+CUPOM_CANARIO="CANARIOCUPOM7F3A"
+CANARIO="canario-ensaio-7f3a9c@exemplo.invalid"
+montar() {  # $1 = pasta: a fixture "base", determinística (fim de linha LF, nada que dependa da máquina ou da hora)
+  mkdir -p "$1"
+  cat > "$1/roles.sql" <<'R'
+create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
+create role authenticator login noinherit; grant anon, authenticated, service_role to authenticator;
+R
+  { echo "-- Dumped from database version 17.6"; echo "-- Dumped by pg_dump version 17.6"
+    echo "create schema auth; create table auth.users (id uuid primary key, email text unique);"
+    echo 'create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;'
+    for m in 20261005120000_cardapio.sql 20261005130000_visitante_so_le.sql 20261116112829_arq03_passo1_colunas_imagem_id_nova_sem_fundo.sql; do
+      tr -d '\r' < "supabase/migrations/$m"; echo; done
+    echo "create view public.vw_bairros_web as select nome, taxa from public.bairros;"
+  } > "$1/schema.sql"
+  { tr -d '\r' < supabase/seed.sql; echo
+    echo "insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000aa', '$CANARIO');"
+    echo "insert into public.admins (user_id) values ('00000000-0000-0000-0000-0000000000aa');"
+  } > "$1/data.sql"
+}
+alterar() {  # $1 = nome da fixture, $2 = pasta já montada: as variações dos casos 2 a 4
+  case "$1" in
+    base) ;;
+    caso2-hash-trocado) echo "-- mudou" >> "$2/data.sql" ;;
+    caso3-sem-versao) sed -i '/^-- Dump/d' "$2/schema.sql" ;;
+    caso4-constraint) echo "insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000bb', '$CANARIO');" >> "$2/data.sql" ;;
+    *) echo "fixture desconhecida: $1" >&2; return 1 ;;
+  esac
+}
+FIXTURES="base caso2-hash-trocado caso3-sem-versao caso4-constraint"
+trio() { echo "$(sha256sum "$1/roles.sql" | cut -c1-64) $(sha256sum "$1/schema.sql" | cut -c1-64) $(sha256sum "$1/data.sql" | cut -c1-64)"; }
+if [ "${1:-}" = --hashes ]; then
+  echo "# trio de SHA-256 (roles.sql schema.sql data.sql) das fixtures do testar-ensaio-restauracao.sh; gerado com --hashes"
+  for fx in $FIXTURES; do montar "$TMP/h-$fx" && alterar "$fx" "$TMP/h-$fx" && echo "$(trio "$TMP/h-$fx") $fx"; done
+  exit 0
+fi
 printf '#!/bin/sh\necho 1\n' > "$TMP/disco-cifrado"; printf '#!/bin/sh\necho 2\n' > "$TMP/disco-sem-cifra"
 printf '#!/bin/sh\ncase "$1" in *docker_data.vhdx) echo 0;; *) echo 1;; esac\n' > "$TMP/disco-docker-sem-cifra"
 printf '#!/bin/sh\nexit 1\n' > "$TMP/icacls-falha"
@@ -43,36 +85,22 @@ printf '#!/bin/sh\n[ "$2" = /inheritance:r ] && exit 0\necho "$1 Todos:(OI)(CI)(
 printf '#!/bin/sh\n[ "$2" = /inheritance:r ] && exit 0\necho "Processados com sucesso 1 arquivos"\n' > "$TMP/icacls-mudo"
 chmod +x "$TMP"/disco-* "$TMP"/icacls-*
 export ENSAIO_DISCO_CMD="$TMP/disco-cifrado"
-CUPOM_CANARIO="CANARIOCUPOM7F3A"
-CANARIO="canario-ensaio-7f3a9c@exemplo.invalid"
 docker version >/dev/null 2>&1 || { echo "Bail out! Docker não está rodando"; exit 1; }
 n=0; falhas=0
 ok()  { n=$((n+1)); echo "ok $n - $1"; }
 nok() { n=$((n+1)); falhas=$((falhas+1)); echo "not ok $n - $1"; [ -n "${2:-}" ] && sed 's/^/# /' <<<"$2" | tail -8; }
 echo "TAP version 13"
 
-montar() {  # $1 = pasta
-  mkdir -p "$1"
-  { echo "$MARCA"; cat <<'R'
-create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
-create role authenticator login noinherit; grant anon, authenticated, service_role to authenticator;
-R
-  } > "$1/roles.sql"
-  { echo "$MARCA"; echo "-- Dumped from database version 17.6"; echo "-- Dumped by pg_dump version 17.6"
-    echo "create schema auth; create table auth.users (id uuid primary key, email text unique);"
-    echo 'create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;'
-    for m in 20261005120000_cardapio.sql 20261005130000_visitante_so_le.sql 20261116112829_arq03_passo1_colunas_imagem_id_nova_sem_fundo.sql; do
-      cat "supabase/migrations/$m"; echo; done
-    echo "create view public.vw_bairros_web as select nome, taxa from public.bairros;"
-  } > "$1/schema.sql"
-  { echo "$MARCA"; cat supabase/seed.sql; echo
-    echo "insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000aa', '$CANARIO');"
-    echo "insert into public.admins (user_id) values ('00000000-0000-0000-0000-0000000000aa');"
-  } > "$1/data.sql"
-}
 sobrou() { docker ps -aq --filter "name=^ensaio-0312-" | grep -q . || docker volume ls -q --filter "name=^ensaio-0312-" | grep -q . \
            || ls -d "$TMP"/ensaio-0312-* >/dev/null 2>&1; }
 canario_em() { grep -rqF "$CANARIO" "$@" 2>/dev/null; }
+
+# ---- caso 12: as fixtures geradas agora batem com a lista fixa versionada (a que o roteiro lê do commit) ----------
+ESPERADO="$(git show "HEAD:$LISTA_SINT" 2>/dev/null | tr -d '\r' | grep -v '^#')"
+GERADO="$(for fx in $FIXTURES; do montar "$TMP/f-$fx" && alterar "$fx" "$TMP/f-$fx" && echo "$(trio "$TMP/f-$fx") $fx"; done)"
+if [ -n "$ESPERADO" ] && [ "$ESPERADO" = "$GERADO" ] && git diff --quiet HEAD -- "$LISTA_SINT"; then
+  ok "caso 12: as $(wc -l <<<"$GERADO") fixtures geradas batem com a lista fixa do commit ($LISTA_SINT), sem mudança local na lista"
+else nok "caso 12: fixtures diferentes da lista fixa do commit (ou lista mudada sem commit); revise com --hashes" "$(diff <(echo "$ESPERADO") <(echo "$GERADO"))"; fi
 
 # ---- caso 1: backup certo ---------------------------------------------------------------------------------------
 B="$TMP/b1"; E="$TMP/e1"; X="$TMP/x1"; montar "$B"; mkdir -p "$X"
@@ -120,14 +148,14 @@ if [ -n "$ACL" ] && ! grep -viFxq "$EU" <<<"$ACL" && grep -q "PGDATA no volume" 
 else nok "caso 1: ACL, local do Docker, PGDATA ou aviso" "$ACL"; fi
 
 # ---- caso 2: hash trocado ----------------------------------------------------------------------------------------
-B="$TMP/b2"; E="$TMP/e2"; montar "$B"; (cd "$B" && sha256sum roles.sql schema.sql data.sql > SHA256SUMS); echo "-- mudou" >> "$B/data.sql"
+B="$TMP/b2"; E="$TMP/e2"; montar "$B"; (cd "$B" && sha256sum roles.sql schema.sql data.sql > SHA256SUMS); alterar caso2-hash-trocado "$B"
 SAIDA="$(bash "$S" "$B" "$E" 2>&1)"; COD=$?
 [ $COD = 2 ] && grep -q "PAROU na etapa 1: o hash de data.sql não confere" <<<"$SAIDA" && ! grep -q "== 3" <<<"$SAIDA" \
   && ok "caso 2: hash trocado para na etapa 1, antes do container" || nok "caso 2 (saída $COD)" "$SAIDA"
 sobrou && nok "caso 2: sobrou algo" || ok "caso 2: nada sobrou"
 
 # ---- caso 3: sem linha de versão ---------------------------------------------------------------------------------
-B="$TMP/b3"; E="$TMP/e3"; montar "$B"; sed -i '/^-- Dump/d' "$B/schema.sql"
+B="$TMP/b3"; E="$TMP/e3"; montar "$B"; alterar caso3-sem-versao "$B"
 SAIDA="$(bash "$S" "$B" "$E" 2>&1)"; COD=$?
 [ $COD = 2 ] && grep -q "PAROU na etapa 2" <<<"$SAIDA" && grep -q "SEM lista de hashes da época" <<<"$SAIDA" \
   && grep -q "PACOTE RECEBIDO" <<<"$SAIDA" && grep -q "NÃO validam a integridade histórica" <<<"$SAIDA" \
@@ -135,8 +163,7 @@ SAIDA="$(bash "$S" "$B" "$E" 2>&1)"; COD=$?
 sobrou && nok "caso 3: sobrou algo" || ok "caso 3: nada sobrou"
 
 # ---- caso 4: constraint violada, sem vazar o valor ---------------------------------------------------------------
-B="$TMP/b4"; E="$TMP/e4"; montar "$B"
-echo "insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000bb', '$CANARIO');" >> "$B/data.sql"
+B="$TMP/b4"; E="$TMP/e4"; montar "$B"; alterar caso4-constraint "$B"
 SAIDA="$(bash "$S" "$B" "$E" 2>&1)"; COD=$?
 [ $COD = 2 ] && grep -qE "PAROU na etapa 4: data.sql falhou \(psql:/b/data.sql:[0-9]+: ERROR: +23505\)" <<<"$SAIDA" \
   && ok "caso 4: constraint violada para na etapa 4 com arquivo:linha:SQLSTATE" || nok "caso 4 (saída $COD)" "$SAIDA"
@@ -172,12 +199,17 @@ negativo() {  # $1 = descrição, $2 = texto esperado na saída, $3 = pasta do b
     ok "caso 10: $desc"
   else nok "caso 10: $desc (saída $COD)" "$SAIDA"; fi
 }
-REAL="$TMP/real"; montar "$REAL"; for f in roles.sql schema.sql data.sql; do sed -i '1d' "$REAL/$f"; done   # sem o marcador
-METADE="$TMP/metade"; montar "$METADE"; sed -i '1d' "$METADE/roles.sql" "$METADE/schema.sql"                # marcador só no data.sql
+REAL="$TMP/real"; montar "$REAL"; echo "insert into public.admins (user_id) values ('00000000-0000-0000-0000-0000000000cc');" >> "$REAL/data.sql"   # "dump" fora da lista
+COMENT="$TMP/coment"; cp -r "$REAL" "$COMENT"
+for f in roles.sql schema.sql data.sql; do { echo "-- ENSAIO-SINTETICO-SEM-DADO-REAL"; cat "$REAL/$f"; } > "$COMENT/$f"; done   # o antigo marcador acrescentado
+UMBYTE="$TMP/umbyte"; montar "$UMBYTE"; sed -i '0,/version 17\.6/s//version 17.7/' "$UMBYTE/schema.sql"                  # fixture "base" com 1 byte trocado
 SINT="$TMP/sint"; montar "$SINT"
-negativo "ENSAIO_DISCO_CMD devolvendo 1 com backup sem o marcador: recusa" "só valem com o backup sintético" "$REAL" ENSAIO_DISCO_CMD="$TMP/disco-cifrado"
-negativo "ENSAIO_DISCO_CMD com o marcador só no data.sql: recusa" "só valem com o backup sintético" "$METADE" ENSAIO_DISCO_CMD="$TMP/disco-cifrado"
-negativo "ENSAIO_ICACLS com backup sem o marcador: recusa" "só valem com o backup sintético" "$REAL" -u ENSAIO_DISCO_CMD ENSAIO_ICACLS="$TMP/icacls-todos"
+if [ "$(cmp -l "$SINT/schema.sql" "$UMBYTE/schema.sql" | wc -l)" = 1 ] && cmp -s "$SINT/data.sql" "$UMBYTE/data.sql"; then ok "caso 10: a fixture alterada difere da base em exatamente 1 byte"
+else nok "caso 10: a fixture alterada não difere em exatamente 1 byte"; fi
+negativo "ENSAIO_DISCO_CMD devolvendo 1 com um dump fora da lista fixa: recusa" "só valem com o backup sintético" "$REAL" ENSAIO_DISCO_CMD="$TMP/disco-cifrado"
+negativo "dump com o antigo comentário de marcador acrescentado nos três arquivos: recusa" "só valem com o backup sintético" "$COMENT" ENSAIO_DISCO_CMD="$TMP/disco-cifrado"
+negativo "fixture sintética alterada em 1 byte: recusa" "só valem com o backup sintético" "$UMBYTE" ENSAIO_DISCO_CMD="$TMP/disco-cifrado"
+negativo "ENSAIO_ICACLS com backup fora da lista fixa: recusa" "só valem com o backup sintético" "$REAL" -u ENSAIO_DISCO_CMD ENSAIO_ICACLS="$TMP/icacls-todos"
 negativo "ENSAIO_DOCKER_DADOS não é aceita por palavra" "ENSAIO_DOCKER_DADOS não é aceita" "$SINT" ENSAIO_DOCKER_DADOS="$TMP"
 negativo "disco dos dados do Docker (achado pelo Docker) sem cifragem para, mesmo com a cópia temporária cifrada" "dados do Docker (volume do Postgres)) não tem cifragem confirmada (BitLockerProtection=0" "$SINT" ENSAIO_DISCO_CMD="$TMP/disco-docker-sem-cifra"
 negativo "icacls ausente: falha fechada" "icacls não encontrado" "$SINT" ENSAIO_ICACLS="$TMP/nao-existe/icacls.exe"
@@ -199,14 +231,15 @@ X
 printf '#!/bin/sh\necho "?"\n' > "$TMP/vol-desconhecido"
 printf '#!/bin/sh\necho 0\n' > "$TMP/hib-desligada"; printf '#!/bin/sh\necho 1\n' > "$TMP/hib-ligada"
 printf '#!/bin/sh\necho 0\n' > "$TMP/swap-zero"; printf '#!/bin/sh\necho 2097152\n' > "$TMP/swap-ligado"
-chmod +x "$TMP"/vol-* "$TMP"/hib-* "$TMP"/swap-*
-MEM=(ENSAIO_VOLUME_CMD="$TMP/vol-veracrypt" ENSAIO_HIBERNACAO_CMD="$TMP/hib-desligada" ENSAIO_SWAP_CMD="$TMP/swap-zero")
+printf '#!/bin/sh\necho 0\n' > "$TMP/pag-desligada"; printf '#!/bin/sh\necho "em uso neste boot: 1; configurados: 0; gerência automática: False; registro: []"\n' > "$TMP/pag-sem-reiniciar"
+chmod +x "$TMP"/vol-* "$TMP"/hib-* "$TMP"/swap-* "$TMP"/pag-*
+MEM=(ENSAIO_VOLUME_CMD="$TMP/vol-veracrypt" ENSAIO_HIBERNACAO_CMD="$TMP/hib-desligada" ENSAIO_PAGINACAO_CMD="$TMP/pag-desligada" ENSAIO_SWAP_CMD="$TMP/swap-zero")
 B="$TMP/bm"; E="$TMP/em"; montar "$B"
 SAIDA="$(env "${MEM[@]}" bash "$S" --memoria "$B" "$E" 2>&1)"; COD=$?
 V="$E/variante-memoria.txt"
 if [ $COD = 0 ] && grep -q "ENSAIO DE TESTE" <<<"$SAIDA" && grep -q "PGDATA em tmpfs, sem volume, log desligado, swap 0" <<<"$SAIDA" \
    && grep -qE '^tmpfs em /var/lib/postgresql(/data)? \(docker inspect e stat -f\), PGDATA /var/lib/postgresql(/data)?, log do container: none' "$V" \
-   && grep -q "volume VeraCrypt (.Device.VeraCryptVolumeC)" "$V" && grep -q "^variante em memória: o arquivo de paginação" "$E/veredito.txt" \
+   && grep -q "volume VeraCrypt (.Device.VeraCryptVolumeC)" "$V" && grep -q "^variante em memória: paginação desligada e conferida" "$E/veredito.txt" && grep -q "paginação desligada, nenhum arquivo em uso desde o boot de" "$V" \
    && grep -qE '^public\.produtos\|[0-9]+$' "$E/contagens-backup.txt" && ! grep -qF "$CANARIO" <<<"$SAIDA" && ! canario_em "$E"; then
   ok "caso 11: variante em memória restaura com PGDATA em tmpfs, sem volume, log desligado e swap 0 (conferidos pelo Docker), sem vazar o canário"
 else nok "caso 11: variante em memória (saída $COD)" "$SAIDA"; fi
@@ -219,9 +252,12 @@ memneg() {  # $1 = descrição, $2 = etapa, $3 = texto esperado, $4 = backup, $5
     ok "caso 11: $desc"
   else nok "caso 11: $desc (saída $COD)" "$SAIDA"; fi
 }
-memneg "ENSAIO_VOLUME_CMD com backup sem o marcador: recusa" 0 "só valem com o backup sintético" "$REAL" "$TMP/en1" "${MEM[@]}"
-memneg "ENSAIO_HIBERNACAO_CMD com backup sem o marcador: recusa" 0 "só valem com o backup sintético" "$REAL" "$TMP/en2" -u ENSAIO_DISCO_CMD ENSAIO_HIBERNACAO_CMD="$TMP/hib-desligada"
-memneg "ENSAIO_SWAP_CMD com backup sem o marcador: recusa" 0 "só valem com o backup sintético" "$REAL" "$TMP/en3" -u ENSAIO_DISCO_CMD ENSAIO_SWAP_CMD="$TMP/swap-zero"
+memneg "ENSAIO_VOLUME_CMD com backup fora da lista fixa: recusa" 0 "só valem com o backup sintético" "$REAL" "$TMP/en1" "${MEM[@]}"
+memneg "stubs da variante com o antigo comentário de marcador acrescentado: recusa" 0 "só valem com o backup sintético" "$COMENT" "$TMP/en1b" "${MEM[@]}"
+memneg "ENSAIO_PAGINACAO_CMD com backup fora da lista fixa: recusa" 0 "só valem com o backup sintético" "$REAL" "$TMP/en1c" -u ENSAIO_DISCO_CMD ENSAIO_PAGINACAO_CMD="$TMP/pag-desligada"
+memneg "paginação desligada na configuração mas ainda em uso (Windows sem reiniciar): para" 0 "a paginação não está desligada neste boot (em uso neste boot: 1" "$SINT" "$TMP/en9b" "${MEM[@]}" ENSAIO_PAGINACAO_CMD="$TMP/pag-sem-reiniciar"
+memneg "ENSAIO_HIBERNACAO_CMD com backup fora da lista fixa: recusa" 0 "só valem com o backup sintético" "$REAL" "$TMP/en2" -u ENSAIO_DISCO_CMD ENSAIO_HIBERNACAO_CMD="$TMP/hib-desligada"
+memneg "ENSAIO_SWAP_CMD com backup fora da lista fixa: recusa" 0 "só valem com o backup sintético" "$REAL" "$TMP/en3" -u ENSAIO_DISCO_CMD ENSAIO_SWAP_CMD="$TMP/swap-zero"
 memneg "volume que não é do VeraCrypt: para" 0 "não é do VeraCrypt (o Windows diz .Device.HarddiskVolume3)" "$SINT" "$TMP/en4" "${MEM[@]}" ENSAIO_VOLUME_CMD="$TMP/vol-comum"
 memneg "volume que não dá para conferir, sem terminal para o aceite: para (nenhuma variável aceita no lugar)" 0 "não há terminal para o aceite por escrito" "$SINT" "$TMP/en5" "${MEM[@]}" ENSAIO_VOLUME_CMD="$TMP/vol-desconhecido" ENSAIO_ACEITE=sim ACEITE="ACEITO: C: é o volume cifrado do VeraCrypt do ensaio"
 memneg "evidência fora do volume do backup: para" 0 "a pasta de evidência não está no volume do backup" "$SINT" "/z/evidencia-ensaio" "${MEM[@]}"

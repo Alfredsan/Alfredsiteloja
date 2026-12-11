@@ -11,8 +11,11 @@
 #     não pessoais das tabelas listadas em ensaio-reconciliacao.conf (admins: só contagem); diferenças esperadas em
 #     ensaio-diferencas-esperadas.conf (ENSAIO_DIFERENCAS troca o arquivo, para teste).
 #   - INVENTARIO_COMMIT (padrão 6f1b22d, head do #95): de onde vem o supabase/producao/inventario.sql (git show).
-#   - SÓ PARA TESTE, e só com o backup SINTÉTICO (a 1ª linha de roles.sql, schema.sql e data.sql é o marcador
-#     "-- ENSAIO-SINTETICO-SEM-DADO-REAL"); com qualquer outro backup, o roteiro recusa na etapa 0:
+#   - SÓ PARA TESTE, e só com um backup SINTÉTICO: o trio de SHA-256 (roles.sql, schema.sql, data.sql) precisa estar na
+#     lista fixa scripts/banco-local/ensaio-sinteticos.sha256, lida do commit (git show HEAD:), não da cópia de trabalho.
+#     As fixtures são geradas de forma determinística pelo testar-ensaio-restauracao.sh, que confere os hashes com a
+#     lista. Nenhum comentário ou marcador dentro dos arquivos conta (parecer do ChatGPT, 11/12). Com qualquer outro
+#     backup, o roteiro recusa na etapa 0:
 #       ENSAIO_DISCO_CMD: troca a leitura de cifragem (recebe o caminho Windows; imprime o BitLockerProtection);
 #       ENSAIO_ICACLS: troca o icacls (padrão: o do System32).
 #     Com o backup sintético, o ensaio sai sempre marcado como "de teste".
@@ -45,8 +48,12 @@
 #     o Docker iniciar;
 #   - o disco cifrado do Docker (docker_data.vhdx) deixa de ser exigido: o dado restaurado não vai para ele. Continua
 #     exigido o Docker Desktop com WSL2, sem DOCKER_HOST.
+#   - paginação desligada e o Windows já reiniciado (11/12): nenhum arquivo de paginação em uso neste boot
+#     (Win32_PageFileUsage), nenhum configurado (Win32_PageFileSetting e PagingFiles no registro) e sem gerência
+#     automática. O arquivo só some depois de reiniciar; sem paginação, o Windows não grava despejo de falha;
 #   SÓ PARA TESTE, e só com o backup sintético: ENSAIO_VOLUME_CMD (imprime o dispositivo do Windows da unidade),
-#   ENSAIO_HIBERNACAO_CMD (imprime 1 = ligada) e ENSAIO_SWAP_CMD (imprime o SwapTotal em kB).
+#   ENSAIO_HIBERNACAO_CMD (imprime 1 = ligada), ENSAIO_PAGINACAO_CMD (imprime 0 = desligada) e ENSAIO_SWAP_CMD
+#   (imprime o SwapTotal em kB).
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
 MEMORIA=""; [ "${1:-}" = --memoria ] && { MEMORIA=1; shift; }
@@ -77,11 +84,16 @@ trap 'exit 130' INT TERM HUP   # Ctrl+C, fechar o terminal: o trap EXIT roda. ki
 parar() { echo "PAROU na etapa $1: $2"; exit 2; }
 sha() { sha256sum "$1" | cut -c1-64; }
 janelas() { cygpath -m "$1" 2>/dev/null || echo "$1"; }
-MARCA="-- ENSAIO-SINTETICO-SEM-DADO-REAL"
-sintetico() {  # o backup é o sintético dos testes: o marcador é a 1ª linha dos três arquivos
-  local f; for f in roles.sql schema.sql data.sql; do
-    [ -f "$BACKUP/$f" ] && [ "$(head -n1 "$BACKUP/$f" | tr -d '\r')" = "$MARCA" ] || return 1
-  done
+LISTA_SINT="scripts/banco-local/ensaio-sinteticos.sha256"; SINT_TRIO=""
+trio() { echo "$(sha "$1/roles.sql") $(sha "$1/schema.sql") $(sha "$1/data.sql")"; }
+sintetico() {  # o backup é uma fixture sintética dos testes: o trio de SHA-256 está na lista fixa do commit (HEAD)
+  local f t lista
+  for f in roles.sql schema.sql data.sql; do [ -f "$BACKUP/$f" ] || return 1; done
+  [ ! -e "$BACKUP/schema-supabase-internos.sql" ] || return 1   # as fixtures não têm o 4º arquivo
+  t="$(trio "$BACKUP")"
+  lista="$(git -C "$RAIZ_W" show "HEAD:$LISTA_SINT" 2>/dev/null | tr -d '\r')" || return 1
+  grep -E '^[0-9a-f]{64} [0-9a-f]{64} [0-9a-f]{64} [a-z0-9-]+$' <<<"$lista" | cut -d' ' -f1-3 | grep -qxF "$t" || return 1
+  SINT_TRIO="$t"
 }
 cifrado() {  # $1 = caminho; imprime o BitLockerProtection do disco (1 = ligado)
   local letra; letra="$(janelas "$1" | cut -c1-2)"
@@ -134,6 +146,15 @@ hibernacao() {  # imprime 1 se a hibernação pode gravar a RAM em C: (hiberfil.
     | tr -d '\r' | grep -qiE 'HibernateEnabled[[:space:]]+REG_DWORD[[:space:]]+0x0*1$' && { echo 1; return; }
   echo 0
 }
+paginacao() {  # imprime 0 se não há arquivo de paginação em uso neste boot nem configurado; senão, o que achou
+  if [ -n "${ENSAIO_PAGINACAO_CMD:-}" ]; then "$ENSAIO_PAGINACAO_CMD"; return; fi
+  command -v powershell.exe >/dev/null 2>&1 || { echo "sem powershell.exe para conferir"; return; }
+  powershell.exe -NoProfile -NonInteractive -Command "\$u = @(Get-CimInstance Win32_PageFileUsage -ErrorAction Stop).Count; \$s = @(Get-CimInstance Win32_PageFileSetting -ErrorAction Stop).Count; \$a = (Get-CimInstance Win32_ComputerSystem -ErrorAction Stop).AutomaticManagedPagefile; \$r = ((Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management' -ErrorAction Stop).PagingFiles -join '').Trim(); if (\$u -eq 0 -and \$s -eq 0 -and \$a -eq \$false -and \$r -eq '') { '0' } else { \"em uso neste boot: \$u; configurados: \$s; gerência automática: \$a; registro: [\$r]\" }" 2>/dev/null | tr -d '\r'
+}
+boot() {  # data e hora do último boot do Windows (para a evidência)
+  command -v powershell.exe >/dev/null 2>&1 || return 0
+  powershell.exe -NoProfile -NonInteractive -Command "(Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToString('dd/MM/yyyy HH:mm')" 2>/dev/null | tr -d '\r'
+}
 swap_kb() {  # SwapTotal da máquina virtual do Docker (WSL2), lido de dentro do container do ensaio
   if [ -n "${ENSAIO_SWAP_CMD:-}" ]; then "$ENSAIO_SWAP_CMD"; return; fi
   docker exec "$NOME" awk '/^SwapTotal:/ {print $2}' /proc/meminfo 2>/dev/null | tr -d '\r '
@@ -143,8 +164,8 @@ swap_kb() {  # SwapTotal da máquina virtual do Docker (WSL2), lido de dentro do
 [ -d "$BACKUP" ] || parar 0 "a pasta do backup não existe"
 [ -z "${ENSAIO_DOCKER_DADOS:-}" ] || parar 0 "ENSAIO_DOCKER_DADOS não é aceita: o local dos dados do Docker é conferido pelo próprio Docker"
 if sintetico; then TESTE=1
-elif [ -n "${ENSAIO_DISCO_CMD:-}${ENSAIO_ICACLS:-}${ENSAIO_VOLUME_CMD:-}${ENSAIO_HIBERNACAO_CMD:-}${ENSAIO_SWAP_CMD:-}" ]; then
-  parar 0 "ENSAIO_DISCO_CMD/ENSAIO_ICACLS/ENSAIO_VOLUME_CMD/ENSAIO_HIBERNACAO_CMD/ENSAIO_SWAP_CMD só valem com o backup sintético dos testes (marcador na 1ª linha dos três arquivos); este backup não é o sintético"
+elif [ -n "${ENSAIO_DISCO_CMD:-}${ENSAIO_ICACLS:-}${ENSAIO_VOLUME_CMD:-}${ENSAIO_HIBERNACAO_CMD:-}${ENSAIO_PAGINACAO_CMD:-}${ENSAIO_SWAP_CMD:-}" ]; then
+  parar 0 "ENSAIO_DISCO_CMD/ENSAIO_ICACLS/ENSAIO_VOLUME_CMD/ENSAIO_HIBERNACAO_CMD/ENSAIO_PAGINACAO_CMD/ENSAIO_SWAP_CMD só valem com o backup sintético dos testes (trio de SHA-256 na lista fixa $LISTA_SINT do commit); este backup não é o sintético"
 fi
 docker version >/dev/null 2>&1 || parar 0 "o Docker não está rodando"
 DOCKER_DADOS="$(dados_docker)" || parar 0 "local dos dados do Docker não confirmado: $DOCKER_DADOS"
@@ -171,6 +192,9 @@ if [ -n "$MEMORIA" ]; then
     fs="$(formato "$L")"; [ "$fs" = NTFS ] || parar 0 "o volume $L está em ${fs:-formato desconhecido}; precisa ser NTFS (a ACL só do usuário não existe em FAT/exFAT)"
   fi
   [ "$(hibernacao)" = 0 ] || parar 0 "a hibernação está ligada (hiberfil.sys em C:): desligue com powercfg /h off (administrador) antes do ensaio"
+  pg="$(paginacao)"
+  [ "$pg" = 0 ] || parar 0 "a paginação não está desligada neste boot (${pg:-não deu para conferir}): tire o arquivo de paginação de todos os discos e reinicie o Windows (o arquivo só some depois de reiniciar)"
+  BOOT="$(boot)"
 else
 for alvo in "$BASE_TMP|cópia temporária" "$DOCKER_DADOS|dados do Docker (volume do Postgres)"; do
   cam="${alvo%%|*}"; rot="${alvo#*|}"; v="$(cifrado "$cam")"
@@ -193,8 +217,8 @@ msg="$(so_do_usuario "$EVID")" || parar 0 "evidência sem acesso restrito confer
 if [ -n "$MEMORIA" ]; then
   { echo "variante em memória: backup, cópia temporária e evidência em $L, volume $VOLUME"
     [ -n "$ACEITE" ] && echo "aceite por escrito: $ACEITE"
-    echo "hibernação desligada (conferida); swap do WSL conferido na etapa 3, antes de restaurar"; } | tee "$EVID/variante-memoria.txt"
-  echo "== 0. variante em memória: volume $L ($VOLUME$([ -z "$TESTE" ] && echo ", NTFS")), hibernação desligada, cópia temporária e evidência só do usuário (ACL conferida), nenhum resto de ensaio anterior$([ -n "$TESTE" ] && echo "; BACKUP SINTÉTICO: ensaio de teste")"
+    echo "hibernação desligada (conferida); paginação desligada, nenhum arquivo em uso desde o boot de ${BOOT:-?} (conferida); swap do WSL conferido na etapa 3, antes de restaurar"; } | tee "$EVID/variante-memoria.txt"
+  echo "== 0. variante em memória: volume $L ($VOLUME$([ -z "$TESTE" ] && echo ", NTFS")), hibernação e paginação desligadas, cópia temporária e evidência só do usuário (ACL conferida), nenhum resto de ensaio anterior$([ -n "$TESTE" ] && echo "; BACKUP SINTÉTICO: ensaio de teste")"
 else
 echo "== 0. disco cifrado (cópia temporária e dados do Docker em $(janelas "$DOCKER_DADOS")), cópia temporária e evidência só do usuário (ACL conferida), nenhum resto de ensaio anterior$([ -n "$TESTE" ] && echo "; BACKUP SINTÉTICO: ensaio de teste")"
 fi
@@ -219,6 +243,7 @@ else
   echo "SEM lista de hashes da época na pasta. Os hashes acima registram o PACOTE RECEBIDO em $(date +%d/%m/%Y): valem como ensaio deste pacote e provam só que ele não muda daqui em diante. NÃO validam a integridade histórica (não provam que são os arquivos gerados em 03/12)." | tee -a "$EVID/hashes-backup.txt"
 fi
 for f in $ARQS; do cp "$BACKUP/$f" "$TMPD/$f" || parar 1 "cópia de $f"; [ "$(sha "$TMPD/$f")" = "$(sha "$BACKUP/$f")" ] || parar 1 "a cópia de $f não confere"; done
+[ -z "$TESTE" ] || [ "$(trio "$TMPD")" = "$SINT_TRIO" ] || parar 1 "o backup sintético mudou depois da etapa 0 (a cópia não bate com o trio da lista fixa)"
 if [ -n "$EXPORT" ]; then   # export de 06/12: confere com a lista da própria pasta (ADR-062) e copia só as tabelas com hash
   [ -d "$EXPORT" ] || parar 1 "a pasta do export não existe"
   LX="$(cd "$EXPORT" && ls -1 2>/dev/null | grep -iE 'sha256|hashes|checksum' | head -1)"
@@ -448,7 +473,7 @@ fi
 
 echo "integridade histórica do backup: $INTEGRIDADE" | tee "$EVID/veredito.txt"
 echo "evidência RESTRITA: hash de campo de baixa entropia (nomes de bairro, taxas, preços) não é anonimização; dá para confirmar um palpite recalculando o hash. Não tratar como livre de informação inferível." | tee -a "$EVID/veredito.txt"
-[ -n "$MEMORIA" ] && echo "variante em memória: o arquivo de paginação e um eventual despejo de memória de falha ficam em C:, sem cifra; o roteiro não os controla (resíduo aceito por escrito pelo Alfredo, fora do roteiro)." | tee -a "$EVID/veredito.txt"
+[ -n "$MEMORIA" ] && echo "variante em memória: paginação desligada e conferida (nenhum arquivo de paginação em uso desde o boot de ${BOOT:-?}); sem paginação, o Windows não grava despejo de falha. Aceite do Alfredo (11/12) dos riscos de remover a paginação." | tee -a "$EVID/veredito.txt"
 if [ -n "$TESTE" ]; then
   echo "== ENSAIO DE TESTE (conferência de disco substituída): não vale como ensaio do backup. Evidência em $EVID" | tee -a "$EVID/veredito.txt"
 else
