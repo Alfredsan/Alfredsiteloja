@@ -84,6 +84,15 @@ data de atualização):
      link real. O plano de teste da fatia inclui um **pagamento real de valor mínimo, seguido de reembolso**, com data,
      valor e comprovante do reembolso registrados (sem dados do cartão), e OK do Alfredo antes.
 
+**Taxa de R$ 0,99 e repasse (regra de produto, decisão do Alfredo, 10/12):**
+- **Regra:** a taxa de R$ 0,99 é cobrada do cliente final no checkout, **sem mensalidade** ao lojista, em linha separada,
+  e nunca é descontada. **Não há acordo escrito nem tratamento contábil definido nesta etapa** (decisão do Alfredo).
+  Isto não é orientação jurídica nem fiscal.
+- **O que isso muda no pagamento:** com o redirecionamento acima, o pagamento pela InfinitePay cai **inteiro na conta da
+  pizzaria, sem divisão**. Então o **repasse ao desenvolvedor fica fora do app**: nenhuma hospedagem nem fatia de
+  pagamento divide valores.
+- **No pedido:** a taxa aparece separada na cotação, no pedido, na mensagem e no comprovante (ARQ-07, seção 2.5).
+
 **Cláusula 2.2.1(h) da Cloudflare:** com só redirecionamento, a coleta do cartão acontece na propriedade da InfinitePay,
 fora da nossa. A cláusula não se coloca. (Um iframe na nossa página é que poderia ser alcançado pela leitura literal;
 como ele está fora, o ponto fica encerrado.) Não é parecer jurídico.
