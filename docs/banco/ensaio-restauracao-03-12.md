@@ -1,5 +1,11 @@
 # Ensaio de restauração do backup de 03/12
 
+> **Atualização de 11/12, ~09h (parecer do ChatGPT sobre `5ee08fb`, condições 2 a 5; NÃO executar):** a leitura do
+> despejo ao vivo passou para um **passo elevado só de leitura**, separado (`ensaio-leitura-elevada.ps1`), e o roteiro
+> roda **sem** elevação; os metadados das pastas trazem o `LastWriteTimeUtc` dos arquivos; relatório de **cobertura**;
+> **preflight** depois de reiniciar; e o contador do `data-supabase-internos.sql` para em formato não suportado.
+> Detalhes na seção 14.
+>
 > **Atualização de 11/12, ~06h30 (parecer do ChatGPT: `91cc524` NÃO liberado; decisão [B] do Alfredo; NÃO executar):**
 > despejo AO VIVO do kernel conferido (e as pastas dele antes e depois, só nomes e tamanhos), container sem core dump,
 > com raiz só leitura e sem swap, limite do `CODEOWNERS` registrado, contador do `data-supabase-internos.sql` (só nomes
@@ -750,3 +756,118 @@ Aceito pelo ChatGPT como **controle de procedimento**, com os itens do parecer:
   vivo ligado, desviado e ilegível; pastas ilegíveis antes e depois e mudadas durante; container sem core, sem
   `--read-only` e com swap; e as injeções novas recusadas fora da fixture).
 - `testar-contar-data-internos.sh`: **18/18** (sem Docker). Prova de mutação: um "contador" que imprime uma linha do arquivo reprova os casos 3 e 4.
+
+## 14. Passo elevado só de leitura, cobertura, preflight e formato do contador (11/12, ~09h; NÃO auditado; NÃO executar)
+
+Condições 2 a 5 do parecer do ChatGPT sobre `5ee08fb`, mais o pedido sobre o contador. Nada foi executado no backup real
+nem no `data-supabase-internos.sql`.
+
+### 14.1 Passo elevado SÓ de leitura (condição 2)
+
+- **Script novo:** `scripts/banco-local/ensaio-leitura-elevada.ps1`. O Alfredo roda num PowerShell de **administrador**,
+  antes e depois do ensaio. Ele lê só:
+  - `FullLiveReportsMax`, com o tipo, e a **data da última escrita** da chave `FullLiveKernelReports` (`RegQueryInfoKey`);
+  - `LiveKernelReportsPath`, o build, a hora do último boot e o usuário;
+  - **só metadados** de `%SystemRoot%\LiveKernelReports` e de `%LOCALAPPDATA%\Microsoft\Windows\TaskManager\LiveKernelDumps`.
+- **O que ele grava:** só o arquivo `-Saida`, que não pode existir. Não muda registro, não apaga, não cria pasta, não chama o
+  Docker. Para ler a data da chave, compila um auxiliar pequeno (`Add-Type`) na pasta temporária do usuário, como todo
+  `Add-Type`.
+- **Falha fechada:** sem administrador, sai com 2; com qualquer erro de leitura, sai com 3 sem gravar nada.
+- **O resto roda sem elevação:**
+  - o `ensaio-restauracao.sh` **recusa** rodar elevado;
+  - na variante em memória, exige `ENSAIO_ELEVADA`, a pasta no volume do backup com o `antes.txt`;
+  - no fim, mostra o comando do `depois` e **espera** o arquivo (`ENSAIO_ESPERA_DEPOIS`, padrão 30 minutos). Sem o
+    arquivo, o ensaio é reprovado (saída 3).
+- **O roteiro confere, no `antes`:**
+  - leitura feita como administrador, pelo mesmo usuário, **neste boot**, com no máximo 2 horas;
+  - `FullLiveReportsMax = 0`, do tipo REG_DWORD;
+  - **a chave escrita antes do último boot**, o que prova que o Windows já reiniciou com ela;
+  - sem `LiveKernelReportsPath`;
+  - build 17134 ou posterior.
+- **No `depois`:** as mesmas condições, mais:
+  - leitura posterior ao fim do ensaio;
+  - mesmo boot e mesma data da chave;
+  - metadados **iguais** aos do `antes`.
+- **Leitura desta máquina hoje:** a chave não existe, então o passo `antes` daria `FullLiveReportsMax=ausente` e o
+  roteiro pararia na etapa 0. Nada foi gravado no registro.
+- **Comando para criar a chave (NÃO agora; só quando o Alfredo decidir), num prompt de ADMINISTRADOR:**
+  ```
+  reg add "HKLM\SYSTEM\CurrentControlSet\Control\CrashControl\FullLiveKernelReports" /v FullLiveReportsMax /t REG_DWORD /d 0 /f
+  ```
+  Depois, **reiniciar o Windows**. O roteiro recusa a chave escrita depois do último boot.
+- **Limite (controle de procedimento):** o arquivo do passo elevado fica numa pasta que o usuário comum também pode
+  editar. O roteiro confere o formato e a coerência (boot, usuário, horários, fase), mas não prova que o arquivo não foi
+  editado à mão entre o passo e o roteiro. O arquivo vai inteiro para a evidência (`leitura-elevada-antes.txt` e
+  `leitura-elevada-depois.txt`).
+
+### 14.2 Metadados com LastWriteTimeUtc (condição 3)
+
+- **Arquivo:** a linha traz nome relativo, tamanho e `LastWriteTimeUtc`. Um arquivo trocado com o **mesmo tamanho** muda
+  a data, e o ensaio é reprovado (há teste).
+- **Pasta:** a linha traz só o nome. Medido aqui: o NTFS atualiza com atraso (2 ms) a data da pasta depois de criar um
+  arquivo dentro dela, o que dava falso alarme. Um arquivo novo ou apagado muda a lista do mesmo jeito.
+
+### 14.3 Relatório de cobertura (condição 4)
+
+O `cobertura.txt`, nas duas variantes, traz só nomes:
+- os arquivos com hash conferido pela lista da época (`roles.sql`, `schema.sql`, `data.sql` e, se houver,
+  `schema-supabase-internos.sql`), ou "sem lista" quando ela falta;
+- o que foi restaurado e o que foi reconciliado;
+- as **exclusões**:
+  - `data-supabase-internos.sql` sem hash conferido, não copiado, não restaurado, não reconciliado (o relatório diz se
+    o arquivo estava na pasta);
+  - schemas e tabelas do contador: só metadados;
+  - serviços do Supabase que uma restauração local não valida: Auth, API (PostgREST, chaves, RLS vista pela API),
+    Storage, Realtime e Edge Functions.
+
+Nenhum valor de dado nem hash aparece no relatório (há teste). No teste, o `data-supabase-internos.sql` com um canário
+fica na pasta do backup, e o canário não aparece em lugar nenhum.
+
+### 14.4 Preflight depois de reiniciar (condição 5)
+
+`ensaio-restauracao.sh --memoria --preflight <backup> <evidência>` faz:
+- a etapa 0 completa: sem elevação, leitura elevada `antes`, VeraCrypt e NTFS, hibernação, paginação, despejo de memória,
+  ACL só do usuário e nenhum resto de ensaio anterior;
+- o swap do WSL;
+- a **visão do volume pelo Docker**: um container descartável `postgres:17`, sem rede e com a raiz só leitura, lê uma
+  marca aleatória da pasta temporária em B:. Isso prova que o B: foi montado antes do Docker.
+
+Depois sai, sem copiar nem restaurar nada, e grava o `preflight.txt`.
+
+**Ordem no dia (NÃO agora):**
+1. Criar a chave e reiniciar.
+2. Montar o B:.
+3. Num PowerShell de administrador, rodar o `antes`.
+4. Iniciar o Docker Desktop.
+5. Num Git Bash comum, rodar o `--preflight`.
+6. Só com o preflight OK e o OK do Alfredo, o ensaio.
+
+### 14.5 Contador: formato não suportado para (pedido do Alfredo)
+
+O `contar-data-internos.py` passou a parar (saída 3, sem contagem, sem nome de tabela e sem conteúdo) quando encontra:
+- um arquivo do formato custom do `pg_dump` (`PGDMP`);
+- um arquivo comprimido (gzip);
+- `COPY` com opções (CSV, BINARY...);
+- **qualquer** instrução fora da lista fechada: `SET`, `RESET`, `BEGIN`, `COMMIT`, `SELECT pg_catalog.setval(...)` e
+  `SELECT pg_catalog.set_config(...)`.
+
+Antes, a instrução desconhecida era só ignorada. **Não rodado no arquivo real**: depende de novo OK do Alfredo.
+
+### 14.6 Testes
+
+- **`testar-ensaio-restauracao.sh`: 102/102** (eram 80). O `.ps1` de verdade roda no modo de teste, com pastas e registro
+  simulados e a saída marcada `teste=sim`, que só vale com a fixture. Os casos novos:
+  - **no `antes`:** `FullLiveReportsMax` ausente ou 1; chave escrita depois do boot; desvio da pasta; outro boot; outro
+    usuário; fase errada; sem `antes.txt`; `ENSAIO_ELEVADA` ausente ou fora do volume; leitura velha; limite afrouxado;
+    `depois.txt` antigo na pasta; leitura de teste com dump fora da lista; roteiro elevado;
+  - **no `depois`:** arquivo trocado com o mesmo tamanho; `depois` que não aparece (com stub e esperando de verdade);
+    data da chave diferente; fase errada;
+  - cobertura nas duas variantes; preflight positivo e com swap ligado.
+- **`testar-contar-data-internos.sh`: 24/24** (eram 18), com o caso 8 (formato não suportado em 6 variantes).
+  - Prova de mutação: sem as checagens novas, um arquivo `PGDMP` era contado (saída 0), e gzip, COPY CSV, DDL, UPDATE
+    e SELECT reprovam o teste.
+- **Prova de mutação do ensaio:** numa cópia do roteiro sem o `LastWriteTimeUtc` dos arquivos e sem a regra "chave
+  escrita antes do boot", 3 testes reprovam:
+  - o arquivo trocado com o mesmo tamanho passa a ser aprovado (saída 0);
+  - a chave escrita depois do boot deixa de parar o ensaio;
+  - o formato da evidência muda.

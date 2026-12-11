@@ -30,6 +30,17 @@
 #      Parecer do ChatGPT (11/12, #99 91cc524): despejo AO VIVO do kernel ligado ou ilegível, pastas LiveKernelReports e
 #      LiveKernelDumps ilegíveis (antes ou depois) ou mudadas durante o ensaio; container sem --ulimit core=0, sem
 #      --read-only ou com swap (ENSAIO_SEM_CONTROLE, só com a fixture): cada controle tem o seu negativo.
+#      Parecer de 11/12 ~09h (condições 2 e 3): a leitura do despejo ao vivo vem do ensaio-leitura-elevada.ps1 de verdade
+#      (modo de teste: pastas e registro simulados) e o roteiro roda sem elevação. NEGATIVOS: FullLiveReportsMax ausente
+#      ou 1, chave escrita depois do boot, LiveKernelReportsPath, outro boot, outro usuário, fase errada, sem antes.txt,
+#      ENSAIO_ELEVADA ausente ou fora do volume, leitura velha, limite afrouxado, depois.txt de ensaio anterior, leitura
+#      de teste com dump fora da lista, roteiro elevado; e, no depois (saída 3): arquivo trocado com o MESMO tamanho (só o
+#      LastWriteTimeUtc muda), depois que não aparece (com stub e esperando de verdade), data da chave e fase diferentes.
+#  15. COBERTURA (condição 4): relatório cobertura.txt com os arquivos de hash conferido (ou sem lista), o que foi
+#      restaurado e reconciliado, e as exclusões (data-supabase-internos.sql não lido, metadados do contador, Auth, API e
+#      Storage), sem valor de dado nem hash; nas duas variantes.
+#  16. PREFLIGHT (condição 5): --memoria --preflight faz a etapa 0, o swap e a visão do volume pelo Docker e sai sem
+#      copiar nem restaurar; com swap ligado, para.
 #  14. RÓTULO (decisão [B] do Alfredo, 11/12): todo relatório diz "restauração PARCIAL: não cobre
 #      data-supabase-internos.sql" (veredito e linha final, nas duas variantes).
 #  12. FIXTURES (parecer do ChatGPT, 11/12): as fixtures são geradas aqui, de forma determinística (fim de linha
@@ -118,6 +129,11 @@ QTD="$(git show "HEAD:$LISTA_SINT" 2>/dev/null | tr -d '\r' | grep -cE '^[0-9a-f
 grep -qE '^/scripts/banco-local/ensaio-sinteticos\.sha256 ' .github/CODEOWNERS && grep -qE '^/scripts/banco-local/testar-ensaio-restauracao\.sh ' .github/CODEOWNERS \
   && grep -qE '^/scripts/banco-local/ensaio-restauracao\.sh ' .github/CODEOWNERS && ok "caso 12: a lista, o gerador das fixtures e o roteiro estão no .github/CODEOWNERS" \
   || nok "caso 12: falta entrada no .github/CODEOWNERS"
+grep -qE '^/scripts/banco-local/ensaio-leitura-elevada\.ps1 ' .github/CODEOWNERS && ok "caso 12: o passo elevado (ensaio-leitura-elevada.ps1) está no .github/CODEOWNERS" || nok "caso 12: falta o ensaio-leitura-elevada.ps1 no .github/CODEOWNERS"
+! grep -vE '^[[:space:]]*#' scripts/banco-local/ensaio-leitura-elevada.ps1 | grep -qiE 'Set-ItemProperty|New-ItemProperty|Remove-Item|New-Item|reg(\.exe)? +(add|delete)|Set-Content|Out-File|Add-Content|docker|Invoke-WebRequest|Start-Process' \
+  && [ "$(grep -c 'IO.File\]::Open' scripts/banco-local/ensaio-leitura-elevada.ps1)" = 1 ] && grep -q "FileMode\]::CreateNew" scripts/banco-local/ensaio-leitura-elevada.ps1 \
+  && ok "caso 11: o passo elevado só lê (nenhum comando que muda registro, apaga, cria pasta, grava outro arquivo ou chama o Docker; uma única gravação, CreateNew)" \
+  || nok "caso 11: o passo elevado tem comando de escrita" "$(grep -niE 'Set-ItemProperty|New-Item|Remove-Item|reg |Set-Content|Out-File|docker|IO.File' scripts/banco-local/ensaio-leitura-elevada.ps1)"
 ! grep -qE 'read -r ACEITE|digite exatamente' "$S" && ok "caso 11: o roteiro não tem mais aceite digitado (nenhum read de confirmação)" || nok "caso 11: o aceite digitado ainda está no roteiro"
 
 # ---- caso 1: backup certo ---------------------------------------------------------------------------------------
@@ -159,6 +175,11 @@ sobrou && nok "caso 1: sobrou container, volume ou cópia" || ok "caso 1: nada s
 grep -qF "restauração PARCIAL: não cobre data-supabase-internos.sql" "$E/veredito.txt" \
   && grep -qF "== ENSAIO DE TESTE (conferência de disco substituída; restauração PARCIAL: não cobre data-supabase-internos.sql)" <<<"$SAIDA" \
   && ok "caso 14: o relatório diz \"restauração PARCIAL: não cobre data-supabase-internos.sql\" (veredito e linha final)" || nok "caso 14: rótulo PARCIAL" "$(cat "$E/veredito.txt")"
+grep -qx "arquivos com hash conferido com a lista da época (SHA256SUMS): roles.sql, schema.sql, data.sql" "$E/cobertura.txt" \
+  && grep -qx "reconciliados com o export de 06/12: as tabelas de public do export (etapa 7, reconciliacao.txt)" "$E/cobertura.txt" \
+  && grep -qx -- "- data-supabase-internos.sql (ausente da pasta do backup): sem hash conferido, não copiado, não restaurado e não reconciliado (restauração PARCIAL: não cobre data-supabase-internos.sql)" "$E/cobertura.txt" \
+  && grep -q -- "^- serviços do Supabase que uma restauração local não valida: Auth" "$E/cobertura.txt" && ! grep -qF "$CANARIO" "$E/cobertura.txt" && ! grep -qF "$CUPOM_CANARIO" "$E/cobertura.txt" \
+  && ok "caso 15: relatório de cobertura (ensaio com lista e export): hash conferido, reconciliação e exclusões, sem valor" || nok "caso 15: cobertura" "$(cat "$E/cobertura.txt")"
 if ! canario_em "$E" && ! grep -qF "$CANARIO" <<<"$SAIDA"; then ok "caso 1: o canário (que está no data.sql) não aparece na saída nem na evidência"; else nok "caso 1: canário vazou"; fi
 if grep -rqE 'INSERT|insert into|@' "$E"; then nok "caso 1: a evidência tem comando SQL ou e-mail"; else ok "caso 1: a evidência não tem comando SQL nem e-mail"; fi
 EU="$("${SYSTEMROOT:-C:/Windows}/System32/whoami.exe" | tr -d '\r')"
@@ -256,27 +277,36 @@ printf '#!/bin/sh\necho 0\n' > "$TMP/desp-desligado"; printf '#!/bin/sh\necho "C
 printf '#!/bin/sh\necho "CrashDumpEnabled=0; DedicatedDumpFile=[B:\\\\despejo.sys]; LocalDumps=False; LocalDumps32=False"\n' > "$TMP/desp-dedicado"
 printf '#!/bin/sh\necho "CrashDumpEnabled=0; DedicatedDumpFile=[]; LocalDumps=True; LocalDumps32=False"\n' > "$TMP/desp-localdumps"
 printf '#!/bin/sh\nexit 1\n' > "$TMP/desp-ilegivel"
-printf '#!/bin/sh\necho 0\n' > "$TMP/vivo-desligado"; printf '#!/bin/sh\necho "FullLiveReportsMax=ausente (padrao 1 = ligado); LiveKernelReportsPath=[]; build=26300"\n' > "$TMP/vivo-ligado"
-printf '#!/bin/sh\necho "FullLiveReportsMax=0; LiveKernelReportsPath=[??\\D:\\despejos]; build=26300"\n' > "$TMP/vivo-desviado"
-printf '#!/bin/sh\nexit 1\n' > "$TMP/vivo-ilegivel"
-printf '#!/bin/sh\nprintf "LKR|dir\\nLKR\\\\WATCHDOG|dir\\nTM|ausente\\n"\n' > "$TMP/lkr-fixo"
-printf '#!/bin/sh\nexit 1\n' > "$TMP/lkr-ilegivel"
-cat > "$TMP/lkr-muda" <<X
+# Leitura elevada (despejo ao vivo; condições 2 e 3 do ChatGPT, 11/12 ~09h): o ensaio-leitura-elevada.ps1 DE VERDADE, no
+# modo de teste (pastas e registro simulados; a saída sai "teste=sim", que o roteiro só aceita com a fixture). Cada
+# variante tem a sua pasta LKR (com um arquivo-canário) e a sua pasta ENSAIO_ELEVADA com o antes.txt.
+PS1W="$(cygpath -w scripts/banco-local/ensaio-leitura-elevada.ps1)"; CHAVE_OK="2026-01-01T00:00:00.0000000Z"
+LKR_CANARIO="CANARIOLKR7F3A"
+leitura() {  # $1 = fase, $2 = saída, $3 = pasta LKR; LE_MAX, LE_CHAVE e LE_EXTRA trocam o padrão
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PS1W" -Fase "$1" -Saida "$(cygpath -w "$2")" -RaizLKR "$(cygpath -w "$3")" \
+    -RaizTM "$(cygpath -w "$TMP/tm-ausente")" -SimularMax "${LE_MAX:-0}" -SimularChaveUtc "${LE_CHAVE:-$CHAVE_OK}" ${LE_EXTRA:-} >/dev/null 2>&1
+}
+variante() {  # $1 = nome: cria $TMP/v-<nome>/lkr (com um .dmp de 10 bytes) e $TMP/v-<nome>/elev/antes.txt
+  mkdir -p "$TMP/v-$1/lkr/WATCHDOG" "$TMP/v-$1/elev"; printf '%s' "${LKR_CANARIO:0:10}" > "$TMP/v-$1/lkr/WATCHDOG/x.dmp"
+  leitura antes "$TMP/v-$1/elev/antes.txt" "$TMP/v-$1/lkr"
+}
+cat > "$TMP/depois-stub" <<X
 #!/bin/sh
-c="\$(cat "$TMP/lkr-cont" 2>/dev/null || echo 0)"; echo \$((c + 1)) > "$TMP/lkr-cont"
-printf 'LKR|dir\nTM|ausente\n'; [ "\$c" = 0 ] || printf 'LKR\\\\WATCHDOG-20261211.dmp|1048576\n'
+# só testes: faz o papel do Alfredo rodando o .ps1 DEPOIS. DEP_ACAO = ok | nada | muda (arquivo trocado, mesmo tamanho) |
+# chave (data da chave diferente) | fase (grava a fase errada). DEP_V = nome da variante.
+d="$TMP/v-\$DEP_V"; ch="$CHAVE_OK"; fase=depois
+case "\$DEP_ACAO" in nada) exit 0;; muda) printf 'YYYYYYYYYY' > "\$d/lkr/WATCHDOG/x.dmp";; chave) ch=2026-02-01T00:00:00.0000000Z;; fase) fase=antes;; esac
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PS1W" -Fase \$fase -Saida "\$1" -RaizLKR "\$(cygpath -w "\$d/lkr")" -RaizTM "$(cygpath -w "$TMP/tm-ausente")" -SimularMax 0 -SimularChaveUtc "\$ch" >/dev/null 2>&1
 X
-cat > "$TMP/lkr-some" <<X
-#!/bin/sh
-c="\$(cat "$TMP/lkr-cont2" 2>/dev/null || echo 0)"; echo \$((c + 1)) > "$TMP/lkr-cont2"
-[ "\$c" = 0 ] || exit 1; printf 'LKR|dir\nTM|ausente\n'
-X
+printf '#!/bin/sh\necho sim\n' > "$TMP/elevado-sim"
+chmod +x "$TMP/depois-stub" "$TMP/elevado-sim"
+variante base
 printf '#!/bin/sh\necho 0\n' > "$TMP/pag-desligada"; printf '#!/bin/sh\necho "em uso neste boot: 1; configurados: 0; gerência automática: False; registro: []"\n' > "$TMP/pag-sem-reiniciar"
-chmod +x "$TMP"/vol-* "$TMP"/hib-* "$TMP"/swap-* "$TMP"/pag-* "$TMP"/desp-* "$TMP"/vivo-* "$TMP"/lkr-*
-MEM=(ENSAIO_VOLUME_CMD="$TMP/vol-veracrypt" ENSAIO_HIBERNACAO_CMD="$TMP/hib-desligada" ENSAIO_PAGINACAO_CMD="$TMP/pag-desligada" ENSAIO_DESPEJO_CMD="$TMP/desp-desligado" ENSAIO_DESPEJO_VIVO_CMD="$TMP/vivo-desligado" ENSAIO_LKR_CMD="$TMP/lkr-fixo" ENSAIO_SWAP_CMD="$TMP/swap-zero")
+chmod +x "$TMP"/vol-* "$TMP"/hib-* "$TMP"/swap-* "$TMP"/pag-* "$TMP"/desp-*
+MEM=(ENSAIO_VOLUME_CMD="$TMP/vol-veracrypt" ENSAIO_HIBERNACAO_CMD="$TMP/hib-desligada" ENSAIO_PAGINACAO_CMD="$TMP/pag-desligada" ENSAIO_DESPEJO_CMD="$TMP/desp-desligado" ENSAIO_SWAP_CMD="$TMP/swap-zero" ENSAIO_ELEVADA="$TMP/v-base/elev" ENSAIO_DEPOIS_CMD="$TMP/depois-stub" DEP_V=base DEP_ACAO=ok)
 PARCIAL="restauração PARCIAL: não cobre data-supabase-internos.sql"
-B="$TMP/bm"; E="$TMP/em"; montar "$B"
-SAIDA="$(env "${MEM[@]}" bash "$S" --memoria "$B" "$E" 2>&1)"; COD=$?
+B="$TMP/bm"; E="$TMP/em"; montar "$B"; printf 'INSERT INTO auth.users VALUES (%s);\n' "'$CANARIO'" > "$B/data-supabase-internos.sql"
+SAIDA="$(env "${MEM[@]}" bash "$S" --memoria "$B" "$E" 2>&1)"; COD=$?; rm -f "$TMP/v-base/elev/depois.txt"
 V="$E/variante-memoria.txt"
 if [ $COD = 0 ] && grep -q "ENSAIO DE TESTE" <<<"$SAIDA" && grep -q "PGDATA em tmpfs, sem volume, log desligado, swap 0" <<<"$SAIDA" \
    && grep -qE '^tmpfs em /var/lib/postgresql(/data)? \(docker inspect e stat -f\), PGDATA /var/lib/postgresql(/data)?, log do container: none' "$V" \
@@ -289,13 +319,25 @@ grep -qE '^container: ulimit core=0 \(docker inspect e /proc/1/limits; core_patt
   && grep -q "sem core, raiz só leitura" <<<"$SAIDA" \
   && ok "caso 11: container com ulimit core=0, raiz só leitura e --memory-swap igual a --memory (conferidos pelo Docker e de dentro)" || nok "caso 11: controles do container" "$(cat "$V")"
 cmp -s "$E/despejo-vivo-antes.txt" "$E/despejo-vivo-depois.txt" && grep -q '^LKR|dir$' "$E/despejo-vivo-antes.txt" \
-  && grep -q "despejo ao vivo: pastas iguais antes e depois" <<<"$SAIDA" && grep -q "^despejo ao vivo desligado (FullLiveReportsMax=0" "$V" \
-  && ok "caso 11: despejo ao vivo desligado e pastas iguais antes e depois (só nomes e tamanhos na evidência)" || nok "caso 11: despejo ao vivo" "$SAIDA"
+  && grep -qE '^LKR.WATCHDOG.x\.dmp\|10\|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$' "$E/despejo-vivo-antes.txt" \
+  && grep -q "despejo ao vivo: pastas iguais antes e depois (nomes, tamanhos e LastWriteTimeUtc" <<<"$SAIDA" && grep -q "^despejo ao vivo desligado (FullLiveReportsMax=0, chave escrita antes do boot" "$V" \
+  && [ -f "$E/leitura-elevada-antes.txt" ] && [ -f "$E/leitura-elevada-depois.txt" ] && grep -q "ensaio-leitura-elevada.ps1\" -Fase depois" <<<"$SAIDA" \
+  && ! grep -rqF "$LKR_CANARIO" "$E" && ! grep -qF "${LKR_CANARIO:0:10}" <<<"$SAIDA" \
+  && ok "caso 11: leitura elevada antes e depois (nome, tamanho e LastWriteTimeUtc; só metadados, nenhum conteúdo do .dmp)" || nok "caso 11: despejo ao vivo" "$SAIDA"
+C="$E/cobertura.txt"
+grep -qx "arquivos com hash calculado, SEM lista da época (integridade NÃO validada): roles.sql, schema.sql, data.sql" "$C" \
+  && grep -qx "reconciliação com o export de 06/12: NÃO feita (sem a pasta do export)" "$C" \
+  && grep -qx -- "- data-supabase-internos.sql (presente na pasta do backup): sem hash conferido, não copiado, não restaurado e não reconciliado ($PARCIAL)" "$C" \
+  && grep -q -- "^- schemas e tabelas do data-supabase-internos.sql (auth, storage...): só como metadados" "$C" \
+  && grep -q -- "^- serviços do Supabase que uma restauração local não valida: Auth (login, sessões, provedores), API (PostgREST, chaves, RLS vista pela API), Storage (buckets e objetos)" "$C" \
+  && ! grep -qF "$CANARIO" "$C" && ! grep -qE "[0-9a-f]{64}|'" "$C" && [ "$(wc -l < "$C")" = 8 ] \
+  && ok "caso 15: relatório de cobertura (variante): sem lista, exclusões (data-supabase-internos.sql presente e NÃO lido, metadados, Auth/API/Storage), sem valor nem hash" \
+  || nok "caso 15: relatório de cobertura (variante)" "$(cat "$C")"
 grep -qF "$PARCIAL" "$E/veredito.txt" && grep -qF "== ENSAIO DE TESTE (conferência de disco substituída; $PARCIAL)" <<<"$SAIDA" \
   && ok "caso 14: variante em memória: o relatório diz \"$PARCIAL\" (veredito e linha final)" || nok "caso 14: rótulo PARCIAL na variante" "$(cat "$E/veredito.txt")"
 memneg() {  # $1 = descrição, $2 = etapa, $3 = texto esperado, $4 = backup, $5 = evidência, resto = VAR=valor
   local desc="$1" et="$2" esp="$3" b="$4" e="$5"; shift 5
-  SAIDA="$(env "$@" bash "$S" --memoria "$b" "$e" </dev/null 2>&1)"; COD=$?
+  SAIDA="$(env "$@" bash "$S" --memoria "$b" "$e" </dev/null 2>&1)"; COD=$?; rm -f "$TMP"/v-*/elev/depois.txt
   if [ $COD = 2 ] && grep -q "PAROU na etapa $et: .*$esp" <<<"$SAIDA" && ! grep -q "ok: roles.sql" <<<"$SAIDA" && ! sobrou \
      && { [ "$et" != 0 ] || [ ! -e "$e/hashes-backup.txt" ]; }; then
     ok "caso 11: $desc"
@@ -326,23 +368,65 @@ memneg "cópia temporária fora do volume do backup: para" 0 "a cópia temporár
 memneg "ENSAIO_TMP ausente: para" 0 "ENSAIO_TMP é obrigatória" "$SINT" "$TMP/en8" -u ENSAIO_TMP "${MEM[@]}"
 memneg "hibernação ligada: para" 0 "a hibernação está ligada" "$SINT" "$TMP/en9" "${MEM[@]}" ENSAIO_HIBERNACAO_CMD="$TMP/hib-ligada"
 memneg "swap do WSL ligado: para na etapa 3, antes de restaurar" 3 "o swap do WSL está ligado (SwapTotal=2097152 kB)" "$SINT" "$TMP/en10" "${MEM[@]}" ENSAIO_SWAP_CMD="$TMP/swap-ligado"
-memneg "despejo ao vivo ligado (sem FullLiveKernelReports, padrão 1): para" 0 "o despejo AO VIVO do kernel não está desligado (FullLiveReportsMax=ausente" "$SINT" "$TMP/en20" "${MEM[@]}" ENSAIO_DESPEJO_VIVO_CMD="$TMP/vivo-ligado"
-memneg "despejo ao vivo com a pasta desviada (LiveKernelReportsPath): para" 0 "o despejo AO VIVO do kernel não está desligado (FullLiveReportsMax=0; LiveKernelReportsPath=.??" "$SINT" "$TMP/en21" "${MEM[@]}" ENSAIO_DESPEJO_VIVO_CMD="$TMP/vivo-desviado"
-memneg "despejo ao vivo que não dá para ler: para (falha fechada)" 0 "o despejo AO VIVO do kernel não está desligado (não deu para conferir)" "$SINT" "$TMP/en22" "${MEM[@]}" ENSAIO_DESPEJO_VIVO_CMD="$TMP/vivo-ilegivel"
-memneg "pastas de despejo ao vivo ilegíveis antes do ensaio: para" 0 "não deu para ler os nomes e tamanhos em %SystemRoot%.LiveKernelReports" "$SINT" "$TMP/en23" "${MEM[@]}" ENSAIO_LKR_CMD="$TMP/lkr-ilegivel"
-memneg "ENSAIO_DESPEJO_VIVO_CMD com backup fora da lista fixa: recusa" 0 "só valem com o backup sintético" "$REAL" "$TMP/en24" -u ENSAIO_DISCO_CMD ENSAIO_DESPEJO_VIVO_CMD="$TMP/vivo-desligado"
-memneg "ENSAIO_LKR_CMD com backup fora da lista fixa: recusa" 0 "só valem com o backup sintético" "$REAL" "$TMP/en25" -u ENSAIO_DISCO_CMD ENSAIO_LKR_CMD="$TMP/lkr-fixo"
+elevneg() {  # $1 = descrição, $2 = texto esperado, $3 = nome da variante; LE_* (ambiente) mudam a leitura antes
+  variante "$3" >/dev/null; memneg "$1" 0 "$2" "$SINT" "$TMP/en-$3" "${MEM[@]}" ENSAIO_ELEVADA="$TMP/v-$3/elev" DEP_V="$3"
+}
+LE_MAX=ausente elevneg "despejo ao vivo ligado (sem FullLiveReportsMax, padrão 1): para" "leitura elevada ANTES (despejo ao vivo) inválida: FullLiveReportsMax=ausente (precisa ser 0, REG_DWORD)" vmax
+LE_MAX=1 elevneg "FullLiveReportsMax=1: para" "FullLiveReportsMax=1 (precisa ser 0" vmax1
+LE_CHAVE=2099-01-01T00:00:00.0000000Z elevneg "chave escrita DEPOIS do último boot (sem reiniciar): para" "a chave FullLiveKernelReports não foi escrita antes do último boot" vchave
+LE_EXTRA="-SimularPath D:\despejos" elevneg "pasta desviada (LiveKernelReportsPath): para" "LiveKernelReportsPath definido (desvio da pasta)" vpath
+LE_EXTRA="-SimularBootUtc 2026-12-01T00:00:00.0000000Z" elevneg "leitura de outro boot: para" "a leitura não é deste boot" vboot
+memneg "ENSAIO_ELEVADA ausente: para" 0 "ENSAIO_ELEVADA é obrigatória" "$SINT" "$TMP/en-semelev" -u ENSAIO_ELEVADA "${MEM[@]}" ENSAIO_ELEVADA=
+mkdir -p "$TMP/v-vazia/elev"; memneg "sem o antes.txt na pasta: para" 0 "leitura elevada ANTES (despejo ao vivo) inválida: não achei" "$SINT" "$TMP/en-vazia" "${MEM[@]}" ENSAIO_ELEVADA="$TMP/v-vazia/elev"
+variante vfase >/dev/null; cp "$TMP/v-vfase/elev/antes.txt" "$TMP/v-vfase/elev/x"; sed -i 's/^fase=antes$/fase=depois/' "$TMP/v-vfase/elev/antes.txt"
+memneg "antes.txt com a fase errada: para" 0 "a leitura é da fase 'depois', não antes" "$SINT" "$TMP/en-vfase" "${MEM[@]}" ENSAIO_ELEVADA="$TMP/v-vfase/elev"
+variante vusr >/dev/null; sed -i 's/^usuario=.*/usuario=OUTRA\\outra/' "$TMP/v-vusr/elev/antes.txt"
+memneg "leitura de outro usuário do Windows: para" 0 "a leitura é de outro usuário do Windows" "$SINT" "$TMP/en-vusr" "${MEM[@]}" ENSAIO_ELEVADA="$TMP/v-vusr/elev" DEP_V=vusr
+variante vidade >/dev/null; sleep 2
+memneg "leitura antes mais velha que o limite: para" 0 "a leitura elevada ANTES tem mais de 1 s" "$SINT" "$TMP/en-vidade" "${MEM[@]}" ENSAIO_ELEVADA="$TMP/v-vidade/elev" ENSAIO_ELEVADA_IDADE=1
+memneg "ENSAIO_ELEVADA_IDADE acima de 7200 (afrouxar): recusa" 0 "ENSAIO_ELEVADA_IDADE só pode apertar o limite" "$SINT" "$TMP/en-vidade2" "${MEM[@]}" ENSAIO_ELEVADA_IDADE=99999
+variante vdep >/dev/null; : > "$TMP/v-vdep/elev/depois.txt"
+memneg "depois.txt de um ensaio anterior na pasta: para" 0 "já existe .*depois.txt" "$SINT" "$TMP/en-vdep" "${MEM[@]}" ENSAIO_ELEVADA="$TMP/v-vdep/elev" DEP_V=vdep
+memneg "pasta da leitura elevada fora do volume do backup: para" 0 "a pasta da leitura elevada (ENSAIO_ELEVADA) não está no volume do backup" "$SINT" "$TMP/en-velz" "${MEM[@]}" ENSAIO_ELEVADA="/z/elev"
+memneg "leitura de TESTE (teste=sim) com um dump fora da lista fixa, sem nenhum stub: recusa" 0 "leitura de TESTE (pastas ou registro simulados) só vale com o backup sintético" "$REAL" "$TMP/en-vreal" -u ENSAIO_DISCO_CMD ENSAIO_ELEVADA="$TMP/v-base/elev"
+memneg "roteiro rodando ELEVADO: para (Docker e o resto sem elevação)" 0 "o roteiro precisa rodar SEM elevação" "$SINT" "$TMP/en-elev" "${MEM[@]}" ENSAIO_ELEVADO_CMD="$TMP/elevado-sim"
+memneg "ENSAIO_ELEVADO_CMD com um dump fora da lista fixa: recusa" 0 "só valem com o backup sintético" "$REAL" "$TMP/en-elev2" -u ENSAIO_DISCO_CMD ENSAIO_ELEVADO_CMD="$TMP/elevado-sim"
+memneg "ENSAIO_DEPOIS_CMD com um dump fora da lista fixa: recusa" 0 "só valem com o backup sintético" "$REAL" "$TMP/en-dep2" -u ENSAIO_DISCO_CMD ENSAIO_DEPOIS_CMD="$TMP/depois-stub"
 memneg "ENSAIO_SEM_CONTROLE com backup fora da lista fixa: recusa" 0 "só valem com o backup sintético" "$REAL" "$TMP/en26" -u ENSAIO_DISCO_CMD ENSAIO_SEM_CONTROLE=core
 memneg "container sem --ulimit core=0: para na etapa 3, antes de restaurar" 3 "o container não tem --ulimit core=0" "$SINT" "$TMP/en27" "${MEM[@]}" ENSAIO_SEM_CONTROLE=core
 memneg "container sem --read-only: para na etapa 3, antes de restaurar" 3 "a raiz do container não é só leitura" "$SINT" "$TMP/en28" "${MEM[@]}" ENSAIO_SEM_CONTROLE=ro
 memneg "container com swap (--memory-swap diferente de --memory): para na etapa 3, antes de restaurar" 3 "o container pode usar swap" "$SINT" "$TMP/en29" "${MEM[@]}" ENSAIO_SEM_CONTROLE=swap
-for cfg in "lkr-muda|as pastas mudaram durante o ensaio|pastas de despejo ao vivo mudadas durante o ensaio: saída 3" \
-           "lkr-some|não deu para ler as pastas depois do ensaio|pastas de despejo ao vivo ilegíveis depois do ensaio: saída 3"; do
-  IFS='|' read -r stub esp desc <<<"$cfg"
-  SAIDA="$(env "${MEM[@]}" ENSAIO_LKR_CMD="$TMP/$stub" bash "$S" --memoria "$SINT" "$TMP/en-$stub" </dev/null 2>&1)"; COD=$?
-  [ $COD = 3 ] && grep -q "DESPEJO AO VIVO: $esp" <<<"$SAIDA" && ! grep -q "despejo ao vivo: pastas iguais" <<<"$SAIDA" && ! sobrou \
+for cfg in "muda|as pastas mudaram durante o ensaio (nome, tamanho ou LastWriteTimeUtc|arquivo trocado com o MESMO tamanho (só o LastWriteTimeUtc muda): saída 3" \
+           "nada|leitura elevada DEPOIS ausente ou inválida (não achei|leitura elevada DEPOIS que não aparece: saída 3" \
+           "chave|o boot ou a data da chave FullLiveKernelReports mudaram|data da chave diferente no depois: saída 3" \
+           "fase|leitura elevada DEPOIS ausente ou inválida (a leitura é da fase 'antes'|depois.txt com a fase errada: saída 3"; do
+  IFS='|' read -r acao esp desc <<<"$cfg"
+  variante "d$acao" >/dev/null
+  SAIDA="$(env "${MEM[@]}" ENSAIO_ELEVADA="$TMP/v-d$acao/elev" DEP_V="d$acao" DEP_ACAO="$acao" bash "$S" --memoria "$SINT" "$TMP/en-d$acao" </dev/null 2>&1)"; COD=$?
+  [ $COD = 3 ] && grep -qF "DESPEJO AO VIVO: $esp" <<<"$SAIDA" && ! grep -q "despejo ao vivo: pastas iguais" <<<"$SAIDA" && ! sobrou \
     && ok "caso 11: $desc" || nok "caso 11: $desc (saída $COD)" "$SAIDA"
 done
+[ "$(stat -c %s "$TMP/v-dmuda/lkr/WATCHDOG/x.dmp")" = 10 ] && ok "caso 11: no caso do arquivo trocado, o tamanho ficou igual (10 bytes)" || nok "caso 11: o arquivo trocado mudou de tamanho"
+variante despera >/dev/null
+SAIDA="$(env "${MEM[@]}" ENSAIO_DEPOIS_CMD= ENSAIO_ESPERA_DEPOIS=1 ENSAIO_ELEVADA="$TMP/v-despera/elev" bash "$S" --memoria "$SINT" "$TMP/en-despera" </dev/null 2>&1)"; COD=$?
+[ $COD = 3 ] && grep -q "Num PowerShell de ADMINISTRADOR, rode:" <<<"$SAIDA" && grep -q "esperando até" <<<"$SAIDA" && grep -qF "DESPEJO AO VIVO: leitura elevada DEPOIS ausente ou inválida (não achei" <<<"$SAIDA" && ! sobrou \
+  && ok "caso 11: sem stub, o roteiro mostra o comando, espera (ENSAIO_ESPERA_DEPOIS=1) e reprova sem a leitura DEPOIS: saída 3" || nok "caso 11: espera pelo depois (saída $COD)" "$SAIDA"
+# ---- caso 16: preflight (condição 5 do ChatGPT, 11/12 ~09h) ---------------------------------------------------------
+E="$TMP/epf"; rm -f "$TMP/v-base/elev/depois.txt"
+SAIDA="$(env "${MEM[@]}" bash "$S" --memoria --preflight "$SINT" "$E" </dev/null 2>&1)"; COD=$?
+P16="$E/preflight.txt"
+[ $COD = 0 ] && grep -q "== PREFLIGHT OK (BACKUP SINTÉTICO: preflight de teste): o ensaio NÃO rodou" <<<"$SAIDA" \
+  && grep -q "^ok: roteiro sem elevação; leitura elevada ANTES deste boot" "$P16" && grep -q "^ok: swap do WSL 0 kB; o Docker vê a pasta temporária em C:" "$P16" \
+  && grep -q "^ok: hibernação desligada; paginação desligada" "$P16" && grep -q "^ok: volume C: = VeraCrypt" "$P16" && grep -q "^ok: cópia temporária e evidência só do usuário" "$P16" \
+  && [ ! -e "$E/hashes-backup.txt" ] && [ ! -e "$E/contagens-backup.txt" ] && [ ! -e "$TMP/v-base/elev/depois.txt" ] && ! grep -q "== 1\." <<<"$SAIDA" && ! sobrou \
+  && [ -z "$(docker ps -aq --filter 'name=^ensaio-0312-.*-pf$')" ] \
+  && ok "caso 16: preflight: etapa 0, swap e visão do volume pelo Docker; nada copiado, restaurado nem esperado (sem depois), nada sobrou" \
+  || nok "caso 16: preflight (saída $COD)" "$SAIDA"
+SAIDA="$(env "${MEM[@]}" ENSAIO_SWAP_CMD="$TMP/swap-ligado" bash "$S" --memoria --preflight "$SINT" "$TMP/epf2" </dev/null 2>&1)"; COD=$?
+[ $COD = 2 ] && grep -q "PAROU na etapa 0: preflight: o swap do WSL está ligado (SwapTotal=2097152 kB)" <<<"$SAIDA" && ! grep -q "PREFLIGHT OK" <<<"$SAIDA" && ! sobrou \
+  && ok "caso 16: preflight com o swap do WSL ligado: para" || nok "caso 16: preflight com swap (saída $COD)" "$SAIDA"
+SAIDA="$(env "${MEM[@]}" bash "$S" --preflight --memoria "$SINT" "$TMP/epf3" </dev/null 2>&1)"; COD=$?
+[ $COD = 2 ] && ! grep -q "PREFLIGHT OK" <<<"$SAIDA" && ok "caso 16: --preflight sem --memoria antes não vale (uso inválido, nada roda)" || nok "caso 16: ordem dos argumentos (saída $COD)" "$SAIDA"
 memneg "ENSAIO_DOCKER_DADOS continua recusada na variante" 0 "ENSAIO_DOCKER_DADOS não é aceita" "$SINT" "$TMP/en11" "${MEM[@]}" ENSAIO_DOCKER_DADOS="$TMP"
 memneg "icacls que falha continua falha fechada na variante" 0 "o icacls não aplicou a ACL" "$SINT" "$TMP/en12" "${MEM[@]}" ENSAIO_ICACLS="$TMP/icacls-falha"
 [ ! -e /z/evidencia-ensaio ] && [ ! -e /z/tmp-ensaio ] && ok "caso 11: nada foi criado fora do volume (Z:)" || nok "caso 11: criou pasta fora do volume"

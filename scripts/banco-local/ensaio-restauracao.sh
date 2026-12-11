@@ -57,19 +57,28 @@
 #     boot). Não deu para ler = para. DumpFile e MinidumpDir vão para a evidência;
 #   - despejo AO VIVO do kernel (parecer do ChatGPT, 11/12; Microsoft Learn, "WER Settings", seções FullLiveKernelReports
 #     e LiveKernelReports): o Windows 10 1803 e depois desliga o recurso com FullLiveReportsMax = 0 em
-#     HKLM\SYSTEM\CurrentControlSet\Control\CrashControl\FullLiveKernelReports; sem a chave, o padrão é 1 (LIGADO). O
-#     roteiro exige FullLiveReportsMax = 0 (REG_DWORD), LiveKernelReportsPath não definido (sem desvio da pasta) e build
-#     >= 17134. Sem isso, para. Antes (etapa 0) e depois (na limpeza), lista SÓ nomes e tamanhos de
-#     %SystemRoot%\LiveKernelReports e de %LOCALAPPDATA%\Microsoft\Windows\TaskManager\LiveKernelDumps (os despejos ao vivo
-#     pedidos pelo Gerenciador de Tarefas, que a documentação não diz se obedecem ao FullLiveReportsMax). Não deu para ler
-#     (a pasta do Windows pede administrador) = para. Qualquer mudança entre antes e depois = saída 3;
+#     HKLM\SYSTEM\CurrentControlSet\Control\CrashControl\FullLiveKernelReports; sem a chave, o padrão é 1 (LIGADO).
+#     Desde 11/12 ~09h (condições 2 e 3 do ChatGPT) a leitura é de um PASSO ELEVADO SÓ DE LEITURA, separado:
+#     scripts/banco-local/ensaio-leitura-elevada.ps1, rodado pelo Alfredo num PowerShell de administrador, antes e depois.
+#     Este roteiro roda SEM elevação (recusa rodar elevado) e só confere os arquivos que o passo grava em ENSAIO_ELEVADA
+#     (pasta no volume do backup, obrigatória): antes.txt na etapa 0 e depois.txt na limpeza (o roteiro mostra o comando
+#     e espera até ENSAIO_ESPERA_DEPOIS segundos, padrão 1800). Exige: leitura feita como administrador, pelo mesmo
+#     usuário, NESTE boot, com no máximo 2 horas (antes); FullLiveReportsMax = 0 (REG_DWORD); a chave escrita ANTES do
+#     último boot (a data da chave vem do RegQueryInfoKey: prova que o Windows já reiniciou com ela); LiveKernelReportsPath
+#     não definido; build >= 17134; e as duas pastas (%SystemRoot%\LiveKernelReports e
+#     %LOCALAPPDATA%\Microsoft\Windows\TaskManager\LiveKernelDumps) com nome, tamanho e LastWriteTimeUtc IGUAIS antes e
+#     depois (arquivo trocado com o mesmo tamanho também reprova). O depois precisa ser posterior ao fim do ensaio, do mesmo
+#     boot e com a mesma data da chave. Qualquer falha = para (etapa 0) ou saída 3 (depois);
+#   - --preflight (depois de --memoria; condição 5): só a etapa 0 completa e mais o swap do WSL e a visão do volume pelo
+#     Docker (um container descartável lê uma marca aleatória da pasta temporária em B:); não copia nem restaura nada do
+#     backup. Para rodar depois de reiniciar, antes do ensaio;
 #   - container (11/12): --ulimit core=0 (e core_pattern sem pipe, porque com pipe o kernel ignora o limite), --read-only
 #     (raiz só leitura; escrevem só os tmpfs de PGDATA, /var/run/postgresql e /tmp) e --memory-swap igual a --memory (sem
 #     swap do container). Tudo conferido pelo docker inspect e de dentro do container, antes de restaurar;
 #   SÓ PARA TESTE, e só com o backup sintético: ENSAIO_VOLUME_CMD (imprime o dispositivo do Windows da unidade),
 #   ENSAIO_HIBERNACAO_CMD (imprime 1 = ligada), ENSAIO_PAGINACAO_CMD (imprime 0 = desligada), ENSAIO_DESPEJO_CMD
-#   (imprime 0 = desligado), ENSAIO_DESPEJO_VIVO_CMD (imprime 0 = desligado), ENSAIO_LKR_CMD (imprime as linhas
-#   nome|tamanho das pastas de despejo ao vivo; saída diferente de 0 = não leu), ENSAIO_SWAP_CMD (imprime o SwapTotal em kB)
+#   (imprime 0 = desligado), ENSAIO_DEPOIS_CMD (roda no lugar da espera pela leitura elevada do depois; recebe o caminho
+#   do depois.txt), ENSAIO_ELEVADO_CMD (imprime sim/nao no lugar da conferência de elevação), ENSAIO_SWAP_CMD (imprime o SwapTotal em kB)
 #   e ENSAIO_SEM_CONTROLE=core|ro|swap (sobe o container SEM aquele controle, para o teste negativo provar que a
 #   conferência pelo Docker para o ensaio).
 #
@@ -77,8 +86,9 @@
 # o MANIFEST.txt (11/12), desde que traga linhas de hash; só as linhas com um SHA-256 contam (o texto do manifesto não).
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
-MEMORIA=""; [ "${1:-}" = --memoria ] && { MEMORIA=1; shift; }
-[ $# -ge 2 ] || { echo "uso: $0 [--memoria] <pasta do backup> <pasta de evidência> [<pasta do export de 06/12>]"; exit 2; }
+MEMORIA=""; PREFLIGHT=""; [ "${1:-}" = --memoria ] && { MEMORIA=1; shift; }
+[ -n "$MEMORIA" ] && [ "${1:-}" = --preflight ] && { PREFLIGHT=1; shift; }
+[ $# -ge 2 ] || { echo "uso: $0 [--memoria [--preflight]] <pasta do backup> <pasta de evidência> [<pasta do export de 06/12>]"; exit 2; }
 BACKUP="$1"; EVID="$2"; EXPORT="${3:-}"
 RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"; RAIZ_W="$(cd "$RAIZ" && (pwd -W 2>/dev/null || pwd))"   # o git (Windows) precisa do C:/...
 INV_COMMIT="${INVENTARIO_COMMIT:-6f1b22d}"
@@ -86,7 +96,8 @@ NOME="ensaio-0312-$$"; VOL="$NOME-dados"
 BASE_TMP="${ENSAIO_TMP:-${TMPDIR:-/tmp}}"
 CONF_REC="$RAIZ/scripts/banco-local/ensaio-reconciliacao.conf"
 CONF_ESP="${ENSAIO_DIFERENCAS:-$RAIZ/scripts/banco-local/ensaio-diferencas-esperadas.conf}"
-TMPD=""; SUBIU=""; TESTE=""; INTEGRIDADE="validada pela lista da época"; LKR_ANTES=""; LKR_OK=""
+TMPD=""; SUBIU=""; TESTE=""; INTEGRIDADE="validada pela lista da época"; LISTA=""
+ELEV="${ENSAIO_ELEVADA:-}"; PRECISA_DEPOIS=""; A_META=""; A_BOOT=""; A_CHAVE=""   # leitura elevada (despejo ao vivo)
 # O ensaio NÃO restaura o data-supabase-internos.sql (dados dos schemas internos do Supabase): todo relatório diz isso.
 PARCIAL="restauração PARCIAL: não cobre data-supabase-internos.sql"
 
@@ -101,14 +112,28 @@ limpar() {
   [ -n "$TMPD" ] && [ -e "$TMPD" ] && sobra="$sobra cópia temporária"
   if [ -n "$sobra" ]; then echo "LIMPEZA: SOBROU $sobra. Ensaio reprovado até conferir."; exit 3; fi
   echo "limpeza: container, volume e cópia temporária apagados (conferido)."
-  if [ -n "$LKR_OK" ]; then   # despejo ao vivo: as pastas têm de estar iguais às de antes (só nomes e tamanhos)
-    local depois; depois="$(lkr_meta)" || { echo "DESPEJO AO VIVO: não deu para ler as pastas depois do ensaio. Ensaio reprovado até conferir."; exit 3; }
-    [ -d "$EVID" ] && printf '%s\n' "$depois" > "$EVID/despejo-vivo-depois.txt"
-    if [ "$depois" != "$LKR_ANTES" ]; then
-      echo "DESPEJO AO VIVO: as pastas mudaram durante o ensaio (antes: $(wc -l <<<"$LKR_ANTES") linhas; depois: $(wc -l <<<"$depois")). Ensaio reprovado até conferir."
+  if [ -n "$PRECISA_DEPOIS" ]; then   # o dado foi copiado: a leitura elevada DEPOIS tem de bater com a de antes
+    local fim dep lim
+    fim="$(date -u +%s)"; dep="$ELEV/depois.txt"
+    echo "despejo ao vivo: falta a leitura elevada DEPOIS. Num PowerShell de ADMINISTRADOR, rode:"
+    echo "  powershell -NoProfile -ExecutionPolicy Bypass -File \"$(janelas "$RAIZ")/scripts/banco-local/ensaio-leitura-elevada.ps1\" -Fase depois -Saida \"$(janelas "$dep")\""
+    if [ -n "${ENSAIO_DEPOIS_CMD:-}" ]; then "$ENSAIO_DEPOIS_CMD" "$(janelas "$dep")" >/dev/null 2>&1
+    else
+      lim=$(( fim + ${ENSAIO_ESPERA_DEPOIS:-1800} ))
+      echo "  (esperando até $(date -d "@$lim" +%H:%M); sem essa leitura o ensaio é reprovado)"
+      while [ ! -f "$dep" ] && [ "$(date -u +%s)" -lt "$lim" ]; do sleep 5; done
+      [ -f "$dep" ] && sleep 2   # deixa o PowerShell terminar de gravar
+    fi
+    ler_elevada "$dep" depois || { echo "DESPEJO AO VIVO: leitura elevada DEPOIS ausente ou inválida ($EL_ERRO). Ensaio reprovado até conferir."; exit 3; }
+    [ -d "$EVID" ] && { cp "$dep" "$EVID/leitura-elevada-depois.txt"; printf '%s\n' "$EL_META" > "$EVID/despejo-vivo-depois.txt"; }
+    [ "$EL_GERADO" -ge "$fim" ] || { echo "DESPEJO AO VIVO: a leitura DEPOIS é anterior ao fim do ensaio. Ensaio reprovado até conferir."; exit 3; }
+    [ "$EL_BOOT" = "$A_BOOT" ] && [ "$EL_CHAVE" = "$A_CHAVE" ] \
+      || { echo "DESPEJO AO VIVO: o boot ou a data da chave FullLiveKernelReports mudaram entre antes e depois. Ensaio reprovado até conferir."; exit 3; }
+    if [ "$EL_META" != "$A_META" ]; then
+      echo "DESPEJO AO VIVO: as pastas mudaram durante o ensaio (nome, tamanho ou LastWriteTimeUtc; antes: $(wc -l <<<"$A_META") linhas, depois: $(wc -l <<<"$EL_META")). Ensaio reprovado até conferir."
       exit 3
     fi
-    echo "despejo ao vivo: pastas iguais antes e depois (só nomes e tamanhos, conferido)."
+    echo "despejo ao vivo: pastas iguais antes e depois (nomes, tamanhos e LastWriteTimeUtc, lidos como administrador; conferido)."
   fi
 }
 trap limpar EXIT
@@ -193,20 +218,47 @@ despejo_destinos() {  # DumpFile e MinidumpDir (só para a evidência; não deci
   [ -n "${ENSAIO_DESPEJO_CMD:-}" ] && { echo "stub de teste"; return 0; }
   powershell.exe -NoProfile -NonInteractive -Command "\$c = Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\CrashControl'; \"DumpFile=[\$(\$c.DumpFile)]; MinidumpDir=[\$(\$c.MinidumpDir)]\"" 2>/dev/null | tr -d '\r'
 }
-despejo_vivo() {  # imprime 0 se o despejo ao vivo do kernel está desligado como a Microsoft documenta; senão, o que achou
-  if [ -n "${ENSAIO_DESPEJO_VIVO_CMD:-}" ]; then "$ENSAIO_DESPEJO_VIVO_CMD"; return; fi
-  command -v powershell.exe >/dev/null 2>&1 || { echo "sem powershell.exe para conferir"; return; }
-  powershell.exe -NoProfile -NonInteractive -Command "\$ErrorActionPreference = 'Stop'; \$k = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\CrashControl'; \$m = \$null; if (Test-Path \"\$k\\FullLiveKernelReports\") { \$m = (Get-ItemProperty \"\$k\\FullLiveKernelReports\").FullLiveReportsMax }; \$p = ''; if (Test-Path \"\$k\\LiveKernelReports\") { \$p = [string](Get-ItemProperty \"\$k\\LiveKernelReports\").LiveKernelReportsPath }; \$b = [Environment]::OSVersion.Version.Build; if ((\$m -is [int]) -and \$m -eq 0 -and \$p -eq '' -and \$b -ge 17134) { '0' } else { \"FullLiveReportsMax=\$(if (\$null -eq \$m) { 'ausente (padrao 1 = ligado)' } else { \$m }); LiveKernelReportsPath=[\$p]; build=\$b\" }" 2>/dev/null | tr -d '\r'
+eu_windows() { "${SYSTEMROOT:-C:/Windows}/System32/whoami.exe" 2>/dev/null | tr -d '\r'; }
+elevado() {  # imprime sim se este processo tem token de administrador, nao se não tem; o ensaio roda SEM elevação
+  if [ -n "${ENSAIO_ELEVADO_CMD:-}" ]; then "$ENSAIO_ELEVADO_CMD"; return; fi
+  command -v powershell.exe >/dev/null 2>&1 || { echo "?"; return; }
+  powershell.exe -NoProfile -NonInteractive -Command "if (([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { 'sim' } else { 'nao' }" 2>/dev/null | tr -d '\r '
 }
-lkr_meta() {  # imprime, ordenado, nome|tamanho (ou nome|dir) de cada item das duas pastas de despejo ao vivo; falha se não ler
-  if [ -n "${ENSAIO_LKR_CMD:-}" ]; then "$ENSAIO_LKR_CMD"; return; fi
-  command -v powershell.exe >/dev/null 2>&1 || return 1
-  local saida
-  saida="$(powershell.exe -NoProfile -NonInteractive -Command "\$ErrorActionPreference = 'Stop'; foreach (\$par in @(@('LKR', (Join-Path \$env:SystemRoot 'LiveKernelReports')), @('TM', (Join-Path \$env:LOCALAPPDATA 'Microsoft\\Windows\\TaskManager\\LiveKernelDumps')))) { \$r = \$par[1]; if (Test-Path -LiteralPath \$r) { \$par[0] + '|dir'; Get-ChildItem -LiteralPath \$r -Recurse -Force | ForEach-Object { \$par[0] + \$_.FullName.Substring(\$r.Length) + '|' + \$(if (\$_.PSIsContainer) { 'dir' } else { \$_.Length }) } } else { \$par[0] + '|ausente' } }" 2>/dev/null)" || return 1
-  saida="$(tr -d '\r' <<<"$saida" | LC_ALL=C sort)"
-  grep -q '^LKR|' <<<"$saida" && grep -q '^TM|' <<<"$saida" || return 1
-  printf '%s\n' "$saida"
+boot_utc() {  # hora do último boot, em UTC, no mesmo formato do ensaio-leitura-elevada.ps1 (ISO 8601 'o')
+  command -v powershell.exe >/dev/null 2>&1 || return 0
+  powershell.exe -NoProfile -NonInteractive -Command "(Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToUniversalTime().ToString('o')" 2>/dev/null | tr -d '\r '
 }
+seg() { date -u -d "$1" +%s 2>/dev/null; }   # ISO 8601 em UTC -> segundos
+EL_TXT=""; EL_ERRO=""; EL_META=""; EL_GERADO=""; EL_BOOT=""; EL_CHAVE=""
+el() { sed -n "s/^$1=//p" <<<"$EL_TXT" | head -1; }
+ler_elevada() {  # $1 = arquivo, $2 = fase: confere a leitura do ensaio-leitura-elevada.ps1; falha com EL_ERRO
+  local b c g n
+  EL_ERRO=""; [ -f "$1" ] || { EL_ERRO="não achei $(janelas "$1")"; return 1; }
+  EL_TXT="$(tr -d '\r' < "$1")"
+  [ "$(head -1 <<<"$EL_TXT")" = "# ensaio-leitura-elevada v1 (so leitura; so metadados)" ] || { EL_ERRO="o arquivo não é uma leitura do ensaio-leitura-elevada.ps1"; return 1; }
+  [ "$(el fase)" = "$2" ] || { EL_ERRO="a leitura é da fase '$(el fase)', não $2"; return 1; }
+  if [ -z "$TESTE" ]; then   # pastas ou registro simulados (teste=sim) só valem com o backup sintético da lista fixa
+    [ "$(el teste)" = nao ] || { EL_ERRO="leitura de TESTE (pastas ou registro simulados) só vale com o backup sintético"; return 1; }
+    [ "$(el elevado)" = sim ] || { EL_ERRO="a leitura não foi feita como administrador"; return 1; }
+  fi
+  [ "$(el usuario | tr 'A-Z' 'a-z')" = "$(eu_windows | tr 'A-Z' 'a-z')" ] \
+    || { EL_ERRO="a leitura é de outro usuário do Windows ($(el usuario)); a pasta do Gerenciador de Tarefas seria a dele"; return 1; }
+  b="$(boot_utc)"
+  [ -n "$b" ] && [ "$(el boot_utc)" = "$b" ] || { EL_ERRO="a leitura não é deste boot (boot da leitura: $(el boot_utc); boot atual: ${b:-não deu para ler})"; return 1; }
+  g="$(seg "$(el gerado_utc)")"; n="$(date -u +%s)"
+  [ -n "$g" ] && [ "$g" -ge "$(seg "$b")" ] && [ "$g" -le $((n + 60)) ] || { EL_ERRO="hora da leitura inválida ($(el gerado_utc))"; return 1; }
+  [ "$(el FullLiveReportsMax)" = 0 ] || { EL_ERRO="FullLiveReportsMax=$(el FullLiveReportsMax) (precisa ser 0, REG_DWORD)"; return 1; }
+  c="$(el chave_escrita_utc)"
+  [ -n "$(seg "$c")" ] && [ "$(seg "$c")" -lt "$(seg "$b")" ] \
+    || { EL_ERRO="a chave FullLiveKernelReports não foi escrita antes do último boot (chave: $c; boot: $b): reinicie o Windows depois de criá-la"; return 1; }
+  [ -z "$(el LiveKernelReportsPath)" ] || { EL_ERRO="LiveKernelReportsPath definido (desvio da pasta): [$(el LiveKernelReportsPath)]"; return 1; }
+  [ "$(el build)" -ge 17134 ] 2>/dev/null || { EL_ERRO="build $(el build) anterior ao 17134 (Windows 10 1803)"; return 1; }
+  EL_META="$(sed -n '/^--- metadados$/,$p' <<<"$EL_TXT" | tail -n +2)"
+  grep -qE '^LKR\|(dir|ausente)$' <<<"$EL_META" && grep -qE '^TM\|(dir|ausente)$' <<<"$EL_META" \
+    || { EL_ERRO="metadados incompletos (faltam as duas pastas)"; return 1; }
+  EL_GERADO="$g"; EL_BOOT="$(el boot_utc)"; EL_CHAVE="$c"
+}
+CMD_CHAVE='reg add "HKLM\SYSTEM\CurrentControlSet\Control\CrashControl\FullLiveKernelReports" /v FullLiveReportsMax /t REG_DWORD /d 0 /f'
 boot() {  # data e hora do último boot do Windows (para a evidência)
   command -v powershell.exe >/dev/null 2>&1 || return 0
   powershell.exe -NoProfile -NonInteractive -Command "(Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToString('dd/MM/yyyy HH:mm')" 2>/dev/null | tr -d '\r'
@@ -220,9 +272,10 @@ swap_kb() {  # SwapTotal da máquina virtual do Docker (WSL2), lido de dentro do
 [ -d "$BACKUP" ] || parar 0 "a pasta do backup não existe"
 [ -z "${ENSAIO_DOCKER_DADOS:-}" ] || parar 0 "ENSAIO_DOCKER_DADOS não é aceita: o local dos dados do Docker é conferido pelo próprio Docker"
 if sintetico; then TESTE=1
-elif [ -n "${ENSAIO_DISCO_CMD:-}${ENSAIO_ICACLS:-}${ENSAIO_VOLUME_CMD:-}${ENSAIO_HIBERNACAO_CMD:-}${ENSAIO_PAGINACAO_CMD:-}${ENSAIO_DESPEJO_CMD:-}${ENSAIO_DESPEJO_VIVO_CMD:-}${ENSAIO_LKR_CMD:-}${ENSAIO_SWAP_CMD:-}${ENSAIO_SEM_CONTROLE:-}" ]; then
-  parar 0 "ENSAIO_DISCO_CMD/ENSAIO_ICACLS/ENSAIO_VOLUME_CMD/ENSAIO_HIBERNACAO_CMD/ENSAIO_PAGINACAO_CMD/ENSAIO_DESPEJO_CMD/ENSAIO_DESPEJO_VIVO_CMD/ENSAIO_LKR_CMD/ENSAIO_SWAP_CMD/ENSAIO_SEM_CONTROLE só valem com o backup sintético dos testes (trio de SHA-256 na lista fixa $LISTA_SINT do commit); este backup não é o sintético"
+elif [ -n "${ENSAIO_DISCO_CMD:-}${ENSAIO_ICACLS:-}${ENSAIO_VOLUME_CMD:-}${ENSAIO_HIBERNACAO_CMD:-}${ENSAIO_PAGINACAO_CMD:-}${ENSAIO_DESPEJO_CMD:-}${ENSAIO_DEPOIS_CMD:-}${ENSAIO_ELEVADO_CMD:-}${ENSAIO_SWAP_CMD:-}${ENSAIO_SEM_CONTROLE:-}" ]; then
+  parar 0 "ENSAIO_DISCO_CMD/ENSAIO_ICACLS/ENSAIO_VOLUME_CMD/ENSAIO_HIBERNACAO_CMD/ENSAIO_PAGINACAO_CMD/ENSAIO_DESPEJO_CMD/ENSAIO_DEPOIS_CMD/ENSAIO_ELEVADO_CMD/ENSAIO_SWAP_CMD/ENSAIO_SEM_CONTROLE só valem com o backup sintético dos testes (trio de SHA-256 na lista fixa $LISTA_SINT do commit); este backup não é o sintético"
 fi
+[ "$(elevado)" = nao ] || parar 0 "o roteiro precisa rodar SEM elevação (Git Bash comum; só o ensaio-leitura-elevada.ps1 roda como administrador); elevação: $(elevado)"
 docker version >/dev/null 2>&1 || parar 0 "o Docker não está rodando"
 DOCKER_DADOS="$(dados_docker)" || parar 0 "local dos dados do Docker não confirmado: $DOCKER_DADOS"
 if [ -n "$MEMORIA" ]; then
@@ -230,6 +283,13 @@ if [ -n "$MEMORIA" ]; then
   L="$(letra "$BACKUP")"
   [ "$(letra "$BASE_TMP")" = "$L" ] || parar 0 "a cópia temporária (ENSAIO_TMP) não está no volume do backup ($L)"
   [ "$(letra "$EVID")" = "$L" ] || parar 0 "a pasta de evidência não está no volume do backup ($L)"
+  [ -n "$ELEV" ] || parar 0 "na variante em memória, ENSAIO_ELEVADA é obrigatória: a pasta, no volume do backup, com o antes.txt do ensaio-leitura-elevada.ps1 (rodado como administrador)"
+  [ "$(letra "$ELEV")" = "$L" ] || parar 0 "a pasta da leitura elevada (ENSAIO_ELEVADA) não está no volume do backup ($L)"
+  [ ! -e "$ELEV/depois.txt" ] || parar 0 "já existe $(janelas "$ELEV")/depois.txt (de um ensaio anterior?): mova ou apague antes"
+  IDADE="${ENSAIO_ELEVADA_IDADE:-7200}"; [[ "$IDADE" =~ ^[0-9]+$ ]] && [ "$IDADE" -le 7200 ] || parar 0 "ENSAIO_ELEVADA_IDADE só pode apertar o limite de 7200 s"
+  ler_elevada "$ELEV/antes.txt" antes || parar 0 "leitura elevada ANTES (despejo ao vivo) inválida: $EL_ERRO. Se falta a chave, como administrador: $CMD_CHAVE; reinicie; depois, num PowerShell de administrador: powershell -NoProfile -ExecutionPolicy Bypass -File $(janelas "$RAIZ")/scripts/banco-local/ensaio-leitura-elevada.ps1 -Fase antes -Saida $(janelas "$ELEV")/antes.txt"
+  [ $(( $(date -u +%s) - EL_GERADO )) -le "$IDADE" ] || parar 0 "a leitura elevada ANTES tem mais de $IDADE s: gere de novo, logo antes do ensaio"
+  A_META="$EL_META"; A_BOOT="$EL_BOOT"; A_CHAVE="$EL_CHAVE"
   dev="$(dispositivo "$L")"
   if [[ "$dev" =~ ^\\Device\\VeraCryptVolume[A-Z]$ ]]; then
     VOLUME="VeraCrypt ($dev)"
@@ -247,10 +307,6 @@ if [ -n "$MEMORIA" ]; then
   dp="$(despejo)"
   [ "$dp" = 0 ] || parar 0 "o Windows pode gravar despejo de memória (${dp:-não deu para conferir}): ponha \"Gravar informações de depuração\" em (Nenhum), sem arquivo de despejo dedicado, e tire a configuração LocalDumps do Windows Error Reporting; um destino no VeraCrypt também não vale (o volume não está montado no boot)"
   DESTINOS="$(despejo_destinos)"
-  dv="$(despejo_vivo)"
-  [ "$dv" = 0 ] || parar 0 "o despejo AO VIVO do kernel não está desligado (${dv:-não deu para conferir}). Controle documentado pela Microsoft (WER Settings): como administrador, crie HKLM\\SYSTEM\\CurrentControlSet\\Control\\CrashControl\\FullLiveKernelReports com FullLiveReportsMax (REG_DWORD) = 0 (Windows 10 1803 e depois), sem LiveKernelReportsPath, e não use \"Criar arquivo de despejo de memória do kernel ao vivo\" do Gerenciador de Tarefas durante o ensaio"
-  LKR_ANTES="$(lkr_meta)" || parar 0 "não deu para ler os nomes e tamanhos em %SystemRoot%\\LiveKernelReports e na pasta LiveKernelDumps do Gerenciador de Tarefas (a do Windows pede administrador): rode o ensaio num terminal de administrador ou pare"
-  LKR_OK=1
   BOOT="$(boot)"
 else
 for alvo in "$BASE_TMP|cópia temporária" "$DOCKER_DADOS|dados do Docker (volume do Postgres)"; do
@@ -273,12 +329,34 @@ case "$(cd "$EVID" && pwd)/" in "$RAIZ"/*) parar 0 "a pasta de evidência não p
 msg="$(so_do_usuario "$EVID")" || parar 0 "evidência sem acesso restrito conferido: $msg"
 if [ -n "$MEMORIA" ]; then
   { echo "variante em memória: backup, cópia temporária e evidência em $L, volume $VOLUME"
-    echo "despejo ao vivo desligado (FullLiveReportsMax=0, sem LiveKernelReportsPath); pastas LiveKernelReports e LiveKernelDumps: $(wc -l <<<"$LKR_ANTES") linhas antes (só nomes e tamanhos, em despejo-vivo-antes.txt), conferidas de novo na limpeza"
+    echo "despejo ao vivo desligado (FullLiveReportsMax=0, chave escrita antes do boot de $A_BOOT, sem LiveKernelReportsPath), lido pelo passo elevado só de leitura; pastas LiveKernelReports e LiveKernelDumps: $(wc -l <<<"$A_META") linhas antes (nome, tamanho e LastWriteTimeUtc, em despejo-vivo-antes.txt), conferidas de novo depois"
     echo "hibernação desligada (conferida); paginação desligada, nenhum arquivo em uso desde o boot de ${BOOT:-?} (conferida); despejo de memória desligado (CrashDumpEnabled=0, sem arquivo dedicado, sem LocalDumps; ${DESTINOS:-destinos não lidos}); swap do WSL conferido na etapa 3, antes de restaurar"; } | tee "$EVID/variante-memoria.txt"
-  printf '%s\n' "$LKR_ANTES" > "$EVID/despejo-vivo-antes.txt"
+  printf '%s\n' "$A_META" > "$EVID/despejo-vivo-antes.txt"; cp "$ELEV/antes.txt" "$EVID/leitura-elevada-antes.txt"
   echo "== 0. variante em memória: volume $L ($VOLUME$([ -z "$TESTE" ] && echo ", NTFS")), hibernação e paginação desligadas, cópia temporária e evidência só do usuário (ACL conferida), nenhum resto de ensaio anterior$([ -n "$TESTE" ] && echo "; BACKUP SINTÉTICO: ensaio de teste")"
 else
 echo "== 0. disco cifrado (cópia temporária e dados do Docker em $(janelas "$DOCKER_DADOS")), cópia temporária e evidência só do usuário (ACL conferida), nenhum resto de ensaio anterior$([ -n "$TESTE" ] && echo "; BACKUP SINTÉTICO: ensaio de teste")"
+fi
+
+# ---- preflight (--memoria --preflight; condição 5 do ChatGPT, 11/12 ~09h): só a etapa 0, mais swap e visão do volume --
+if [ -n "$PREFLIGHT" ]; then
+  IMG="postgres:${ENSAIO_PREFLIGHT_MAJOR:-17}"
+  docker image inspect "$IMG" >/dev/null 2>&1 || parar 0 "preflight: a imagem $IMG não está baixada (baixe antes: docker pull $IMG)"
+  MARCA="$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')"; printf '%s' "$MARCA" > "$TMPD/preflight-marca"
+  PF="$(docker run --rm --name "$NOME-pf" --network none --read-only --log-driver none -v "$(janelas "$TMPD"):/b:ro" \
+        --entrypoint sh "$IMG" -c 'awk "/^SwapTotal:/ {print \$2}" /proc/meminfo; cat /b/preflight-marca' 2>/dev/null | tr -d '\r')"
+  [ -z "$(docker ps -aq --filter "name=^${NOME}-pf\$" 2>/dev/null)" ] || parar 0 "preflight: sobrou o container $NOME-pf"
+  if [ -n "${ENSAIO_SWAP_CMD:-}" ]; then SW="$("$ENSAIO_SWAP_CMD")"; else SW="$(sed -n 1p <<<"$PF")"; fi
+  [ "$SW" = 0 ] || parar 0 "preflight: o swap do WSL está ligado (SwapTotal=${SW:-?} kB): ponha swap=0 em %USERPROFILE%\\.wslconfig, rode wsl --shutdown e inicie o Docker de novo (com o volume já montado)"
+  [ "$(sed -n 2p <<<"$PF")" = "$MARCA" ] || parar 0 "preflight: o Docker não vê a pasta temporária no volume $L (o WSL só enxerga unidades montadas ANTES de o Docker iniciar: monte o VeraCrypt, depois inicie o Docker)"
+  { echo "PREFLIGHT da variante em memória ($(date -u +%Y-%m-%dT%H:%M:%SZ)); nada do backup foi copiado nem restaurado"
+    echo "ok: roteiro sem elevação; leitura elevada ANTES deste boot ($A_BOOT): FullLiveReportsMax=0, chave escrita antes do boot, sem LiveKernelReportsPath, $(wc -l <<<"$A_META") linhas de metadados"
+    echo "ok: volume $L = $VOLUME$([ -z "$TESTE" ] && echo ", NTFS"); backup, cópia temporária, evidência e leitura elevada no mesmo volume"
+    echo "ok: hibernação desligada; paginação desligada e nenhum arquivo em uso desde o boot; despejo de memória desligado (${DESTINOS:-destinos não lidos})"
+    echo "ok: swap do WSL 0 kB; o Docker vê a pasta temporária em $L (marca aleatória lida pelo container $IMG, sem rede, raiz só leitura)"
+    echo "ok: cópia temporária e evidência só do usuário (ACL conferida); nenhum resto de ensaio anterior (container, volume ou pasta)"
+  } | tee "$EVID/preflight.txt"
+  echo "== PREFLIGHT OK$([ -n "$TESTE" ] && echo " (BACKUP SINTÉTICO: preflight de teste)"): o ensaio NÃO rodou. Evidência em $EVID/preflight.txt"
+  exit 0
 fi
 
 # ---- 1. arquivos e hashes ----------------------------------------------------------------------------------------
@@ -302,6 +380,7 @@ else
   INTEGRIDADE="NÃO validada (sem lista da época)"
   echo "SEM lista de hashes da época na pasta. Os hashes acima registram o PACOTE RECEBIDO em $(date +%d/%m/%Y): valem como ensaio deste pacote e provam só que ele não muda daqui em diante. NÃO validam a integridade histórica (não provam que são os arquivos gerados em 03/12)." | tee -a "$EVID/hashes-backup.txt"
 fi
+[ -n "$MEMORIA" ] && PRECISA_DEPOIS=1   # daqui em diante há dado do backup na máquina: a leitura elevada DEPOIS é obrigatória
 for f in $ARQS; do cp "$BACKUP/$f" "$TMPD/$f" || parar 1 "cópia de $f"; [ "$(sha "$TMPD/$f")" = "$(sha "$BACKUP/$f")" ] || parar 1 "a cópia de $f não confere"; done
 [ -z "$TESTE" ] || [ "$(trio "$TMPD")" = "$SINT_TRIO" ] || parar 1 "o backup sintético mudou depois da etapa 0 (a cópia não bate com o trio da lista fixa)"
 if [ -n "$EXPORT" ]; then   # export de 06/12: confere com a lista da própria pasta (ADR-062) e copia só as tabelas com hash
@@ -557,6 +636,18 @@ SQL
   echo "reconciliação: $iguais iguais, $esperadas diferentes esperadas, $nao NÃO explicadas, $so só contagem" | tee -a "$EVID/reconciliacao.txt"
 fi
 
+# ---- relatório de cobertura (condição 4 do ChatGPT, 11/12 ~09h): só nomes, hashes e contagens; nenhum valor de dado ----
+{ echo "RELATÓRIO DE COBERTURA DO ENSAIO (só nomes de arquivos, schemas e serviços; nenhum valor de dado)"
+  if [ -n "$LISTA" ]; then echo "arquivos com hash conferido com a lista da época ($LISTA): ${ARQS// /, }"
+  else echo "arquivos com hash calculado, SEM lista da época (integridade NÃO validada): ${ARQS// /, }"; fi
+  echo "restaurados, contados e inventariados: ${ARQS// /, }"
+  if [ -n "$EXPORT" ]; then echo "reconciliados com o export de 06/12: as tabelas de public do export (etapa 7, reconciliacao.txt)"
+  else echo "reconciliação com o export de 06/12: NÃO feita (sem a pasta do export)"; fi
+  echo "EXCLUSÕES:"
+  echo "- data-supabase-internos.sql ($([ -e "$BACKUP/data-supabase-internos.sql" ] && echo "presente na pasta do backup" || echo "ausente da pasta do backup")): sem hash conferido, não copiado, não restaurado e não reconciliado ($PARCIAL)"
+  echo "- schemas e tabelas do data-supabase-internos.sql (auth, storage...): só como metadados (schema.tabela e número de linhas, pelo contar-data-internos.py, que este roteiro não roda e que depende de novo OK do Alfredo)"
+  echo "- serviços do Supabase que uma restauração local não valida: Auth (login, sessões, provedores), API (PostgREST, chaves, RLS vista pela API), Storage (buckets e objetos), Realtime e Edge Functions"
+} | tee "$EVID/cobertura.txt"
 echo "integridade histórica do backup: $INTEGRIDADE" | tee "$EVID/veredito.txt"
 echo "$PARCIAL (os dados dos schemas internos do Supabase, como auth, não são restaurados nem contados por este roteiro)" | tee -a "$EVID/veredito.txt"
 echo "evidência RESTRITA: hash de campo de baixa entropia (nomes de bairro, taxas, preços) não é anonimização; dá para confirmar um palpite recalculando o hash. Não tratar como livre de informação inferível." | tee -a "$EVID/veredito.txt"
