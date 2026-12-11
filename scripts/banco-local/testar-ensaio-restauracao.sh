@@ -22,15 +22,19 @@
 #      e. icacls ausente, que falha, que devolve outra entrada na ACL ou saída que não dá para conferir: para
 #         (falha fechada), antes de copiar qualquer arquivo.
 #  11. VARIANTE EM MEMÓRIA (--memoria; escolha A do Alfredo, 10/12, noite): restaura com PGDATA num tmpfs de verdade,
-#      sem volume e com o log desligado (conferidos pelo Docker); NEGATIVOS: stubs de volume/hibernação/swap com backup
-#      que não é o sintético, volume que não é do VeraCrypt, volume que não dá para conferir sem terminal (nenhuma
-#      variável aceita no lugar do aceite), evidência ou cópia temporária fora do volume, ENSAIO_TMP ausente,
-#      hibernação ligada, paginação em uso (11/12), swap ligado (para na etapa 3, antes de restaurar),
-#      ENSAIO_DOCKER_DADOS e icacls que falha.
+#      sem volume e com o log desligado (conferidos pelo Docker); NEGATIVOS: stubs de volume/hibernação/paginação/
+#      despejo/swap com backup que não é o sintético, volume que não é do VeraCrypt, volume que não dá para conferir
+#      (falha fechada: nem com o aceite antigo no stdin, sem pergunta; 11/12), evidência ou cópia temporária fora do
+#      volume, ENSAIO_TMP ausente, hibernação ligada, paginação em uso (11/12), despejo de memória ligado, com arquivo
+#      dedicado, com LocalDumps ou ilegível (11/12), swap ligado (para na etapa 3), ENSAIO_DOCKER_DADOS e icacls que falha.
 #  12. FIXTURES (parecer do ChatGPT, 11/12): as fixtures são geradas aqui, de forma determinística (fim de linha
 #      normalizado), e o trio de SHA-256 de cada uma precisa bater com a lista fixa scripts/banco-local/
 #      ensaio-sinteticos.sha256, a mesma que o roteiro lê do commit. Só um backup cujo trio está nessa lista deixa
 #      trocar as conferências por stubs; os casos saem como "ENSAIO DE TESTE", mas esse rótulo não é o freio.
+#      A lista tem exatamente QTD_SINT linhas de hash (11/12): acrescentar um trio muda este arquivo, que está no CODEOWNERS.
+#  13. MANIFEST.txt (11/12): sem lista pelo nome, o roteiro usa o MANIFEST.txt no formato do backup de 03/12 (texto e
+#      seção "SHA-256:" com "<hash> *<arquivo>"): hashes certos conferem; um hash trocado para na etapa 1; manifesto sem
+#      hashes fica "SEM lista" (integridade NÃO validada).
 # Uso (Git Bash, Docker ligado): scripts/banco-local/testar-ensaio-restauracao.sh   → TAP; 0 só se tudo passar.
 #      --hashes (sem Docker): imprime as linhas da lista fixa a partir das fixtures geradas agora (para revisar e
 #      versionar quando o seed.sql ou as migrations usadas mudarem; a lista só vale depois de commitada).
@@ -96,11 +100,20 @@ sobrou() { docker ps -aq --filter "name=^ensaio-0312-" | grep -q . || docker vol
 canario_em() { grep -rqF "$CANARIO" "$@" 2>/dev/null; }
 
 # ---- caso 12: as fixtures geradas agora batem com a lista fixa versionada (a que o roteiro lê do commit) ----------
+# QTD_SINT fixa quantos trios a lista tem: um trio a mais (um novo "sintético") obriga a mudar esta linha, no diff.
+QTD_SINT=4
 ESPERADO="$(git show "HEAD:$LISTA_SINT" 2>/dev/null | tr -d '\r' | grep -v '^#')"
 GERADO="$(for fx in $FIXTURES; do montar "$TMP/f-$fx" && alterar "$fx" "$TMP/f-$fx" && echo "$(trio "$TMP/f-$fx") $fx"; done)"
 if [ -n "$ESPERADO" ] && [ "$ESPERADO" = "$GERADO" ] && git diff --quiet HEAD -- "$LISTA_SINT"; then
   ok "caso 12: as $(wc -l <<<"$GERADO") fixtures geradas batem com a lista fixa do commit ($LISTA_SINT), sem mudança local na lista"
 else nok "caso 12: fixtures diferentes da lista fixa do commit (ou lista mudada sem commit); revise com --hashes" "$(diff <(echo "$ESPERADO") <(echo "$GERADO"))"; fi
+QTD="$(git show "HEAD:$LISTA_SINT" 2>/dev/null | tr -d '\r' | grep -cE '^[0-9a-f]{64} [0-9a-f]{64} [0-9a-f]{64} [a-z0-9-]+$')"
+[ "$QTD" = "$QTD_SINT" ] && [ "$(wc -w <<<"$FIXTURES")" = "$QTD_SINT" ] \
+  && ok "caso 12: a lista fixa tem exatamente $QTD_SINT trios (o mesmo número de fixtures)" || nok "caso 12: a lista tem $QTD trios; o teste fixa $QTD_SINT"
+grep -qE '^/scripts/banco-local/ensaio-sinteticos\.sha256 ' .github/CODEOWNERS && grep -qE '^/scripts/banco-local/testar-ensaio-restauracao\.sh ' .github/CODEOWNERS \
+  && grep -qE '^/scripts/banco-local/ensaio-restauracao\.sh ' .github/CODEOWNERS && ok "caso 12: a lista, o gerador das fixtures e o roteiro estão no .github/CODEOWNERS" \
+  || nok "caso 12: falta entrada no .github/CODEOWNERS"
+! grep -qE 'read -r ACEITE|digite exatamente' "$S" && ok "caso 11: o roteiro não tem mais aceite digitado (nenhum read de confirmação)" || nok "caso 11: o aceite digitado ainda está no roteiro"
 
 # ---- caso 1: backup certo ---------------------------------------------------------------------------------------
 B="$TMP/b1"; E="$TMP/e1"; X="$TMP/x1"; montar "$B"; mkdir -p "$X"
@@ -231,15 +244,19 @@ X
 printf '#!/bin/sh\necho "?"\n' > "$TMP/vol-desconhecido"
 printf '#!/bin/sh\necho 0\n' > "$TMP/hib-desligada"; printf '#!/bin/sh\necho 1\n' > "$TMP/hib-ligada"
 printf '#!/bin/sh\necho 0\n' > "$TMP/swap-zero"; printf '#!/bin/sh\necho 2097152\n' > "$TMP/swap-ligado"
+printf '#!/bin/sh\necho 0\n' > "$TMP/desp-desligado"; printf '#!/bin/sh\necho "CrashDumpEnabled=7; DedicatedDumpFile=[]; LocalDumps=False; LocalDumps32=False"\n' > "$TMP/desp-ligado"
+printf '#!/bin/sh\necho "CrashDumpEnabled=0; DedicatedDumpFile=[B:\\\\despejo.sys]; LocalDumps=False; LocalDumps32=False"\n' > "$TMP/desp-dedicado"
+printf '#!/bin/sh\necho "CrashDumpEnabled=0; DedicatedDumpFile=[]; LocalDumps=True; LocalDumps32=False"\n' > "$TMP/desp-localdumps"
+printf '#!/bin/sh\nexit 1\n' > "$TMP/desp-ilegivel"
 printf '#!/bin/sh\necho 0\n' > "$TMP/pag-desligada"; printf '#!/bin/sh\necho "em uso neste boot: 1; configurados: 0; gerência automática: False; registro: []"\n' > "$TMP/pag-sem-reiniciar"
-chmod +x "$TMP"/vol-* "$TMP"/hib-* "$TMP"/swap-* "$TMP"/pag-*
-MEM=(ENSAIO_VOLUME_CMD="$TMP/vol-veracrypt" ENSAIO_HIBERNACAO_CMD="$TMP/hib-desligada" ENSAIO_PAGINACAO_CMD="$TMP/pag-desligada" ENSAIO_SWAP_CMD="$TMP/swap-zero")
+chmod +x "$TMP"/vol-* "$TMP"/hib-* "$TMP"/swap-* "$TMP"/pag-* "$TMP"/desp-*
+MEM=(ENSAIO_VOLUME_CMD="$TMP/vol-veracrypt" ENSAIO_HIBERNACAO_CMD="$TMP/hib-desligada" ENSAIO_PAGINACAO_CMD="$TMP/pag-desligada" ENSAIO_DESPEJO_CMD="$TMP/desp-desligado" ENSAIO_SWAP_CMD="$TMP/swap-zero")
 B="$TMP/bm"; E="$TMP/em"; montar "$B"
 SAIDA="$(env "${MEM[@]}" bash "$S" --memoria "$B" "$E" 2>&1)"; COD=$?
 V="$E/variante-memoria.txt"
 if [ $COD = 0 ] && grep -q "ENSAIO DE TESTE" <<<"$SAIDA" && grep -q "PGDATA em tmpfs, sem volume, log desligado, swap 0" <<<"$SAIDA" \
    && grep -qE '^tmpfs em /var/lib/postgresql(/data)? \(docker inspect e stat -f\), PGDATA /var/lib/postgresql(/data)?, log do container: none' "$V" \
-   && grep -q "volume VeraCrypt (.Device.VeraCryptVolumeC)" "$V" && grep -q "^variante em memória: paginação desligada e conferida" "$E/veredito.txt" && grep -q "paginação desligada, nenhum arquivo em uso desde o boot de" "$V" \
+   && grep -q "volume VeraCrypt (.Device.VeraCryptVolumeC)" "$V" && grep -q "^variante em memória: paginação desligada e conferida" "$E/veredito.txt" && grep -q "paginação desligada, nenhum arquivo em uso desde o boot de" "$V" && grep -q "despejo de memória desligado (CrashDumpEnabled=0" "$V" \
    && grep -qE '^public\.produtos\|[0-9]+$' "$E/contagens-backup.txt" && ! grep -qF "$CANARIO" <<<"$SAIDA" && ! canario_em "$E"; then
   ok "caso 11: variante em memória restaura com PGDATA em tmpfs, sem volume, log desligado e swap 0 (conferidos pelo Docker), sem vazar o canário"
 else nok "caso 11: variante em memória (saída $COD)" "$SAIDA"; fi
@@ -259,7 +276,19 @@ memneg "paginação desligada na configuração mas ainda em uso (Windows sem re
 memneg "ENSAIO_HIBERNACAO_CMD com backup fora da lista fixa: recusa" 0 "só valem com o backup sintético" "$REAL" "$TMP/en2" -u ENSAIO_DISCO_CMD ENSAIO_HIBERNACAO_CMD="$TMP/hib-desligada"
 memneg "ENSAIO_SWAP_CMD com backup fora da lista fixa: recusa" 0 "só valem com o backup sintético" "$REAL" "$TMP/en3" -u ENSAIO_DISCO_CMD ENSAIO_SWAP_CMD="$TMP/swap-zero"
 memneg "volume que não é do VeraCrypt: para" 0 "não é do VeraCrypt (o Windows diz .Device.HarddiskVolume3)" "$SINT" "$TMP/en4" "${MEM[@]}" ENSAIO_VOLUME_CMD="$TMP/vol-comum"
-memneg "volume que não dá para conferir, sem terminal para o aceite: para (nenhuma variável aceita no lugar)" 0 "não há terminal para o aceite por escrito" "$SINT" "$TMP/en5" "${MEM[@]}" ENSAIO_VOLUME_CMD="$TMP/vol-desconhecido" ENSAIO_ACEITE=sim ACEITE="ACEITO: C: é o volume cifrado do VeraCrypt do ensaio"
+memneg "volume que não dá para conferir: falha fechada (nenhuma variável aceita no lugar)" 0 "não deu para conferir se C: é um volume do VeraCrypt (falha fechada" "$SINT" "$TMP/en5" "${MEM[@]}" ENSAIO_VOLUME_CMD="$TMP/vol-desconhecido" ENSAIO_ACEITE=sim ACEITE="ACEITO: C: é o volume cifrado do VeraCrypt do ensaio"
+# O aceite antigo digitado no stdin não faz efeito e o roteiro não pergunta nada (11/12).
+SAIDA="$(printf 'ACEITO: C: é o volume cifrado do VeraCrypt do ensaio\n' | env "${MEM[@]}" ENSAIO_VOLUME_CMD="$TMP/vol-desconhecido" bash "$S" --memoria "$SINT" "$TMP/en5b" 2>&1)"; COD=$?
+[ $COD = 2 ] && grep -q "PAROU na etapa 0: não deu para conferir se C: é um volume do VeraCrypt (falha fechada" <<<"$SAIDA" \
+  && ! grep -qiE 'digite|aceito:' <<<"$SAIDA" && [ ! -e "$TMP/en5b/hashes-backup.txt" ] && ! sobrou \
+  && ok "caso 11: volume que não dá para conferir, com o aceite antigo no stdin: sai com erro e não pergunta nada" || nok "caso 11: aceite no stdin (saída $COD)" "$SAIDA"
+memneg "despejo de memória ligado (CrashDumpEnabled diferente de 0): para" 0 "o Windows pode gravar despejo de memória (CrashDumpEnabled=7" "$SINT" "$TMP/en13" "${MEM[@]}" ENSAIO_DESPEJO_CMD="$TMP/desp-ligado"
+memneg "arquivo de despejo dedicado configurado (mesmo em B:): para" 0 "o Windows pode gravar despejo de memória (CrashDumpEnabled=0; DedicatedDumpFile=.B:" "$SINT" "$TMP/en14" "${MEM[@]}" ENSAIO_DESPEJO_CMD="$TMP/desp-dedicado"
+memneg "LocalDumps do Windows Error Reporting configurado: para" 0 "o Windows pode gravar despejo de memória (CrashDumpEnabled=0; DedicatedDumpFile=\[\]; LocalDumps=True" "$SINT" "$TMP/en15" "${MEM[@]}" ENSAIO_DESPEJO_CMD="$TMP/desp-localdumps"
+memneg "despejo que não dá para ler: para (falha fechada)" 0 "o Windows pode gravar despejo de memória (não deu para conferir)" "$SINT" "$TMP/en16" "${MEM[@]}" ENSAIO_DESPEJO_CMD="$TMP/desp-ilegivel"
+memneg "ENSAIO_DESPEJO_CMD com um dump fora da lista fixa: recusa (a injeção só vale com a fixture)" 0 "só valem com o backup sintético" "$REAL" "$TMP/en17" -u ENSAIO_DISCO_CMD ENSAIO_DESPEJO_CMD="$TMP/desp-desligado"
+memneg "ENSAIO_DESPEJO_CMD com o antigo marcador acrescentado: recusa" 0 "só valem com o backup sintético" "$COMENT" "$TMP/en18" -u ENSAIO_DISCO_CMD ENSAIO_DESPEJO_CMD="$TMP/desp-desligado"
+memneg "ENSAIO_DESPEJO_CMD com a fixture alterada em 1 byte: recusa" 0 "só valem com o backup sintético" "$UMBYTE" "$TMP/en19" -u ENSAIO_DISCO_CMD ENSAIO_DESPEJO_CMD="$TMP/desp-desligado"
 memneg "evidência fora do volume do backup: para" 0 "a pasta de evidência não está no volume do backup" "$SINT" "/z/evidencia-ensaio" "${MEM[@]}"
 memneg "cópia temporária fora do volume do backup: para" 0 "a cópia temporária (ENSAIO_TMP) não está no volume do backup" "$SINT" "$TMP/en7" "${MEM[@]}" ENSAIO_TMP="/z/tmp-ensaio"
 memneg "ENSAIO_TMP ausente: para" 0 "ENSAIO_TMP é obrigatória" "$SINT" "$TMP/en8" -u ENSAIO_TMP "${MEM[@]}"
@@ -268,6 +297,28 @@ memneg "swap do WSL ligado: para na etapa 3, antes de restaurar" 3 "o swap do WS
 memneg "ENSAIO_DOCKER_DADOS continua recusada na variante" 0 "ENSAIO_DOCKER_DADOS não é aceita" "$SINT" "$TMP/en11" "${MEM[@]}" ENSAIO_DOCKER_DADOS="$TMP"
 memneg "icacls que falha continua falha fechada na variante" 0 "o icacls não aplicou a ACL" "$SINT" "$TMP/en12" "${MEM[@]}" ENSAIO_ICACLS="$TMP/icacls-falha"
 [ ! -e /z/evidencia-ensaio ] && [ ! -e /z/tmp-ensaio ] && ok "caso 11: nada foi criado fora do volume (Z:)" || nok "caso 11: criou pasta fora do volume"
+
+# ---- caso 13: MANIFEST.txt no formato do backup de 03/12 ----------------------------------------------------------
+manifesto() {  # $1 = pasta: texto, ordem de restauração e a seção SHA-256 ("<hash> *<arquivo>"), como o do backup real
+  { echo "Backup de teste (fixture sintética), 03/12/2026, pg_dump/pg_dumpall 17."
+    echo "Contém dados de teste. Ordem de restauração: roles.sql, schema.sql e data.sql (com session_replication_role = replica)."
+    echo; echo "SHA-256:"
+    (cd "$1" && sha256sum -b roles.sql schema.sql data.sql)
+    echo "0000000000000000000000000000000000000000000000000000000000000000 *data-supabase-internos.sql"; } > "$1/MANIFEST.txt"
+}
+B="$TMP/b13"; E="$TMP/e13"; montar "$B"; alterar caso3-sem-versao "$B"; manifesto "$B"
+SAIDA="$(bash "$S" "$B" "$E" 2>&1)"; COD=$?
+[ $COD = 2 ] && grep -q "lista de hashes encontrada na pasta: MANIFEST.txt" <<<"$SAIDA" && grep -q "hashes conferidos com a lista MANIFEST.txt" <<<"$SAIDA" \
+  && grep -q "PAROU na etapa 2" <<<"$SAIDA" && ok "caso 13: MANIFEST.txt com os hashes certos confere na etapa 1 (integridade pela lista da época)" || nok "caso 13: MANIFEST certo (saída $COD)" "$SAIDA"
+B="$TMP/b13b"; E="$TMP/e13b"; montar "$B"; manifesto "$B"; echo "-- mudou" >> "$B/data.sql"
+SAIDA="$(bash "$S" "$B" "$E" 2>&1)"; COD=$?
+[ $COD = 2 ] && grep -q "PAROU na etapa 1: o hash de data.sql não confere com a lista MANIFEST.txt" <<<"$SAIDA" && ! grep -q "== 3" <<<"$SAIDA" \
+  && ok "caso 13: MANIFEST.txt com o hash de data.sql trocado para na etapa 1, antes do container" || nok "caso 13: MANIFEST trocado (saída $COD)" "$SAIDA"
+B="$TMP/b13c"; E="$TMP/e13c"; montar "$B"; alterar caso3-sem-versao "$B"; echo "Backup de teste: roles.sql, schema.sql, data.sql (sem hashes)." > "$B/MANIFEST.txt"
+SAIDA="$(bash "$S" "$B" "$E" 2>&1)"; COD=$?
+[ $COD = 2 ] && grep -q "SEM lista de hashes da época" <<<"$SAIDA" && ! grep -q "encontrada na pasta: MANIFEST" <<<"$SAIDA" \
+  && ok "caso 13: MANIFEST.txt sem hashes não vale como lista (integridade NÃO validada)" || nok "caso 13: MANIFEST sem hashes (saída $COD)" "$SAIDA"
+sobrou && nok "caso 13: sobrou algo" || ok "caso 13: nada sobrou"
 
 echo "1..$n"
 [ $falhas = 0 ] && echo "# todos os $n passaram" || echo "# $falhas de $n falharam"

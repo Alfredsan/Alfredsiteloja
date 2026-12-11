@@ -1,5 +1,9 @@
 # Ensaio de restauração do backup de 03/12
 
+> **Atualização de 11/12, manhã (parecer do ChatGPT: `a05fdde` NÃO liberado; NÃO executar):** despejo de memória do
+> Windows conferido, aceite digitado removido (falha fechada), `CODEOWNERS` e número de trios fixado, e o roteiro lê o
+> `MANIFEST.txt`. Detalhes na seção 12.
+>
 > **Atualização de 11/12 (parecer do ChatGPT: `e157a42` e variante `1ac653c` NÃO liberados; correção no mesmo head da
 > variante, para uma auditoria só; NÃO executar):**
 > - **Sintético reconhecido por hash, não por comentário** (seção 11). O marcador `-- ENSAIO-SINTETICO-SEM-DADO-REAL`
@@ -624,3 +628,36 @@ rótulo "ENSAIO DE TESTE" no fim era o único freio.
   sem o marcador".
 - **Sem teste automático:** a lista mudada na cópia de trabalho (o caso 12 só confere que não há mudança local; o
   roteiro lê do commit).
+
+## 12. Despejo de memória, falha fechada no VeraCrypt, CODEOWNERS e MANIFEST.txt (11/12, manhã; NÃO auditado; NÃO executar)
+
+Parecer do ChatGPT sobre `a05fdde`: não liberado. Correções, todas com teste (`testar-ensaio-restauracao.sh`: **64/64**):
+
+1. **Despejo de memória do Windows (variante em memória).** O roteiro lê `HKLM\SYSTEM\CurrentControlSet\Control\CrashControl`
+   (`CrashDumpEnabled`, `DedicatedDumpFile`, `DumpFile`, `MinidumpDir`) e a chave `LocalDumps` do Windows Error Reporting
+   (também a visão de 32 bits, `WOW6432Node`). Só segue com `CrashDumpEnabled = 0` ("(Nenhum)"), sem `DedicatedDumpFile` e
+   sem `LocalDumps`. Qualquer destino configurado é recusado, **mesmo no VeraCrypt** (o volume não está montado no boot).
+   Leitura que falha = para. `DumpFile` e `MinidumpDir` vão para a evidência (não decidem nada, porque só valem com o
+   despejo ligado). Negativos: despejo ligado, arquivo dedicado, `LocalDumps`, leitura impossível; e a injeção
+   (`ENSAIO_DESPEJO_CMD`) recusada com dump fora da lista, com o antigo marcador e com a fixture alterada em 1 byte
+   (a mesma semente das fixtures, sem contorno novo).
+2. **Sem aceite digitado.** Se não der para saber se o volume é do VeraCrypt, o roteiro **para** (falha fechada), sem
+   perguntar nada. Teste: com o aceite antigo no stdin, sai com erro e nenhuma pergunta aparece; e o roteiro não tem
+   mais nenhum `read` de confirmação.
+3. **`.github/CODEOWNERS`** cobre a lista de hashes, o gerador das fixtures (o teste), o roteiro e o próprio
+   `CODEOWNERS`. O teste fixa **4 trios** (`QTD_SINT=4`) e confere as entradas do `CODEOWNERS`. **Efeito no merge:** sem
+   proteção de branch com "Require review from Code Owners", o `CODEOWNERS` só **pede** a revisão; como os PRs são abertos
+   na conta do próprio dono, o GitHub nem pede (o autor não revisa o próprio PR), e o merge do Alfredo não muda. A
+   proteção **não** foi ligada: ligá-la com o único dono sendo o autor travaria o merge dos PRs que tocam esses arquivos
+   (ele não pode aprovar o próprio PR), a não ser que ele use o "bypass" de administrador.
+4. **`MANIFEST.txt`** (o do backup de 03/12, aberto com o OK do Alfredo; só texto e hashes): cabeçalho, ordem de
+   restauração e uma seção `SHA-256:` no formato do `sha256sum` (`<hash> *<arquivo>`), com os 5 arquivos `.sql`. O
+   roteiro procurava só arquivos com `sha256`, `hashes` ou `checksum` no nome, então o manifesto ficava de fora
+   (integridade "NÃO validada"). Agora, sem lista pelo nome, o roteiro usa o `MANIFEST.txt` se ele tiver linhas de hash,
+   e só essas linhas contam (o texto, que cita os nomes dos arquivos, não). O arquivo não foi renomeado nem reescrito.
+   Com o backup real, a integridade sai "validada pela lista da época" **se** os hashes baterem; o roteiro confere
+   `roles.sql`, `schema-supabase-internos.sql`, `schema.sql` e `data.sql`. O `data-supabase-internos.sql`, que está no
+   manifesto e na ordem de restauração dele, **não é restaurado nem conferido** pelo roteiro (decisão a registrar).
+   **Os hashes dos arquivos reais não foram calculados** (seria ler `data.sql`). Rodar o ensaio assim é decisão do
+   ChatGPT e do Alfredo.
+

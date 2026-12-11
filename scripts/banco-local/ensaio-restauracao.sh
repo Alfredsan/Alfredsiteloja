@@ -40,8 +40,8 @@
 #     volume em .Mounts, tipo tmpfs visto de dentro do container e show data_directory sob ele;
 #   - log do container desligado (--log-driver none), conferido pelo docker inspect;
 #   - backup, cópia temporária (ENSAIO_TMP, obrigatória) e evidência no MESMO volume, que precisa ser do VeraCrypt
-#     (o Windows diz \Device\VeraCryptVolumeX) e NTFS (para a ACL). Se não der para saber se é VeraCrypt, o roteiro pede
-#     um aceite digitado no terminal e o grava na evidência; sem terminal, para. Nenhuma variável aceita no lugar;
+#     (o Windows diz \Device\VeraCryptVolumeX) e NTFS (para a ACL). Se não der para saber se é VeraCrypt, o roteiro
+#     PARA (falha fechada; parecer do ChatGPT, 11/12: o aceite digitado saiu). Nenhuma variável aceita no lugar;
 #   - hibernação desligada (sem hiberfil.sys) e swap do WSL zerado (SwapTotal da máquina virtual, lido de dentro do
 #     container, antes de restaurar);
 #   - o container precisa ver a cópia em B: (hash conferido de dentro dele): o WSL só enxerga unidades montadas ANTES de
@@ -51,9 +51,16 @@
 #   - paginação desligada e o Windows já reiniciado (11/12): nenhum arquivo de paginação em uso neste boot
 #     (Win32_PageFileUsage), nenhum configurado (Win32_PageFileSetting e PagingFiles no registro) e sem gerência
 #     automática. O arquivo só some depois de reiniciar; sem paginação, o Windows não grava despejo de falha;
+#   - despejo de memória do Windows desligado (parecer do ChatGPT, 11/12): CrashControl com CrashDumpEnabled = 0
+#     ("(Nenhum)") e sem DedicatedDumpFile; nenhuma configuração de LocalDumps do Windows Error Reporting (nem na visão de
+#     32 bits). Qualquer destino configurado é recusado, mesmo em volume do VeraCrypt (o volume não está montado no
+#     boot). Não deu para ler = para. DumpFile e MinidumpDir vão para a evidência;
 #   SÓ PARA TESTE, e só com o backup sintético: ENSAIO_VOLUME_CMD (imprime o dispositivo do Windows da unidade),
-#   ENSAIO_HIBERNACAO_CMD (imprime 1 = ligada), ENSAIO_PAGINACAO_CMD (imprime 0 = desligada) e ENSAIO_SWAP_CMD
-#   (imprime o SwapTotal em kB).
+#   ENSAIO_HIBERNACAO_CMD (imprime 1 = ligada), ENSAIO_PAGINACAO_CMD (imprime 0 = desligada), ENSAIO_DESPEJO_CMD
+#   (imprime 0 = desligado) e ENSAIO_SWAP_CMD (imprime o SwapTotal em kB).
+#
+# Lista de hashes da época (etapa 1): um arquivo da pasta do backup com sha256/hashes/checksum no nome ou, se não houver,
+# o MANIFEST.txt (11/12), desde que traga linhas de hash; só as linhas com um SHA-256 contam (o texto do manifesto não).
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
 MEMORIA=""; [ "${1:-}" = --memoria ] && { MEMORIA=1; shift; }
@@ -151,6 +158,16 @@ paginacao() {  # imprime 0 se não há arquivo de paginação em uso neste boot 
   command -v powershell.exe >/dev/null 2>&1 || { echo "sem powershell.exe para conferir"; return; }
   powershell.exe -NoProfile -NonInteractive -Command "\$u = @(Get-CimInstance Win32_PageFileUsage -ErrorAction Stop).Count; \$s = @(Get-CimInstance Win32_PageFileSetting -ErrorAction Stop).Count; \$a = (Get-CimInstance Win32_ComputerSystem -ErrorAction Stop).AutomaticManagedPagefile; \$r = ((Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management' -ErrorAction Stop).PagingFiles -join '').Trim(); if (\$u -eq 0 -and \$s -eq 0 -and \$a -eq \$false -and \$r -eq '') { '0' } else { \"em uso neste boot: \$u; configurados: \$s; gerência automática: \$a; registro: [\$r]\" }" 2>/dev/null | tr -d '\r'
 }
+despejo() {  # imprime 0 se o Windows não grava despejo de memória (CrashControl e LocalDumps); senão, o que achou
+  if [ -n "${ENSAIO_DESPEJO_CMD:-}" ]; then "$ENSAIO_DESPEJO_CMD"; return; fi
+  command -v powershell.exe >/dev/null 2>&1 || { echo "sem powershell.exe para conferir"; return; }
+  powershell.exe -NoProfile -NonInteractive -Command "\$c = Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\CrashControl' -ErrorAction Stop; \$e = \$c.CrashDumpEnabled; \$d = [string]\$c.DedicatedDumpFile; \$l = Test-Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\Windows Error Reporting\\LocalDumps'; \$l32 = Test-Path 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\Windows Error Reporting\\LocalDumps'; if ((\$e -is [int]) -and \$e -eq 0 -and \$d -eq '' -and -not \$l -and -not \$l32) { '0' } else { \"CrashDumpEnabled=\$e; DedicatedDumpFile=[\$d]; LocalDumps=\$l; LocalDumps32=\$l32\" }" 2>/dev/null | tr -d '\r'
+}
+despejo_destinos() {  # DumpFile e MinidumpDir (só para a evidência; não decidem nada)
+  command -v powershell.exe >/dev/null 2>&1 || return 0
+  [ -n "${ENSAIO_DESPEJO_CMD:-}" ] && { echo "stub de teste"; return 0; }
+  powershell.exe -NoProfile -NonInteractive -Command "\$c = Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\CrashControl'; \"DumpFile=[\$(\$c.DumpFile)]; MinidumpDir=[\$(\$c.MinidumpDir)]\"" 2>/dev/null | tr -d '\r'
+}
 boot() {  # data e hora do último boot do Windows (para a evidência)
   command -v powershell.exe >/dev/null 2>&1 || return 0
   powershell.exe -NoProfile -NonInteractive -Command "(Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToString('dd/MM/yyyy HH:mm')" 2>/dev/null | tr -d '\r'
@@ -164,12 +181,11 @@ swap_kb() {  # SwapTotal da máquina virtual do Docker (WSL2), lido de dentro do
 [ -d "$BACKUP" ] || parar 0 "a pasta do backup não existe"
 [ -z "${ENSAIO_DOCKER_DADOS:-}" ] || parar 0 "ENSAIO_DOCKER_DADOS não é aceita: o local dos dados do Docker é conferido pelo próprio Docker"
 if sintetico; then TESTE=1
-elif [ -n "${ENSAIO_DISCO_CMD:-}${ENSAIO_ICACLS:-}${ENSAIO_VOLUME_CMD:-}${ENSAIO_HIBERNACAO_CMD:-}${ENSAIO_PAGINACAO_CMD:-}${ENSAIO_SWAP_CMD:-}" ]; then
-  parar 0 "ENSAIO_DISCO_CMD/ENSAIO_ICACLS/ENSAIO_VOLUME_CMD/ENSAIO_HIBERNACAO_CMD/ENSAIO_PAGINACAO_CMD/ENSAIO_SWAP_CMD só valem com o backup sintético dos testes (trio de SHA-256 na lista fixa $LISTA_SINT do commit); este backup não é o sintético"
+elif [ -n "${ENSAIO_DISCO_CMD:-}${ENSAIO_ICACLS:-}${ENSAIO_VOLUME_CMD:-}${ENSAIO_HIBERNACAO_CMD:-}${ENSAIO_PAGINACAO_CMD:-}${ENSAIO_DESPEJO_CMD:-}${ENSAIO_SWAP_CMD:-}" ]; then
+  parar 0 "ENSAIO_DISCO_CMD/ENSAIO_ICACLS/ENSAIO_VOLUME_CMD/ENSAIO_HIBERNACAO_CMD/ENSAIO_PAGINACAO_CMD/ENSAIO_DESPEJO_CMD/ENSAIO_SWAP_CMD só valem com o backup sintético dos testes (trio de SHA-256 na lista fixa $LISTA_SINT do commit); este backup não é o sintético"
 fi
 docker version >/dev/null 2>&1 || parar 0 "o Docker não está rodando"
 DOCKER_DADOS="$(dados_docker)" || parar 0 "local dos dados do Docker não confirmado: $DOCKER_DADOS"
-ACEITE=""
 if [ -n "$MEMORIA" ]; then
   [ -n "${ENSAIO_TMP:-}" ] || parar 0 "na variante em memória, ENSAIO_TMP é obrigatória e precisa estar no volume cifrado do backup"
   L="$(letra "$BACKUP")"
@@ -181,12 +197,7 @@ if [ -n "$MEMORIA" ]; then
   elif [ -n "$dev" ] && [ "$dev" != "?" ]; then
     parar 0 "o volume $L não é do VeraCrypt (o Windows diz $dev)"
   else
-    [ -t 0 ] || parar 0 "não deu para conferir se $L é um volume do VeraCrypt, e não há terminal para o aceite por escrito"
-    echo "Não deu para conferir se $L é um volume do VeraCrypt. Para seguir, digite exatamente:"
-    echo "  ACEITO: $L é o volume cifrado do VeraCrypt do ensaio"
-    IFS= read -r ACEITE || ACEITE=""
-    [ "$ACEITE" = "ACEITO: $L é o volume cifrado do VeraCrypt do ensaio" ] || parar 0 "aceite por escrito não confirmado"
-    VOLUME="NÃO conferido; aceite por escrito em $(date '+%d/%m/%Y %H:%M')"
+    parar 0 "não deu para conferir se $L é um volume do VeraCrypt (falha fechada: sem aceite digitado nem variável no lugar)"
   fi
   if [ -z "$TESTE" ]; then   # nos testes a pasta fica em C:; o formato real é conferido sempre fora deles
     fs="$(formato "$L")"; [ "$fs" = NTFS ] || parar 0 "o volume $L está em ${fs:-formato desconhecido}; precisa ser NTFS (a ACL só do usuário não existe em FAT/exFAT)"
@@ -194,6 +205,9 @@ if [ -n "$MEMORIA" ]; then
   [ "$(hibernacao)" = 0 ] || parar 0 "a hibernação está ligada (hiberfil.sys em C:): desligue com powercfg /h off (administrador) antes do ensaio"
   pg="$(paginacao)"
   [ "$pg" = 0 ] || parar 0 "a paginação não está desligada neste boot (${pg:-não deu para conferir}): tire o arquivo de paginação de todos os discos e reinicie o Windows (o arquivo só some depois de reiniciar)"
+  dp="$(despejo)"
+  [ "$dp" = 0 ] || parar 0 "o Windows pode gravar despejo de memória (${dp:-não deu para conferir}): ponha \"Gravar informações de depuração\" em (Nenhum), sem arquivo de despejo dedicado, e tire a configuração LocalDumps do Windows Error Reporting; um destino no VeraCrypt também não vale (o volume não está montado no boot)"
+  DESTINOS="$(despejo_destinos)"
   BOOT="$(boot)"
 else
 for alvo in "$BASE_TMP|cópia temporária" "$DOCKER_DADOS|dados do Docker (volume do Postgres)"; do
@@ -216,8 +230,7 @@ case "$(cd "$EVID" && pwd)/" in "$RAIZ"/*) parar 0 "a pasta de evidência não p
 msg="$(so_do_usuario "$EVID")" || parar 0 "evidência sem acesso restrito conferido: $msg"
 if [ -n "$MEMORIA" ]; then
   { echo "variante em memória: backup, cópia temporária e evidência em $L, volume $VOLUME"
-    [ -n "$ACEITE" ] && echo "aceite por escrito: $ACEITE"
-    echo "hibernação desligada (conferida); paginação desligada, nenhum arquivo em uso desde o boot de ${BOOT:-?} (conferida); swap do WSL conferido na etapa 3, antes de restaurar"; } | tee "$EVID/variante-memoria.txt"
+    echo "hibernação desligada (conferida); paginação desligada, nenhum arquivo em uso desde o boot de ${BOOT:-?} (conferida); despejo de memória desligado (CrashDumpEnabled=0, sem arquivo dedicado, sem LocalDumps; ${DESTINOS:-destinos não lidos}); swap do WSL conferido na etapa 3, antes de restaurar"; } | tee "$EVID/variante-memoria.txt"
   echo "== 0. variante em memória: volume $L ($VOLUME$([ -z "$TESTE" ] && echo ", NTFS")), hibernação e paginação desligadas, cópia temporária e evidência só do usuário (ACL conferida), nenhum resto de ensaio anterior$([ -n "$TESTE" ] && echo "; BACKUP SINTÉTICO: ensaio de teste")"
 else
 echo "== 0. disco cifrado (cópia temporária e dados do Docker em $(janelas "$DOCKER_DADOS")), cópia temporária e evidência só do usuário (ACL conferida), nenhum resto de ensaio anterior$([ -n "$TESTE" ] && echo "; BACKUP SINTÉTICO: ensaio de teste")"
@@ -230,10 +243,12 @@ ARQS="roles.sql schema.sql data.sql"; [ -f "$BACKUP/schema-supabase-internos.sql
 for f in $ARQS; do printf '%s  %s  %s bytes\n' "$(sha "$BACKUP/$f")" "$f" "$(wc -c < "$BACKUP/$f" | tr -d ' ')" >> "$EVID/hashes-backup.txt"; done
 echo "== 1. hashes do backup (SHA-256, nome, bytes)"; cat "$EVID/hashes-backup.txt"
 LISTA="$(cd "$BACKUP" && ls -1 2>/dev/null | grep -iE 'sha256|sha-256|hashes|checksum' | head -1)"
+# Sem lista pelo nome: o MANIFEST.txt do backup de 03/12 (texto + seção "SHA-256:" no formato do sha256sum, "<hash> *<arquivo>").
+[ -z "$LISTA" ] && [ -f "$BACKUP/MANIFEST.txt" ] && tr -d '\r' < "$BACKUP/MANIFEST.txt" | grep -qiE '^[0-9a-f]{64} [ *]' && LISTA=MANIFEST.txt
 if [ -n "$LISTA" ]; then
   echo "lista de hashes encontrada na pasta: $LISTA"
-  for f in $ARQS; do
-    esperado="$(grep -iE "[[:space:]*]$f\$|[[:space:]]$f[[:space:]]" "$BACKUP/$LISTA" | grep -oiE '[0-9a-f]{64}' | head -1 | tr 'A-F' 'a-f')"
+  for f in $ARQS; do   # só as linhas que têm um SHA-256 (o texto do manifesto cita os arquivos e não conta)
+    esperado="$(tr -d '\r' < "$BACKUP/$LISTA" | grep -iE '[0-9a-f]{64}' | grep -iE "[[:space:]*]$f\$|[[:space:]]$f[[:space:]]" | grep -oiE '[0-9a-f]{64}' | head -1 | tr 'A-F' 'a-f')"
     [ -n "$esperado" ] || parar 1 "$f não está na lista $LISTA"
     [ "$esperado" = "$(sha "$BACKUP/$f")" ] || parar 1 "o hash de $f não confere com a lista $LISTA"
   done
