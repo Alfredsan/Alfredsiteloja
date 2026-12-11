@@ -16,10 +16,14 @@
 #   - sem --real, só aceita arquivo cujo SHA-256 está na lista fixa scripts/banco-local/data-internos-sinteticos.sha256,
 #     lida do commit (git show HEAD:), não da cópia de trabalho;
 #   - falha fechada: aspas não fechadas, parênteses desequilibrados, COPY sem o "\." final, INSERT sem VALUES ou sem
-#     schema.tabela reconhecível, texto que não é UTF-8: para com erro (saída 3) e não imprime contagem nenhuma.
+#     schema.tabela reconhecível, texto que não é UTF-8: para com erro (saída 3) e não imprime contagem nenhuma;
+#   - formato não suportado também para (saída 3, sem contagem, sem conteúdo; parecer de 11/12 ~09h): arquivo do
+#     formato custom do pg_dump (começa com PGDMP), comprimido (gzip), COPY com opções (CSV, BINARY...) e QUALQUER
+#     instrução fora da lista fechada abaixo. O erro diz só o tipo e a linha, nunca o texto da instrução.
 # Contagem: INSERT conta as tuplas de nível zero depois de VALUES (só "(" depois de VALUES ou de vírgula; o "(" de um
-# ON CONFLICT (...) não conta); COPY conta as linhas até "\."; outras instruções (SET, SELECT setval...) e as linhas
-# de meta-comando do psql (\restrict, \connect) são ignoradas, sem imprimir nada delas.
+# ON CONFLICT (...) não conta); COPY ... FROM stdin (sem opções) conta as linhas até "\.". Lista fechada do que é
+# ignorado sem imprimir nada: SET, RESET, BEGIN, COMMIT, SELECT pg_catalog.set_config(...), SELECT pg_catalog.setval(...)
+# e as linhas de meta-comando do psql (\restrict, \connect).
 # =====================================================================================================================
 import hashlib
 import os
@@ -33,6 +37,8 @@ RE_INSERT = re.compile(r'^\s*INSERT\s+INTO\s+(' + IDENT + r')\s*\.\s*(' + IDENT 
 RE_INSERT_INICIO = re.compile(r'^\s*INSERT\b', re.I)
 RE_COPY = re.compile(r'^\s*COPY\s+(' + IDENT + r')\s*\.\s*(' + IDENT + r')\s*(?:\([^;]*\))?\s*FROM\s+stdin\s*$', re.S | re.I)
 RE_SEGURO = re.compile(r'^[A-Za-z_][A-Za-z0-9_$]{0,62}$')
+# Lista fechada das instruções sem dados de tabela que podem ser ignoradas (o texto aqui já vem sem o conteúdo das strings).
+RE_IGNORAVEL = re.compile(r'^\s*(?:(?:SET|RESET|BEGIN|COMMIT)\b|SELECT\s+pg_catalog\s*\.\s*(?:setval|set_config)\s*\()', re.I)
 
 
 class Falha(Exception):
@@ -105,13 +111,22 @@ def contar(caminho):
                 modo, tabela, n = 'copy', nome(m.group(1), m.group(2)), 0
             elif RE_INSERT_INICIO.match(texto):
                 raise Falha('INSERT sem VALUES ou sem schema.tabela reconhecível (instrução da linha %d)' % linha_ini)
-            else:
+            elif RE_IGNORAVEL.match(texto):
                 ignoradas += 1
+            else:
+                raise Falha('formato não suportado: instrução fora da lista fechada na linha %d (COPY com opções, '
+                            'DDL ou outro comando)' % linha_ini)
         cab, em_valores, espera_tupla, iniciada = [], False, False, False
         if modo != 'copy':
             tabela, n = None, 0
 
     with open(caminho, 'rb') as f:
+        inicio = f.read(5)
+        if inicio == b'PGDMP':
+            raise Falha('formato não suportado: arquivo do formato custom do pg_dump (binário)')
+        if inicio[:2] == b'\x1f\x8b':
+            raise Falha('formato não suportado: arquivo comprimido (gzip)')
+        f.seek(0)
         for nl, bruta in enumerate(f, 1):
             try:
                 linha = bruta.decode('utf-8')

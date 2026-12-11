@@ -15,7 +15,10 @@
 #   5. sem --real, um arquivo fora da lista (a fixture com 1 byte trocado) é recusado sem imprimir nome nem contagem;
 #   6. falha fechada (com --real, em cópias sintéticas): aspas não fechadas, COPY sem "\." e INSERT sem VALUES param
 #      com saída 3, sem contagem e sem o canário no erro;
-#   7. o .github/CODEOWNERS pede revisão do script, deste teste e da lista.
+#   7. o .github/CODEOWNERS pede revisão do script, deste teste e da lista;
+#   8. formato real não suportado (parecer de 11/12 ~09h; com --real, em cópias sintéticas): formato custom do pg_dump
+#      (PGDMP), gzip, COPY com opções (CSV), DDL e um comando qualquer fora da lista fechada param com saída 3, sem
+#      contagem, sem nome de tabela e sem o canário (nem o que estava no nome da tabela ou da instrução).
 # Uso (Git Bash; não precisa de Docker): scripts/banco-local/testar-contar-data-internos.sh   → TAP; 0 só se tudo passar.
 #      --hashes: imprime a linha da lista a partir da fixture gerada agora (para revisar e versionar).
 # =====================================================================================================================
@@ -141,6 +144,26 @@ X="$TMP/x3.sql"; { cat "$F"; echo "INSERT INTO \"auth\".\"users\" SELECT 'CANARI
 falha "INSERT sem VALUES: para (não sabe contar)" "INSERT sem VALUES" "$X"
 X="$TMP/x4.sql"; { cat "$F"; printf '\xff\xfe CANARIOMETA7Q;\n'; } > "$X"
 falha "texto que não é UTF-8: para" "não é UTF-8" "$X"
+
+# ---- caso 8: formato não suportado ---------------------------------------------------------------------------------
+falha8() {  # $1 = descrição, $2 = texto esperado, $3 = arquivo: para, sem contagem, sem nome de tabela, sem canário
+  local s c; s="$(py "$P" --real "$3" 2>&1)"; c=$?
+  [ $c = 3 ] && grep -q "PAROU: formato não suportado.*$2" <<<"$s" && ! grep -qE '\|[0-9]+$|auth\.|storage\.|total:' <<<"$s" \
+    && ! tem_canario "$s" && ! grep -qiE 'canario|segredo7q' <<<"$s" \
+    && ok "caso 8: $1" || nok "caso 8: $1 (código $c)" "$s"
+}
+X="$TMP/y1.dump"; { printf 'PGDMP\x01\x0e\x00'; cat "$F"; } > "$X"
+falha8 "formato custom do pg_dump (PGDMP): para" "formato custom do pg_dump" "$X"
+X="$TMP/y2.sql.gz"; gzip -c "$F" > "$X"
+falha8 "arquivo comprimido (gzip): para" "comprimido" "$X"
+X="$TMP/y3.sql"; { cat "$F"; printf 'COPY auth.segredo7q (id, token) FROM stdin WITH (FORMAT csv);\n1,CANARIOTOKEN7Q1\n\\.\n'; } > "$X"
+falha8 "COPY com opções (CSV): para, sem o nome da tabela nem o valor" "instrução fora da lista fechada" "$X"
+X="$TMP/y4.sql"; { cat "$F"; echo 'CREATE TABLE "auth"."segredo7q" ("CANARIOMETA7Q" text);'; } > "$X"
+falha8 "DDL (CREATE TABLE): para, sem o nome nem a coluna" "instrução fora da lista fechada" "$X"
+X="$TMP/y5.sql"; { cat "$F"; echo "UPDATE auth.users SET email = 'canario-int-1@exemplo.invalid';"; } > "$X"
+falha8 "comando fora da lista (UPDATE): para, sem o valor" "instrução fora da lista fechada" "$X"
+X="$TMP/y6.sql"; { cat "$F"; echo "SELECT 'CANARIOMETA7Q' AS segredo7q;"; } > "$X"
+falha8 "SELECT que não é setval/set_config: para" "instrução fora da lista fechada" "$X"
 
 # ---- caso 7: CODEOWNERS ----------------------------------------------------------------------------------------------
 for f in "$P" scripts/banco-local/testar-contar-data-internos.sh "$LISTA"; do
