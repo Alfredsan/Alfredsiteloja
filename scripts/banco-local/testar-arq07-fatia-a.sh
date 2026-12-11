@@ -5,7 +5,8 @@
 #   2. o pgTAP da fatia A (supabase/tests/arq07_fatia_a_test.sql): cupons, cotação web, limitador L1 a L12, L15 a L17;
 #   3. concorrência real com pgbench (seções 3.1 e 3.1.3, L14), com o relógio injetado (D10):
 #      - 200 chamadas do mesmo balde em 20 conexões, 10 rodadas: exatamente 30 permitidas, n final 200, sem n repetido,
-#        sem erro; outro balde em paralelo não é afetado;
+#        sem erro; outro balde em paralelo não é afetado. O "exatamente 30" vale com commit ASSÍNCRONO (só na sessão do
+#        pgbench); com commit síncrono o limite não é rígido sob contenção (55P03 -> 503), ver o diagnóstico mais abaixo;
 #      - virada do minuto no meio da rajada: balde novo, sem perder contagem;
 #      - 400 chamadas de 50 sessões (8 cada) com o global em 300: exatamente 300 permitidas no global;
 #      - 200 chamadas sem sessão: exatamente 10 permitidas;

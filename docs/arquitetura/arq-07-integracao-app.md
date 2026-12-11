@@ -7,6 +7,25 @@
 > **Parte de:** `docs/arquitetura/arq-07-plano.md` (v2, com o parecer GOV-01), `ddl-alvo.md` e o que foi provado na homologação
 > (`lyxlfhoajxqsdxodlqph`).
 >
+> **Revisão de 11/12 (~05h), parecer do ChatGPT sobre o #100 e respostas do Alfredo (ADR-080 do cofre):**
+> - **#100 liberado pelo ChatGPT** com o ajuste documental do `CHECK` de percentual (1 a 99, `2b6027e`).
+> - **A rajada de "exatamente 30 permitidas" foi medida com commit assíncrono** (`synchronous_commit=off` só na sessão
+>   do pgbench, no Postgres local). **O limite NÃO é rígido sob contenção com commit síncrono:** quando a espera pela
+>   linha do balde passa do `lock_timeout` de 50 ms, a chamada cai em 55P03, que é falha passageira (503
+>   `LIMITE_INDISPONIVEL`, a tela mostra "Estimativa" e o envio segue, seção 3.1.4). Então, com commit síncrono, uma
+>   rajada pode ter **menos** de 30 cotações executadas e o resto em 503 (não 429). O que o L14 garante é **nunca mais
+>   de 30** e nenhum `n` repetido; o "exatamente 30" vale só para o teste com commit assíncrono. O texto da seção 3.1.1
+>   (testes) e a rajada E2E foram ajustados.
+> - **55P03 mantido:** `lock_timeout` de 50 ms e 503, sem mudança na função.
+> - **GATE antes da integração da rota (1):** medir a contenção do balde global **na homologação, com commit síncrono**
+>   (rajada como a do L14, contando 55P03). A medição exige aplicar as migrations 200006 a 200008 na homologação, e isso
+>   **não** está autorizado: depende de OK separado do Alfredo.
+> - **GATE antes de habilitar a cotação (2):** conferir `catalogo.lojas.taxa_servico = 0,99` **na homologação e na
+>   produção** (leitura). A coluna tem `default 0`: uma loja sem o valor gravado cotaria sem a taxa de R$ 0,99.
+> - **Carga de staging × 200006 (achado, sem mudança):** a `carga_staging.sql` (linha 295) grava `catalogo.cupons` sem
+>   `categoria`, `pedido_minimo` e `valido_ate`. Contagem e opções na seção 2.4 g. **Migration e carga não mudam** até o
+>   parecer do ChatGPT e a decisão do Alfredo.
+>
 > **Revisão de 09/12 (tarde), decisões do Alfredo (ADR-077 do cofre):**
 > - **relógio só do servidor**: nenhum campo da requisição escolhe "agora"; o `p_agora` sai da `fn_cotar_pedido_web`
 >   (seção 2.2, D12);
@@ -480,6 +499,42 @@ duas idas ao banco, a regra do frete e do cupom em TypeScript (contra o ADR-042)
 - **CPF fora do modelo.**
 - A cotação continua **sem memória** (seção 2.3).
 
+**(g) Carga de staging × migration 200006 (11/12; achado, NADA mudado: espera o parecer do ChatGPT e a decisão do Alfredo).**
+
+- **O problema:** a `supabase/carga/carga_staging.sql` (linha 295) faz `insert ... on conflict (loja_id, codigo) do update`
+  em `catalogo.cupons` sem `categoria`, `pedido_minimo` e `valido_ate`. Com a 200006 aplicada antes da carga, o insert e o
+  update falham no `cupons_campos_obrigatorios_check`: o `NOT VALID` só poupa as linhas que já existiam; toda linha nova
+  ou alterada é conferida.
+- **O `CHECK` da 200006 não depende de `ativo`:** `cupons_campos_obrigatorios_check` exige os três campos em toda linha
+  nova ou alterada, ativa ou não. O `cupons_valor_check` (percentual de 1 a 99, valor >= 0) é validado já na aplicação,
+  com a pré-checagem.
+- **Export da produção de 06/12** (`cupons_rows.sql`, 396 B, SHA-256 `ddf4cd18…524f` igual ao do ADR-062 do cofre; lido
+  por contagem, **sem imprimir códigos**): `public.cupons` com as colunas `codigo, posicao, tipo, valor, rotulo, ativo,
+  loja_id`.
+  - **3 cupons:** 1 `percentual`, 1 `valor`, 1 `frete`;
+  - **3 ativos**, 0 inativos;
+  - **nenhum tem data:** a tabela não tem coluna de vigência nem de validade (0 com data, 3 sem);
+  - os 3 passam no `cupons_valor_check` (o percentual está entre 1 e 99; os valores são >= 0).
+- **Opções:**
+  1. **(recomendada; é também a proposta do Alfredo para a auditoria)** o `CHECK` exige `categoria`, `pedido_minimo` e
+     `valido_ate` **só para cupom ativo** (`check (not ativo or (categoria is not null and pedido_minimo is not null and
+     valido_ate is not null))`), e a carga grava os cupons existentes **como inativos** (`ativo = false` fixo na carga, e o
+     `on conflict` nunca reativa) até o Alfredo classificá-los no painel (ADM-CUPONS). Por quê: o `CHECK` pode nascer
+     validado (sem `NOT VALID` nem migration de `VALIDATE` depois); a carga não inventa regra de produto; um cupom sem
+     regra nunca fica ativo; reativar exige preencher os três campos no mesmo `update`. Custo: muda a 200006 e a carga
+     (com pgTAP: ativo sem os campos falha, inativo sem os campos passa, reativar sem os campos falha, a carga não
+     reativa) e, depois da troca, os 3 cupons de hoje deixam de valer na cotação até a classificação. Não muda o site no
+     ar, que lê `public.cupons`.
+  2. **staging com os três campos:** o Alfredo classifica os 3 cupons antes da carga (categoria, mínimo, validade) e a
+     staging leva as colunas. Fecha o problema na origem, mas a carga passa a depender de uma decisão de produto por
+     cupom, e o `CHECK` continua `NOT VALID` até uma migration de `VALIDATE`.
+  3. **carga não atualiza cupom existente e a 200006 roda depois da carga:** as linhas carregadas ficam poupadas pelo
+     `NOT VALID` e a cotação as trata como `CUPOM_INVALIDO`. Frágil: uma segunda carga (ou uma correção pelo `on conflict`)
+     falha, e a ordem migration × carga vira regra escondida.
+  4. **cupons fora da carga:** o Alfredo cria os cupons no painel depois. Simples, mas perde o histórico da staging e
+     depende do ADM-CUPONS pronto.
+- **Recomendação do Claude Code:** opção 1. **Nada foi alterado** na 200006 nem na carga.
+
 ### 2.5 Taxa de R$ 0,99 (regra de produto, decisão do Alfredo, 10/12)
 
 **Regra de produto (decisão do Alfredo, 10/12, manhã):**
@@ -712,7 +767,7 @@ aqui foi aplicado**: é o contrato que a migration e o pgTAP têm de cumprir.
 | L11 | `search_path` sequestrado: o chamador cria `pg_temp.cotacao_janela` e define `search_path = pg_temp, public` antes de chamar | a função grava na tabela de verdade; a temporária fica vazia |
 | L12 | `p_tipo` fora da lista (inclusive nulo e maiúsculas), `p_chave` nulo ou curto | exceção na função (`P0001`; 500 na rota, seção 3.1.4) |
 | L13 | Homologação, só leitura: `GET /rest/v1/cotacao_janela` com `Accept-Profile: limites` e a chave pública | 406 `PGRST106` (schema não exposto) |
-| L14 | Concorrência real (já prevista acima: 200 chamadas em 20 conexões, 10 rodadas), **com o relógio injetado parado** no meio de uma janela (D10); cada rodada avança o relógio do teste um minuto | exatamente 30 permitidas por rodada; nenhuma rodada depende da hora da máquina |
+| L14 | Concorrência real (já prevista acima: 200 chamadas em 20 conexões, 10 rodadas), **com o relógio injetado parado** no meio de uma janela (D10); cada rodada avança o relógio do teste um minuto | exatamente 30 permitidas por rodada **com commit assíncrono** (11/12; com commit síncrono, até 30 e o resto em 55P03/503 sob contenção, nunca mais de 30); nenhuma rodada depende da hora da máquina |
 | L15 | Relógio injetado (D10): o teste troca o corpo de `limites.janela_atual()` pelo valor de uma tabela do próprio teste (só no banco local); 31 chamadas em `12:00`, avança para `12:01`, mais 1 chamada; depois avança para `12:11` e chama 1 vez | em `12:00`: 30 permitidas e a 31ª não; em `12:01`: balde novo com `n = 1`; em `12:11`: a limpeza apaga a janela de `12:00` e não a de `12:01` |
 | L16 | Constantes da função (D9): para cada tipo da tabela acima, `limite + 1` chamadas na mesma janela injetada | permitidas exatamente `limite` (30, 30, 10 e o global); nada lido do ambiente nem de tabela |
 | L17 | Corpo de `limites.janela_atual()` e da `fn_limite_cotacao` no banco de verdade (homologação; depois a `deriva`) | `md5(prosrc)` igual ao da migration: nenhum relógio de teste sobra fora do banco local |
@@ -847,6 +902,9 @@ Vale quando nenhuma hospedagem tiver um cabeçalho de IP aprovado no teste de fa
       exatamente **300**
       permitidas e nenhuma sessão acima de 30;
     - 200 chamadas sem cookie: exatamente 10 permitidas.
+    - **11/12:** os "exatamente" acima foram medidos com commit assíncrono na sessão do pgbench. Com commit síncrono, sob
+      contenção na linha quente (o global é a mais quente), parte cai em 55P03 (503, "Estimativa") e o total fica **até** o
+      limite, nunca acima. Medir na homologação antes da rota (gate da seção 10).
   - **Rota:**
     - cookie adulterado, vencido ou assinado com o segredo de outro ambiente cai em `sem_sessao`;
     - a rota da cotação não devolve `Set-Cookie`;
@@ -874,7 +932,12 @@ Vale quando nenhuma hospedagem tiver um cabeçalho de IP aprovado no teste de fa
   - **Concorrência real (Postgres local, conexões de verdade):**
     - **200 chamadas paralelas do mesmo balde, em 20 conexões ao mesmo tempo** (`pgbench` com script próprio, ou o
       `Promise.all` de um teste Node com pool de 20 conexões), repetidas 10 vezes;
-    - exatamente **30 permitidas** em cada rodada, `n` final igual a 200, sem erro de chave duplicada nem número repetido;
+    - exatamente **30 permitidas** em cada rodada, `n` final igual a 200, sem erro de chave duplicada nem número repetido
+      (**medido com commit assíncrono**, `synchronous_commit=off` só na sessão do pgbench; 11/12). **Com commit síncrono o
+      limite não é rígido sob contenção:** parte das chamadas pode cair em 55P03 (503 `LIMITE_INDISPONIVEL`, "Estimativa"),
+      e a rodada fica com **até** 30 permitidas. O invariante em qualquer modo é nunca mais de 30 e nenhum `n` repetido;
+    - **GATE (11/12, parecer do ChatGPT aceito pelo Alfredo):** antes da integração da rota, medir a contenção do balde
+      global na homologação com commit síncrono. Exige aplicar 200006 a 200008 na homologação, que depende de OK separado;
     - outro balde em paralelo não é afetado;
     - a virada do minuto durante a rajada abre um balde novo, sem perder contagem. **Desde 09/12 (D10), com o relógio
       injetado**: o teste avança `limites.janela_atual()` no meio da rajada, em vez de esperar o minuto real (L15);
@@ -886,7 +949,8 @@ Vale quando nenhuma hospedagem tiver um cabeçalho de IP aprovado no teste de fa
     - sem o cabeçalho configurado, a rota dá 500 e não chama o limitador nem a cotação;
     - com `IP_CABECALHO_CONFIAVEL` fora da lista, a rota dá 500.
   - **E2E de rajada na homologação:** 60 POSTs paralelos à rota numa prévia apontando para a homologação. No máximo 30 cotações
-    executadas (contadas pelo log da rota) e o resto com 429.
+    executadas (contadas pelo log da rota) e o resto com 429 ou, sob contenção com commit síncrono, 503
+    `LIMITE_INDISPONIVEL` (55P03); nunca mais de 30 cotações (11/12).
 
 ## 4. O que muda no fluxo do pedido e no total mostrado
 
@@ -1199,7 +1263,11 @@ A PROD-01 (plano no PR #78, ADR-062) **só começa** quando tudo isto estiver cu
     da seção 3.1.4 verde.
 13. **Gate da cobrança real (10/12):** antes da primeira cobrança real da taxa de R$ 0,99, confirmação da pizzaria registrada
     e tratamento contábil definido (seção 2.5). Não bloqueia o desenvolvimento nem a homologação.
-14. **OK do Alfredo** para a PROD-01, por escrito.
+14. **Gate da taxa (11/12, parecer do ChatGPT aceito pelo Alfredo):** `catalogo.lojas.taxa_servico = 0,99` conferido por
+    leitura na homologação e na produção antes de habilitar a cotação (`default 0` cotaria sem a taxa).
+15. **Gate da contenção (11/12):** contenção do balde global medida na homologação com commit síncrono, antes da integração
+    da rota (seção 3.1.1, testes). Aplicar 200006 a 200008 na homologação para medir depende de OK separado.
+16. **OK do Alfredo** para a PROD-01, por escrito.
 
 ## 11. Decisões pedidas ao Alfredo
 
