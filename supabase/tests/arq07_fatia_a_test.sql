@@ -113,11 +113,10 @@ select '00000000-0000-0000-0000-00000000c001', c, cat, tipo, valor, ativo, de, a
                ('SEMMAPA', 'pizza', 'percentual', 20.00, true, null, date '2026-12-31', 0.00)) v(c, cat, tipo, valor, ativo, de, ate, minimo);
 insert into catalogo.cupons (loja_id, codigo, categoria, tipo, valor, valido_ate, pedido_minimo) values
   ('00000000-0000-0000-0000-00000000c002', 'OUTRA10', 'pizza', 'percentual', 10, '2026-12-31', 0);
--- Linha "antiga", de antes da 200006 (sem categoria, mínimo nem validade): só entra tirando o CHECK NOT VALID.
-alter table catalogo.cupons drop constraint cupons_campos_obrigatorios_check;
-insert into catalogo.cupons (loja_id, codigo, tipo, valor) values ('00000000-0000-0000-0000-00000000c001', 'LEGADO', 'percentual', 20);
-alter table catalogo.cupons add constraint cupons_campos_obrigatorios_check
-  check (categoria is not null and pedido_minimo is not null and valido_ate is not null) not valid;
+-- Linha "antiga", como a 200006 a deixa (sem categoria, mínimo nem validade, DESATIVADA até a classificação; a
+-- desativação em si é conferida pelo roteiro, que aplica a 200006 sobre um cupom ativo sintético).
+insert into catalogo.cupons (loja_id, codigo, tipo, valor, ativo)
+values ('00000000-0000-0000-0000-00000000c001', 'LEGADO', 'percentual', 20, false);
 
 -- Mapa de ids do app (os ids do app diferem dos canônicos de propósito, para provar a tradução)
 insert into catalogo.mapeamento_legado (loja_id, entidade, sistema_origem, codigo_legado, id_canonico)
@@ -309,7 +308,7 @@ select is((teste.cot(jsonb_build_array(teste.pz('s2')), 'ENTREGA', 'r1', 'DELIV1
 select is(teste.cot(jsonb_build_array(teste.pz('s2')), 'RETIRADA', null, 'FRETE'), teste.recusa('CUPOM_INVALIDO'), 'Delivery na retirada: CUPOM_INVALIDO');
 -- Mesmo CUPOM_INVALIDO para tudo o que não vale
 select is(teste.cot(jsonb_build_array(teste.pz('s2')), 'RETIRADA', null, c), teste.recusa('CUPOM_INVALIDO'), 'CUPOM_INVALIDO igual: ' || c)
-  from unnest(array['NAOEXISTE', 'INATIVO', 'VENCIDO', 'FUTURO', 'SEMMAPA', 'LEGADO', 'OUTRA10']) c;
+  from unnest(array['NAOEXISTE', 'INATIVO', 'VENCIDO', 'FUTURO', 'SEMMAPA', 'LEGADO', 'OUTRA10']) c;  -- INATIVO e LEGADO: inativos (com e sem os campos)
 select is((teste.cot(jsonb_build_array(teste.pz('s2')), 'RETIRADA', null, '  pizza20 ') ->> 'desconto_centavos')::int, 1000,
           'o código digitado vale sem diferença de maiúsculas e de espaços nas pontas');
 select is((teste.cot(jsonb_build_array(teste.pz('s2')), 'RETIRADA', null, '   ') ->> 'desconto_centavos')::int, 0, 'cupom em branco: sem cupom');
@@ -346,19 +345,48 @@ select throws_ok($$select teste.cupom('pizza', 'valor', 5)$$, '23514', null, 'CH
 select throws_ok($$select teste.cupom('bebida', 'frete', 0)$$, '23514', null, 'CHECK: Bebida não tem frete grátis');
 select throws_ok($$select teste.cupom('delivery', 'percentual', 10)$$, '23514', null, 'CHECK: Delivery só frete ou valor');
 select throws_ok($$select teste.cupom('refrigerante', 'percentual', 10)$$, '23514', null, 'CHECK: categoria fora da lista');
-select throws_ok($$select teste.cupom('pizza', 'percentual', 10, null)$$, '23514', null, 'validade obrigatória em linha nova');
-select throws_ok($$select teste.cupom(null, 'percentual', 10)$$, '23514', null, 'categoria obrigatória em linha nova');
-select throws_ok($$select teste.cupom('pizza', 'percentual', 10, '2026-12-31', null, null)$$, '23514', null, 'pedido mínimo obrigatório em linha nova');
+select throws_ok($$select teste.cupom('pizza', 'percentual', 10, null)$$, '23514', null, 'validade obrigatória em cupom ativo novo');
+select throws_ok($$select teste.cupom(null, 'percentual', 10)$$, '23514', null, 'categoria obrigatória em cupom ativo novo');
+select throws_ok($$select teste.cupom('pizza', 'percentual', 10, '2026-12-31', null, null)$$, '23514', null, 'pedido mínimo obrigatório em cupom ativo novo');
 select throws_ok($$select teste.cupom('pizza', 'percentual', 10, '2026-12-31', null, -1)$$, '23514', null, 'pedido mínimo negativo recusado');
 select throws_ok($$select teste.cupom('pizza', 'percentual', 10, '2026-12-01', '2026-12-10')$$, '23514', null, 'validade antes do início recusada');
-select throws_ok($$update catalogo.cupons set valor = 21 where codigo = 'LEGADO'$$, '23514', null,
-                 'linha antiga alterada precisa dos campos obrigatórios');
+-- Obrigatórios só para cupom ATIVO (opção 1 da seção 2.4 g, decisão do Alfredo em 11/12)
+select lives_ok($$insert into catalogo.cupons (loja_id, codigo, tipo, valor, ativo)
+                  values ('00000000-0000-0000-0000-00000000c001', 'INATIVO-SEM', 'valor', 5, false)$$,
+                'cupom INATIVO sem categoria, mínimo e validade: aceito ao inserir');
+select throws_ok($$insert into catalogo.cupons (loja_id, codigo, tipo, valor, ativo)
+                   values ('00000000-0000-0000-0000-00000000c001', 'ATIVO-SEM', 'valor', 5, true)$$, '23514', null,
+                 'cupom ATIVO sem categoria, mínimo e validade: recusado ao inserir');
+select lives_ok($$update catalogo.cupons set valor = 21 where codigo = 'LEGADO'$$,
+                'cupom inativo sem os campos (o antigo): pode ser alterado sem ser ativado');
+select throws_ok($$update catalogo.cupons set ativo = true where codigo = 'LEGADO'$$, '23514', null,
+                 'ATIVAR sem os três campos: recusado');
+select throws_ok($$update catalogo.cupons set ativo = true, categoria = 'pizza', pedido_minimo = 0 where codigo = 'LEGADO'$$,
+                 '23514', null, 'ativar com só dois dos três campos (sem validade): recusado');
+select throws_ok($$update catalogo.cupons set valido_ate = null where codigo = 'PIZZA20'$$, '23514', null,
+                 'cupom ativo: apagar a validade ao atualizar é recusado');
+select throws_ok($$update catalogo.cupons set categoria = null where codigo = 'BEB10'$$, '23514', null,
+                 'cupom ativo: apagar a categoria ao atualizar é recusado');
+select throws_ok($$update catalogo.cupons set pedido_minimo = null where codigo = 'FRETE'$$, '23514', null,
+                 'cupom ativo: apagar o pedido mínimo ao atualizar é recusado');
+select lives_ok($$update catalogo.cupons set ativo = false, valido_ate = null where codigo = 'INATIVO'$$,
+                'cupom inativo: pode ficar sem validade');
+select lives_ok($$update catalogo.cupons set categoria = 'bebida', pedido_minimo = 0, valido_ate = '2026-12-31', ativo = true
+                   where codigo = 'INATIVO-SEM'$$,
+                'classificar e ativar no MESMO update, com os três campos: aceito');
+select is((select count(*)::int from catalogo.cupons
+            where ativo and (categoria is null or pedido_minimo is null or valido_ate is null)), 0,
+          'nenhum cupom fica ativo e inutilizável (ativo sem algum dos três campos)');
 select is((select array_agg(conname::text || '=' || convalidated order by conname) from pg_constraint
             where conrelid = 'catalogo.cupons'::regclass and contype = 'c' and conname like 'cupons\_%'),
-          array['cupons_campos_obrigatorios_check=false', 'cupons_categoria_check=true', 'cupons_categoria_tipo_check=true',
+          array['cupons_campos_obrigatorios_check=true', 'cupons_categoria_check=true', 'cupons_categoria_tipo_check=true',
                 'cupons_pedido_minimo_check=true', 'cupons_tipo_check=true', 'cupons_validade_depois_do_inicio_check=true',
                 'cupons_valor_check=true'],
-          'só o CHECK dos obrigatórios fica NOT VALID (linhas antigas); os outros validados');
+          'todos os CHECKs nascem validados (nenhum NOT VALID; sem migration de VALIDATE depois)');
+select is((select pg_get_constraintdef(oid) from pg_constraint
+            where conrelid = 'catalogo.cupons'::regclass and conname = 'cupons_campos_obrigatorios_check'),
+          'CHECK (((NOT ativo) OR ((categoria IS NOT NULL) AND (pedido_minimo IS NOT NULL) AND (valido_ate IS NOT NULL))))',
+          'o CHECK dos obrigatórios vale só para cupom ativo');
 select hasnt_column('catalogo', 'cupons', 'limite_usos', 'limite de uso fica fora do ARQ-07 (seção 2.4 f)');
 select is((select count(*)::int from information_schema.columns where table_schema = 'catalogo' and table_name = 'cupons'
             and column_name in ('categoria', 'pedido_minimo', 'valido_ate') and column_default is not null), 0,
@@ -483,6 +511,13 @@ select ok(teste.cot(jsonb_build_array(teste.pz('s2'), teste.beb(1)), 'ENTREGA', 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- H. Teto com percentual acima do CHECK (P-CUP-3: só no banco local, tirando o CHECK)
 -- ---------------------------------------------------------------------------------------------------------------------
+-- Defesa em profundidade: mesmo sem o CHECK dos obrigatórios (só neste banco), a cotação recusa cupom ativo sem os campos.
+alter table catalogo.cupons drop constraint cupons_campos_obrigatorios_check;
+insert into catalogo.cupons (loja_id, codigo, tipo, valor, ativo)
+values ('00000000-0000-0000-0000-00000000c001', 'SEMCAMPOS', 'percentual', 20, true);
+insert into catalogo.mapeamento_legado values ('00000000-0000-0000-0000-00000000c001', 'cupom', 'app', 'SEMCAMPOS', 'SEMCAMPOS', null);
+select is(teste.cot(jsonb_build_array(teste.pz('s2')), 'RETIRADA', null, 'SEMCAMPOS'), teste.recusa('CUPOM_INVALIDO'),
+          'cotação: cupom ativo sem os campos (só possível sem o CHECK) dá CUPOM_INVALIDO');
 alter table catalogo.cupons drop constraint cupons_valor_check;
 insert into catalogo.cupons (loja_id, codigo, categoria, tipo, valor, valido_ate, pedido_minimo)
 values ('00000000-0000-0000-0000-00000000c001', 'P150', 'pizza', 'percentual', 150, '2026-12-31', 0);

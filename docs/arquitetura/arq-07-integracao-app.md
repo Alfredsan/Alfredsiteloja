@@ -7,6 +7,16 @@
 > **Parte de:** `docs/arquitetura/arq-07-plano.md` (v2, com o parecer GOV-01), `ddl-alvo.md` e o que foi provado na homologação
 > (`lyxlfhoajxqsdxodlqph`).
 >
+> **Revisão de 11/12 (~06h30), decisão [A] do Alfredo (opção 1 da seção 2.4 g, implementada):**
+> - O `cupons_campos_obrigatorios_check` da 200006 passa a exigir `categoria`, `pedido_minimo` e `valido_ate` **só para
+>   cupom ativo** (`check (not ativo or (...))`) e nasce **validado** (sem `NOT VALID`; não haverá migration de `VALIDATE`).
+> - A 200006 **desativa** os cupons ativos sem os três campos (hoje, os 3 da homologação) antes de criar o `CHECK`, e diz
+>   quantos e quais ids (nunca o código). A `carga_staging.sql` grava cupom **sempre inativo** e nunca mexe em `ativo` no
+>   `on conflict`. Classificar e ativar exige os três campos no mesmo `update` (painel, ADM-CUPONS).
+> - **Nada fica "ativo e inutilizável":** o `CHECK` validado vale para toda linha, antiga ou nova. A cotação também
+>   recusa cupom inativo ou sem os campos (`CUPOM_INVALIDO`, defesa em profundidade).
+> - A 200006 **não foi aplicada em lugar nenhum** (homologação e produção): só no Postgres local descartável do roteiro.
+>
 > **Revisão de 11/12 (~05h), parecer do ChatGPT sobre o #100 e respostas do Alfredo (ADR-080 do cofre):**
 > - **#100 liberado pelo ChatGPT** com o ajuste documental do `CHECK` de percentual (1 a 99, `2b6027e`).
 > - **A rajada de "exatamente 30 permitidas" foi medida com commit assíncrono** (`synchronous_commit=off` só na sessão
@@ -22,9 +32,8 @@
 >   **não** está autorizado: depende de OK separado do Alfredo.
 > - **GATE antes de habilitar a cotação (2):** conferir `catalogo.lojas.taxa_servico = 0,99` **na homologação e na
 >   produção** (leitura). A coluna tem `default 0`: uma loja sem o valor gravado cotaria sem a taxa de R$ 0,99.
-> - **Carga de staging × 200006 (achado, sem mudança):** a `carga_staging.sql` (linha 295) grava `catalogo.cupons` sem
->   `categoria`, `pedido_minimo` e `valido_ate`. Contagem e opções na seção 2.4 g. **Migration e carga não mudam** até o
->   parecer do ChatGPT e a decisão do Alfredo.
+> - **Carga de staging × 200006:** a `carga_staging.sql` grava `catalogo.cupons` sem `categoria`, `pedido_minimo` e
+>   `valido_ate`. Contagem e opções na seção 2.4 g. **Resolvido na revisão de ~06h30 (opção 1, decisão [A] do Alfredo).**
 >
 > **Revisão de 09/12 (tarde), decisões do Alfredo (ADR-077 do cofre):**
 > - **relógio só do servidor**: nenhum campo da requisição escolhe "agora"; o `p_agora` sai da `fn_cotar_pedido_web`
@@ -499,7 +508,7 @@ duas idas ao banco, a regra do frete e do cupom em TypeScript (contra o ADR-042)
 - **CPF fora do modelo.**
 - A cotação continua **sem memória** (seção 2.3).
 
-**(g) Carga de staging × migration 200006 (11/12; achado, NADA mudado: espera o parecer do ChatGPT e a decisão do Alfredo).**
+**(g) Carga de staging × migration 200006 (11/12; achado de ~05h, resolvido pela opção 1, decisão [A] do Alfredo às ~06h30).**
 
 - **O problema:** a `supabase/carga/carga_staging.sql` (linha 295) faz `insert ... on conflict (loja_id, codigo) do update`
   em `catalogo.cupons` sem `categoria`, `pedido_minimo` e `valido_ate`. Com a 200006 aplicada antes da carga, o insert e o
@@ -533,7 +542,30 @@ duas idas ao banco, a regra do frete e do cupom em TypeScript (contra o ADR-042)
      falha, e a ordem migration × carga vira regra escondida.
   4. **cupons fora da carga:** o Alfredo cria os cupons no painel depois. Simples, mas perde o histórico da staging e
      depende do ADM-CUPONS pronto.
-- **Recomendação do Claude Code:** opção 1. **Nada foi alterado** na 200006 nem na carga.
+- **Recomendação do Claude Code:** opção 1.
+- **Decisão do Alfredo (11/12, ~06h30, [A]): opção 1, implementada no #100.** O texto acima ("o problema", "o `CHECK` não
+  depende de `ativo`") descreve a 200006 **antes** da decisão. Como ficou:
+  - **`CHECK`:** `cupons_campos_obrigatorios_check check (not ativo or (categoria is not null and pedido_minimo is not null
+    and valido_ate is not null))`, criado **validado**. Não há `NOT VALID` nem migration de `VALIDATE` depois: a
+    classificação de cada cupom é um `update` comum (os três campos + `ativo = true` juntos), conferido pelo `CHECK` na hora.
+  - **Linhas que já existem:** a 200006, depois de criar as colunas e antes do `CHECK`, faz `update ... set ativo = false`
+    nos cupons ativos sem os três campos e avisa (`raise notice`) quantos e quais ids, nunca o código. Na homologação, são os
+    3 cupons da carga de 04/12. O site no ar lê `public.cupons` e não muda.
+  - **Carga:** o trecho entre `[cupons:inicio]` e `[cupons:fim]` grava `ativo = false` fixo e o `on conflict` não mexe em
+    `ativo`, `categoria`, `pedido_minimo` nem `valido_ate`: uma segunda carga não ativa nada nem desfaz a classificação. Se a
+    staging mudar tipo ou valor de um cupom já classificado para algo que os `CHECK`s recusam, a carga para inteira.
+  - **Nada fica "ativo e inutilizável":** não existe linha ativa sem os três campos (o `CHECK` validado vale para todas), e a
+    cotação recusa inativo e sem campos com o mesmo `CUPOM_INVALIDO`.
+  - **Testes** (`scripts/banco-local/testar-arq07-fatia-a.sh` e `supabase/tests/arq07_fatia_a_test.sql`): ativo sem os
+    campos recusado ao inserir, ao atualizar (apagar validade, categoria ou mínimo) e ao ativar (sem nenhum ou com só dois);
+    inativo sem os campos aceito ao inserir e ao alterar; classificar e ativar no mesmo `update` aceito; `CHECK` validado e
+    com `NOT ativo` no texto; nenhuma linha ativa sem os campos; a 200006 sobre dois cupons antigos sintéticos (um ativo, um
+    inativo) desativa o ativo, avisa só o id e não deixa reativar sem os campos; o trecho da carga, executado como está,
+    grava inativo, não ativa na segunda carga e não desfaz a classificação; a cotação dá `CUPOM_INVALIDO` para inativo (com
+    e sem os campos) e, sem o `CHECK` (só no banco local), para ativo sem os campos. `fase1_carga_test.sql` ganhou "0 cupons
+    ativos depois da carga" (roda no `rodar-etapa4.sh`, com a staging real; **não** rodado nesta revisão).
+  - **Custo aceito:** até a classificação no painel, nenhum cupom vale na cotação (`CUPOM_INVALIDO`); o ADM-CUPONS passa a
+    ser pré-requisito para ter cupom na cotação.
 
 ### 2.5 Taxa de R$ 0,99 (regra de produto, decisão do Alfredo, 10/12)
 

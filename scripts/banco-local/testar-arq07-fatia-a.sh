@@ -57,10 +57,37 @@ create function auth.uid() returns uuid language sql stable as $$
   select nullif(coalesce(current_setting('request.jwt.claim.sub', true), current_setting('request.jwt.claims', true)::jsonb ->> 'sub'), '')::uuid $$;
 create schema extensions;
 EOF
+M6=20261203200006_arq07_cupons_categoria_validade.sql
+L6=00000000-0000-0000-0000-00000000c0ff   # loja sintética só para a 200006 (apagada logo depois)
 for m in $(ls supabase/migrations | sort); do
   [ -n "${ATE:-}" ] && [[ "$m" > "$ATE" ]] && continue   # diagnóstico: só as migrations até ATE
+  # Antes da 200006: dois cupons "antigos" sintéticos, como os da carga de 04/12 (um ativo, um inativo, sem os campos).
+  if [ "$m" = "$M6" ]; then
+    sql -c "insert into catalogo.lojas (id, codigo, nome) values ('$L6', 'LEGADO-6', 'Loja sintética da 200006');
+            insert into catalogo.cupons (id, loja_id, codigo, tipo, valor, ativo) values
+              ('00000000-0000-0000-0000-0000000c0f01', '$L6', 'LEG-ATIVO', 'percentual', 10, true),
+              ('00000000-0000-0000-0000-0000000c0f02', '$L6', 'LEG-INATIVO', 'valor', 5, false);" >/dev/null \
+      || { echo "Bail out! cupons antigos sintéticos"; exit 1; }
+  fi
   if sql -1 -f "/repo/supabase/migrations/$m" >/dev/null 2>"$TMP/mig.err"; then ok "migration $m"
   else nok "migration $m" "$(cat "$TMP/mig.err")"; echo "Bail out! migration $m"; exit 1; fi
+  if [ "$m" = "$M6" ]; then
+    # [A] de 11/12: a 200006 desativa o cupom ativo sem os campos, diz o id e nunca o código, e o CHECK nasce validado.
+    confere "200006: cupom antigo ATIVO sem os campos foi desativado (os dois antigos ficam inativos)" \
+      "$(val "select string_agg(codigo || '=' || ativo, ',' order by codigo) from catalogo.cupons where loja_id = '$L6'")" \
+      "LEG-ATIVO=false,LEG-INATIVO=false"
+    grep -q 'ARQ-07 200006: 1 cupom(ns) desativado(s).*ids 00000000-0000-0000-0000-0000000c0f01$' "$TMP/mig.err" \
+      && ! grep -q 'LEG-' "$TMP/mig.err" \
+      && ok "200006: o aviso diz quantos e quais ids desativou, sem o código do cupom" \
+      || nok "200006: aviso da desativação" "$(cat "$TMP/mig.err")"
+    confere "200006: CHECK dos obrigatórios criado validado (sem NOT VALID)" \
+      "$(val "select convalidated from pg_constraint where conname = 'cupons_campos_obrigatorios_check'")" t
+    if sql -c "update catalogo.cupons set ativo = true where codigo = 'LEG-ATIVO'" >/dev/null 2>&1; then
+      nok "200006: reativar o cupom antigo sem os três campos tem de falhar"
+    else ok "200006: reativar o cupom antigo sem os três campos falha"; fi
+    sql -c "delete from catalogo.cupons where loja_id = '$L6'; delete from catalogo.lojas where id = '$L6';" >/dev/null \
+      || { echo "Bail out! limpeza da 200006"; exit 1; }
+  fi
   # Depois das migrations do public e antes das do catálogo: o seed sintético do repositório (o pgTAP da Fase 1 usa).
   if [ "$m" = 20261116112829_arq03_passo1_colunas_imagem_id_nova_sem_fundo.sql ]; then
     sql -1 -f /repo/supabase/seed.sql >/dev/null 2>"$TMP/seed.err" && ok "seed.sql (sintético) carregado" \
@@ -70,6 +97,32 @@ done
 # A 200007 e a 200008 deixam quem rodou a migration sem as roles donas (revoke no fim).
 confere "quem rodou as migrations não ficou membro das donas" \
   "$(val "select count(*) from pg_auth_members m join pg_roles r on r.oid = m.roleid where r.rolname in ('fn_cotacao_web_dono','fn_cotacao_agora_dono','limites_dono','fn_limite_cotacao_dono')")" 0
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Carga de cupons ([A] de 11/12): o trecho [cupons:inicio]..[cupons:fim] da supabase/carga/carga_staging.sql, executado
+# como está, com 2 cupons SINTÉTICOS marcados ativos na "staging", duas vezes. Tudo numa transação desfeita no fim.
+# ---------------------------------------------------------------------------------------------------------------------
+bloco="$(sed -n '/\[cupons:inicio\]/,/\[cupons:fim\]/p' supabase/carga/carga_staging.sql)"
+[ "$(grep -c 'insert into catalogo.cupons' <<<"$bloco")" = 1 ] || { echo "Bail out! trecho de cupons da carga não encontrado"; exit 1; }
+carga="$(printf '%s\n' "begin;
+insert into catalogo.lojas (id, codigo, nome) values ('00000000-0000-0000-0000-00000000c0fe', 'CARGA-C', 'Loja sintética da carga');
+create temp table s_cupons (id text, loja_id text, codigo text, tipo text, valor text, ativo text, rotulo text, vigente_de text);
+insert into s_cupons values
+  ('00000000-0000-0000-0000-0000000c0fe1', '00000000-0000-0000-0000-00000000c0fe', 'CARGA-P', 'percentual', '10', 'true', '', ''),
+  ('00000000-0000-0000-0000-0000000c0fe2', '00000000-0000-0000-0000-00000000c0fe', 'CARGA-F', 'frete', '0', 'true', '', '');
+$bloco
+select '1a|' || string_agg(codigo || '=' || ativo, ',' order by codigo) from catalogo.cupons where loja_id = '00000000-0000-0000-0000-00000000c0fe';
+$bloco
+select '2a|' || string_agg(codigo || '=' || ativo, ',' order by codigo) from catalogo.cupons where loja_id = '00000000-0000-0000-0000-00000000c0fe';
+update catalogo.cupons set categoria = 'pizza', pedido_minimo = 0, valido_ate = '2026-12-31', ativo = true where codigo = 'CARGA-P';
+$bloco
+select '3a|' || string_agg(codigo || '=' || ativo || '/' || coalesce(categoria, '-'), ',' order by codigo)
+  from catalogo.cupons where loja_id = '00000000-0000-0000-0000-00000000c0fe';
+rollback;" | docker exec -i "$NOME" psql -U postgres -X -q -At -v ON_ERROR_STOP=1 2>&1)"
+confere "carga: cupons da staging marcados ativos entram INATIVOS" "$(grep '^1a|' <<<"$carga")" "1a|CARGA-F=false,CARGA-P=false"
+confere "carga: segunda carga não ativa nada" "$(grep '^2a|' <<<"$carga")" "2a|CARGA-F=false,CARGA-P=false"
+confere "carga: nova carga não desfaz a classificação nem desativa o cupom ativado no painel" \
+  "$(grep '^3a|' <<<"$carga")" "3a|CARGA-F=false/-,CARGA-P=true/pizza"
 
 # ---------------------------------------------------------------------------------------------------------------------
 # pgTAP

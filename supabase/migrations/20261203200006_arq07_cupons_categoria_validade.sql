@@ -13,9 +13,13 @@
 --   - percentual de 1 a 99 (nenhum cupom de produto zera um item; gratuidade é do FID-01, frete grátis é o tipo 'frete');
 --   - valor fixo (e o valor do tipo 'frete') >= 0;
 --   - categoria x tipo: Pizza só 'percentual'; Bebida 'percentual' ou 'valor' (sem item grátis); Delivery 'frete' ou 'valor'.
--- Os três campos novos são OBRIGATÓRIOS para toda linha nova ou alterada (CHECK ... NOT VALID): as linhas que já existem
--- (hoje 3 na homologação, sem categoria, mínimo nem validade) não são reescritas por esta migration, e a cotação as trata
--- como CUPOM_INVALIDO até o dono preenchê-las (ADM-CUPONS). Depois disso, um VALIDATE CONSTRAINT por migration própria.
+-- Os três campos novos são OBRIGATÓRIOS para cupom ATIVO (decisão do Alfredo em 11/12, opção 1 da seção 2.4 g):
+--   check (not ativo or (categoria, pedido_minimo e valido_ate preenchidos)), criado JÁ VALIDADO (sem NOT VALID e sem
+--   migration de VALIDATE depois). Cupom inativo pode ficar sem os três campos; ativar exige os três no mesmo update.
+--   As linhas que já existem (hoje 3 na homologação, carregadas pela carga_staging.sql de 04/12, ativas, sem categoria,
+--   mínimo nem validade) são DESATIVADAS por esta migration antes do CHECK: ficam inativas até o Alfredo classificá-las
+--   no painel (ADM-CUPONS). Nada fica "ativo e inutilizável": o CHECK vale para toda linha, inclusive as antigas.
+--   A migration diz quantas desativou e quais ids (nunca o código do cupom). O site no ar lê public.cupons: não muda.
 --
 -- Pré-checagem: se alguma linha já existente violar os CHECKs validados, a migration para ANTES de mudar qualquer coisa e
 -- diz quantas e quais ids (nunca o código do cupom).
@@ -56,14 +60,31 @@ alter table catalogo.cupons
   add constraint cupons_validade_depois_do_inicio_check
       check (vigente_de is null or valido_ate is null or valido_ate >= vigente_de);
 
--- Obrigatórios para linha nova ou alterada; as antigas ficam como estão (NOT VALID) e não valem na cotação.
+-- Cupom ativo sem os três campos (as linhas que já existiam, sem classificação): desativado antes do CHECK.
+do $$
+declare
+  v_ids text;
+  v_n   integer;
+begin
+  with d as (
+    update catalogo.cupons c
+       set ativo = false
+     where c.ativo and (c.categoria is null or c.pedido_minimo is null or c.valido_ate is null)
+    returning c.id)
+  select count(*), string_agg(d.id::text, ', ' order by d.id) into v_n, v_ids from d;
+  if v_n > 0 then
+    raise notice 'ARQ-07 200006: % cupom(ns) desativado(s) até a classificação no painel (ADM-CUPONS): ids %', v_n, v_ids;
+  end if;
+end $$;
+
+-- Obrigatórios para cupom ATIVO; validado já na criação (todas as linhas, antigas e novas).
 alter table catalogo.cupons
   add constraint cupons_campos_obrigatorios_check
-      check (categoria is not null and pedido_minimo is not null and valido_ate is not null) not valid;
+      check (not ativo or (categoria is not null and pedido_minimo is not null and valido_ate is not null));
 
 comment on column catalogo.cupons.categoria is
   'ARQ-07 D13: pizza | bebida | delivery. Pizza: percentual sobre UMA pizza avulsa, a de maior valor unitário. Bebida: sobre as linhas de categoria_produto = bebida fora de combo. Delivery: só o frete.';
 comment on column catalogo.cupons.pedido_minimo is
   'ARQ-07 seção 2.4 d: subtotal de produtos (combos incluídos), sem frete e sem taxa, antes do desconto. Abaixo dele: CUPOM_PEDIDO_MINIMO.';
 comment on column catalogo.cupons.valido_ate is
-  'ARQ-07 seção 2.4 c: último dia válido, inclusive, no fuso da loja, pelo relógio do servidor (D12). Obrigatória (decisão do produto, 10/12).';
+  'ARQ-07 seção 2.4 c: último dia válido, inclusive, no fuso da loja, pelo relógio do servidor (D12). Obrigatória para cupom ativo (decisão do produto, 10/12; só ativo, 11/12).';
