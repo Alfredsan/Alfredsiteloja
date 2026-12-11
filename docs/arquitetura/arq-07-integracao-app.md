@@ -566,6 +566,13 @@ duas idas ao banco, a regra do frete e do cupom em TypeScript (contra o ADR-042)
     ativos depois da carga" (roda no `rodar-etapa4.sh`, com a staging real; **não** rodado nesta revisão).
   - **Custo aceito:** até a classificação no painel, nenhum cupom vale na cotação (`CUPOM_INVALIDO`); o ADM-CUPONS passa a
     ser pré-requisito para ter cupom na cotação.
+  - **Gate antes de ligar a cotação (pedido do Alfredo, 11/12 ~09h):**
+    - usar a **lista e a quantidade efetivamente reconciliadas no alvo** (homologação ou produção), lidas no momento, sem
+      presumir 3;
+    - **cada** cupom classificado e ativo com os três campos (categoria, pedido mínimo, validade) **ou** explicitamente
+      inativo;
+    - **nenhum** cupom ativo sem os campos (a constraint garante; a conferência confirma por `count(*)`);
+    - testar a cotação com os **dados reais da homologação**, depois da classificação.
 
 ### 2.5 Taxa de R$ 0,99 (regra de produto, decisão do Alfredo, 10/12)
 
