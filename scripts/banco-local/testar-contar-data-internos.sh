@@ -72,7 +72,10 @@ n=0; falhas=0
 ok()  { n=$((n+1)); echo "ok $n - $1"; }
 nok() { n=$((n+1)); falhas=$((falhas+1)); echo "not ok $n - $1"; [ -n "${2:-}" ] && sed 's/^/# /' <<<"$2" | tail -12; }
 tem_canario() { local c; for c in $CANARIOS; do grep -qF "$c" <<<"$1" && return 0; done; return 1; }
-py() { PYTHONUTF8=1 python -I "$@"; }
+py() {  # o Python do Windows não entende /tmp/... nem /c/... (MSYS_NO_PATHCONV=1): os caminhos vão no formato C:/...
+  local a=() x; for x in "$@"; do case "$x" in /*) a+=("$(cygpath -m "$x")");; *) a+=("$x");; esac; done
+  PYTHONUTF8=1 python -I "${a[@]}"
+}
 echo "TAP version 13"
 
 # ---- caso 1: fixture protegida pela lista fixa do commit ------------------------------------------------------------
@@ -102,7 +105,7 @@ total: 4 tabelas, 8 linhas; 4 instruções sem dados de tabela ignoradas (só no
 ! tem_canario "$SAIDA$ERR" && ok "caso 3: nenhum canário da fixture aparece na saída nem no erro" || nok "caso 3: vazou valor" "$SAIDA$ERR"
 ! grep -vE '^[a-z_][a-z0-9_$]*\.[a-z_][a-z0-9_$]*\|[0-9]+$|^total: [0-9]+ tabelas, [0-9]+ linhas; [0-9]+ instruções sem dados de tabela ignoradas \(só nomes e contagens; nenhum valor\)$' <<<"$SAIDA" | grep -q . \
   && ok "caso 3: toda linha da saída é schema.tabela|número ou o total" || nok "caso 3: linha fora do formato" "$SAIDA"
-! grep -qiE 'falsa|a1|bucket|fotos|search_path|refresh_tokens_id_seq' <<<"$SAIDA" \
+! grep -qiE 'falsa|0000|fotos|search_path|refresh_tokens_id_seq|instance_id|email' <<<"$SAIDA" \
   && ok "caso 3: nem a tabela falsa de dentro da string, nem a sequência do setval, nem ids aparecem" || nok "caso 3: apareceu algo de dentro de valores" "$SAIDA"
 
 # ---- caso 4: só leitura ----------------------------------------------------------------------------------------------

@@ -198,6 +198,8 @@ def contar(caminho):
 
 
 def main(args):
+    sys.stdout.reconfigure(encoding='utf-8', newline='\n')   # o -I ignora PYTHONUTF8: saída sempre UTF-8 e LF
+    sys.stderr.reconfigure(encoding='utf-8', newline='\n')
     real = False
     if args and args[0] == '--real':
         real, args = True, args[1:]

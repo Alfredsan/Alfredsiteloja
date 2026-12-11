@@ -749,4 +749,4 @@ Aceito pelo ChatGPT como **controle de procedimento**, com os itens do parecer:
 - `testar-ensaio-restauracao.sh`: **80/80** (eram 64), com o caso 14 (rótulo PARCIAL) e os novos do caso 11 (despejo ao
   vivo ligado, desviado e ilegível; pastas ilegíveis antes e depois e mudadas durante; container sem core, sem
   `--read-only` e com swap; e as injeções novas recusadas fora da fixture).
-- `testar-contar-data-internos.sh`: ver o PR.
+- `testar-contar-data-internos.sh`: **18/18** (sem Docker). Prova de mutação: um "contador" que imprime uma linha do arquivo reprova os casos 3 e 4.
