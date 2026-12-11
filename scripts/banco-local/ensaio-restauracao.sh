@@ -305,7 +305,7 @@ if [ -n "$MEMORIA" ]; then   # tudo conferido pelo Docker e de dentro do contain
   [ "$(docker exec "$NOME" stat -f -c %T "$DEST" 2>/dev/null | tr -d '\r ')" = tmpfs ] || parar 3 "$DEST não é tmpfs visto de dentro do container"
   case "$PGD/" in "$DEST"/*) ;; *) parar 3 "o PGDATA ($PGD) não está no tmpfs $DEST";; esac
   sw="$(swap_kb)"
-  [ "$sw" = 0 ] || parar 3 "o swap do WSL está ligado (SwapTotal=${sw:-?} kB): ponha swap=0 no .wslconfig, rode wsl --shutdown e inicie o Docker de novo (com o volume já montado)"
+  [ "$sw" = 0 ] || parar 3 "o swap do WSL está ligado (SwapTotal=${sw:-?} kB): ponha swap=0 em %USERPROFILE%\\.wslconfig (sem extensão: .wslconfig.txt não vale), rode wsl --shutdown e inicie o Docker de novo (com o volume já montado)"
   for f in $ARQS; do
     [ "$(docker exec "$NOME" sha256sum "/b/$f" 2>/dev/null | cut -c1-64)" = "$(sha "$TMPD/$f")" ] \
       || parar 3 "o container não vê a cópia de $f no volume $L (o WSL só enxerga unidades montadas antes de o Docker iniciar)"

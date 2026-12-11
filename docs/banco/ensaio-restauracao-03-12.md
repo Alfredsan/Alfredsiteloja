@@ -1,5 +1,32 @@
 # Ensaio de restauração do backup de 03/12
 
+> **Atualização de 11/12 (parecer do ChatGPT: `e157a42` e variante `1ac653c` NÃO liberados; correção no mesmo head da
+> variante, para uma auditoria só; NÃO executar):**
+> - **Sintético reconhecido por hash, não por comentário** (seção 11). O marcador `-- ENSAIO-SINTETICO-SEM-DADO-REAL`
+>   deixou de valer: qualquer um o acrescenta a um dump. Agora os *stubs* só valem se o trio de SHA-256 (`roles.sql`,
+>   `schema.sql`, `data.sql`) estiver na lista fixa `scripts/banco-local/ensaio-sinteticos.sha256`, **lida do commit**
+>   (`git show HEAD:`), não da cópia de trabalho. As fixtures são geradas pelo próprio teste, de forma determinística, e
+>   conferidas contra a lista (caso 12). Dump com o comentário acrescentado e fixture alterada em 1 byte são recusados
+>   (negativos). O rótulo "ENSAIO DE TESTE" continua, mas deixou de ser o freio.
+> - **Paginação conferida** (variante em memória): nenhum arquivo de paginação em uso **neste boot**
+>   (`Win32_PageFileUsage`), nenhum configurado e sem gerência automática. Em uso neste boot com a configuração já
+>   desligada = o Windows ainda não reiniciou: para. O último boot vai para a evidência.
+> - **Aceite do Alfredo (11/12), para o ensaio do backup de 03/12:** ele declarou ter removido o arquivo de paginação de
+>   C:, desligado a hibernação (`powercfg -h off`), posto `swap=0` no `.wslconfig` e rodado `wsl --shutdown`, e **aceita
+>   os riscos da remoção da paginação**. Notas: o arquivo de paginação só some depois de reiniciar o Windows; sem
+>   paginação, o Windows não grava despejo de falha (e falta de memória vira encerramento de programas, não paginação).
+> - **Leituras reais desta máquina, 11/12 (não a declaração):**
+>   - paginação: **desligada** (nenhum arquivo em uso desde o boot de 11/12/2026 01:02, nenhum configurado, gerência
+>     automática desligada, `PagingFiles` vazio, sem `C:\pagefile.sys`);
+>   - hibernação: **desligada** (sem `C:\hiberfil.sys`, `HibernateEnabled` = 0);
+>   - **swap do WSL: AINDA LIGADO**, `SwapTotal` = 4194304 kB lido de dentro de um container. Motivo: o arquivo foi
+>     salvo como `.wslconfig.txt`, e o WSL só lê `.wslconfig` (sem extensão). O conteúdo está certo (`[wsl2]`,
+>     `swap=0`). Falta renomear e rodar `wsl --shutdown` de novo. O roteiro pararia na etapa 3;
+>   - B: **não estava montado**. O Alfredo vai recriar o volume em NTFS; depois do aviso dele, todas as leituras são
+>     refeitas antes de qualquer execução.
+> - **Cópia na nuvem** do zip cifrado do dump: **Google Drive** (OneDrive fica só como risco fechado; ADR-066).
+> - **Testes: 49/49.**
+
 > **Atualização de 10/12, noite (escolha A do Alfredo: variante em memória implementada; NÃO auditada; NÃO executar):**
 > - **Variante em memória implementada** (`--memoria`, seção 10). Os bloqueios do `e157a42` continuam todos, no modo
 >   normal e na variante.
@@ -525,8 +552,9 @@ ENSAIO_TMP=B:/ensaio-tmp scripts/banco-local/ensaio-restauracao.sh --memoria \
 
 ### 10.3 O que a variante não resolve
 
-- **O arquivo de paginação e um eventual despejo de memória de falha ficam em C:, sem cifra.** O roteiro não os controla
-  e escreve isso no veredito. Só vale com o aceite por escrito do Alfredo, só para este ensaio.
+- ~~O arquivo de paginação e um eventual despejo de memória de falha ficam em C:, sem cifra.~~ **11/12:** a paginação
+  passou a ser conferida desligada neste boot (seção 11), e sem paginação o Windows não grava despejo de falha. Aceite
+  do Alfredo (11/12) dos riscos da remoção, só para este ensaio.
 - A leitura do export de 06/12 continua no lugar onde ele estiver. A cópia reescrita dele vai para a cópia temporária,
   em B:.
 
@@ -547,3 +575,52 @@ Tudo com o backup sintético. Os *stubs* de volume, hibernação e swap só vale
   - `ENSAIO_DOCKER_DADOS` e `icacls` que falha também param na variante.
 - **Sem teste automático:** o B: em FAT32 (a ACL falha fechada, já testada) e a unidade que o container não enxerga (o
   hash na etapa 3 cobre esse caso; simulá-lo exigiria desmontar uma unidade com o Docker ligado).
+
+## 11. Sintético por hash e paginação conferida (11/12, parecer do ChatGPT; NÃO auditado; NÃO executar)
+
+### 11.1 Por que o marcador caiu
+
+O `sintetico()` do `e157a42` confiava na 1ª linha dos três arquivos (`-- ENSAIO-SINTETICO-SEM-DADO-REAL`). Um
+comentário é editável: acrescentado a um dump real, ele liberava os *stubs* de disco, ACL, volume, hibernação e swap. O
+rótulo "ENSAIO DE TESTE" no fim era o único freio.
+
+### 11.2 Como ficou
+
+- **Lista fixa e versionada:** `scripts/banco-local/ensaio-sinteticos.sha256`, uma linha por fixture:
+  `<sha roles.sql> <sha schema.sql> <sha data.sql> <nome>`. Hoje são 4: `base`, `caso2-hash-trocado`,
+  `caso3-sem-versao` e `caso4-constraint`.
+- **O roteiro lê a lista do commit** (`git show HEAD:…`), não da cópia de trabalho: mudar a lista sem commit não libera
+  nada. Mudar a lista com commit fica no histórico e passa pela revisão do PR.
+- **O trio precisa bater inteiro** com uma linha da lista. Com o 4º arquivo (`schema-supabase-internos.sql`) na pasta, o
+  backup não é sintético (as fixtures não o têm).
+- **Depois da cópia** (etapa 1), o trio da cópia temporária é conferido de novo com o da lista: se o arquivo mudar entre
+  a etapa 0 e a cópia, para.
+- **Fixtures determinísticas:** geradas pelo `testar-ensaio-restauracao.sh` a partir de `supabase/seed.sql` e de três
+  migrations, com o fim de linha normalizado (o checkout do Windows traz CRLF), sem data, caminho ou nada da máquina.
+  `testar-ensaio-restauracao.sh --hashes` imprime a lista (sem Docker); duas rodadas deram o mesmo resultado byte a byte.
+  Se o seed ou as migrations mudarem, o caso 12 reprova até a lista ser revisada e commitada.
+
+### 11.3 Paginação (variante em memória)
+
+- `Win32_PageFileUsage` vazio: nenhum arquivo de paginação **em uso neste boot**. É isso que prova o reinício: o
+  arquivo só sai de uso depois de reiniciar.
+- `Win32_PageFileSetting` vazio, `AutomaticManagedPagefile` = falso e `PagingFiles` vazio no registro: nada volta no
+  próximo boot.
+- Qualquer outra resposta, ou nenhuma resposta (sem `powershell.exe`, erro de CIM): para na etapa 0 (falha fechada).
+- O último boot é gravado em `variante-memoria.txt` e no veredito.
+- *Stub* de teste: `ENSAIO_PAGINACAO_CMD`, só com backup da lista fixa.
+
+### 11.4 Testes: 49/49
+
+- **Caso 12:** as 4 fixtures geradas batem com a lista do commit, e a lista não tem mudança local.
+- **Negativos novos** (param na etapa 0, sem copiar nada e sem sobra):
+  - dump fora da lista com `ENSAIO_DISCO_CMD`;
+  - **dump com o antigo comentário de marcador acrescentado** nos três arquivos;
+  - **fixture `base` alterada em 1 byte** (o teste confere que a diferença é de exatamente 1 byte);
+  - `ENSAIO_ICACLS` com backup fora da lista;
+  - na variante: os stubs com o comentário acrescentado, `ENSAIO_PAGINACAO_CMD` fora da lista e paginação "desligada
+    na configuração mas ainda em uso" (Windows sem reiniciar).
+- Os negativos que já existiam continuam (seções 7 e 10.4), agora com "backup fora da lista fixa" no lugar de "backup
+  sem o marcador".
+- **Sem teste automático:** a lista mudada na cópia de trabalho (o caso 12 só confere que não há mudança local; o
+  roteiro lê do commit).
