@@ -55,9 +55,23 @@
 #     ("(Nenhum)") e sem DedicatedDumpFile; nenhuma configuração de LocalDumps do Windows Error Reporting (nem na visão de
 #     32 bits). Qualquer destino configurado é recusado, mesmo em volume do VeraCrypt (o volume não está montado no
 #     boot). Não deu para ler = para. DumpFile e MinidumpDir vão para a evidência;
+#   - despejo AO VIVO do kernel (parecer do ChatGPT, 11/12; Microsoft Learn, "WER Settings", seções FullLiveKernelReports
+#     e LiveKernelReports): o Windows 10 1803 e depois desliga o recurso com FullLiveReportsMax = 0 em
+#     HKLM\SYSTEM\CurrentControlSet\Control\CrashControl\FullLiveKernelReports; sem a chave, o padrão é 1 (LIGADO). O
+#     roteiro exige FullLiveReportsMax = 0 (REG_DWORD), LiveKernelReportsPath não definido (sem desvio da pasta) e build
+#     >= 17134. Sem isso, para. Antes (etapa 0) e depois (na limpeza), lista SÓ nomes e tamanhos de
+#     %SystemRoot%\LiveKernelReports e de %LOCALAPPDATA%\Microsoft\Windows\TaskManager\LiveKernelDumps (os despejos ao vivo
+#     pedidos pelo Gerenciador de Tarefas, que a documentação não diz se obedecem ao FullLiveReportsMax). Não deu para ler
+#     (a pasta do Windows pede administrador) = para. Qualquer mudança entre antes e depois = saída 3;
+#   - container (11/12): --ulimit core=0 (e core_pattern sem pipe, porque com pipe o kernel ignora o limite), --read-only
+#     (raiz só leitura; escrevem só os tmpfs de PGDATA, /var/run/postgresql e /tmp) e --memory-swap igual a --memory (sem
+#     swap do container). Tudo conferido pelo docker inspect e de dentro do container, antes de restaurar;
 #   SÓ PARA TESTE, e só com o backup sintético: ENSAIO_VOLUME_CMD (imprime o dispositivo do Windows da unidade),
 #   ENSAIO_HIBERNACAO_CMD (imprime 1 = ligada), ENSAIO_PAGINACAO_CMD (imprime 0 = desligada), ENSAIO_DESPEJO_CMD
-#   (imprime 0 = desligado) e ENSAIO_SWAP_CMD (imprime o SwapTotal em kB).
+#   (imprime 0 = desligado), ENSAIO_DESPEJO_VIVO_CMD (imprime 0 = desligado), ENSAIO_LKR_CMD (imprime as linhas
+#   nome|tamanho das pastas de despejo ao vivo; saída diferente de 0 = não leu), ENSAIO_SWAP_CMD (imprime o SwapTotal em kB)
+#   e ENSAIO_SEM_CONTROLE=core|ro|swap (sobe o container SEM aquele controle, para o teste negativo provar que a
+#   conferência pelo Docker para o ensaio).
 #
 # Lista de hashes da época (etapa 1): um arquivo da pasta do backup com sha256/hashes/checksum no nome ou, se não houver,
 # o MANIFEST.txt (11/12), desde que traga linhas de hash; só as linhas com um SHA-256 contam (o texto do manifesto não).
@@ -72,7 +86,9 @@ NOME="ensaio-0312-$$"; VOL="$NOME-dados"
 BASE_TMP="${ENSAIO_TMP:-${TMPDIR:-/tmp}}"
 CONF_REC="$RAIZ/scripts/banco-local/ensaio-reconciliacao.conf"
 CONF_ESP="${ENSAIO_DIFERENCAS:-$RAIZ/scripts/banco-local/ensaio-diferencas-esperadas.conf}"
-TMPD=""; SUBIU=""; TESTE=""; INTEGRIDADE="validada pela lista da época"
+TMPD=""; SUBIU=""; TESTE=""; INTEGRIDADE="validada pela lista da época"; LKR_ANTES=""; LKR_OK=""
+# O ensaio NÃO restaura o data-supabase-internos.sql (dados dos schemas internos do Supabase): todo relatório diz isso.
+PARCIAL="restauração PARCIAL: não cobre data-supabase-internos.sql"
 
 limpar() {
   if [ -n "$SUBIU" ]; then docker rm -f -v "$NOME" >/dev/null 2>&1; docker volume rm -f "$VOL" >/dev/null 2>&1; fi
@@ -85,6 +101,15 @@ limpar() {
   [ -n "$TMPD" ] && [ -e "$TMPD" ] && sobra="$sobra cópia temporária"
   if [ -n "$sobra" ]; then echo "LIMPEZA: SOBROU $sobra. Ensaio reprovado até conferir."; exit 3; fi
   echo "limpeza: container, volume e cópia temporária apagados (conferido)."
+  if [ -n "$LKR_OK" ]; then   # despejo ao vivo: as pastas têm de estar iguais às de antes (só nomes e tamanhos)
+    local depois; depois="$(lkr_meta)" || { echo "DESPEJO AO VIVO: não deu para ler as pastas depois do ensaio. Ensaio reprovado até conferir."; exit 3; }
+    [ -d "$EVID" ] && printf '%s\n' "$depois" > "$EVID/despejo-vivo-depois.txt"
+    if [ "$depois" != "$LKR_ANTES" ]; then
+      echo "DESPEJO AO VIVO: as pastas mudaram durante o ensaio (antes: $(wc -l <<<"$LKR_ANTES") linhas; depois: $(wc -l <<<"$depois")). Ensaio reprovado até conferir."
+      exit 3
+    fi
+    echo "despejo ao vivo: pastas iguais antes e depois (só nomes e tamanhos, conferido)."
+  fi
 }
 trap limpar EXIT
 trap 'exit 130' INT TERM HUP   # Ctrl+C, fechar o terminal: o trap EXIT roda. kill -9 e queda de energia: não (etapa 0).
@@ -168,6 +193,20 @@ despejo_destinos() {  # DumpFile e MinidumpDir (só para a evidência; não deci
   [ -n "${ENSAIO_DESPEJO_CMD:-}" ] && { echo "stub de teste"; return 0; }
   powershell.exe -NoProfile -NonInteractive -Command "\$c = Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\CrashControl'; \"DumpFile=[\$(\$c.DumpFile)]; MinidumpDir=[\$(\$c.MinidumpDir)]\"" 2>/dev/null | tr -d '\r'
 }
+despejo_vivo() {  # imprime 0 se o despejo ao vivo do kernel está desligado como a Microsoft documenta; senão, o que achou
+  if [ -n "${ENSAIO_DESPEJO_VIVO_CMD:-}" ]; then "$ENSAIO_DESPEJO_VIVO_CMD"; return; fi
+  command -v powershell.exe >/dev/null 2>&1 || { echo "sem powershell.exe para conferir"; return; }
+  powershell.exe -NoProfile -NonInteractive -Command "\$ErrorActionPreference = 'Stop'; \$k = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\CrashControl'; \$m = \$null; if (Test-Path \"\$k\\FullLiveKernelReports\") { \$m = (Get-ItemProperty \"\$k\\FullLiveKernelReports\").FullLiveReportsMax }; \$p = ''; if (Test-Path \"\$k\\LiveKernelReports\") { \$p = [string](Get-ItemProperty \"\$k\\LiveKernelReports\").LiveKernelReportsPath }; \$b = [Environment]::OSVersion.Version.Build; if ((\$m -is [int]) -and \$m -eq 0 -and \$p -eq '' -and \$b -ge 17134) { '0' } else { \"FullLiveReportsMax=\$(if (\$null -eq \$m) { 'ausente (padrao 1 = ligado)' } else { \$m }); LiveKernelReportsPath=[\$p]; build=\$b\" }" 2>/dev/null | tr -d '\r'
+}
+lkr_meta() {  # imprime, ordenado, nome|tamanho (ou nome|dir) de cada item das duas pastas de despejo ao vivo; falha se não ler
+  if [ -n "${ENSAIO_LKR_CMD:-}" ]; then "$ENSAIO_LKR_CMD"; return; fi
+  command -v powershell.exe >/dev/null 2>&1 || return 1
+  local saida
+  saida="$(powershell.exe -NoProfile -NonInteractive -Command "\$ErrorActionPreference = 'Stop'; foreach (\$par in @(@('LKR', (Join-Path \$env:SystemRoot 'LiveKernelReports')), @('TM', (Join-Path \$env:LOCALAPPDATA 'Microsoft\\Windows\\TaskManager\\LiveKernelDumps')))) { \$r = \$par[1]; if (Test-Path -LiteralPath \$r) { \$par[0] + '|dir'; Get-ChildItem -LiteralPath \$r -Recurse -Force | ForEach-Object { \$par[0] + \$_.FullName.Substring(\$r.Length) + '|' + \$(if (\$_.PSIsContainer) { 'dir' } else { \$_.Length }) } } else { \$par[0] + '|ausente' } }" 2>/dev/null)" || return 1
+  saida="$(tr -d '\r' <<<"$saida" | LC_ALL=C sort)"
+  grep -q '^LKR|' <<<"$saida" && grep -q '^TM|' <<<"$saida" || return 1
+  printf '%s\n' "$saida"
+}
 boot() {  # data e hora do último boot do Windows (para a evidência)
   command -v powershell.exe >/dev/null 2>&1 || return 0
   powershell.exe -NoProfile -NonInteractive -Command "(Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToString('dd/MM/yyyy HH:mm')" 2>/dev/null | tr -d '\r'
@@ -181,8 +220,8 @@ swap_kb() {  # SwapTotal da máquina virtual do Docker (WSL2), lido de dentro do
 [ -d "$BACKUP" ] || parar 0 "a pasta do backup não existe"
 [ -z "${ENSAIO_DOCKER_DADOS:-}" ] || parar 0 "ENSAIO_DOCKER_DADOS não é aceita: o local dos dados do Docker é conferido pelo próprio Docker"
 if sintetico; then TESTE=1
-elif [ -n "${ENSAIO_DISCO_CMD:-}${ENSAIO_ICACLS:-}${ENSAIO_VOLUME_CMD:-}${ENSAIO_HIBERNACAO_CMD:-}${ENSAIO_PAGINACAO_CMD:-}${ENSAIO_DESPEJO_CMD:-}${ENSAIO_SWAP_CMD:-}" ]; then
-  parar 0 "ENSAIO_DISCO_CMD/ENSAIO_ICACLS/ENSAIO_VOLUME_CMD/ENSAIO_HIBERNACAO_CMD/ENSAIO_PAGINACAO_CMD/ENSAIO_DESPEJO_CMD/ENSAIO_SWAP_CMD só valem com o backup sintético dos testes (trio de SHA-256 na lista fixa $LISTA_SINT do commit); este backup não é o sintético"
+elif [ -n "${ENSAIO_DISCO_CMD:-}${ENSAIO_ICACLS:-}${ENSAIO_VOLUME_CMD:-}${ENSAIO_HIBERNACAO_CMD:-}${ENSAIO_PAGINACAO_CMD:-}${ENSAIO_DESPEJO_CMD:-}${ENSAIO_DESPEJO_VIVO_CMD:-}${ENSAIO_LKR_CMD:-}${ENSAIO_SWAP_CMD:-}${ENSAIO_SEM_CONTROLE:-}" ]; then
+  parar 0 "ENSAIO_DISCO_CMD/ENSAIO_ICACLS/ENSAIO_VOLUME_CMD/ENSAIO_HIBERNACAO_CMD/ENSAIO_PAGINACAO_CMD/ENSAIO_DESPEJO_CMD/ENSAIO_DESPEJO_VIVO_CMD/ENSAIO_LKR_CMD/ENSAIO_SWAP_CMD/ENSAIO_SEM_CONTROLE só valem com o backup sintético dos testes (trio de SHA-256 na lista fixa $LISTA_SINT do commit); este backup não é o sintético"
 fi
 docker version >/dev/null 2>&1 || parar 0 "o Docker não está rodando"
 DOCKER_DADOS="$(dados_docker)" || parar 0 "local dos dados do Docker não confirmado: $DOCKER_DADOS"
@@ -208,6 +247,10 @@ if [ -n "$MEMORIA" ]; then
   dp="$(despejo)"
   [ "$dp" = 0 ] || parar 0 "o Windows pode gravar despejo de memória (${dp:-não deu para conferir}): ponha \"Gravar informações de depuração\" em (Nenhum), sem arquivo de despejo dedicado, e tire a configuração LocalDumps do Windows Error Reporting; um destino no VeraCrypt também não vale (o volume não está montado no boot)"
   DESTINOS="$(despejo_destinos)"
+  dv="$(despejo_vivo)"
+  [ "$dv" = 0 ] || parar 0 "o despejo AO VIVO do kernel não está desligado (${dv:-não deu para conferir}). Controle documentado pela Microsoft (WER Settings): como administrador, crie HKLM\\SYSTEM\\CurrentControlSet\\Control\\CrashControl\\FullLiveKernelReports com FullLiveReportsMax (REG_DWORD) = 0 (Windows 10 1803 e depois), sem LiveKernelReportsPath, e não use \"Criar arquivo de despejo de memória do kernel ao vivo\" do Gerenciador de Tarefas durante o ensaio"
+  LKR_ANTES="$(lkr_meta)" || parar 0 "não deu para ler os nomes e tamanhos em %SystemRoot%\\LiveKernelReports e na pasta LiveKernelDumps do Gerenciador de Tarefas (a do Windows pede administrador): rode o ensaio num terminal de administrador ou pare"
+  LKR_OK=1
   BOOT="$(boot)"
 else
 for alvo in "$BASE_TMP|cópia temporária" "$DOCKER_DADOS|dados do Docker (volume do Postgres)"; do
@@ -230,7 +273,9 @@ case "$(cd "$EVID" && pwd)/" in "$RAIZ"/*) parar 0 "a pasta de evidência não p
 msg="$(so_do_usuario "$EVID")" || parar 0 "evidência sem acesso restrito conferido: $msg"
 if [ -n "$MEMORIA" ]; then
   { echo "variante em memória: backup, cópia temporária e evidência em $L, volume $VOLUME"
+    echo "despejo ao vivo desligado (FullLiveReportsMax=0, sem LiveKernelReportsPath); pastas LiveKernelReports e LiveKernelDumps: $(wc -l <<<"$LKR_ANTES") linhas antes (só nomes e tamanhos, em despejo-vivo-antes.txt), conferidas de novo na limpeza"
     echo "hibernação desligada (conferida); paginação desligada, nenhum arquivo em uso desde o boot de ${BOOT:-?} (conferida); despejo de memória desligado (CrashDumpEnabled=0, sem arquivo dedicado, sem LocalDumps; ${DESTINOS:-destinos não lidos}); swap do WSL conferido na etapa 3, antes de restaurar"; } | tee "$EVID/variante-memoria.txt"
+  printf '%s\n' "$LKR_ANTES" > "$EVID/despejo-vivo-antes.txt"
   echo "== 0. variante em memória: volume $L ($VOLUME$([ -z "$TESTE" ] && echo ", NTFS")), hibernação e paginação desligadas, cópia temporária e evidência só do usuário (ACL conferida), nenhum resto de ensaio anterior$([ -n "$TESTE" ] && echo "; BACKUP SINTÉTICO: ensaio de teste")"
 else
 echo "== 0. disco cifrado (cópia temporária e dados do Docker em $(janelas "$DOCKER_DADOS")), cópia temporária e evidência só do usuário (ACL conferida), nenhum resto de ensaio anterior$([ -n "$TESTE" ] && echo "; BACKUP SINTÉTICO: ensaio de teste")"
@@ -292,9 +337,18 @@ if [ -n "$MEMORIA" ]; then   # PGDATA em tmpfs no lugar do volume que a imagem d
   docker image inspect "postgres:$MAJOR" >/dev/null 2>&1 || docker pull -q "postgres:$MAJOR" >/dev/null 2>&1 || parar 3 "não baixou a imagem postgres:$MAJOR"
   DEST="$(docker image inspect -f '{{range $k, $v := .Config.Volumes}}{{$k}} {{end}}' "postgres:$MAJOR" 2>/dev/null | tr -d '\r' | xargs)"
   case "$DEST" in /var/lib/postgresql|/var/lib/postgresql/data) ;; *) parar 3 "a imagem postgres:$MAJOR declara volumes inesperados (${DEST:-nenhum})";; esac
+  MEMC="${ENSAIO_MEMORIA_TAM:-3g}"
+  CTL=(--ulimit core=0 --read-only --memory "$MEMC" --memory-swap "$MEMC")   # 11/12: sem core, raiz só leitura, sem swap
+  case "${ENSAIO_SEM_CONTROLE:-}" in   # só com o backup sintético (etapa 0): prova que a conferência pelo Docker para
+    core) CTL=(--read-only --memory "$MEMC" --memory-swap "$MEMC");;
+    ro)   CTL=(--ulimit core=0 --memory "$MEMC" --memory-swap "$MEMC");;
+    swap) CTL=(--ulimit core=0 --read-only --memory "$MEMC" --memory-swap -1);;
+    "") ;; *) parar 3 "ENSAIO_SEM_CONTROLE desconhecido";;
+  esac
   SUBIU=1
-  docker run -d --name "$NOME" --network none --log-driver none \
+  docker run -d --name "$NOME" --network none --log-driver none "${CTL[@]}" \
     --tmpfs "$DEST:rw,size=${ENSAIO_TMPFS_TAM:-1g},mode=0700" -e PGDATA="$DEST" \
+    --tmpfs /var/run/postgresql:rw,size=16m --tmpfs /tmp:rw,size=64m \
     -e POSTGRES_PASSWORD="$SENHA" -v "$TMPD_W:/b:ro" "postgres:$MAJOR" >/dev/null 2>&1 || parar 3 "não subiu o postgres:$MAJOR"
 else
   SUBIU=1
@@ -319,6 +373,22 @@ if [ -n "$MEMORIA" ]; then   # tudo conferido pelo Docker e de dentro do contain
   case " $MONT" in *" volume|"*) parar 3 "há volume do Docker no container ($MONT): o dado iria para o docker_data.vhdx";; esac
   [ "$(docker exec "$NOME" stat -f -c %T "$DEST" 2>/dev/null | tr -d '\r ')" = tmpfs ] || parar 3 "$DEST não é tmpfs visto de dentro do container"
   case "$PGD/" in "$DEST"/*) ;; *) parar 3 "o PGDATA ($PGD) não está no tmpfs $DEST";; esac
+  [ "$(docker inspect -f '{{range .HostConfig.Ulimits}}{{.Name}}={{.Soft}}:{{.Hard}} {{end}}' "$NOME" 2>/dev/null | tr -d '\r')" = "core=0:0 " ] \
+    || parar 3 "o container não tem --ulimit core=0 (docker inspect)"
+  [ "$(docker exec "$NOME" awk '/^Max core file size/ {print $5 ":" $6}' /proc/1/limits 2>/dev/null | tr -d '\r ')" = "0:0" ] \
+    || parar 3 "o limite de core dentro do container não é 0 (/proc/1/limits)"
+  case "$(docker exec "$NOME" cat /proc/sys/kernel/core_pattern 2>/dev/null | tr -d '\r')" in
+    ""|"|"*) parar 3 "o core_pattern da máquina virtual é vazio ou um pipe (com pipe o kernel ignora o ulimit core=0)";; esac
+  [ "$(docker inspect -f '{{.HostConfig.ReadonlyRootfs}}' "$NOME" 2>/dev/null | tr -d '\r')" = true ] \
+    || parar 3 "a raiz do container não é só leitura (--read-only, docker inspect)"
+  docker exec "$NOME" sh -c ': > /ensaio-escrita' >/dev/null 2>&1 && parar 3 "deu para escrever na raiz do container (a camada gravável receberia dado)"
+  for d in /var/run/postgresql /tmp; do
+    docker inspect -f '{{range $k, $v := .HostConfig.Tmpfs}}{{$k}}{{"\n"}}{{end}}' "$NOME" 2>/dev/null | tr -d '\r' | grep -qxF "$d" \
+      || parar 3 "o docker inspect não mostra tmpfs em $d"
+  done
+  mm="$(docker inspect -f '{{.HostConfig.Memory}}|{{.HostConfig.MemorySwap}}' "$NOME" 2>/dev/null | tr -d '\r')"
+  [[ "$mm" =~ ^([1-9][0-9]*)\|([0-9-]+)$ ]] && [ "${BASH_REMATCH[1]}" = "${BASH_REMATCH[2]}" ] \
+    || parar 3 "o container pode usar swap (--memory-swap diferente de --memory: $mm)"
   sw="$(swap_kb)"
   [ "$sw" = 0 ] || parar 3 "o swap do WSL está ligado (SwapTotal=${sw:-?} kB): ponha swap=0 em %USERPROFILE%\\.wslconfig (sem extensão: .wslconfig.txt não vale), rode wsl --shutdown e inicie o Docker de novo (com o volume já montado)"
   for f in $ARQS; do
@@ -326,7 +396,8 @@ if [ -n "$MEMORIA" ]; then   # tudo conferido pelo Docker e de dentro do contain
       || parar 3 "o container não vê a cópia de $f no volume $L (o WSL só enxerga unidades montadas antes de o Docker iniciar)"
   done
   echo "tmpfs em $DEST (docker inspect e stat -f), PGDATA $PGD, log do container: none, SwapTotal 0 kB, cópia vista pelo container (hash)" | tee -a "$EVID/variante-memoria.txt"
-  echo "== 3. container $NOME: Postgres $LOCAL, sem rede, sem porta publicada, PGDATA em tmpfs, sem volume, log desligado, swap 0"
+  echo "container: ulimit core=0 (docker inspect e /proc/1/limits; core_pattern sem pipe), raiz só leitura (docker inspect e escrita recusada), tmpfs em /var/run/postgresql e /tmp, --memory-swap = --memory ($mm)" | tee -a "$EVID/variante-memoria.txt"
+  echo "== 3. container $NOME: Postgres $LOCAL, sem rede, sem porta publicada, PGDATA em tmpfs, sem volume, log desligado, swap 0, sem core, raiz só leitura"
 else
   MONT="$(docker inspect -f '{{range .Mounts}}{{.Type}}|{{.Name}}|{{.Destination}} {{end}}' "$NOME" 2>/dev/null)"
   case " $MONT" in *" volume|$VOL|/var/lib/postgresql/data "*) ;; *) parar 3 "o volume $VOL não está montado onde se espera (conferido pelo docker inspect)";; esac
@@ -487,10 +558,11 @@ SQL
 fi
 
 echo "integridade histórica do backup: $INTEGRIDADE" | tee "$EVID/veredito.txt"
+echo "$PARCIAL (os dados dos schemas internos do Supabase, como auth, não são restaurados nem contados por este roteiro)" | tee -a "$EVID/veredito.txt"
 echo "evidência RESTRITA: hash de campo de baixa entropia (nomes de bairro, taxas, preços) não é anonimização; dá para confirmar um palpite recalculando o hash. Não tratar como livre de informação inferível." | tee -a "$EVID/veredito.txt"
 [ -n "$MEMORIA" ] && echo "variante em memória: paginação desligada e conferida (nenhum arquivo de paginação em uso desde o boot de ${BOOT:-?}); sem paginação, o Windows não grava despejo de falha. Aceite do Alfredo (11/12) dos riscos de remover a paginação." | tee -a "$EVID/veredito.txt"
 if [ -n "$TESTE" ]; then
-  echo "== ENSAIO DE TESTE (conferência de disco substituída): não vale como ensaio do backup. Evidência em $EVID" | tee -a "$EVID/veredito.txt"
+  echo "== ENSAIO DE TESTE (conferência de disco substituída; $PARCIAL): não vale como ensaio do backup. Evidência em $EVID" | tee -a "$EVID/veredito.txt"
 else
-  echo "== ENSAIO APROVADO: restaurado sem erro, contado e inventariado. Evidência (só nomes, contagens e hashes) em $EVID" | tee -a "$EVID/veredito.txt"
+  echo "== ENSAIO APROVADO ($PARCIAL): restaurado sem erro, contado e inventariado. Evidência (só nomes, contagens e hashes) em $EVID" | tee -a "$EVID/veredito.txt"
 fi

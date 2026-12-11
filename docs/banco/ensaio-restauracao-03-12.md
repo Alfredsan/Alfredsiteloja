@@ -1,5 +1,10 @@
 # Ensaio de restauração do backup de 03/12
 
+> **Atualização de 11/12, ~06h30 (parecer do ChatGPT: `91cc524` NÃO liberado; decisão [B] do Alfredo; NÃO executar):**
+> despejo AO VIVO do kernel conferido (e as pastas dele antes e depois, só nomes e tamanhos), container sem core dump,
+> com raiz só leitura e sem swap, limite do `CODEOWNERS` registrado, contador do `data-supabase-internos.sql` (só nomes
+> e contagens; NÃO rodado no arquivo real) e rótulo "restauração PARCIAL". Detalhes na seção 13.
+>
 > **Atualização de 11/12, manhã (parecer do ChatGPT: `a05fdde` NÃO liberado; NÃO executar):** despejo de memória do
 > Windows conferido, aceite digitado removido (falha fechada), `CODEOWNERS` e número de trios fixado, e o roteiro lê o
 > `MANIFEST.txt`. Detalhes na seção 12.
@@ -661,3 +666,87 @@ Parecer do ChatGPT sobre `a05fdde`: não liberado. Correções, todas com teste 
    **Os hashes dos arquivos reais não foram calculados** (seria ler `data.sql`). Rodar o ensaio assim é decisão do
    ChatGPT e do Alfredo.
 
+## 13. Despejo ao vivo, controles do container, CODEOWNERS e data-supabase-internos.sql (11/12, ~06h30; NÃO auditado; NÃO executar)
+
+Parecer do ChatGPT sobre o `91cc524` (NÃO liberado) e decisão [B] do Alfredo. **O ensaio e o inventário de produção
+continuam sem execução**; nada aqui rodou com o backup real.
+
+### 13.1 Despejo AO VIVO do kernel (variante em memória, etapa 0)
+
+- **Fonte:** Microsoft Learn, "WER Settings" (Win32, atualizada em 15/04/2025), seções `FullLiveKernelReports` e
+  `LiveKernelReports`, sob `HKLM\SYSTEM\CurrentControlSet\Control\CrashControl` (Windows 10 1703 e depois):
+  - `FullLiveReportsMax` (REG_DWORD): "The maximum number of full live dumps that may be on disk at any given time. The
+    default is 1. On Windows 10 1803, Windows Server 2019, and later, setting this value to zero (0) will disable the
+    live dump feature.";
+  - `LiveKernelReportsPath` (REG_SZ): pasta desviada; "The default location is %systemroot%\LiveKernelReports".
+  - E "Generate Live Kernel Dumps Using Task Manager" (atualizada em 07/11/2025): o Gerenciador de Tarefas cria, como
+    administrador, despejo ao vivo do kernel (inclusive com páginas do hipervisor e de usuário), salvo por padrão em
+    `%LocalAppData%\Microsoft\Windows\TaskManager\LiveKernelDumps`. A página **não** diz se o `FullLiveReportsMax`
+    vale para esses, nem traz um jeito de desligá-los.
+- **O que o roteiro exige:** `FullLiveReportsMax = 0` (REG_DWORD), `LiveKernelReportsPath` não definido e build
+  >= 17134 (1803). Sem a chave, o padrão é 1 (ligado) e o roteiro **para**. Não deu para ler = para.
+- **Controle documentado (para o Alfredo, como administrador, antes do ensaio):** criar
+  `HKLM\SYSTEM\CurrentControlSet\Control\CrashControl\FullLiveKernelReports` com `FullLiveReportsMax` = 0 (REG_DWORD), sem
+  `LiveKernelReportsPath`, e **não** usar "Criar arquivo de despejo de memória do kernel ao vivo" do Gerenciador de
+  Tarefas durante o ensaio (procedimento: não há chave documentada que o desligue).
+- **Antes e depois (só metadados):** na etapa 0 e de novo na limpeza, o roteiro lista **nomes e tamanhos** de
+  `%SystemRoot%\LiveKernelReports` e da `LiveKernelDumps` do Gerenciador de Tarefas (`despejo-vivo-antes.txt` e
+  `-depois.txt` na evidência). Não deu para ler (antes ou depois) = para; qualquer mudança = saída 3.
+- **Nesta máquina (leitura de 11/12, só metadados, sem administrador):** a chave `FullLiveKernelReports` **não existe**
+  (padrão 1: despejo ao vivo **ligado**); `LiveKernelReports` existe só com `DeleteLiveMiniDumps = 0`, sem
+  `LiveKernelReportsPath`; a pasta `C:\Windows\LiveKernelReports` **não é legível** sem administrador
+  (`UnauthorizedAccessException`); a `LiveKernelDumps` do Gerenciador de Tarefas não existe; build 26300. **Hoje o
+  roteiro pararia na etapa 0** (como pedido). Para o ensaio: chave criada pelo Alfredo e o roteiro rodado num terminal
+  de administrador (ou parar).
+
+### 13.2 Container (variante em memória, etapa 3, antes de restaurar)
+
+- `--ulimit core=0`, conferido pelo `docker inspect` (`core=0:0`) e por `/proc/1/limits` dentro do container. O
+  `core_pattern` da máquina virtual precisa ser arquivo (hoje `core`), não pipe: com pipe, o kernel ignora o limite.
+- `--read-only`: raiz do container só leitura, conferida pelo `docker inspect` (`ReadonlyRootfs`) e por uma escrita na
+  raiz, que tem de falhar. Escrevem só os tmpfs: PGDATA, `/var/run/postgresql` (16 MB) e `/tmp` (64 MB). Assim a camada
+  gravável do container (no `docker_data.vhdx`) não recebe dado.
+- `--memory-swap` igual a `--memory` (padrão 3 GB, `ENSAIO_MEMORIA_TAM`): sem swap do container, conferido pelo
+  `docker inspect`. O swap do WSL continua conferido (SwapTotal 0).
+- **Negativos** (só com a fixture, por `ENSAIO_SEM_CONTROLE=core|ro|swap`, que sobe o container sem aquele controle):
+  cada um para na etapa 3, antes de restaurar. A variável com backup fora da lista é recusada na etapa 0.
+
+### 13.3 CODEOWNERS: controle de procedimento (registrado também no ADR-066)
+
+Aceito pelo ChatGPT como **controle de procedimento**, com os itens do parecer:
+- **(a)** cada revisão confere o **commit** e os **hashes concretos** da lista (`ensaio-sinteticos.sha256` e
+  `data-internos-sinteticos.sha256`) contra as fixtures geradas pelo teste (`--hashes`);
+- **(b)** o `CODEOWNERS` **não protege** contra uma alteração combinada da lista e do gerador das fixtures no mesmo PR:
+  quem muda os dois faz o teste passar. Só a revisão humana do diff pega isso;
+- **(c)** sem proteção de branch com "Require review from Code Owners", ele só **pede** revisão; o PR é aberto na conta
+  do próprio dono, e o merge continua sendo do Alfredo.
+
+### 13.4 data-supabase-internos.sql (decisão [B] do Alfredo)
+
+- O ensaio **não restaura** esse arquivo. Todo relatório diz **"restauração PARCIAL: não cobre
+  data-supabase-internos.sql"** (no `veredito.txt` e na linha final, nas duas variantes; caso 14 dos testes).
+- `scripts/banco-local/contar-data-internos.py`: lê o arquivo **só em leitura** (`rb`, em fluxo), não copia nem grava
+  nada, e imprime **apenas** `schema.tabela|linhas` e uma linha de total. Conta as tuplas dos `INSERT ... VALUES` e as
+  linhas dos `COPY ... FROM stdin`; ignora `SET`, `setval` e as linhas `\restrict`/`\connect` sem imprimir nada delas.
+  Falha fechada (saída 3, sem contagem) com aspas abertas, `COPY` sem `\.`, `INSERT` sem `VALUES` ou texto que não é
+  UTF-8. Sem `--real`, só aceita a fixture cujo SHA-256 está em `scripts/banco-local/data-internos-sinteticos.sha256`
+  (do commit).
+- Testes (`scripts/banco-local/testar-contar-data-internos.sh`, sem Docker): fixture sintética determinística protegida
+  pela lista; saída exata; **negativo**: nenhum canário (e-mails, tokens, códigos, o valor do `setval`, o `\restrict`) na
+  saída nem no erro, e toda linha é nome|número; só leitura (hash e data da fixture iguais, nenhuma pasta ganha arquivo,
+  o código não escreve nem usa rede); fora da lista sem `--real` é recusado; quatro casos de falha fechada; `CODEOWNERS`.
+- **NÃO foi rodado no arquivo real.** Espera o parecer do ChatGPT e um novo OK do Alfredo.
+
+### 13.5 Antes do ensaio (registrado)
+
+1. Reiniciar o Windows (a paginação só sai de uso depois de reiniciar).
+2. Montar o volume B: (VeraCrypt, NTFS) **antes** de iniciar o Docker Desktop (o WSL só enxerga unidades montadas antes).
+3. Reler tudo: este documento, o roteiro e os testes no head liberado, e as leituras da máquina (hibernação, paginação,
+   despejo, despejo ao vivo, swap do WSL).
+
+### 13.6 Testes
+
+- `testar-ensaio-restauracao.sh`: **80/80** (eram 64), com o caso 14 (rótulo PARCIAL) e os novos do caso 11 (despejo ao
+  vivo ligado, desviado e ilegível; pastas ilegíveis antes e depois e mudadas durante; container sem core, sem
+  `--read-only` e com swap; e as injeções novas recusadas fora da fixture).
+- `testar-contar-data-internos.sh`: ver o PR.
