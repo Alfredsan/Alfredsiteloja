@@ -7,6 +7,34 @@
 > **Parte de:** `docs/arquitetura/arq-07-plano.md` (v2, com o parecer GOV-01), `ddl-alvo.md` e o que foi provado na homologação
 > (`lyxlfhoajxqsdxodlqph`).
 >
+> **Revisão de 11/12 (~06h30), decisão [A] do Alfredo (opção 1 da seção 2.4 g, implementada):**
+> - O `cupons_campos_obrigatorios_check` da 200006 passa a exigir `categoria`, `pedido_minimo` e `valido_ate` **só para
+>   cupom ativo** (`check (not ativo or (...))`) e nasce **validado** (sem `NOT VALID`; não haverá migration de `VALIDATE`).
+> - A 200006 **desativa** os cupons ativos sem os três campos (hoje, os 3 da homologação) antes de criar o `CHECK`, e diz
+>   quantos e quais ids (nunca o código). A `carga_staging.sql` grava cupom **sempre inativo** e nunca mexe em `ativo` no
+>   `on conflict`. Classificar e ativar exige os três campos no mesmo `update` (painel, ADM-CUPONS).
+> - **Nada fica "ativo e inutilizável":** o `CHECK` validado vale para toda linha, antiga ou nova. A cotação também
+>   recusa cupom inativo ou sem os campos (`CUPOM_INVALIDO`, defesa em profundidade).
+> - A 200006 **não foi aplicada em lugar nenhum** (homologação e produção): só no Postgres local descartável do roteiro.
+>
+> **Revisão de 11/12 (~05h), parecer do ChatGPT sobre o #100 e respostas do Alfredo (ADR-080 do cofre):**
+> - **#100 liberado pelo ChatGPT** com o ajuste documental do `CHECK` de percentual (1 a 99, `2b6027e`).
+> - **A rajada de "exatamente 30 permitidas" foi medida com commit assíncrono** (`synchronous_commit=off` só na sessão
+>   do pgbench, no Postgres local). **O limite NÃO é rígido sob contenção com commit síncrono:** quando a espera pela
+>   linha do balde passa do `lock_timeout` de 50 ms, a chamada cai em 55P03, que é falha passageira (503
+>   `LIMITE_INDISPONIVEL`, a tela mostra "Estimativa" e o envio segue, seção 3.1.4). Então, com commit síncrono, uma
+>   rajada pode ter **menos** de 30 cotações executadas e o resto em 503 (não 429). O que o L14 garante é **nunca mais
+>   de 30** e nenhum `n` repetido; o "exatamente 30" vale só para o teste com commit assíncrono. O texto da seção 3.1.1
+>   (testes) e a rajada E2E foram ajustados.
+> - **55P03 mantido:** `lock_timeout` de 50 ms e 503, sem mudança na função.
+> - **GATE antes da integração da rota (1):** medir a contenção do balde global **na homologação, com commit síncrono**
+>   (rajada como a do L14, contando 55P03). A medição exige aplicar as migrations 200006 a 200008 na homologação, e isso
+>   **não** está autorizado: depende de OK separado do Alfredo.
+> - **GATE antes de habilitar a cotação (2):** conferir `catalogo.lojas.taxa_servico = 0,99` **na homologação e na
+>   produção** (leitura). A coluna tem `default 0`: uma loja sem o valor gravado cotaria sem a taxa de R$ 0,99.
+> - **Carga de staging × 200006:** a `carga_staging.sql` grava `catalogo.cupons` sem `categoria`, `pedido_minimo` e
+>   `valido_ate`. Contagem e opções na seção 2.4 g. **Resolvido na revisão de ~06h30 (opção 1, decisão [A] do Alfredo).**
+>
 > **Revisão de 09/12 (tarde), decisões do Alfredo (ADR-077 do cofre):**
 > - **relógio só do servidor**: nenhum campo da requisição escolhe "agora"; o `p_agora` sai da `fn_cotar_pedido_web`
 >   (seção 2.2, D12);
@@ -120,8 +148,8 @@
 >   teste depende do relógio da máquina nem da virada real do minuto (L14 a L17).
 > - **D11, cupom maior que o subtotal (regra provisória, a confirmar com a pizzaria [decisão do produto desde 10/12]; corrigida pelo Alfredo em 09/12,
 >   manhã):** o desconto nunca passa do subtotal dos itens; **frete e taxa de serviço (0,99) não são descontáveis**, e o
->   piso do total é frete + taxa de serviço, como no site de hoje. `CHECK`s em `catalogo.cupons` (percentual de 0 a 100,
->   valor fixo >= 0) **obrigatórios na fatia de cupons, junto com a SEG-02**. Card CUP-01: a mensagem do WhatsApp nunca
+>   piso do total é frete + taxa de serviço, como no site de hoje. `CHECK`s em `catalogo.cupons` (percentual de 1 a 99,
+>   valor fixo >= 0; corrigido em 11/12: não existe item grátis) **obrigatórios na fatia de cupons, junto com a SEG-02**. Card CUP-01: a mensagem do WhatsApp nunca
 >   mostra desconto maior que o subtotal. Seção 2.1 e paridade (8.2).
 >
 > **Produção:** nada aqui toca a produção. A fase de produção do banco (PROD-01) só começa depois dos critérios da seção 10.
@@ -253,7 +281,8 @@ subtotal dos itens**. **Frete e taxa de serviço (0,99) não são descontáveis*
 3. **Sem `CHECK` no `catalogo.cupons`.** O `public.cupons` tem `valor >= 0`. O `catalogo.cupons`
    (`20261203200001_catalogo_base.sql`) não tem nem esse nem `valor <= 100` para o percentual. **Exigido pelo Alfredo
    (09/12):** os `CHECK`s entram **na fatia de cupons, junto com a SEG-02** (não na migration da cotação):
-   percentual de 0 a 100 e valor fixo >= 0, por exemplo `check (valor >= 0 and (tipo <> 'percentual' or valor <= 100))`,
+   percentual de 1 a 99 e valor fixo >= 0 (corrigido em 11/12: era "0 a 100"; não existe item grátis), na migration
+   200006 como `check (valor >= 0 and (tipo <> 'percentual' or valor between 1 and 99))`,
    com pré-checagem das linhas atuais (hoje 3 cupons: percentual 20, valor 5 e frete 0). Até essa fatia, o teto na
    cotação (`least(…, subtotal)`) cobre um percentual acima de 100.
 4. **Mensagem do WhatsApp (card CUP-01, 09/12):** a mensagem nunca pode mostrar desconto maior que o subtotal. O
@@ -422,7 +451,8 @@ duas idas ao banco, a regra do frete e do cupom em TypeScript (contra o ADR-042)
   - Gratuidade total da pizza é do **FID-01**.
   - Frete grátis é o tipo `frete` do **Delivery**.
   - Nenhum cupom de produto zera um item.
-  - Isso aperta o `CHECK` da D11 (0 a 100) só para as categorias de produto.
+  - O `CHECK` vale para todo cupom percentual (Pizza e Bebida; o Delivery não tem percentual): de 1 a 99. O "0 a 100"
+    que aparecia na D11 e no adendo do SEG-02 foi corrigido em 11/12 (Alfredo: não existe item grátis).
 
 **(c) Validade.**
 - O cupom tem **data de expiração** (proposta: coluna `valido_ate`, obrigatória).
@@ -477,6 +507,74 @@ duas idas ao banco, a regra do frete e do cupom em TypeScript (contra o ADR-042)
 - Os dois ficam como **dependência do modelo de pedidos e do FID-01 / identidade do cliente**.
 - **CPF fora do modelo.**
 - A cotação continua **sem memória** (seção 2.3).
+
+**(g) Carga de staging × migration 200006 (11/12; achado de ~05h, resolvido pela opção 1, decisão [A] do Alfredo às ~06h30).**
+
+- **O problema:** a `supabase/carga/carga_staging.sql` (linha 295) faz `insert ... on conflict (loja_id, codigo) do update`
+  em `catalogo.cupons` sem `categoria`, `pedido_minimo` e `valido_ate`. Com a 200006 aplicada antes da carga, o insert e o
+  update falham no `cupons_campos_obrigatorios_check`: o `NOT VALID` só poupa as linhas que já existiam; toda linha nova
+  ou alterada é conferida.
+- **O `CHECK` da 200006 não depende de `ativo`:** `cupons_campos_obrigatorios_check` exige os três campos em toda linha
+  nova ou alterada, ativa ou não. O `cupons_valor_check` (percentual de 1 a 99, valor >= 0) é validado já na aplicação,
+  com a pré-checagem.
+- **Export da produção de 06/12** (`cupons_rows.sql`, 396 B, SHA-256 `ddf4cd18…524f` igual ao do ADR-062 do cofre; lido
+  por contagem, **sem imprimir códigos**): `public.cupons` com as colunas `codigo, posicao, tipo, valor, rotulo, ativo,
+  loja_id`.
+  - **3 cupons:** 1 `percentual`, 1 `valor`, 1 `frete`;
+  - **3 ativos**, 0 inativos;
+  - **nenhum tem data:** a tabela não tem coluna de vigência nem de validade (0 com data, 3 sem);
+  - os 3 passam no `cupons_valor_check` (o percentual está entre 1 e 99; os valores são >= 0).
+- **Opções:**
+  1. **(recomendada; é também a proposta do Alfredo para a auditoria)** o `CHECK` exige `categoria`, `pedido_minimo` e
+     `valido_ate` **só para cupom ativo** (`check (not ativo or (categoria is not null and pedido_minimo is not null and
+     valido_ate is not null))`), e a carga grava os cupons existentes **como inativos** (`ativo = false` fixo na carga, e o
+     `on conflict` nunca reativa) até o Alfredo classificá-los no painel (ADM-CUPONS). Por quê: o `CHECK` pode nascer
+     validado (sem `NOT VALID` nem migration de `VALIDATE` depois); a carga não inventa regra de produto; um cupom sem
+     regra nunca fica ativo; reativar exige preencher os três campos no mesmo `update`. Custo: muda a 200006 e a carga
+     (com pgTAP: ativo sem os campos falha, inativo sem os campos passa, reativar sem os campos falha, a carga não
+     reativa) e, depois da troca, os 3 cupons de hoje deixam de valer na cotação até a classificação. Não muda o site no
+     ar, que lê `public.cupons`.
+  2. **staging com os três campos:** o Alfredo classifica os 3 cupons antes da carga (categoria, mínimo, validade) e a
+     staging leva as colunas. Fecha o problema na origem, mas a carga passa a depender de uma decisão de produto por
+     cupom, e o `CHECK` continua `NOT VALID` até uma migration de `VALIDATE`.
+  3. **carga não atualiza cupom existente e a 200006 roda depois da carga:** as linhas carregadas ficam poupadas pelo
+     `NOT VALID` e a cotação as trata como `CUPOM_INVALIDO`. Frágil: uma segunda carga (ou uma correção pelo `on conflict`)
+     falha, e a ordem migration × carga vira regra escondida.
+  4. **cupons fora da carga:** o Alfredo cria os cupons no painel depois. Simples, mas perde o histórico da staging e
+     depende do ADM-CUPONS pronto.
+- **Recomendação do Claude Code:** opção 1.
+- **Decisão do Alfredo (11/12, ~06h30, [A]): opção 1, implementada no #100.** O texto acima ("o problema", "o `CHECK` não
+  depende de `ativo`") descreve a 200006 **antes** da decisão. Como ficou:
+  - **`CHECK`:** `cupons_campos_obrigatorios_check check (not ativo or (categoria is not null and pedido_minimo is not null
+    and valido_ate is not null))`, criado **validado**. Não há `NOT VALID` nem migration de `VALIDATE` depois: a
+    classificação de cada cupom é um `update` comum (os três campos + `ativo = true` juntos), conferido pelo `CHECK` na hora.
+  - **Linhas que já existem:** a 200006, depois de criar as colunas e antes do `CHECK`, faz `update ... set ativo = false`
+    nos cupons ativos sem os três campos e avisa (`raise notice`) quantos e quais ids, nunca o código. Na homologação, são os
+    3 cupons da carga de 04/12. O site no ar lê `public.cupons` e não muda.
+  - **Carga:** o trecho entre `[cupons:inicio]` e `[cupons:fim]` grava `ativo = false` fixo e o `on conflict` não mexe em
+    `ativo`, `categoria`, `pedido_minimo` nem `valido_ate`: uma segunda carga não ativa nada nem desfaz a classificação. Se a
+    staging mudar tipo ou valor de um cupom já classificado para algo que os `CHECK`s recusam, a carga para inteira.
+  - **Nada fica "ativo e inutilizável":** não existe linha ativa sem os três campos (o `CHECK` validado vale para todas), e a
+    cotação recusa inativo e sem campos com o mesmo `CUPOM_INVALIDO`.
+  - **Testes** (`scripts/banco-local/testar-arq07-fatia-a.sh` e `supabase/tests/arq07_fatia_a_test.sql`): ativo sem os
+    campos recusado ao inserir, ao atualizar (apagar validade, categoria ou mínimo) e ao ativar (sem nenhum ou com só dois);
+    inativo sem os campos aceito ao inserir e ao alterar; classificar e ativar no mesmo `update` aceito; `CHECK` validado e
+    com `NOT ativo` no texto; nenhuma linha ativa sem os campos; a 200006 sobre dois cupons antigos sintéticos (um ativo, um
+    inativo) desativa o ativo, avisa só o id e não deixa reativar sem os campos; o trecho da carga, executado como está,
+    grava inativo, não ativa na segunda carga e não desfaz a classificação; a cotação dá `CUPOM_INVALIDO` para inativo (com
+    e sem os campos) e, sem o `CHECK` (só no banco local), para ativo sem os campos. `fase1_carga_test.sql` ganhou "0 cupons
+    ativos depois da carga" (roda no `rodar-etapa4.sh`, com a staging real; **não** rodado nesta revisão).
+  - **Custo aceito:** até a classificação no painel, nenhum cupom vale na cotação (`CUPOM_INVALIDO`); o ADM-CUPONS passa a
+    ser pré-requisito para ter cupom na cotação.
+  - **Gate antes de ligar a cotação (pedido do Alfredo, 11/12 ~09h):**
+    - usar a **lista e a quantidade efetivamente reconciliadas no alvo** (homologação ou produção), lidas no momento, sem
+      presumir 3;
+    - **cada** cupom classificado e ativo com os três campos (categoria, pedido mínimo, validade) **ou** explicitamente
+      inativo;
+    - **nenhum** cupom ativo sem os campos (a constraint garante; a conferência confirma por `count(*)`);
+    - testar a cotação com os **dados reais da homologação**, depois da classificação.
+    - **códigos novos** ao classificar (decisão do Alfredo, 11/12 ~11h40): os códigos atuais já são públicos (site
+      publicado e janela pública do repositório em 11/12, ADR-081); nenhum código atual é reaproveitado.
 
 ### 2.5 Taxa de R$ 0,99 (regra de produto, decisão do Alfredo, 10/12)
 
@@ -710,7 +808,7 @@ aqui foi aplicado**: é o contrato que a migration e o pgTAP têm de cumprir.
 | L11 | `search_path` sequestrado: o chamador cria `pg_temp.cotacao_janela` e define `search_path = pg_temp, public` antes de chamar | a função grava na tabela de verdade; a temporária fica vazia |
 | L12 | `p_tipo` fora da lista (inclusive nulo e maiúsculas), `p_chave` nulo ou curto | exceção na função (`P0001`; 500 na rota, seção 3.1.4) |
 | L13 | Homologação, só leitura: `GET /rest/v1/cotacao_janela` com `Accept-Profile: limites` e a chave pública | 406 `PGRST106` (schema não exposto) |
-| L14 | Concorrência real (já prevista acima: 200 chamadas em 20 conexões, 10 rodadas), **com o relógio injetado parado** no meio de uma janela (D10); cada rodada avança o relógio do teste um minuto | exatamente 30 permitidas por rodada; nenhuma rodada depende da hora da máquina |
+| L14 | Concorrência real (já prevista acima: 200 chamadas em 20 conexões, 10 rodadas), **com o relógio injetado parado** no meio de uma janela (D10); cada rodada avança o relógio do teste um minuto | exatamente 30 permitidas por rodada **com commit assíncrono** (11/12; com commit síncrono, até 30 e o resto em 55P03/503 sob contenção, nunca mais de 30); nenhuma rodada depende da hora da máquina |
 | L15 | Relógio injetado (D10): o teste troca o corpo de `limites.janela_atual()` pelo valor de uma tabela do próprio teste (só no banco local); 31 chamadas em `12:00`, avança para `12:01`, mais 1 chamada; depois avança para `12:11` e chama 1 vez | em `12:00`: 30 permitidas e a 31ª não; em `12:01`: balde novo com `n = 1`; em `12:11`: a limpeza apaga a janela de `12:00` e não a de `12:01` |
 | L16 | Constantes da função (D9): para cada tipo da tabela acima, `limite + 1` chamadas na mesma janela injetada | permitidas exatamente `limite` (30, 30, 10 e o global); nada lido do ambiente nem de tabela |
 | L17 | Corpo de `limites.janela_atual()` e da `fn_limite_cotacao` no banco de verdade (homologação; depois a `deriva`) | `md5(prosrc)` igual ao da migration: nenhum relógio de teste sobra fora do banco local |
@@ -845,6 +943,9 @@ Vale quando nenhuma hospedagem tiver um cabeçalho de IP aprovado no teste de fa
       exatamente **300**
       permitidas e nenhuma sessão acima de 30;
     - 200 chamadas sem cookie: exatamente 10 permitidas.
+    - **11/12:** os "exatamente" acima foram medidos com commit assíncrono na sessão do pgbench. Com commit síncrono, sob
+      contenção na linha quente (o global é a mais quente), parte cai em 55P03 (503, "Estimativa") e o total fica **até** o
+      limite, nunca acima. Medir na homologação antes da rota (gate da seção 10).
   - **Rota:**
     - cookie adulterado, vencido ou assinado com o segredo de outro ambiente cai em `sem_sessao`;
     - a rota da cotação não devolve `Set-Cookie`;
@@ -872,7 +973,12 @@ Vale quando nenhuma hospedagem tiver um cabeçalho de IP aprovado no teste de fa
   - **Concorrência real (Postgres local, conexões de verdade):**
     - **200 chamadas paralelas do mesmo balde, em 20 conexões ao mesmo tempo** (`pgbench` com script próprio, ou o
       `Promise.all` de um teste Node com pool de 20 conexões), repetidas 10 vezes;
-    - exatamente **30 permitidas** em cada rodada, `n` final igual a 200, sem erro de chave duplicada nem número repetido;
+    - exatamente **30 permitidas** em cada rodada, `n` final igual a 200, sem erro de chave duplicada nem número repetido
+      (**medido com commit assíncrono**, `synchronous_commit=off` só na sessão do pgbench; 11/12). **Com commit síncrono o
+      limite não é rígido sob contenção:** parte das chamadas pode cair em 55P03 (503 `LIMITE_INDISPONIVEL`, "Estimativa"),
+      e a rodada fica com **até** 30 permitidas. O invariante em qualquer modo é nunca mais de 30 e nenhum `n` repetido;
+    - **GATE (11/12, parecer do ChatGPT aceito pelo Alfredo):** antes da integração da rota, medir a contenção do balde
+      global na homologação com commit síncrono. Exige aplicar 200006 a 200008 na homologação, que depende de OK separado;
     - outro balde em paralelo não é afetado;
     - a virada do minuto durante a rajada abre um balde novo, sem perder contagem. **Desde 09/12 (D10), com o relógio
       injetado**: o teste avança `limites.janela_atual()` no meio da rajada, em vez de esperar o minuto real (L15);
@@ -884,7 +990,8 @@ Vale quando nenhuma hospedagem tiver um cabeçalho de IP aprovado no teste de fa
     - sem o cabeçalho configurado, a rota dá 500 e não chama o limitador nem a cotação;
     - com `IP_CABECALHO_CONFIAVEL` fora da lista, a rota dá 500.
   - **E2E de rajada na homologação:** 60 POSTs paralelos à rota numa prévia apontando para a homologação. No máximo 30 cotações
-    executadas (contadas pelo log da rota) e o resto com 429.
+    executadas (contadas pelo log da rota) e o resto com 429 ou, sob contenção com commit síncrono, 503
+    `LIMITE_INDISPONIVEL` (55P03); nunca mais de 30 cotações (11/12).
 
 ## 4. O que muda no fluxo do pedido e no total mostrado
 
@@ -1197,7 +1304,11 @@ A PROD-01 (plano no PR #78, ADR-062) **só começa** quando tudo isto estiver cu
     da seção 3.1.4 verde.
 13. **Gate da cobrança real (10/12):** antes da primeira cobrança real da taxa de R$ 0,99, confirmação da pizzaria registrada
     e tratamento contábil definido (seção 2.5). Não bloqueia o desenvolvimento nem a homologação.
-14. **OK do Alfredo** para a PROD-01, por escrito.
+14. **Gate da taxa (11/12, parecer do ChatGPT aceito pelo Alfredo):** `catalogo.lojas.taxa_servico = 0,99` conferido por
+    leitura na homologação e na produção antes de habilitar a cotação (`default 0` cotaria sem a taxa).
+15. **Gate da contenção (11/12):** contenção do balde global medida na homologação com commit síncrono, antes da integração
+    da rota (seção 3.1.1, testes). Aplicar 200006 a 200008 na homologação para medir depende de OK separado.
+16. **OK do Alfredo** para a PROD-01, por escrito.
 
 ## 11. Decisões pedidas ao Alfredo
 
@@ -1214,7 +1325,7 @@ Decididas pelo Alfredo em 06/12, depois do parecer do ChatGPT (GOV-01):
 | D7 | O que acontece quando o limitador estoura (ou falha)? | **Aprovada (07/12): o limitador NUNCA impede o pedido.** A cotação não é chamada, o app volta ao aviso com o total marcado como "Estimativa", e o pedido segue pelo WhatsApp, onde uma pessoa confirma. O bloqueio rígido fica só para erro de dados e de preço. Junto: limpeza dos contadores a cada chamada, com limite de tempo, sem `pg_cron`; teste com baldes esparsos; risco residual de saturação no Hobby registrado (3.1.2). Seções 3.1, 3.1.1 e 9. **A D2 não muda** (confirmado em 07/12, noite): a frase vale só para o limitador; erro de configuração, schema, permissão ou desconhecido na cotação continua bloqueando o envio (tabela 4.1). **Precisada em 08/12 (Alfredo):** estouro = 429 "Estimativa"; falha passageira = 503 `LIMITE_INDISPONIVEL` com a mesma "Estimativa"; configuração, permissão ou esquema do limitador = 500 que bloqueia, com log (seção 3.1.4). O 429 não é usado para falha. |
 | D8 | (Gemini, 09/12) De onde sai o cookie da sessão do limitador? | **Decidida pelo Alfredo (09/12):** de uma **rota dinâmica** (`POST /api/pedido/sessao`) com `Cache-Control: private, no-store`; nunca de uma página que pode ficar em cache. Com teste ou verificação disso (seção 3.1.1). |
 | D9 | (Gemini, 09/12) O limite global vem do ambiente ou fica na função? | **Decidida pelo Alfredo (09/12):** **fixo na função**, em constantes versionadas, como os outros limites; o ambiente não alimenta limites. **Global = 300 por minuto** (manhã de 09/12). Revisão prevista depois da primeira medição de tráfego real; mudança só por migration (seções 3.1.1 e 3.1.3). |
-| D11 | (Gemini, 09/12) Cupom maior que o subtotal | **Regra do Alfredo (09/12, manhã, corrigida); **decisão do produto (Alfredo, 10/12; sem confirmação da pizzaria registrada)**:** o desconto nunca passa do subtotal dos itens; frete e taxa de serviço (0,99) não são descontáveis (piso = frete + taxa, como hoje). `CHECK`s em `catalogo.cupons` (percentual 0 a 100, valor fixo >= 0) obrigatórios na fatia de cupons com a SEG-02. Card CUP-01 (mensagem do WhatsApp com teto). Seção 2.1 e paridade 8.2 (P-CUP-1 a 3). |
+| D11 | (Gemini, 09/12) Cupom maior que o subtotal | **Regra do Alfredo (09/12, manhã, corrigida); **decisão do produto (Alfredo, 10/12; sem confirmação da pizzaria registrada)**:** o desconto nunca passa do subtotal dos itens; frete e taxa de serviço (0,99) não são descontáveis (piso = frete + taxa, como hoje). `CHECK`s em `catalogo.cupons` (percentual 1 a 99, valor fixo >= 0; corrigido em 11/12) obrigatórios na fatia de cupons com a SEG-02. Card CUP-01 (mensagem do WhatsApp com teto). Seção 2.1 e paridade 8.2 (P-CUP-1 a 3). |
 | D12 | (Alfredo, 09/12, tarde) De onde vem o "agora" da cotação? | **Só do servidor:** nenhum campo da requisição escolhe "agora". O `p_agora` sai da `fn_cotar_pedido_web`; o tempo vem de `public.fn_cotacao_agora()`, trocada só no banco local dos testes. A rota tem esquema estrito (campo desconhecido = 400). Seção 2.2. |
 | D13 | (Alfredo, 09/12, tarde) Cupom parametrizável | **decisão do produto (Alfredo, 10/12; sem confirmação da pizzaria registrada):** por loja, com categoria, pedido mínimo e ativo. Na cotação entram `categoria`, `tipo`, `valor`, `pedido_minimo`, `ativo` `valido_ate` (**validade obrigatória**, seção 2.4). **Categorias (09/12, noite; decisão do produto em 10/12; Bebida em 10/12, madrugada): Pizza (percentual), Bebida e Delivery (frete grátis ou desconto fixo só no frete, nunca acima do frete: regra própria do Alfredo).** **10/12, regras de cupom = decisão do produto (Alfredo, 10/12; sem confirmação da pizzaria registrada) (seção 2.4):** Pizza só na pizza de maior valor (uma unidade, teto no preço dela); Bebida só desconto, sem item grátis; `CHECK` de 1 a 99 nos cupons de produto; **Bebida = `categoria_produto = 'bebida'`, sem migration**, rótulo "Bebida" no painel (hoje as 12 bebidas são refrigerantes; gate de marcador próprio por migration nova antes de bebida que não seja refrigerante ou de tela de produtos, seção 2.4 b); sem item elegível = `CUPOM_INVALIDO` com mensagem fixa; pedido mínimo do cupom com mensagem própria; validade obrigatória, com 30 dias, 50 usos e R$ 30,00 só como sugestões do painel; pedido mínimo sobre o subtotal de produtos antes do desconto; combos e itens de combo fora; limites de uso fora do ARQ-07. Taxa de 0,99: regra de produto, cobrada do cliente final, sem mensalidade ao lojista, em linha separada e nunca descontada; sem acordo escrito nem tratamento contábil definido nesta etapa; **gate da cobrança real**, que não bloqueia o desenvolvimento (seção 2.5). Códigos `CUPOM_INVALIDO` e `CUPOM_PEDIDO_MINIMO`: **propostas** (seção 9). A 10ª pizza grátis é o FID-01, não cupom. Taxa de 0,99 e qualquer taxa de pagamento nunca descontadas. CPF fora do modelo. Um cupom por pedido; desconto só no valor da categoria; frete e taxa (0,99) nunca descontados por cupom de produto; o Delivery abate só o frete. **O limite de uso não entra no ARQ-07** (a cotação é sem memória e não consome cupom): depende do modelo de pedidos e do ADM-CUPONS, e o limite por cliente também da identificação do cliente e da LGPD. Multi-tenant = só `loja_id`; SaaS segue hipótese (ADR-071). Seção 2.3. |
 | D10 | (Gemini, 09/12) O teste da virada do minuto depende do relógio? | **Decidida pelo Alfredo (09/12):** **não**; o teste injeta o tempo (`limites.janela_atual()` trocada no banco local, relógio por parâmetro na rota). L14 a L17. |

@@ -292,11 +292,19 @@ on conflict (loja_id, codigo) do update set
   cidade = excluded.cidade, nome = excluded.nome, polo_id = excluded.polo_id, taxa = excluded.taxa,
   repasse_entregador = excluded.repasse_entregador, custo_logistico = excluded.custo_logistico, ativo = excluded.ativo;
 
+-- [cupons:inicio] (o roteiro scripts/banco-local/testar-arq07-fatia-a.sh executa este trecho com cupons sintéticos)
+-- Cupons entram SEMPRE inativos (ARQ-07, opção 1 da seção 2.4 g; decisão do Alfredo em 11/12): a staging não traz
+-- categoria, pedido mínimo nem validade, e a migration 20261203200006 só aceita cupom ativo com os três. O Alfredo
+-- classifica e ativa cada um no painel (ADM-CUPONS). A carga nunca ativa nem desativa: o `ativo` da staging é ignorado
+-- e o `on conflict` não mexe em `ativo`, `categoria`, `pedido_minimo` nem `valido_ate` (uma segunda carga não desfaz a
+-- classificação). Se a staging mudar tipo ou valor de um cupom já classificado para algo que os CHECKs recusam, a carga
+-- PARA inteira (transação única), sem gravar nada.
 insert into catalogo.cupons as t (id, loja_id, codigo, tipo, valor, ativo, rotulo, vigente_de)
-select id::uuid, loja_id::uuid, codigo, tipo, valor::numeric, ativo::boolean, coalesce(rotulo, ''), nullif(vigente_de, '')::date
+select id::uuid, loja_id::uuid, codigo, tipo, valor::numeric, false, coalesce(rotulo, ''), nullif(vigente_de, '')::date
   from s_cupons
 on conflict (loja_id, codigo) do update set
-  tipo = excluded.tipo, valor = excluded.valor, ativo = excluded.ativo, rotulo = excluded.rotulo, vigente_de = excluded.vigente_de;
+  tipo = excluded.tipo, valor = excluded.valor, rotulo = excluded.rotulo, vigente_de = excluded.vigente_de;
+-- [cupons:fim]
 
 insert into catalogo.ficha_produto as t (id, loja_id, produto_id, variacao_id, insumo_id, quantidade, tipo_aplicacao, status_validacao, vigente_de)
 select id::uuid, loja_id::uuid, produto_id::uuid, variacao_id, insumo_id::uuid, quantidade::numeric, nullif(tipo_aplicacao, ''),

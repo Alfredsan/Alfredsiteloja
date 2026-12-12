@@ -20,6 +20,7 @@ select is((select count(*)::int from catalogo.grupos_opcoes), 34, 'grupos_opcoes
 select is((select count(*)::int from catalogo.opcoes), 313, 'opcoes: 313');
 select is((select count(*)::int from catalogo.bairros), 10, 'bairros: 10');
 select is((select count(*)::int from catalogo.cupons), 3, 'cupons: 3');
+select is((select count(*)::int from catalogo.cupons where ativo), 0, 'cupons: todos inativos até a classificação no painel (ARQ-07, opção 1, 11/12)');
 select is((select count(*)::int from catalogo.ficha_produto), 424, 'ficha_produto: 424');
 select is((select count(*)::int from catalogo.ficha_base), 18, 'ficha_base: 18');
 select is((select count(*)::int from catalogo.parametros_custo), 6, 'parametros_custo: 6');

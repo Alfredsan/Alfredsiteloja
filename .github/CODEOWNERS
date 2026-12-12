@@ -1,0 +1,13 @@
+# Arquivos que decidem se um backup é a fixture sintética dos testes (e, por isso, se as conferências do ensaio de
+# restauração podem ser trocadas por stubs). Recomendação do ChatGPT (11/12): mudança aqui pede o olhar do dono.
+# Sem proteção de branch nem "Require review from Code Owners" ligados, este arquivo só PEDE a revisão (não bloqueia).
+/scripts/banco-local/ensaio-sinteticos.sha256     @Alfredsan
+/scripts/banco-local/testar-ensaio-restauracao.sh @Alfredsan
+/scripts/banco-local/ensaio-restauracao.sh        @Alfredsan
+/.github/CODEOWNERS                               @Alfredsan
+# Decisão [B] do Alfredo (11/12): contador do data-supabase-internos.sql (só nomes e contagens), o teste e a lista da fixture.
+/scripts/banco-local/contar-data-internos.py          @Alfredsan
+/scripts/banco-local/testar-contar-data-internos.sh   @Alfredsan
+/scripts/banco-local/data-internos-sinteticos.sha256  @Alfredsan
+# Parecer de 11/12 ~09h: passo elevado só de leitura do despejo ao vivo.
+/scripts/banco-local/ensaio-leitura-elevada.ps1       @Alfredsan
