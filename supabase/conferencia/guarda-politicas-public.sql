@@ -4,7 +4,8 @@
 -- (scripts/banco/testar-politicas.sh). Não está em supabase/correcoes/, de propósito: a ação "corrigir" do wrapper não o
 -- aceita.
 -- O que faz: compara as políticas do public, nas 7 colunas (tablename, policyname, cmd, roles, permissive, qual,
--- with_check), com a lista abaixo, que é a da referencia-politicas.csv (montada das migrations). Se algo diferir,
+-- with_check), com a lista abaixo, que é a da referencia-politicas.csv (montada das migrations).
+-- 12/12: com a SEG-02 (20261212090002), cupons tem as duas políticas de SELECT novas no lugar da "leitura pública". Se algo diferir,
 -- RAISE EXCEPTION com as diferenças; se não, NOTICE "guarda OK". Transação READ ONLY, termina em ROLLBACK.
 begin transaction read only;
 set local search_path = public;
@@ -24,7 +25,8 @@ begin
     ('cupons', 'admin altera', 'UPDATE', '{authenticated}', 'PERMISSIVE', '( SELECT is_admin() AS is_admin)', '( SELECT is_admin() AS is_admin)'),
     ('cupons', 'admin apaga', 'DELETE', '{authenticated}', 'PERMISSIVE', '( SELECT is_admin() AS is_admin)', 'null'),
     ('cupons', 'admin insere', 'INSERT', '{authenticated}', 'PERMISSIVE', 'null', '( SELECT is_admin() AS is_admin)'),
-    ('cupons', 'leitura pública', 'SELECT', '{anon,authenticated}', 'PERMISSIVE', 'true', 'null'),
+    ('cupons', 'admin lê todos os cupons', 'SELECT', '{authenticated}', 'PERMISSIVE', '( SELECT is_admin() AS is_admin)', 'null'),
+    ('cupons', 'leitura pública só de cupom ativo', 'SELECT', '{anon,authenticated}', 'PERMISSIVE', 'ativo', 'null'),
     ('grupos_opcoes', 'admin altera', 'UPDATE', '{authenticated}', 'PERMISSIVE', '( SELECT is_admin() AS is_admin)', '( SELECT is_admin() AS is_admin)'),
     ('grupos_opcoes', 'admin apaga', 'DELETE', '{authenticated}', 'PERMISSIVE', '( SELECT is_admin() AS is_admin)', 'null'),
     ('grupos_opcoes', 'admin insere', 'INSERT', '{authenticated}', 'PERMISSIVE', 'null', '( SELECT is_admin() AS is_admin)'),

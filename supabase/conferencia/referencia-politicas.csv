@@ -32,7 +32,8 @@ public,categorias,leitura pública,SELECT,"{anon,authenticated}",PERMISSIVE,true
 public,cupons,admin altera,UPDATE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),( SELECT is_admin() AS is_admin)
 public,cupons,admin apaga,DELETE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),null
 public,cupons,admin insere,INSERT,{authenticated},PERMISSIVE,null,( SELECT is_admin() AS is_admin)
-public,cupons,leitura pública,SELECT,"{anon,authenticated}",PERMISSIVE,true,null
+public,cupons,admin lê todos os cupons,SELECT,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),null
+public,cupons,leitura pública só de cupom ativo,SELECT,"{anon,authenticated}",PERMISSIVE,ativo,null
 public,grupos_opcoes,admin altera,UPDATE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),( SELECT is_admin() AS is_admin)
 public,grupos_opcoes,admin apaga,DELETE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),null
 public,grupos_opcoes,admin insere,INSERT,{authenticated},PERMISSIVE,null,( SELECT is_admin() AS is_admin)

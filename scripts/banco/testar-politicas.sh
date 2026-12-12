@@ -55,16 +55,23 @@ if diff -q "$TMP/inv.csv" <(tr -d '\r' < "$REF") >/dev/null; then ok "a referenc
 else nok "a referencia-politicas.csv está desatualizada (rode com --gerar e revise o diff)" "$(diff "$TMP/inv.csv" <(tr -d '\r' < "$REF"))"; fi
 head -1 "$TMP/inv.csv" | grep -qx 'schemaname,tablename,policyname,cmd,roles,permissive,qual,with_check' \
   && ok "o inventário tem as 8 colunas, com permissive e with_check" || nok "cabeçalho do inventário" "$(head -1 "$TMP/inv.csv")"
-[ "$(grep -c '^public,' "$TMP/inv.csv")" = 33 ] && ok "33 políticas no public (8 tabelas x 4 + admins)" \
-  || nok "o public não tem 33 políticas" "$(grep -c '^public,' "$TMP/inv.csv")"
+[ "$(grep -c '^public,' "$TMP/inv.csv")" = 34 ] && ok "34 políticas no public (8 tabelas x 4 + admins + a 2ª de SELECT de cupons da SEG-02)" \
+  || nok "o public não tem 34 políticas" "$(grep -c '^public,' "$TMP/inv.csv")"
 sem_coment="$(sed 's/--.*$//' supabase/conferencia/politicas.sql)"
 if grep -qiE '^[[:space:]]*(insert|update|delete|merge|create|alter|drop|grant|revoke|truncate|copy|commit)\b' <<<"$sem_coment"; then
   nok "o politicas.sql tem comando de escrita"; else ok "o politicas.sql não tem comando de escrita e roda em transação READ ONLY"; fi
 
 # ---- comparador -------------------------------------------------------------------------------------------------------
-saida="$(compara "$LEITURA")"; rc=$?
-[ $rc = 0 ] && grep -q '^zero diferenças (public; 33 políticas' <<<"$saida" \
-  && ok "leitura do Alfredo de 09/12 (pg_policies do public): zero diferenças" || nok "leitura de 09/12 contra a referência" "$saida"
+# A leitura de 09/12 é da homologação SEM a SEG-02 (12/12, não aplicada): ela tem de diferir da referência EXATAMENTE pelas
+# políticas de SELECT de cupons (antes deste ajuste: zero diferenças). Qualquer outra diferença reprova.
+saida="$(compara "$LEITURA")"; rc=$?; saida="${saida//$'\r'/}"
+esperado_seg02='3 diferença(s) (public; referência 34, leitura 33):
+FALTA   public.cupons "admin lê todos os cupons"
+FALTA   public.cupons "leitura pública só de cupom ativo"
+A MAIS  public.cupons "leitura pública" {'"'"'cmd'"'"': '"'"'SELECT'"'"', '"'"'roles'"'"': '"'"'{anon,authenticated}'"'"', '"'"'permissive'"'"': '"'"'PERMISSIVE'"'"', '"'"'qual'"'"': '"'"'true'"'"', '"'"'with_check'"'"': '"'"'null'"'"'}'
+[ $rc = 1 ] && [ "$saida" = "$esperado_seg02" ] \
+  && ok "leitura do Alfredo de 09/12 (homologação sem a SEG-02): só as 3 diferenças das políticas de SELECT de cupons" \
+  || nok "leitura de 09/12 contra a referência (esperado só o delta da SEG-02)" "$saida"
 saida="$(compara "$TMP/inv.csv")"; rc=$?
 [ $rc = 0 ] && grep -q '^zero diferenças (public e catalogo' <<<"$saida" && ok "inventário completo (public e catalogo) contra a referência: zero diferenças" \
   || nok "inventário completo contra a referência" "$saida"
@@ -74,7 +81,7 @@ caso() { # $1 descrição, $2 programa sed sobre a leitura, $3 padrão esperado 
 }
 caso "política a mais (manual em cupons)" '$a cupons,anon lê cupons,SELECT,{anon},PERMISSIVE,true,null' 'A MAIS  public.cupons "anon lê cupons"'
 caso "política faltando" '/^loja,leitura pública,/d' 'FALTA   public.loja "leitura pública"'
-caso "permissive trocado" '/^cupons,leitura pública,/s/PERMISSIVE/RESTRICTIVE/' 'DIFERE  public.cupons "leitura pública" permissive'
+caso "permissive trocado" '/^bairros,leitura pública,/s/PERMISSIVE/RESTRICTIVE/' 'DIFERE  public.bairros "leitura pública" permissive'
 caso "with_check trocado" '/^bairros,admin insere,/s/,( SELECT is_admin() AS is_admin)$/,true/' 'DIFERE  public.bairros "admin insere" with_check'
 caso "roles trocados" '/^categorias,leitura pública,/s/"{anon,authenticated}"/{anon}/' 'DIFERE  public.categorias "leitura pública" roles'
 caso "qual trocado" '/^produtos,admin apaga,/s/( SELECT is_admin() AS is_admin)/true/' 'DIFERE  public.produtos "admin apaga" qual'
@@ -90,7 +97,7 @@ grep -qx 'begin transaction read only;' supabase/conferencia/guarda-politicas-pu
 docker exec "$NOME" psql -U postgres -XAtc "select * from pg_policies order by 1,2,3" > "$TMP/antes.txt"
 saida="$(guarda)"; rc=$?
 docker exec "$NOME" psql -U postgres -XAtc "select * from pg_policies order by 1,2,3" > "$TMP/depois.txt"
-[ $rc = 0 ] && grep -q 'guarda das políticas do public OK: 33' <<<"$saida" && ok "guarda OK no banco das migrations" || nok "guarda no banco das migrations" "$saida"
+[ $rc = 0 ] && grep -q 'guarda das políticas do public OK: 34' <<<"$saida" && ok "guarda OK no banco das migrations" || nok "guarda no banco das migrations" "$saida"
 diff -q "$TMP/antes.txt" "$TMP/depois.txt" >/dev/null && ok "guarda é no-op: pg_policies igual antes e depois" || nok "a guarda mudou o pg_policies"
 sql -c 'create policy "anon lê cupons" on public.cupons for select to anon using (true)' >/dev/null
 saida="$(guarda)"; rc=$?
