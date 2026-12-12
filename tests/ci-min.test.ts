@@ -86,6 +86,14 @@ test('CI-MIN (f): documento consumido por teste fica fora da lista leve e vai pe
   }
 });
 
+test('CI-MIN: a revisão da lista (.github/ci-leve-revisao.md) cobre exatamente os documentos da lista, todos com decisão', () => {
+  const lista = lerLista(readFileSync(path.join(RAIZ, '.github/ci-leve.txt'), 'utf8'));
+  const rev = readFileSync(path.join(RAIZ, '.github/ci-leve-revisao.md'), 'utf8').replace(/\r\n/g, '\n');
+  const linhas = [...rev.matchAll(/^\| `([^`]+)` \|.*\| (fica|sai) \|$/gm)];
+  assert.deepEqual(new Set(linhas.map((m) => m[1])), lista, 'a tabela da revisão e a lista leve têm de ter os mesmos documentos');
+  for (const m of linhas) assert.equal(m[2], 'fica', `${m[1]} marcado para sair continua na lista`);
+});
+
 test('CI-MIN (g): erro na listagem ou na base vai pelo completo', () => {
   const c = cenario((d) => { writeFileSync(path.join(d, 'docs/a.md'), 'a2\n'); });
   try {
@@ -161,7 +169,7 @@ test('CI-MIN: sanitização com canários (cupom, telefone, ref, e-mail); só a 
 });
 
 test('CI-MIN: o workflow segue o desenho (sem filtro no gatilho, upload só com E2E em falha E sanitização OK, main sem cancelamento)', () => {
-  const y = readFileSync(path.join(RAIZ, '.github/workflows/ci.yml'), 'utf8');
+  const y = readFileSync(path.join(RAIZ, '.github/workflows/ci.yml'), 'utf8').replace(/\r\n/g, '\n');   // no Windows o checkout pode vir em CRLF
   assert.ok(!/^\s*(paths|paths-ignore|branches-ignore):/m.test(y.split('jobs:')[0]), 'sem filtro de caminho no gatilho');
   assert.match(y, /^on:\n {2}push:\n {4}branches: \[main, 'claude\/\*\*'\]\n {2}pull_request:\n/m);
   assert.match(y, /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/);
