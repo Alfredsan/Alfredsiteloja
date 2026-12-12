@@ -1,0 +1,175 @@
+#!/usr/bin/env bash
+# =====================================================================================================================
+# Testes do scripts/banco-local/contar-data-internos.py (decisão [B] do Alfredo, 11/12, PR #99) com uma fixture
+# SINTÉTICA gerada aqui, de forma determinística, e protegida pela lista fixa scripts/banco-local/
+# data-internos-sinteticos.sha256 (lida do commit). Nenhum dado real; o arquivo do backup NÃO é lido.
+# Casos:
+#   1. a fixture gerada agora bate com a lista fixa do commit (sem mudança local na lista), e a lista tem 1 hash;
+#   2. a saída é EXATAMENTE as 4 linhas schema.tabela|linhas esperadas mais o total (INSERT de várias tuplas, duas
+#      instruções da mesma tabela somadas, COPY, aspas com parênteses, ponto e vírgula, "--", '' e quebra de linha
+#      dentro de valores, um INSERT falso dentro de uma string, ON CONFLICT (...) que não conta, \restrict, setval);
+#   3. NEGATIVO: nenhum valor da fixture (os canários) aparece na saída nem no erro; toda linha da saída é nome|número
+#      ou o total;
+#   4. só leitura: o hash e a data de modificação da fixture não mudam, e o script não cria arquivo nenhum (rodado numa
+#      pasta vazia, que continua vazia); o código não tem escrita em arquivo, cópia nem rede;
+#   5. sem --real, um arquivo fora da lista (a fixture com 1 byte trocado) é recusado sem imprimir nome nem contagem;
+#   6. falha fechada (com --real, em cópias sintéticas): aspas não fechadas, COPY sem "\." e INSERT sem VALUES param
+#      com saída 3, sem contagem e sem o canário no erro;
+#   7. o .github/CODEOWNERS pede revisão do script, deste teste e da lista;
+#   8. formato real não suportado (parecer de 11/12 ~09h; com --real, em cópias sintéticas): formato custom do pg_dump
+#      (PGDMP), gzip, COPY com opções (CSV), DDL e um comando qualquer fora da lista fechada param com saída 3, sem
+#      contagem, sem nome de tabela e sem o canário (nem o que estava no nome da tabela ou da instrução).
+# Uso (Git Bash; não precisa de Docker): scripts/banco-local/testar-contar-data-internos.sh   → TAP; 0 só se tudo passar.
+#      --hashes: imprime a linha da lista a partir da fixture gerada agora (para revisar e versionar).
+# =====================================================================================================================
+set -uo pipefail
+export MSYS_NO_PATHCONV=1
+cd "$(dirname "$0")/../.."
+P=scripts/banco-local/contar-data-internos.py
+LISTA=scripts/banco-local/data-internos-sinteticos.sha256
+TMP="$(mktemp -d)"; trap 'rm -rf "${TMP:?}"' EXIT
+CANARIOS="canario-int-1@exemplo.invalid canario-int-2@exemplo.invalid CANARIOIDENT7Q CANARIOTOKEN7Q1 CANARIOTOKEN7Q2 CANARIOBUCKET7Q CANARIORESTRICT7Q 987654321 CANARIOMETA7Q CANARIOJWT7Q"
+fixture() {  # $1 = arquivo: dump de dados sintético no formato do pg_dump (fim de linha LF, nada da máquina nem da hora)
+  cat > "$1" <<'F'
+--
+-- PostgreSQL database dump (FIXTURE SINTÉTICA dos testes; nenhum dado real)
+--
+
+\restrict CANARIORESTRICT7Q
+
+SET statement_timeout = 0;
+SET standard_conforming_strings = on;
+SELECT pg_catalog.set_config('search_path', '', false);
+
+--
+-- Data for Name: users; Type: TABLE DATA; Schema: auth; Owner: supabase_auth_admin
+--
+
+INSERT INTO "auth"."users" ("instance_id", "id", "email", "raw_user_meta_data") VALUES
+	('00000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 'canario-int-1@exemplo.invalid', '{"nome": "Ca(na)rio; -- x", "o''k": ")"}'),
+	('00000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a2', 'canario-int-2@exemplo.invalid', 'linha1
+linha2 ); INSERT INTO "auth"."falsa" ("x") VALUES (1); CANARIOMETA7Q'),
+	('00000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a3', NULL, '''(''');
+
+INSERT INTO "auth"."identities" ("id", "provider_id", "identity_data") VALUES
+	('00000000-0000-0000-0000-0000000000b1', 'CANARIOIDENT7Q', '{}') ON CONFLICT ("id") DO NOTHING;
+
+COPY auth.refresh_tokens (id, token, user_id) FROM stdin;
+1	CANARIOTOKEN7Q1	00000000-0000-0000-0000-0000000000a1
+2	CANARIOTOKEN7Q2	00000000-0000-0000-0000-0000000000a2
+\.
+
+INSERT INTO "storage"."buckets" ("id", "name", "public") VALUES ('fotos', 'CANARIOBUCKET7Q', true);
+INSERT INTO "auth"."users" ("instance_id", "id", "email", "raw_user_meta_data") VALUES ('00000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a4', NULL, 'CANARIOJWT7Q');
+
+SELECT pg_catalog.setval('"auth"."refresh_tokens_id_seq"', 987654321, true);
+
+\unrestrict CANARIORESTRICT7Q
+F
+}
+if [ "${1:-}" = --hashes ]; then
+  echo "# SHA-256 da fixture sintética do testar-contar-data-internos.sh; gerado com --hashes"
+  fixture "$TMP/f.sql"; echo "$(sha256sum "$TMP/f.sql" | cut -c1-64) data-internos-base"; exit 0
+fi
+n=0; falhas=0
+ok()  { n=$((n+1)); echo "ok $n - $1"; }
+nok() { n=$((n+1)); falhas=$((falhas+1)); echo "not ok $n - $1"; [ -n "${2:-}" ] && sed 's/^/# /' <<<"$2" | tail -12; }
+tem_canario() { local c; for c in $CANARIOS; do grep -qF "$c" <<<"$1" && return 0; done; return 1; }
+py() {  # o Python do Windows não entende /tmp/... nem /c/... (MSYS_NO_PATHCONV=1): os caminhos vão no formato C:/...
+  local a=() x; for x in "$@"; do case "$x" in /*) a+=("$(cygpath -m "$x")");; *) a+=("$x");; esac; done
+  PYTHONUTF8=1 python -I "${a[@]}"
+}
+echo "TAP version 13"
+
+# ---- caso 1: fixture protegida pela lista fixa do commit ------------------------------------------------------------
+F="$TMP/fixture.sql"; fixture "$F"
+ESPERADO="$(git show "HEAD:$LISTA" 2>/dev/null | tr -d '\r' | grep -v '^#')"
+GERADO="$(sha256sum "$F" | cut -c1-64) data-internos-base"
+[ -n "$ESPERADO" ] && [ "$ESPERADO" = "$GERADO" ] && git diff --quiet HEAD -- "$LISTA" \
+  && ok "caso 1: a fixture gerada agora bate com a lista fixa do commit ($LISTA), sem mudança local" \
+  || nok "caso 1: fixture diferente da lista do commit (revise com --hashes)" "$(diff <(echo "$ESPERADO") <(echo "$GERADO"))"
+[ "$(git show "HEAD:$LISTA" 2>/dev/null | tr -d '\r' | grep -cE '^[0-9a-f]{64} [a-z0-9-]+$')" = 1 ] \
+  && ok "caso 1: a lista fixa tem exatamente 1 hash" || nok "caso 1: a lista não tem exatamente 1 hash"
+
+# ---- caso 2: contagem exata ------------------------------------------------------------------------------------------
+H0="$(sha256sum "$F" | cut -c1-64)"; M0="$(stat -c %Y "$F")"
+VAZIA="$TMP/vazia"; mkdir "$VAZIA"
+SAIDA="$(cd "$VAZIA" && py "$OLDPWD/$P" "$F" 2>"$TMP/err.txt")"; COD=$?; ERR="$(cat "$TMP/err.txt")"
+ESP="auth.identities|1
+auth.refresh_tokens|2
+auth.users|4
+storage.buckets|1
+total: 4 tabelas, 8 linhas; 4 instruções sem dados de tabela ignoradas (só nomes e contagens; nenhum valor)"
+[ $COD = 0 ] && [ "$SAIDA" = "$ESP" ] && [ -z "$ERR" ] \
+  && ok "caso 2: saída exata (INSERT com várias tuplas e somado, COPY, valores com parênteses, ;, --, '' e quebra de linha, INSERT falso numa string, ON CONFLICT, \\restrict e setval)" \
+  || nok "caso 2: saída diferente (código $COD)" "$(diff <(echo "$ESP") <(echo "$SAIDA"); echo "$ERR")"
+
+# ---- caso 3: nenhum valor sai ----------------------------------------------------------------------------------------
+! tem_canario "$SAIDA$ERR" && ok "caso 3: nenhum canário da fixture aparece na saída nem no erro" || nok "caso 3: vazou valor" "$SAIDA$ERR"
+! grep -vE '^[a-z_][a-z0-9_$]*\.[a-z_][a-z0-9_$]*\|[0-9]+$|^total: [0-9]+ tabelas, [0-9]+ linhas; [0-9]+ instruções sem dados de tabela ignoradas \(só nomes e contagens; nenhum valor\)$' <<<"$SAIDA" | grep -q . \
+  && ok "caso 3: toda linha da saída é schema.tabela|número ou o total" || nok "caso 3: linha fora do formato" "$SAIDA"
+! grep -qiE 'falsa|0000|fotos|search_path|refresh_tokens_id_seq|instance_id|email' <<<"$SAIDA" \
+  && ok "caso 3: nem a tabela falsa de dentro da string, nem a sequência do setval, nem ids aparecem" || nok "caso 3: apareceu algo de dentro de valores" "$SAIDA"
+
+# ---- caso 4: só leitura ----------------------------------------------------------------------------------------------
+[ "$(sha256sum "$F" | cut -c1-64)" = "$H0" ] && [ "$(stat -c %Y "$F")" = "$M0" ] \
+  && ok "caso 4: a fixture não mudou (hash e data de modificação)" || nok "caso 4: a fixture mudou"
+[ -z "$(ls -A "$VAZIA")" ] && [ "$(ls -A "$TMP" | sort | tr '\n' ' ')" = "err.txt fixture.sql vazia " ] \
+  && ok "caso 4: o script não criou arquivo nenhum (nem na pasta de trabalho, nem ao lado da fixture)" || nok "caso 4: criou arquivo" "$(ls -A "$VAZIA" "$TMP")"
+! grep -nE "open\([^)]*['\"](w|a|x|r\+|wb|ab|xb)|shutil|copyfile|\.write\(|tempfile|socket|urllib|requests|psycopg" "$P" | grep -v 'sys.stderr.write' | grep -q . \
+  && ok "caso 4: o código não abre arquivo para escrita nem copia, nem usa rede ou banco (só sys.stderr.write para o erro)" \
+  || nok "caso 4: o código tem escrita, cópia ou rede" "$(grep -nE "open\(|shutil|\.write\(|tempfile|socket|urllib" "$P")"
+grep -qE "open\(caminho, 'rb'\)" "$P" && [ "$(grep -cE 'open\(' "$P")" = 2 ] \
+  && ok "caso 4: o arquivo só é aberto em 'rb' (2 aberturas: o hash e a contagem)" || nok "caso 4: aberturas inesperadas" "$(grep -n 'open(' "$P")"
+
+# ---- caso 5: fora da lista, sem --real: recusa -----------------------------------------------------------------------
+U="$TMP/umbyte.sql"; sed '0,/statement_timeout = 0/s//statement_timeout = 1/' "$F" > "$U"
+[ "$(cmp -l "$F" "$U" | wc -l)" = 1 ] || nok "caso 5: a cópia alterada não difere em 1 byte"
+SAIDA="$(py "$P" "$U" 2>&1)"; COD=$?
+[ $COD = 2 ] && grep -q "recusado: o arquivo não é uma fixture sintética da lista fixa" <<<"$SAIDA" && ! grep -qE '\|[0-9]+$|auth\.' <<<"$SAIDA" \
+  && ok "caso 5: arquivo fora da lista (1 byte trocado), sem --real: recusado sem nome nem contagem" || nok "caso 5 (código $COD)" "$SAIDA"
+rm -f "$U"
+
+# ---- caso 6: falha fechada -------------------------------------------------------------------------------------------
+falha() {  # $1 = descrição, $2 = texto esperado, $3 = arquivo
+  local s c; s="$(py "$P" --real "$3" 2>&1)"; c=$?
+  [ $c = 3 ] && grep -q "PAROU: .*$2" <<<"$s" && ! grep -qE '\|[0-9]+$' <<<"$s" && ! tem_canario "$s" \
+    && ok "caso 6: $1" || nok "caso 6: $1 (código $c)" "$s"
+}
+X="$TMP/x1.sql"; { cat "$F"; echo "INSERT INTO \"auth\".\"users\" (\"id\") VALUES ('CANARIOJWT7Q);"; } > "$X"
+falha "aspas não fechadas até o fim: para, sem contagem e sem o valor no erro" "terminou no meio de uma instrução" "$X"
+X="$TMP/x2.sql"; { cat "$F"; printf 'COPY auth.sessions (id) FROM stdin;\nCANARIOTOKEN7Q1\n'; } > "$X"
+falha "COPY sem a linha \\. final: para" "terminou dentro de um COPY" "$X"
+X="$TMP/x3.sql"; { cat "$F"; echo "INSERT INTO \"auth\".\"users\" SELECT 'CANARIOMETA7Q';"; } > "$X"
+falha "INSERT sem VALUES: para (não sabe contar)" "INSERT sem VALUES" "$X"
+X="$TMP/x4.sql"; { cat "$F"; printf '\xff\xfe CANARIOMETA7Q;\n'; } > "$X"
+falha "texto que não é UTF-8: para" "não é UTF-8" "$X"
+
+# ---- caso 8: formato não suportado ---------------------------------------------------------------------------------
+falha8() {  # $1 = descrição, $2 = texto esperado, $3 = arquivo: para, sem contagem, sem nome de tabela, sem canário
+  local s c; s="$(py "$P" --real "$3" 2>&1)"; c=$?
+  [ $c = 3 ] && grep -q "PAROU: formato não suportado.*$2" <<<"$s" && ! grep -qE '\|[0-9]+$|auth\.|storage\.|total:' <<<"$s" \
+    && ! tem_canario "$s" && ! grep -qiE 'canario|segredo7q' <<<"$s" \
+    && ok "caso 8: $1" || nok "caso 8: $1 (código $c)" "$s"
+}
+X="$TMP/y1.dump"; { printf 'PGDMP\x01\x0e\x00'; cat "$F"; } > "$X"
+falha8 "formato custom do pg_dump (PGDMP): para" "formato custom do pg_dump" "$X"
+X="$TMP/y2.sql.gz"; gzip -c "$F" > "$X"
+falha8 "arquivo comprimido (gzip): para" "comprimido" "$X"
+X="$TMP/y3.sql"; { cat "$F"; printf 'COPY auth.segredo7q (id, token) FROM stdin WITH (FORMAT csv);\n1,CANARIOTOKEN7Q1\n\\.\n'; } > "$X"
+falha8 "COPY com opções (CSV): para, sem o nome da tabela nem o valor" "instrução fora da lista fechada" "$X"
+X="$TMP/y4.sql"; { cat "$F"; echo 'CREATE TABLE "auth"."segredo7q" ("CANARIOMETA7Q" text);'; } > "$X"
+falha8 "DDL (CREATE TABLE): para, sem o nome nem a coluna" "instrução fora da lista fechada" "$X"
+X="$TMP/y5.sql"; { cat "$F"; echo "UPDATE auth.users SET email = 'canario-int-1@exemplo.invalid';"; } > "$X"
+falha8 "comando fora da lista (UPDATE): para, sem o valor" "instrução fora da lista fechada" "$X"
+X="$TMP/y6.sql"; { cat "$F"; echo "SELECT 'CANARIOMETA7Q' AS segredo7q;"; } > "$X"
+falha8 "SELECT que não é setval/set_config: para" "instrução fora da lista fechada" "$X"
+
+# ---- caso 7: CODEOWNERS ----------------------------------------------------------------------------------------------
+for f in "$P" scripts/banco-local/testar-contar-data-internos.sh "$LISTA"; do
+  g="/${f#./}"; grep -qE "^${g//./\\.} " .github/CODEOWNERS && ok "caso 7: $g no .github/CODEOWNERS" || nok "caso 7: falta $g no .github/CODEOWNERS"
+done
+
+echo "1..$n"
+[ $falhas = 0 ] && echo "# todos os $n passaram" || echo "# $falhas de $n falharam"
+[ $falhas = 0 ]

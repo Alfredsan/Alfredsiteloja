@@ -168,6 +168,10 @@ COMMIT_APROVADO=<preencher>   # merge na main autorizado pelo Alfredo
 # Lista FECHADA de migrations, na ordem de aplicação. A quantidade é a desta lista (o roteiro conta).
 # Hoje: 200001–200005. Entram na mesma lista, se aprovadas antes da fase: a migration da decisão da vw_bairros_web
 # existente (seção 10, ADR-067) e a 200006 da cotação (fn_cotar_pedido_web, PR #87, D1).
+# 11/12: a cotação é a fatia A do ARQ-07 (PR #100): 200006 (cupons), 200007 (fn_cotar_pedido_web) e 200008 (limitador).
+# Gates antes de habilitar a cotação (parecer do ChatGPT aceito pelo Alfredo): catalogo.lojas.taxa_servico = 0,99 lido na
+# homologação e na produção (default 0); contenção do balde global medida na homologação com commit síncrono (o "exatamente
+# 30" do teste local foi com commit assíncrono). Carga de staging × 200006: ver arq-07-integracao-app.md, seção 2.4 g.
 migration 1  supabase/migrations/<versão da seção 10, se houver>               <preencher>
 migration 2  supabase/migrations/20261203200001_catalogo_base.sql            <preencher>
 migration 3  supabase/migrations/20261203200002_catalogo_complementares.sql  <preencher>
