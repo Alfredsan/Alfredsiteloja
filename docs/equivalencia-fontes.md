@@ -84,3 +84,5 @@ Nenhuma das duas fontes segue as regras definitivas de 30/11, e o app também n�
 
 Quando essas regras forem implementadas, os casos de divergência serão **acrescentados** à equivalência, sem afrouxar
 nenhum teste. A lista do que muda está no card P3e.
+
+<!-- Piloto do CI-MIN (12/12): linha de teste do caminho leve; o PR piloto é fechado sem merge. -->
