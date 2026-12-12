@@ -152,7 +152,7 @@ juntar cupons | sed "s/'PIZZA20'/'$CUPOM_CANARIO'/" > "$X/cupons_rows.sql"      
 printf 'public.categorias|titulo|teste: título trocado de propósito\r\n' > "$TMP/esperadas.conf"   # CRLF de propósito
 SAIDA="$(ENSAIO_DIFERENCAS="$TMP/esperadas.conf" bash "$S" "$B" "$E" "$X" 2>&1)"; COD=$?
 if [ $COD = 0 ] && grep -q "ENSAIO DE TESTE" <<<"$SAIDA" && ! grep -q "ENSAIO APROVADO" <<<"$SAIDA" \
-   && grep -q "hashes conferidos com a lista SHA256SUMS" <<<"$SAIDA" && grep -qx "integridade histórica do backup: validada pela lista da época" "$E/veredito.txt" \
+   && grep -q "hashes conferidos contra o manifesto recebido (SHA256SUMS)" <<<"$SAIDA" && grep -qx "integridade histórica do backup: hashes conferidos contra o manifesto recebido (o roteiro não confere a data do manifesto)" "$E/veredito.txt" \
    && grep -q "major 17" <<<"$SAIDA" && grep -qE '^public\.produtos\|[0-9]+$' "$E/contagens-backup.txt" \
    && grep -qx 'public.produtos|3' "$E/contagens-export.txt" && grep -qx 'public.admins|1' "$E/contagens-export.txt" \
    && grep -qx 'public.admins|1|1|0|contagem|só contagem (igual)' "$E/reconciliacao.txt" \
@@ -175,7 +175,7 @@ sobrou && nok "caso 1: sobrou container, volume ou cópia" || ok "caso 1: nada s
 grep -qF "restauração PARCIAL: não cobre data-supabase-internos.sql" "$E/veredito.txt" \
   && grep -qF "== ENSAIO DE TESTE (conferência de disco substituída; restauração PARCIAL: não cobre data-supabase-internos.sql)" <<<"$SAIDA" \
   && ok "caso 14: o relatório diz \"restauração PARCIAL: não cobre data-supabase-internos.sql\" (veredito e linha final)" || nok "caso 14: rótulo PARCIAL" "$(cat "$E/veredito.txt")"
-grep -qx "arquivos com hash conferido com a lista da época (SHA256SUMS): roles.sql, schema.sql, data.sql" "$E/cobertura.txt" \
+grep -qx "arquivos com hashes conferidos contra o manifesto recebido (SHA256SUMS): roles.sql, schema.sql, data.sql" "$E/cobertura.txt" \
   && grep -qx "reconciliados com o export de 06/12: as tabelas de public do export (etapa 7, reconciliacao.txt)" "$E/cobertura.txt" \
   && grep -qx -- "- data-supabase-internos.sql (ausente da pasta do backup): sem hash conferido, não copiado, não restaurado e não reconciliado (restauração PARCIAL: não cobre data-supabase-internos.sql)" "$E/cobertura.txt" \
   && grep -q -- "^- serviços do Supabase que uma restauração local não valida: Auth" "$E/cobertura.txt" && ! grep -qF "$CANARIO" "$E/cobertura.txt" && ! grep -qF "$CUPOM_CANARIO" "$E/cobertura.txt" \
@@ -314,6 +314,11 @@ if [ $COD = 0 ] && grep -q "ENSAIO DE TESTE" <<<"$SAIDA" && grep -q "PGDATA em t
    && grep -qE '^public\.produtos\|[0-9]+$' "$E/contagens-backup.txt" && ! grep -qF "$CANARIO" <<<"$SAIDA" && ! canario_em "$E"; then
   ok "caso 11: variante em memória restaura com PGDATA em tmpfs, sem volume, log desligado e swap 0 (conferidos pelo Docker), sem vazar o canário"
 else nok "caso 11: variante em memória (saída $COD)" "$SAIDA"; fi
+lp="$(grep -n "despejo ao vivo: pastas iguais" <<<"$SAIDA" | head -1 | cut -d: -f1)"; lv="$(grep -n "^== ENSAIO DE TESTE" <<<"$SAIDA" | tail -1 | cut -d: -f1)"
+[ $COD = 0 ] && [ -n "$lp" ] && [ -n "$lv" ] && [ "$lv" -gt "$lp" ] && tail -1 "$E/veredito.txt" | grep -q "^== ENSAIO DE TESTE" \
+  && ! grep -qE "VEREDITO PROVISÓRIO|ENSAIO REPROVADO" "$E/veredito.txt" \
+  && ok "caso 17: o veredito final só é escrito depois da limpeza e da comparação elevada posterior (e sem a linha provisória)" \
+  || nok "caso 17: ordem do veredito" "$(cat "$E/veredito.txt")"
 sobrou && nok "caso 11: sobrou container, volume ou cópia" || ok "caso 11: nada sobrou (container, cópia)"
 grep -qE '^container: ulimit core=0 \(docker inspect e /proc/1/limits; core_pattern sem pipe\), raiz só leitura \(docker inspect e escrita recusada\), tmpfs em /var/run/postgresql e /tmp, --memory-swap = --memory \(([0-9]+)\|\1\)$' "$V" \
   && grep -q "sem core, raiz só leitura" <<<"$SAIDA" \
@@ -405,12 +410,19 @@ for cfg in "muda|as pastas mudaram durante o ensaio (nome, tamanho ou LastWriteT
   SAIDA="$(env "${MEM[@]}" ENSAIO_ELEVADA="$TMP/v-d$acao/elev" DEP_V="d$acao" DEP_ACAO="$acao" bash "$S" --memoria "$SINT" "$TMP/en-d$acao" </dev/null 2>&1)"; COD=$?
   [ $COD = 3 ] && grep -qF "DESPEJO AO VIVO: $esp" <<<"$SAIDA" && ! grep -q "despejo ao vivo: pastas iguais" <<<"$SAIDA" && ! sobrou \
     && ok "caso 11: $desc" || nok "caso 11: $desc (saída $COD)" "$SAIDA"
+  VD="$TMP/en-d$acao/veredito.txt"
+  [ "$(tail -1 "$VD")" = "== ENSAIO REPROVADO: $(case $acao in muda) echo 'leitura elevada DEPOIS diverge da de antes';; chave) echo 'boot ou chave mudaram entre antes e depois';; *) echo 'leitura elevada DEPOIS ausente ou inválida';; esac)" ] \
+    && ! grep -qE "ENSAIO APROVADO|ENSAIO DE TESTE|VEREDITO PROVISÓRIO" "$VD" \
+    && ok "caso 17: veredito.txt REPROVADO com coleta posterior $acao (nenhuma linha de aprovado nem provisória)" || nok "caso 17: veredito com coleta posterior $acao" "$(cat "$VD")"
 done
 [ "$(stat -c %s "$TMP/v-dmuda/lkr/WATCHDOG/x.dmp")" = 10 ] && ok "caso 11: no caso do arquivo trocado, o tamanho ficou igual (10 bytes)" || nok "caso 11: o arquivo trocado mudou de tamanho"
 variante despera >/dev/null
 SAIDA="$(env "${MEM[@]}" ENSAIO_DEPOIS_CMD= ENSAIO_ESPERA_DEPOIS=1 ENSAIO_ELEVADA="$TMP/v-despera/elev" bash "$S" --memoria "$SINT" "$TMP/en-despera" </dev/null 2>&1)"; COD=$?
 [ $COD = 3 ] && grep -q "Num PowerShell de ADMINISTRADOR, rode:" <<<"$SAIDA" && grep -q "esperando até" <<<"$SAIDA" && grep -qF "DESPEJO AO VIVO: leitura elevada DEPOIS ausente ou inválida (não achei" <<<"$SAIDA" && ! sobrou \
   && ok "caso 11: sem stub, o roteiro mostra o comando, espera (ENSAIO_ESPERA_DEPOIS=1) e reprova sem a leitura DEPOIS: saída 3" || nok "caso 11: espera pelo depois (saída $COD)" "$SAIDA"
+VD="$TMP/en-despera/veredito.txt"
+[ "$(tail -1 "$VD")" = "== ENSAIO REPROVADO: leitura elevada DEPOIS ausente ou inválida" ] && ! grep -qE "ENSAIO APROVADO|ENSAIO DE TESTE|VEREDITO PROVISÓRIO" "$VD" \
+  && ok "caso 17: veredito.txt REPROVADO quando a coleta posterior não chega a tempo" || nok "caso 17: veredito sem coleta posterior" "$(cat "$VD")"
 # ---- caso 16: preflight (condição 5 do ChatGPT, 11/12 ~09h) ---------------------------------------------------------
 E="$TMP/epf"; rm -f "$TMP/v-base/elev/depois.txt"
 SAIDA="$(env "${MEM[@]}" bash "$S" --memoria --preflight "$SINT" "$E" </dev/null 2>&1)"; COD=$?
@@ -441,7 +453,7 @@ manifesto() {  # $1 = pasta: texto, ordem de restauração e a seção SHA-256 (
 }
 B="$TMP/b13"; E="$TMP/e13"; montar "$B"; alterar caso3-sem-versao "$B"; manifesto "$B"
 SAIDA="$(bash "$S" "$B" "$E" 2>&1)"; COD=$?
-[ $COD = 2 ] && grep -q "lista de hashes encontrada na pasta: MANIFEST.txt" <<<"$SAIDA" && grep -q "hashes conferidos com a lista MANIFEST.txt" <<<"$SAIDA" \
+[ $COD = 2 ] && grep -q "lista de hashes encontrada na pasta: MANIFEST.txt" <<<"$SAIDA" && grep -q "hashes conferidos contra o manifesto recebido (MANIFEST.txt)" <<<"$SAIDA" \
   && grep -q "PAROU na etapa 2" <<<"$SAIDA" && ok "caso 13: MANIFEST.txt com os hashes certos confere na etapa 1 (integridade pela lista da época)" || nok "caso 13: MANIFEST certo (saída $COD)" "$SAIDA"
 B="$TMP/b13b"; E="$TMP/e13b"; montar "$B"; manifesto "$B"; echo "-- mudou" >> "$B/data.sql"
 SAIDA="$(bash "$S" "$B" "$E" 2>&1)"; COD=$?

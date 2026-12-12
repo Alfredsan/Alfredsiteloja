@@ -855,7 +855,7 @@ Antes, a instrução desconhecida era só ignorada. **Não rodado no arquivo rea
 
 ### 14.6 Testes
 
-- **`testar-ensaio-restauracao.sh`: 102/102** (eram 80). O `.ps1` de verdade roda no modo de teste, com pastas e registro
+- **`testar-ensaio-restauracao.sh`: 108/108** (eram 80; 102 em 11/12). O `.ps1` de verdade roda no modo de teste, com pastas e registro
   simulados e a saída marcada `teste=sim`, que só vale com a fixture. Os casos novos:
   - **no `antes`:** `FullLiveReportsMax` ausente ou 1; chave escrita depois do boot; desvio da pasta; outro boot; outro
     usuário; fase errada; sem `antes.txt`; `ENSAIO_ELEVADA` ausente ou fora do volume; leitura velha; limite afrouxado;
@@ -866,6 +866,11 @@ Antes, a instrução desconhecida era só ignorada. **Não rodado no arquivo rea
 - **`testar-contar-data-internos.sh`: 24/24** (eram 18), com o caso 8 (formato não suportado em 6 variantes).
   - Prova de mutação: sem as checagens novas, um arquivo `PGDMP` era contado (saída 0), e gzip, COPY CSV, DDL, UPDATE
     e SELECT reprovam o teste.
+- **Veredito só depois da limpeza e da coleta posterior (12/12, pedido do Alfredo):** o `veredito.txt` nasce com
+  `== VEREDITO PROVISÓRIO: REPROVADO` e só ganha a linha de aprovado no fim do `limpar()`, depois da limpeza conferida e,
+  na variante em memória, da leitura elevada DEPOIS igual à de antes. Coleta posterior ausente, atrasada ou divergente,
+  ou sobra de limpeza: `== ENSAIO REPROVADO: <motivo>` e saída 3 (caso 17, 6 testes). Os relatórios dizem
+  "hashes conferidos contra o manifesto recebido" (o roteiro não confere a data do manifesto).
 - **Prova de mutação do ensaio:** numa cópia do roteiro sem o `LastWriteTimeUtc` dos arquivos e sem a regra "chave
   escrita antes do boot", 3 testes reprovam:
   - o arquivo trocado com o mesmo tamanho passa a ser aprovado (saída 0);

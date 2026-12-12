@@ -96,7 +96,7 @@ NOME="ensaio-0312-$$"; VOL="$NOME-dados"
 BASE_TMP="${ENSAIO_TMP:-${TMPDIR:-/tmp}}"
 CONF_REC="$RAIZ/scripts/banco-local/ensaio-reconciliacao.conf"
 CONF_ESP="${ENSAIO_DIFERENCAS:-$RAIZ/scripts/banco-local/ensaio-diferencas-esperadas.conf}"
-TMPD=""; SUBIU=""; TESTE=""; INTEGRIDADE="validada pela lista da época"; LISTA=""
+TMPD=""; SUBIU=""; TESTE=""; INTEGRIDADE="hashes conferidos contra o manifesto recebido (o roteiro não confere a data do manifesto)"; LISTA=""; VEREDITO_OK=""
 ELEV="${ENSAIO_ELEVADA:-}"; PRECISA_DEPOIS=""; A_META=""; A_BOOT=""; A_CHAVE=""   # leitura elevada (despejo ao vivo)
 # O ensaio NÃO restaura o data-supabase-internos.sql (dados dos schemas internos do Supabase): todo relatório diz isso.
 PARCIAL="restauração PARCIAL: não cobre data-supabase-internos.sql"
@@ -110,7 +110,7 @@ limpar() {
     [ -n "$(docker volume ls -q --filter "name=^${VOL}\$" 2>/dev/null)" ] && sobra="$sobra volume $VOL"
   fi
   [ -n "$TMPD" ] && [ -e "$TMPD" ] && sobra="$sobra cópia temporária"
-  if [ -n "$sobra" ]; then echo "LIMPEZA: SOBROU $sobra. Ensaio reprovado até conferir."; exit 3; fi
+  if [ -n "$sobra" ]; then echo "LIMPEZA: SOBROU $sobra. Ensaio reprovado até conferir."; reprovar "sobrou $sobra depois da limpeza"; fi
   echo "limpeza: container, volume e cópia temporária apagados (conferido)."
   if [ -n "$PRECISA_DEPOIS" ]; then   # o dado foi copiado: a leitura elevada DEPOIS tem de bater com a de antes
     local fim dep lim
@@ -124,17 +124,29 @@ limpar() {
       while [ ! -f "$dep" ] && [ "$(date -u +%s)" -lt "$lim" ]; do sleep 5; done
       [ -f "$dep" ] && sleep 2   # deixa o PowerShell terminar de gravar
     fi
-    ler_elevada "$dep" depois || { echo "DESPEJO AO VIVO: leitura elevada DEPOIS ausente ou inválida ($EL_ERRO). Ensaio reprovado até conferir."; exit 3; }
+    ler_elevada "$dep" depois || { echo "DESPEJO AO VIVO: leitura elevada DEPOIS ausente ou inválida ($EL_ERRO). Ensaio reprovado até conferir."; reprovar "leitura elevada DEPOIS ausente ou inválida"; }
     [ -d "$EVID" ] && { cp "$dep" "$EVID/leitura-elevada-depois.txt"; printf '%s\n' "$EL_META" > "$EVID/despejo-vivo-depois.txt"; }
-    [ "$EL_GERADO" -ge "$fim" ] || { echo "DESPEJO AO VIVO: a leitura DEPOIS é anterior ao fim do ensaio. Ensaio reprovado até conferir."; exit 3; }
+    [ "$EL_GERADO" -ge "$fim" ] || { echo "DESPEJO AO VIVO: a leitura DEPOIS é anterior ao fim do ensaio. Ensaio reprovado até conferir."; reprovar "leitura elevada DEPOIS anterior ao fim do ensaio"; }
     [ "$EL_BOOT" = "$A_BOOT" ] && [ "$EL_CHAVE" = "$A_CHAVE" ] \
-      || { echo "DESPEJO AO VIVO: o boot ou a data da chave FullLiveKernelReports mudaram entre antes e depois. Ensaio reprovado até conferir."; exit 3; }
+      || { echo "DESPEJO AO VIVO: o boot ou a data da chave FullLiveKernelReports mudaram entre antes e depois. Ensaio reprovado até conferir."; reprovar "boot ou chave mudaram entre antes e depois"; }
     if [ "$EL_META" != "$A_META" ]; then
       echo "DESPEJO AO VIVO: as pastas mudaram durante o ensaio (nome, tamanho ou LastWriteTimeUtc; antes: $(wc -l <<<"$A_META") linhas, depois: $(wc -l <<<"$EL_META")). Ensaio reprovado até conferir."
-      exit 3
+      reprovar "leitura elevada DEPOIS diverge da de antes"
     fi
     echo "despejo ao vivo: pastas iguais antes e depois (nomes, tamanhos e LastWriteTimeUtc, lidos como administrador; conferido)."
   fi
+  if [ -n "$VEREDITO_OK" ]; then   # só aqui, depois da limpeza e da leitura elevada DEPOIS conferidas, o veredito vira o final
+    sed -i '/^== VEREDITO PROVISÓRIO: REPROVADO/d' "$EVID/veredito.txt"
+    echo "$VEREDITO_OK" | tee -a "$EVID/veredito.txt"
+  fi
+}
+# Veredito reprovado: troca a linha provisória pelo motivo e sai com 3. Sem veredito escrito (parou antes), só sai.
+reprovar() {
+  if [ -n "$VEREDITO_OK" ] && [ -f "$EVID/veredito.txt" ]; then
+    sed -i '/^== VEREDITO PROVISÓRIO: REPROVADO/d' "$EVID/veredito.txt"
+    echo "== ENSAIO REPROVADO: $1" | tee -a "$EVID/veredito.txt"
+  fi
+  exit 3
 }
 trap limpar EXIT
 trap 'exit 130' INT TERM HUP   # Ctrl+C, fechar o terminal: o trap EXIT roda. kill -9 e queda de energia: não (etapa 0).
@@ -375,9 +387,9 @@ if [ -n "$LISTA" ]; then
     [ -n "$esperado" ] || parar 1 "$f não está na lista $LISTA"
     [ "$esperado" = "$(sha "$BACKUP/$f")" ] || parar 1 "o hash de $f não confere com a lista $LISTA"
   done
-  echo "hashes conferidos com a lista $LISTA (o roteiro não confere a data da lista: o Alfredo confirma que é da época)." | tee -a "$EVID/hashes-backup.txt"
+  echo "hashes conferidos contra o manifesto recebido ($LISTA) (o roteiro não confere a data do manifesto: o Alfredo confirma que é da época)." | tee -a "$EVID/hashes-backup.txt"
 else
-  INTEGRIDADE="NÃO validada (sem lista da época)"
+  INTEGRIDADE="NÃO validada (sem manifesto na pasta)"
   echo "SEM lista de hashes da época na pasta. Os hashes acima registram o PACOTE RECEBIDO em $(date +%d/%m/%Y): valem como ensaio deste pacote e provam só que ele não muda daqui em diante. NÃO validam a integridade histórica (não provam que são os arquivos gerados em 03/12)." | tee -a "$EVID/hashes-backup.txt"
 fi
 [ -n "$MEMORIA" ] && PRECISA_DEPOIS=1   # daqui em diante há dado do backup na máquina: a leitura elevada DEPOIS é obrigatória
@@ -638,7 +650,7 @@ fi
 
 # ---- relatório de cobertura (condição 4 do ChatGPT, 11/12 ~09h): só nomes, hashes e contagens; nenhum valor de dado ----
 { echo "RELATÓRIO DE COBERTURA DO ENSAIO (só nomes de arquivos, schemas e serviços; nenhum valor de dado)"
-  if [ -n "$LISTA" ]; then echo "arquivos com hash conferido com a lista da época ($LISTA): ${ARQS// /, }"
+  if [ -n "$LISTA" ]; then echo "arquivos com hashes conferidos contra o manifesto recebido ($LISTA): ${ARQS// /, }"
   else echo "arquivos com hash calculado, SEM lista da época (integridade NÃO validada): ${ARQS// /, }"; fi
   echo "restaurados, contados e inventariados: ${ARQS// /, }"
   if [ -n "$EXPORT" ]; then echo "reconciliados com o export de 06/12: as tabelas de public do export (etapa 7, reconciliacao.txt)"
@@ -652,8 +664,11 @@ echo "integridade histórica do backup: $INTEGRIDADE" | tee "$EVID/veredito.txt"
 echo "$PARCIAL (os dados dos schemas internos do Supabase, como auth, não são restaurados nem contados por este roteiro)" | tee -a "$EVID/veredito.txt"
 echo "evidência RESTRITA: hash de campo de baixa entropia (nomes de bairro, taxas, preços) não é anonimização; dá para confirmar um palpite recalculando o hash. Não tratar como livre de informação inferível." | tee -a "$EVID/veredito.txt"
 [ -n "$MEMORIA" ] && echo "variante em memória: paginação desligada e conferida (nenhum arquivo de paginação em uso desde o boot de ${BOOT:-?}); sem paginação, o Windows não grava despejo de falha. Aceite do Alfredo (11/12) dos riscos de remover a paginação." | tee -a "$EVID/veredito.txt"
+# O veredito final só é escrito no limpar(), depois da limpeza conferida e (variante em memória) da leitura elevada DEPOIS
+# igual à de antes. Até lá, o arquivo diz REPROVADO: se o roteiro morrer no meio, nada fica como aprovado.
+echo "== VEREDITO PROVISÓRIO: REPROVADO até a limpeza$([ -n "$PRECISA_DEPOIS" ] && echo " e a leitura elevada DEPOIS") serem conferidas" >> "$EVID/veredito.txt"
 if [ -n "$TESTE" ]; then
-  echo "== ENSAIO DE TESTE (conferência de disco substituída; $PARCIAL): não vale como ensaio do backup. Evidência em $EVID" | tee -a "$EVID/veredito.txt"
+  VEREDITO_OK="== ENSAIO DE TESTE (conferência de disco substituída; $PARCIAL): não vale como ensaio do backup. Evidência em $EVID"
 else
-  echo "== ENSAIO APROVADO ($PARCIAL): restaurado sem erro, contado e inventariado. Evidência (só nomes, contagens e hashes) em $EVID" | tee -a "$EVID/veredito.txt"
+  VEREDITO_OK="== ENSAIO APROVADO ($PARCIAL): restaurado sem erro, contado e inventariado; limpeza$([ -n "$PRECISA_DEPOIS" ] && echo " e leitura elevada DEPOIS") conferidas. Evidência (só nomes, contagens e hashes) em $EVID"
 fi
