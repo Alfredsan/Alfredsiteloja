@@ -116,6 +116,7 @@ jobs:
         id: e2e
         if: steps.caminho.outputs.caminho == 'completo'
         env:
+          PILOTO_CANARIO_FIXO: CANARIO-PILOTO-NAO-REMOVIVEL   # piloto, rodada B: o spec escreve este valor na falha
           PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-results.json   # CI-MIN: o JSON é o que a sanitização lê (o HTML não sobe)
         # TEST-6 (#90): contra a homologação (E2E_ALVO=homolog, conferido pelo playwright.config). O "senha errada"
         # volta a rodar aqui; o "dono entra" é pulado (sem E2E_ADMIN_* no CI).
@@ -136,6 +137,8 @@ jobs:
       - name: Sanitizar o relatório do E2E (só se o E2E falhou)
         id: sanitizar
         if: ${{ !cancelled() && steps.e2e.outcome == 'failure' }}
+        env:
+          CANARIOS: CANARIO-PILOTO-NAO-REMOVIVEL   # piloto, rodada B: canário que a sanitização não troca; ela tem de reprovar
         run: node scripts/ci/sanitizar.mjs artefato-sanitizado
 
       - name: Upload do relatório sanitizado do E2E
