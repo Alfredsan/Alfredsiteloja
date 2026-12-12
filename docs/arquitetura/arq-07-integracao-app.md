@@ -573,6 +573,8 @@ duas idas ao banco, a regra do frete e do cupom em TypeScript (contra o ADR-042)
       inativo;
     - **nenhum** cupom ativo sem os campos (a constraint garante; a conferência confirma por `count(*)`);
     - testar a cotação com os **dados reais da homologação**, depois da classificação.
+    - **códigos novos** ao classificar (decisão do Alfredo, 11/12 ~11h40): os códigos atuais já são públicos (site
+      publicado e janela pública do repositório em 11/12, ADR-081); nenhum código atual é reaproveitado.
 
 ### 2.5 Taxa de R$ 0,99 (regra de produto, decisão do Alfredo, 10/12)
 
