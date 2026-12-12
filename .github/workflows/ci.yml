@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# CI-MIN (12/12): cancela só execuções SUPERADAS do mesmo PR. Push (main) usa o próprio SHA no grupo: nunca é cancelado.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   ci:
     runs-on: ubuntu-24.04
@@ -21,6 +26,18 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 2   # CI-MIN: o caminho é decidido pelo diff HEAD^1..HEAD do próprio checkout (commit de merge do PR)
+
+      # CI-MIN: um único check (este job), COMPLETO por padrão. O leve só vale para PR cujos arquivos estão TODOS na lista
+      # positiva .github/ci-leve.txt, com o diff calculado no SHA testado. Qualquer dúvida = completo (scripts/ci/caminho.mjs).
+      - name: Decidir o caminho (leve ou completo)
+        id: caminho
+        env:
+          EVENTO: ${{ github.event_name }}
+          SHA_EVENTO: ${{ github.sha }}
+          BASE_EVENTO: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/ci/caminho.mjs
 
       - name: Setup Node
         uses: actions/setup-node@v7
@@ -29,22 +46,34 @@ jobs:
           cache: npm
 
       - name: Instalar dependências (npm ci)
+        id: npm_ci
         run: npm ci
 
       # Recusa qualquer alvo que não seja a homologação (#90). Limite da garantia: garante URL de homologação; a chave só é aceita pelo projeto da URL.
       # A chave não é conferida aqui: uma chave de outro projeto falha nas chamadas ao Supabase, não nesta etapa.
       - name: Conferir o alvo (só a homologação)
+        id: alvo
         run: node scripts/conferir-alvo.mjs ci
 
+      - name: Sem marcas de conflito
+        id: conflito
+        run: npx tsx --test tests/sem-marcas-de-conflito.test.ts
+
       - name: Typecheck
+        id: typecheck
+        if: steps.caminho.outputs.caminho == 'completo'
         run: npm run typecheck
 
       - name: Testes unitários
+        id: unitarios
+        if: steps.caminho.outputs.caminho == 'completo'
         run: npm test
 
       # SEG-03 (#83): os roteiros do banco, sem rede e sem banco (docker falso, origin local). No Linux, nenhum caso
       # pode ficar em SKIP: o link simbólico do T7 só pula no Windows sem permissão de link.
       - name: Testes dos roteiros do banco (bash, sem banco)
+        id: roteiros
+        if: steps.caminho.outputs.caminho == 'completo'
         shell: bash
         run: |
           set -o pipefail
@@ -54,6 +83,7 @@ jobs:
 
       - name: Build
         id: build
+        if: steps.caminho.outputs.caminho == 'completo'
         # TEST-12: a saída do build fica em build.log (a / é ISR e lê o cardápio no build), conferida depois do E2E.
         shell: bash
         run: |
@@ -61,9 +91,13 @@ jobs:
           npm run build 2>&1 | tee build.log
 
       - name: Instalar Chromium do Playwright
+        id: chromium
+        if: steps.caminho.outputs.caminho == 'completo'
         run: npx playwright install --with-deps chromium
 
       - name: Subir o site (npm run start) e esperar responder
+        id: site
+        if: steps.caminho.outputs.caminho == 'completo'
         shell: bash
         run: |
           npm run start > servidor.log 2>&1 &
@@ -79,11 +113,16 @@ jobs:
           exit 1
 
       - name: E2E (Playwright)
+        id: e2e
+        if: steps.caminho.outputs.caminho == 'completo'
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-results.json   # CI-MIN: o JSON é o que a sanitização lê (o HTML não sobe)
         # TEST-6 (#90): contra a homologação (E2E_ALVO=homolog, conferido pelo playwright.config). O "senha errada"
         # volta a rodar aqui; o "dono entra" é pulado (sem E2E_ADMIN_* no CI).
-        run: npx playwright test --reporter=list,html
+        run: npx playwright test --reporter=list,json
 
       - name: TEST-12 (o cardápio veio do banco, não do cardapio.json)
+        id: test12
         # Reprova o job se a linha "[cardápio] Supabase indisponível" aparecer no build ou no servidor. Roda sempre que o
         # build rodou (mesmo com o E2E reprovado, para o motivo aparecer junto); sem build, não há o que conferir.
         # Garantia estreita: só reprova quando ENCONTRA a linha nos logs capturados. O caminho sem as variáveis do
@@ -92,14 +131,28 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome != 'skipped' }}
         run: node scripts/saida-servidor.mjs conferir build.log servidor.log
 
-      - name: Upload do relatório e prints do Playwright
-        if: always()
+      # CI-MIN: artefato só quando o E2E FALHOU e a sanitização PASSOU (failure() sozinho não basta). Só arquivos da lista
+      # explícita (scripts/ci/sanitizar.mjs), sem servidor.log, build.log, prints, traces nem HTML; retenção de 1 dia.
+      - name: Sanitizar o relatório do E2E (só se o E2E falhou)
+        id: sanitizar
+        if: ${{ !cancelled() && steps.e2e.outcome == 'failure' }}
+        run: node scripts/ci/sanitizar.mjs artefato-sanitizado
+
+      - name: Upload do relatório sanitizado do E2E
+        if: ${{ !cancelled() && steps.e2e.outcome == 'failure' && steps.sanitizar.outcome == 'success' }}
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-relatorio
-          path: |
-            playwright-report/
-            test-results/
-            servidor.log
-            build.log
-          if-no-files-found: ignore
+          name: playwright-relatorio-sanitizado
+          path: artefato-sanitizado/
+          retention-days: 1
+          if-no-files-found: error
+
+      # CI-MIN: o resultado do job exige SUCESSO de todos os passos do caminho escolhido; pulado, falha ou cancelado
+      # nunca vira sucesso, e o SHA decidido tem de ser o SHA testado.
+      - name: Resultado (caminho escolhido inteiro com sucesso)
+        if: always()
+        env:
+          CAMINHO: ${{ steps.caminho.outputs.caminho }}
+          SHA_DECIDIDO: ${{ steps.caminho.outputs.sha }}
+          PASSOS: ${{ toJSON(steps) }}
+        run: node scripts/ci/resultado.mjs

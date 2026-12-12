@@ -11,3 +11,7 @@
 /scripts/banco-local/data-internos-sinteticos.sha256  @Alfredsan
 # Parecer de 11/12 ~09h: passo elevado só de leitura do despejo ao vivo.
 /scripts/banco-local/ensaio-leitura-elevada.ps1       @Alfredsan
+# CI-MIN (12/12): o filtro do caminho leve, o portão do resultado e a sanitização do artefato
+/.github/workflows/ci.yml                         @Alfredsan
+/.github/ci-leve.txt                              @Alfredsan
+/scripts/ci/                                      @Alfredsan
