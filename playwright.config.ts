@@ -20,6 +20,9 @@ export default defineConfig({
   // No CI (variável CI, definida pelo GitHub Actions) fica como estava: o padrão do Playwright, contra o build.
   workers: process.env.CI ? undefined : 1,
   reporter: [['list']],
+  // CI-MIN (12/12, achado do piloto): sem dados do git no relatório. Por padrão, no CI o Playwright grava no JSON o commit
+  // (autor, e-mail, mensagem, PR) e o DIFF inteiro; o artefato não pode levar isso. A sanitização remove de novo (2ª camada).
+  captureGitInfo: { commit: false, diff: false },
   use: {
     baseURL: 'http://localhost:3000',
     locale: 'pt-BR',

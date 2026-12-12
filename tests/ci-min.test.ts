@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { decidir, lerLista, lerNameStatusZ, principal } from '../scripts/ci/caminho.mjs';
 import { avaliar, PASSOS_COMPLETO, PASSOS_LEVE } from '../scripts/ci/resultado.mjs';
-import { sanitizar } from '../scripts/ci/sanitizar.mjs';
+import { restosDeGit, sanitizar, tirarGit } from '../scripts/ci/sanitizar.mjs';
 
 const RAIZ = path.resolve('.');
 const g = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, encoding: 'utf8' }).trim();
@@ -166,6 +166,50 @@ test('CI-MIN: sanitização com canários (cupom, telefone, ref, e-mail); só a 
     rmSync(path.join(raiz, 'playwright-results.json')); rmSync(path.join(raiz, 'test-results'), { recursive: true });
     assert.ok(!sanitizar({ raiz, saida: path.join(raiz, 's4'), cupons: [], hostSupabase: '', canarios: [] }).ok, 'nada a subir = reprova');
   } finally { rmSync(raiz, { recursive: true, force: true }); }
+});
+
+test('CI-MIN: dados do git saem do relatório (commit, PR, diff); JSON ilegível ou diff no error-context reprova', () => {
+  const raiz = mkdtempSync(path.join(os.tmpdir(), 'ci-min-git-'));
+  const diff = 'diff --git a/src/x.ts b/src/x.ts\n@@ -1,2 +1,3 @@\n+export const x = 2;';
+  const rel = {
+    config: { metadata: {
+      gitCommit: { hash: 'a'.repeat(40), author: { name: 'Pessoa Teste', email: 'pessoa@teste.invalid' }, subject: 'assunto' },
+      gitDiff: diff, ci: { prTitle: 'título do PR', prHref: 'https://exemplo.invalid/pr/1' }, actualWorkers: 1 } },
+    suites: [{ title: 'a', specs: [{ title: 'b', tests: [{ results: [{ status: 'failed', localDiff: diff, error: { message: 'falhou' } }] }] }] }],
+  };
+  try {
+    mkdirSync(path.join(raiz, 'test-results/caso'), { recursive: true });
+    writeFileSync(path.join(raiz, 'playwright-results.json'), JSON.stringify(rel));
+    writeFileSync(path.join(raiz, 'test-results/caso/error-context.md'), '# Error details\nfalhou\n');
+    const r = sanitizar({ raiz, saida: path.join(raiz, 's1'), cupons: [], hostSupabase: '', canarios: [] });
+    assert.ok(r.ok, r.problemas.join('; '));
+    const saiu = readFileSync(path.join(raiz, 's1/playwright-results.json'), 'utf8');
+    for (const proibido of ['gitCommit', 'gitDiff', 'prTitle', 'localDiff', 'diff --git', '@@ -1,2', 'Pessoa Teste', 'título do PR'])
+      assert.ok(!saiu.includes(proibido), `${proibido} sobrou no artefato`);
+    assert.equal(JSON.parse(saiu).config.metadata.actualWorkers, 1, 'o resto do metadata fica');
+    assert.deepEqual(r.removidosGit.sort(), ['playwright-results.json.config.metadata.ci', 'playwright-results.json.config.metadata.gitCommit',
+      'playwright-results.json.config.metadata.gitDiff', 'playwright-results.json.suites[0].specs[0].tests[0].results[0].localDiff'].sort());
+    // desligada: os dados do git ficam e a conferência reprova por eles
+    const des = sanitizar({ raiz, saida: path.join(raiz, 's2'), cupons: [], hostSupabase: '', canarios: [], desligar: true });
+    assert.ok(!des.ok); assert.match(des.problemas.join(' '), /git \(metadata\.gitCommit\)/); assert.match(des.problemas.join(' '), /git \(texto de diff\)/);
+    // diff no error-context.md (não dá para remover com segurança): reprova
+    writeFileSync(path.join(raiz, 'test-results/caso/error-context.md'), `# Local changes\n\n${diff.replace(/\\n/g, '\n')}\n`);
+    const ec = sanitizar({ raiz, saida: path.join(raiz, 's3'), cupons: [], hostSupabase: '', canarios: [] });
+    assert.ok(!ec.ok); assert.match(ec.problemas.join(' '), /error-context\.md: git \(texto de diff\)/);
+    // JSON ilegível: reprova e nada é escrito para ele
+    writeFileSync(path.join(raiz, 'test-results/caso/error-context.md'), '# Error details\nfalhou\n');
+    writeFileSync(path.join(raiz, 'playwright-results.json'), '{"config": {"metadata": {"gitDiff": "x"');
+    const il = sanitizar({ raiz, saida: path.join(raiz, 's4'), cupons: [], hostSupabase: '', canarios: [] });
+    assert.ok(!il.ok); assert.match(il.problemas.join(' '), /JSON ilegível/);
+    assert.ok(!existsSync(path.join(raiz, 's4/playwright-results.json')));
+    assert.deepEqual(restosDeGit('a.json', '{"config":{"metadata":{"gitCommit":{}}}}'), ['metadata.gitCommit']);
+    assert.deepEqual(tirarGit('a.md', 'texto').removidos, []);
+  } finally { rmSync(raiz, { recursive: true, force: true }); }
+});
+
+test('CI-MIN: o playwright.config não captura dados do git (commit e diff desligados)', () => {
+  const c = readFileSync(path.join(RAIZ, 'playwright.config.ts'), 'utf8');
+  assert.match(c, /\n {2}captureGitInfo: \{ commit: false, diff: false \},/);
 });
 
 test('CI-MIN: o workflow segue o desenho (sem filtro no gatilho, upload só com E2E em falha E sanitização OK, main sem cancelamento)', () => {
