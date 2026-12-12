@@ -1,6 +1,8 @@
 -- =====================================================================================================================
--- SEG-02, passo mínimo (card SEG-02, opção (a); preparada em 12/12; NÃO aplicada em lugar nenhum): a leitura pública de
--- public.cupons passa a mostrar só cupom ATIVO; o admin logado continua vendo todos.
+-- SEG-02 parcial (só cupons inativos ocultos) (card SEG-02, opção (a); preparada em 12/12; NÃO aplicada em lugar nenhum):
+-- a leitura pública de public.cupons passa a mostrar só cupom ATIVO; o admin logado continua vendo todos.
+-- NÃO fecha a SEG-02: o card continua aberto. Ordem de fechamento: (1) validação do cupom no servidor (ARQ-07);
+-- (2) códigos fora do cardapio.json; (3) bundles e caches sem códigos; (4) só então tirar a leitura do anon.
 --
 -- Risco que reduz: a política "leitura pública" de public.cupons é "using (true)" para anon e authenticated, então
 -- qualquer visitante lê pela API também os cupons inativos.
