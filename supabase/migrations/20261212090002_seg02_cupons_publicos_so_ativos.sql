@@ -12,19 +12,23 @@
 -- Impacto no site: nenhum visível. Ele já ignorava cupom inativo (validarCupom); a consulta pede "ativo" e recebe true
 -- em todas as linhas. O painel (admin logado) continua vendo e contando todos (src/app/admin/page.tsx).
 --
--- Guarda: se as políticas de SELECT de public.cupons não forem exatamente a "leitura pública" da 20261005120000
--- (anon e authenticated, using true), a migration para sem mudar nada (deriva: ver docs/banco/desvio-homolog-0912.md).
+-- Guarda (roda antes de qualquer alteração): a migration para sem mudar nada se (a) a RLS de public.cupons não estiver
+-- habilitada, ou (b) as políticas que dão leitura em public.cupons (cmd SELECT ou ALL) não forem exatamente a "leitura
+-- pública" da 20261005120000 (anon e authenticated, using true). Deriva: ver docs/banco/desvio-homolog-0912.md.
 -- Testes: supabase/tests/seg_02_04_test.sql (pgTAP), por scripts/banco-local/testar-seg-02-04.sh.
 -- Aplicação só com parecer do ChatGPT e OK do Alfredo, primeiro na homologação.
 -- =====================================================================================================================
 do $$
 declare achadas text;
 begin
-  select string_agg(format('%s|%s|%s|%s', policyname, permissive, roles::text, coalesce(qual, '')), '; ' order by policyname)
+  if not (select relrowsecurity from pg_class where oid = 'public.cupons'::regclass) then
+    raise exception 'SEG-02: a RLS de public.cupons não está habilitada; nada foi mudado';
+  end if;
+  select string_agg(format('%s|%s|%s|%s|%s', policyname, cmd, permissive, roles::text, coalesce(qual, '')), '; ' order by policyname)
     into achadas
-    from pg_policies where schemaname = 'public' and tablename = 'cupons' and cmd = 'SELECT';
-  if achadas is distinct from 'leitura pública|PERMISSIVE|{anon,authenticated}|true' then
-    raise exception 'SEG-02: políticas de SELECT de public.cupons fora do esperado (deriva); nada foi mudado: %', achadas;
+    from pg_policies where schemaname = 'public' and tablename = 'cupons' and cmd in ('SELECT', 'ALL');
+  if achadas is distinct from 'leitura pública|SELECT|PERMISSIVE|{anon,authenticated}|true' then
+    raise exception 'SEG-02: políticas de leitura (SELECT ou ALL) de public.cupons fora do esperado (deriva); nada foi mudado: %', achadas;
   end if;
 end $$;
 

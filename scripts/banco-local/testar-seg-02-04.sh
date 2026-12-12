@@ -73,16 +73,18 @@ else nok "pgTAP seg_02_04_test.sql: $((total-ruins))/$total (esperado 29/29)" "$
 guarda() { # $1 banco, $2 descrição, $3 SQL que planta a deriva
   montar "$1" "$S04" || { nok "montagem ($2)"; return; }
   sql "$1" -c "$3" >/dev/null || { nok "plantar a deriva ($2)"; return; }
-  antes="$(val "$1" "select string_agg(policyname||'|'||cmd||'|'||roles::text||'|'||coalesce(qual,''), ';' order by policyname) from pg_policies where tablename='cupons'")"
+  antes="$(val "$1" "select string_agg(policyname||'|'||cmd||'|'||roles::text||'|'||coalesce(qual,''), ';' order by policyname) || ' rls=' || (select relrowsecurity from pg_class where oid='public.cupons'::regclass) from pg_policies where tablename='cupons'")"
   if sql "$1" -1 -f "/repo/supabase/migrations/$S02" >/dev/null 2>"$TMP/g.err"; then nok "guarda NÃO parou: $2"; return; fi
-  depois="$(val "$1" "select string_agg(policyname||'|'||cmd||'|'||roles::text||'|'||coalesce(qual,''), ';' order by policyname) from pg_policies where tablename='cupons'")"
-  grep -q 'SEG-02: políticas de SELECT de public.cupons fora do esperado (deriva); nada foi mudado' "$TMP/g.err" && [ "$antes" = "$depois" ] \
+  depois="$(val "$1" "select string_agg(policyname||'|'||cmd||'|'||roles::text||'|'||coalesce(qual,''), ';' order by policyname) || ' rls=' || (select relrowsecurity from pg_class where oid='public.cupons'::regclass) from pg_policies where tablename='cupons'")"
+  grep -qF "${4:-SEG-02: políticas de leitura (SELECT ou ALL) de public.cupons fora do esperado (deriva); nada foi mudado}" "$TMP/g.err" && [ "$antes" = "$depois" ] \
     && ok "guarda para e não muda nada: $2" || nok "guarda: $2" "$(cat "$TMP/g.err"; echo "antes=$antes"; echo "depois=$depois")"
 }
 guarda t_g1 "política manual a mais em cupons" 'create policy "anon lê cupons" on public.cupons for select to anon using (true)'
 guarda t_g2 "leitura pública trocada (só anon)" 'drop policy "leitura pública" on public.cupons; create policy "leitura pública" on public.cupons for select to anon using (true)'
 guarda t_g3 "leitura pública com outra condição" 'drop policy "leitura pública" on public.cupons; create policy "leitura pública" on public.cupons for select to anon, authenticated using (posicao >= 0)'
 guarda t_g4 "sem nenhuma política de SELECT" 'drop policy "leitura pública" on public.cupons'
+guarda t_g5 "política FOR ALL a mais em cupons (para antes de qualquer alteração)" 'create policy "todos mexem em cupons" on public.cupons for all to authenticated using (true) with check (true)'
+guarda t_g6 "RLS de cupons desabilitada" 'alter table public.cupons disable row level security' 'SEG-02: a RLS de public.cupons não está habilitada; nada foi mudado'
 
 # ---- 3. reexecução ----------------------------------------------------------------------------------------------------
 if sql t_tudo -1 -f "/repo/supabase/migrations/$S04" >/dev/null 2>"$TMP/r.err"; then ok "SEG-04 roda de novo sem erro (revoke/grant idempotentes)"
