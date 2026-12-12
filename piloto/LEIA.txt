@@ -1,0 +1,1 @@
+Piloto do CI-MIN (12/12): arquivo fora da lista leve, força o caminho completo. O PR piloto é fechado sem merge.
