@@ -187,6 +187,17 @@ sha256  supabase/producao/desfazer-carga.sql                            <preench
 staging 298343d  MANIFEST e7c860ae…  (SHA-256 completo e lista de arquivos: <preencher>)
 ```
 
+### 3.5 Migrations CANDIDATAS (fora da lista fechada da 3.4)
+
+Registro de 12/12 (parecer do ChatGPT sobre o #102; decisão do Alfredo). As migrations abaixo **não** estão na lista fechada
+da 3.4 e o `producao.sh` continua recusando-as. Só entram na lista depois de **aplicadas e validadas na homologação**, com
+**conteúdo, ordem e hashes aprovados** pelo Alfredo no PR que atualizar a 3.4.
+
+| Candidata | O que faz | Estado em 12/12 |
+|---|---|---|
+| `20261212090001_seg04_is_admin_sem_anon.sql` | SEG-04: tira de PUBLIC e do `anon` o EXECUTE de `public.is_admin()` | aprovada no parecer; não aplicada em lugar nenhum |
+| `20261212090002_seg02_cupons_publicos_so_ativos.sql` | SEG-02 parcial (só cupons inativos ocultos) | não aplicada; a **SEG-02 continua aberta** (card) |
+
 ## 4. Inventário só de leitura
 
 ### 4.1 Como roda
