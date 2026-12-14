@@ -490,7 +490,7 @@ grep -qx "arquivos com hash calculado, SEM lista da época (integridade NÃO val
   && grep -qx -- "- data-supabase-internos.sql (presente na pasta do backup): sem hash conferido, não copiado, não restaurado e não reconciliado ($PARCIAL)" "$C" \
   && grep -q -- "^- schemas e tabelas do data-supabase-internos.sql (auth, storage...): só como metadados" "$C" \
   && grep -q -- "^- serviços do Supabase que uma restauração local não valida: Auth (login, sessões, provedores), API (PostgREST, chaves, RLS vista pela API), Storage (buckets e objetos)" "$C" \
-  && ! grep -qF "$CANARIO" "$C" && ! grep -qE "[0-9a-f]{64}|'" "$C" && [ "$(wc -l < "$C")" = 8 ] \
+  && ! grep -qF "$CANARIO" "$C" && ! grep -qE "[0-9a-f]{64}|'" "$C" && [ "$(wc -l < "$C")" = 34 ] \
   && ok "caso 15: relatório de cobertura (variante): sem lista, exclusões (data-supabase-internos.sql presente e NÃO lido, metadados, Auth/API/Storage), sem valor nem hash" \
   || nok "caso 15: relatório de cobertura (variante)" "$(cat "$C")"
 grep -qF "$PARCIAL" "$E/veredito.txt" && grep -qF "== ENSAIO DE TESTE (conferência de disco substituída; $PARCIAL)" <<<"$SAIDA" \

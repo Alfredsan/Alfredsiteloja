@@ -876,3 +876,44 @@ Antes, a instrução desconhecida era só ignorada. **Não rodado no arquivo rea
   - o arquivo trocado com o mesmo tamanho passa a ser aprovado (saída 0);
   - a chave escrita depois do boot deixa de parar o ensaio;
   - o formato da evidência muda.
+
+## 15. Primeira rodada real parou na etapa 4: superusuário e lista fechada de omissões (14/12; NÃO auditado; NÃO executar)
+
+- **A rodada:** o Alfredo rodou o ensaio uma vez. Hashes conferidos contra o `MANIFEST.txt`, major 17, controles de
+  ambiente OK, limpeza conferida e leitura "depois" feita. Parou na etapa 4 com `psql:/b/roles.sql:28`, SQLSTATE 42710.
+  Nenhum dado foi exposto.
+- **Causa:** a linha 28 é `CREATE ROLE postgres`. O container nascia com o superusuário padrão da imagem, `postgres`.
+  - A linha 29 rebaixa `postgres` a NOSUPERUSER, então pular só o CREATE não bastava.
+  - Os 22 `GRANT ... GRANTED BY supabase_admin` só valem (Postgres 16+) se o grantor for o superusuário do bootstrap.
+    Senão dão 42501.
+- **Superusuário:** o cluster nasce com `supabase_admin` (`POSTGRES_USER`), como no Supabase, e `POSTGRES_DB=postgres`.
+  - A única linha do `roles.sql` que não roda é `CREATE ROLE supabase_admin;`. Ela precisa aparecer exatamente uma vez;
+    senão a etapa 4 para.
+  - Ela vira comentário numa cópia derivada (`roles-ensaio.sql`, na cópia temporária, com o mesmo número de linhas).
+  - O `roles.sql` com hash conferido não muda.
+- **Lista fechada (opção B do Alfredo):** `scripts/banco-local/ensaio-omissoes.conf`, lida do commit e no CODEOWNERS.
+  Tem 24 comandos, cada um com arquivo, SQLSTATE e contagem exata:
+  - `CREATE EXTENSION supabase_vault` (0A000) e o comentário dela (42704);
+  - 10 GRANT no schema `vault` (3F000);
+  - 6 `CREATE EVENT TRIGGER` para funções de `extensions` que não estão no dump (42883) e os 6 `ALTER EVENT TRIGGER ... OWNER` (42704).
+- **Como a lista funciona:**
+  - Cada comando listado roda numa cópia derivada (`schema-ensaio.sql`, mesmas linhas), dentro de um `DO` que só aceita
+    o SQLSTATE da lista. Se passar, dá ENS02; com outro SQLSTATE, o erro sobe.
+  - O `ON_ERROR_STOP` continua valendo, então qualquer erro fora da lista para a etapa 4.
+  - Contagem diferente da lista também para, antes de restaurar. Depois, o número de avisos ENS01 tem de bater com a lista.
+  - `ENSAIO_OMISSOES` troca a lista só com o backup sintético.
+- **Relatórios:**
+  - O rótulo passa a ser "restauração PARCIAL: não cobre data-supabase-internos.sql, a extensão supabase_vault nem os
+    event triggers; roles.sql rodou com 1 linha omitida (CREATE ROLE supabase_admin)".
+  - A cobertura lista a linha omitida do `roles.sql` e os 24 comandos, com o texto entre aspas trocado por `<texto>`.
+- **Opção A (imagem `supabase/postgres`), avaliada e não adotada:**
+  - Existe para o major 17 (tags 17.11 e 17.12), mas nasce com todas as roles e schemas do Supabase. O `roles.sql` e o
+    `schema-supabase-internos.sql` colidiriam em massa (42710).
+  - Ela escreve configuração e chave fora do PGDATA e sobe workers (pg_net, pg_cron), o que bate de frente com raiz só
+    leitura e sem rede.
+- **Testes:** 121/121.
+  - Fixtures sintéticas no formato do Supabase: `roles.sql` do pg_dumpall 17; `schema.sql` com `auth` e `storage`
+    mínimos, vault, grants e event triggers.
+  - Casos 4b e 4c. Mutações que reprovam: comando extra fora da lista, lista incompleta, contagem errada, SQLSTATE
+    errado, comando da lista que passa, comando da lista ausente do dump e `ENSAIO_OMISSOES` fora do sintético.
+  - O roteiro anterior reprova com a fixture nova (`roles.sql:22`, 42710).

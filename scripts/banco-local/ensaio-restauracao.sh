@@ -534,7 +534,7 @@ else git -C "$RAIZ_W" show "HEAD:$LISTA_OMI" 2>/dev/null | tr -d '\r' > "$TMPD/o
   || parar 4 "não leu $LISTA_OMI do commit (HEAD)"; fi
 OMI_COMMIT="$(git -C "$RAIZ_W" rev-parse --short HEAD 2>/dev/null)"
 omitir() {  # $1 = arquivo: cópia derivada <nome>-ensaio.sql (mesmas linhas) com os comandos da lista embrulhados; imprime a contagem
-  PYTHONUTF8=1 python -I - "$(janelas "$TMPD/omissoes.conf")" "$(janelas "$TMPD/$1")" "$(janelas "$TMPD/${1%.sql}-ensaio.sql")" "$1" "$ARQS" <<'PY2'
+  python -I -X utf8 - "$(janelas "$TMPD/omissoes.conf")" "$(janelas "$TMPD/$1")" "$(janelas "$TMPD/${1%.sql}-ensaio.sql")" "$1" "$ARQS" <<'PY2'
 import re, sys
 conf, orig, dest, nome, arqs = sys.argv[1:6]
 ent = []
@@ -730,8 +730,8 @@ fi
   else echo "reconciliação com o export de 06/12: NÃO feita (sem a pasta do export)"; fi
   echo "EXCLUSÕES:"
   echo "- roles.sql: 1 linha omitida (CREATE ROLE supabase_admin;): supabase_admin é o superusuário do bootstrap local, como no Supabase"
-  echo "- comandos omitidos (lista fechada $LISTA_OMI, commit $OMI_COMMIT; cada um falhou com o SQLSTATE esperado, na contagem exata):"
-  grep -vE '^(#|$)' "$TMPD/omissoes.conf" | sed 's/^/  - /'
+  echo "- comandos omitidos (lista fechada $LISTA_OMI, commit $OMI_COMMIT; cada um falhou com o SQLSTATE esperado, na contagem exata; texto entre aspas trocado por <texto>):"
+  grep -vE '^(#|$)' "$TMPD/omissoes.conf" | sed "s/'[^']*'/<texto>/g; s/^/  - /"
   echo "- data-supabase-internos.sql ($([ -e "$BACKUP/data-supabase-internos.sql" ] && echo "presente na pasta do backup" || echo "ausente da pasta do backup")): sem hash conferido, não copiado, não restaurado e não reconciliado ($PARCIAL)"
   echo "- schemas e tabelas do data-supabase-internos.sql (auth, storage...): só como metadados (schema.tabela e número de linhas, pelo contar-data-internos.py, que este roteiro não roda e que depende de novo OK do Alfredo)"
   echo "- serviços do Supabase que uma restauração local não valida: Auth (login, sessões, provedores), API (PostgREST, chaves, RLS vista pela API), Storage (buckets e objetos), Realtime e Edge Functions"
