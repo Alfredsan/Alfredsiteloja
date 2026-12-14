@@ -66,9 +66,64 @@ CUPOM_CANARIO="CANARIOCUPOM7F3A"
 CANARIO="canario-ensaio-7f3a9c@exemplo.invalid"
 montar() {  # $1 = pasta: a fixture "base", determinística (fim de linha LF, nada que dependa da máquina ou da hora)
   mkdir -p "$1"
+  # roles.sql no formato do pg_dumpall 17 do Supabase (14/12: o ensaio real parou na etapa 4 em CREATE ROLE postgres,
+  # 42710): \restrict, a role postgres criada e rebaixada a NOSUPERUSER, supabase_admin, GRANT ... GRANTED BY. Sem senha.
   cat > "$1/roles.sql" <<'R'
-create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
-create role authenticator login noinherit; grant anon, authenticated, service_role to authenticator;
+--
+-- PostgreSQL database cluster dump
+--
+
+\restrict EnsaioSinteticoSemDadoReal0000000000000000000000000000000000
+
+SET default_transaction_read_only = off;
+
+SET client_encoding = 'UTF8';
+SET standard_conforming_strings = on;
+
+--
+-- Roles
+--
+
+CREATE ROLE anon;
+ALTER ROLE anon WITH NOSUPERUSER INHERIT NOCREATEROLE NOCREATEDB NOLOGIN NOREPLICATION NOBYPASSRLS;
+CREATE ROLE authenticated;
+ALTER ROLE authenticated WITH NOSUPERUSER INHERIT NOCREATEROLE NOCREATEDB NOLOGIN NOREPLICATION NOBYPASSRLS;
+CREATE ROLE authenticator;
+ALTER ROLE authenticator WITH NOSUPERUSER NOINHERIT NOCREATEROLE NOCREATEDB LOGIN NOREPLICATION NOBYPASSRLS;
+CREATE ROLE postgres;
+ALTER ROLE postgres WITH NOSUPERUSER INHERIT CREATEROLE CREATEDB LOGIN REPLICATION BYPASSRLS;
+CREATE ROLE service_role;
+ALTER ROLE service_role WITH NOSUPERUSER INHERIT NOCREATEROLE NOCREATEDB NOLOGIN NOREPLICATION BYPASSRLS;
+CREATE ROLE supabase_admin;
+ALTER ROLE supabase_admin WITH SUPERUSER INHERIT CREATEROLE CREATEDB LOGIN REPLICATION BYPASSRLS;
+
+--
+-- User Configurations
+--
+
+--
+-- User Config "postgres"
+--
+
+ALTER ROLE postgres SET search_path TO E'\\$user', 'public', 'extensions';
+
+--
+-- Role memberships
+--
+
+GRANT anon TO authenticator WITH INHERIT TRUE GRANTED BY supabase_admin;
+GRANT anon TO postgres WITH ADMIN OPTION, INHERIT TRUE GRANTED BY supabase_admin;
+GRANT authenticated TO authenticator WITH INHERIT TRUE GRANTED BY supabase_admin;
+GRANT authenticated TO postgres WITH ADMIN OPTION, INHERIT TRUE GRANTED BY supabase_admin;
+GRANT service_role TO authenticator WITH INHERIT TRUE GRANTED BY supabase_admin;
+GRANT service_role TO postgres WITH ADMIN OPTION, INHERIT TRUE GRANTED BY supabase_admin;
+
+\unrestrict EnsaioSinteticoSemDadoReal0000000000000000000000000000000000
+
+--
+-- PostgreSQL database cluster dump complete
+--
+
 R
   { echo "-- Dumped from database version 17.6"; echo "-- Dumped by pg_dump version 17.6"
     echo "create schema auth; create table auth.users (id uuid primary key, email text unique);"
