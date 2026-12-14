@@ -7,6 +7,8 @@
 #   2. lista de hashes com um hash trocado: para na etapa 1, antes de subir o container;
 #   3. schema.sql sem a linha de versão: para na etapa 2;
 #   4. data.sql que viola uma constraint: para na etapa 4, e a saída não traz o valor da linha (só o SQLSTATE);
+#  4b. roles.sql no formato do Supabase (14/12; a 1ª rodada real parou em CREATE ROLE postgres, 42710): restaura com o
+#      cluster nascido com supabase_admin, só o CREATE ROLE supabase_admin fica de fora; sem essa linha, para na etapa 4;
 #   5. depois de cada caso, nenhum container nem volume do ensaio sobra, e a cópia temporária sumiu;
 #   6. o valor-canário nunca aparece na saída nem na pasta de evidência;
 #   7. reconciliação (seção 8): tabela igual, diferença esperada, diferença NÃO explicada, coluna excluída do hash
@@ -143,10 +145,11 @@ alterar() {  # $1 = nome da fixture, $2 = pasta já montada: as variações dos 
     caso2-hash-trocado) echo "-- mudou" >> "$2/data.sql" ;;
     caso3-sem-versao) sed -i '/^-- Dump/d' "$2/schema.sql" ;;
     caso4-constraint) echo "insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000bb', '$CANARIO');" >> "$2/data.sql" ;;
+    caso4b-sem-supabase-admin) sed -i '/^CREATE ROLE supabase_admin;$/d' "$2/roles.sql" ;;
     *) echo "fixture desconhecida: $1" >&2; return 1 ;;
   esac
 }
-FIXTURES="base caso2-hash-trocado caso3-sem-versao caso4-constraint"
+FIXTURES="base caso2-hash-trocado caso3-sem-versao caso4-constraint caso4b-sem-supabase-admin"
 trio() { echo "$(sha256sum "$1/roles.sql" | cut -c1-64) $(sha256sum "$1/schema.sql" | cut -c1-64) $(sha256sum "$1/data.sql" | cut -c1-64)"; }
 if [ "${1:-}" = --hashes ]; then
   echo "# trio de SHA-256 (roles.sql schema.sql data.sql) das fixtures do testar-ensaio-restauracao.sh; gerado com --hashes"
@@ -172,7 +175,7 @@ canario_em() { grep -rqF "$CANARIO" "$@" 2>/dev/null; }
 
 # ---- caso 12: as fixtures geradas agora batem com a lista fixa versionada (a que o roteiro lê do commit) ----------
 # QTD_SINT fixa quantos trios a lista tem: um trio a mais (um novo "sintético") obriga a mudar esta linha, no diff.
-QTD_SINT=4
+QTD_SINT=5
 ESPERADO="$(git show "HEAD:$LISTA_SINT" 2>/dev/null | tr -d '\r' | grep -v '^#')"
 GERADO="$(for fx in $FIXTURES; do montar "$TMP/f-$fx" && alterar "$fx" "$TMP/f-$fx" && echo "$(trio "$TMP/f-$fx") $fx"; done)"
 if [ -n "$ESPERADO" ] && [ "$ESPERADO" = "$GERADO" ] && git diff --quiet HEAD -- "$LISTA_SINT"; then
@@ -206,6 +209,7 @@ juntar cupons | sed "s/'PIZZA20'/'$CUPOM_CANARIO'/" > "$X/cupons_rows.sql"      
 (cd "$X" && sha256sum *_rows.sql > hashes_sql_sha256.txt)
 printf 'public.categorias|titulo|teste: título trocado de propósito\r\n' > "$TMP/esperadas.conf"   # CRLF de propósito
 SAIDA="$(ENSAIO_DIFERENCAS="$TMP/esperadas.conf" bash "$S" "$B" "$E" "$X" 2>&1)"; COD=$?
+printf "%s\n" "$SAIDA" > "$TMP/saida-caso1.txt"   # caso 4b
 if [ $COD = 0 ] && grep -q "ENSAIO DE TESTE" <<<"$SAIDA" && ! grep -q "ENSAIO APROVADO" <<<"$SAIDA" \
    && grep -q "hashes conferidos contra o manifesto recebido (SHA256SUMS)" <<<"$SAIDA" && grep -qx "integridade histórica do backup: hashes conferidos contra o manifesto recebido (o roteiro não confere a data do manifesto)" "$E/veredito.txt" \
    && grep -q "major 17" <<<"$SAIDA" && grep -qE '^public\.produtos\|[0-9]+$' "$E/contagens-backup.txt" \
@@ -266,6 +270,16 @@ SAIDA="$(bash "$S" "$B" "$E" 2>&1)"; COD=$?
   && ok "caso 4: constraint violada para na etapa 4 com arquivo:linha:SQLSTATE" || nok "caso 4 (saída $COD)" "$SAIDA"
 ! grep -qF "$CANARIO" <<<"$SAIDA" && ! canario_em "$E" && ok "caso 4: o valor da linha não aparece (nem na evidência)" || nok "caso 4: vazou" "$SAIDA"
 sobrou && nok "caso 4: sobrou algo" || ok "caso 4: nada sobrou"
+
+# ---- caso 4b (14/12): roles.sql do Supabase; o cluster nasce com supabase_admin e só o CREATE ROLE dela não roda ---
+grep -q "^roles.sql: 1 linha não executada (CREATE ROLE supabase_admin" "$TMP/saida-caso1.txt" && grep -qx "ok: roles.sql" "$TMP/saida-caso1.txt" \
+  && ok "caso 4b: roles.sql no formato do Supabase (CREATE ROLE postgres, GRANTED BY supabase_admin) restaura; só o CREATE ROLE supabase_admin fica de fora" \
+  || nok "caso 4b: roles.sql do Supabase" "$(cat "$TMP/saida-caso1.txt")"
+B="$TMP/b4b"; E="$TMP/e4b"; montar "$B"; alterar caso4b-sem-supabase-admin "$B"
+SAIDA="$(bash "$S" "$B" "$E" 2>&1)"; COD=$?
+[ $COD = 2 ] && grep -q "PAROU na etapa 4: o roles.sql tem 0 linhas CREATE ROLE supabase_admin (esperada exatamente 1)" <<<"$SAIDA" && ! grep -q "ok: roles.sql" <<<"$SAIDA" \
+  && ok "caso 4b: roles.sql sem o CREATE ROLE supabase_admin para na etapa 4, antes de restaurar" || nok "caso 4b (saída $COD)" "$SAIDA"
+sobrou && nok "caso 4b: sobrou algo" || ok "caso 4b: nada sobrou"
 
 # ---- caso 5: evidência dentro do repositório é recusada ----------------------------------------------------------
 B="$TMP/b5"; montar "$B"
