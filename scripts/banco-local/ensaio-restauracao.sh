@@ -99,7 +99,10 @@ CONF_ESP="${ENSAIO_DIFERENCAS:-$RAIZ/scripts/banco-local/ensaio-diferencas-esper
 TMPD=""; SUBIU=""; TESTE=""; INTEGRIDADE="hashes conferidos contra o manifesto recebido (o roteiro não confere a data do manifesto)"; LISTA=""; VEREDITO_OK=""
 ELEV="${ENSAIO_ELEVADA:-}"; PRECISA_DEPOIS=""; A_META=""; A_BOOT=""; A_CHAVE=""   # leitura elevada (despejo ao vivo)
 # O ensaio NÃO restaura o data-supabase-internos.sql (dados dos schemas internos do Supabase): todo relatório diz isso.
-PARCIAL="restauração PARCIAL: não cobre data-supabase-internos.sql"
+PARCIAL="restauração PARCIAL: não cobre data-supabase-internos.sql, a extensão supabase_vault nem os event triggers; roles.sql rodou com 1 linha omitida (CREATE ROLE supabase_admin)"
+# Comandos que não rodam no postgres:17 (14/12, opção B do Alfredo): lista fechada e exata, lida do commit (como a dos
+# sintéticos). ENSAIO_OMISSOES troca o arquivo só com o backup sintético (etapa 0), para os negativos dos testes.
+LISTA_OMI="scripts/banco-local/ensaio-omissoes.conf"
 
 limpar() {
   if [ -n "$SUBIU" ]; then docker rm -f -v "$NOME" >/dev/null 2>&1; docker volume rm -f "$VOL" >/dev/null 2>&1; fi
@@ -292,8 +295,8 @@ swap_kb() {  # SwapTotal da máquina virtual do Docker (WSL2), lido de dentro do
 [ -d "$BACKUP" ] || parar 0 "a pasta do backup não existe"
 [ -z "${ENSAIO_DOCKER_DADOS:-}" ] || parar 0 "ENSAIO_DOCKER_DADOS não é aceita: o local dos dados do Docker é conferido pelo próprio Docker"
 if sintetico; then TESTE=1
-elif [ -n "${ENSAIO_DISCO_CMD:-}${ENSAIO_ICACLS:-}${ENSAIO_VOLUME_CMD:-}${ENSAIO_HIBERNACAO_CMD:-}${ENSAIO_PAGINACAO_CMD:-}${ENSAIO_DESPEJO_CMD:-}${ENSAIO_DEPOIS_CMD:-}${ENSAIO_ELEVADO_CMD:-}${ENSAIO_SWAP_CMD:-}${ENSAIO_SEM_CONTROLE:-}" ]; then
-  parar 0 "ENSAIO_DISCO_CMD/ENSAIO_ICACLS/ENSAIO_VOLUME_CMD/ENSAIO_HIBERNACAO_CMD/ENSAIO_PAGINACAO_CMD/ENSAIO_DESPEJO_CMD/ENSAIO_DEPOIS_CMD/ENSAIO_ELEVADO_CMD/ENSAIO_SWAP_CMD/ENSAIO_SEM_CONTROLE só valem com o backup sintético dos testes (trio de SHA-256 na lista fixa $LISTA_SINT do commit); este backup não é o sintético"
+elif [ -n "${ENSAIO_DISCO_CMD:-}${ENSAIO_ICACLS:-}${ENSAIO_VOLUME_CMD:-}${ENSAIO_HIBERNACAO_CMD:-}${ENSAIO_PAGINACAO_CMD:-}${ENSAIO_DESPEJO_CMD:-}${ENSAIO_DEPOIS_CMD:-}${ENSAIO_ELEVADO_CMD:-}${ENSAIO_SWAP_CMD:-}${ENSAIO_SEM_CONTROLE:-}${ENSAIO_OMISSOES:-}" ]; then
+  parar 0 "ENSAIO_DISCO_CMD/ENSAIO_ICACLS/ENSAIO_VOLUME_CMD/ENSAIO_HIBERNACAO_CMD/ENSAIO_PAGINACAO_CMD/ENSAIO_DESPEJO_CMD/ENSAIO_DEPOIS_CMD/ENSAIO_ELEVADO_CMD/ENSAIO_SWAP_CMD/ENSAIO_SEM_CONTROLE/ENSAIO_OMISSOES só valem com o backup sintético dos testes (trio de SHA-256 na lista fixa $LISTA_SINT do commit); este backup não é o sintético"
 fi
 [ "$(elevado)" = nao ] || parar 0 "o roteiro precisa rodar SEM elevação (Git Bash comum; só o ensaio-leitura-elevada.ps1 roda como administrador); elevação: $(elevado)"
 docker version >/dev/null 2>&1 || parar 0 "o Docker não está rodando"
@@ -526,8 +529,61 @@ NL="$(tr -d '\r ' < "$TMPD/roles-n.txt")"
 echo "roles.sql: 1 linha não executada (CREATE ROLE supabase_admin: é o superusuário do bootstrap local, como no Supabase); o resto roda como está"
 restaurar "roles.sql" -f /b/roles-ensaio.sql
 restaurar "extensões (extensions, pgcrypto, uuid-ossp)" -c 'create schema if not exists extensions; create extension if not exists pgcrypto schema extensions; create extension if not exists "uuid-ossp" schema extensions;'
-[ -f "$TMPD/schema-supabase-internos.sql" ] && restaurar "schema-supabase-internos.sql" -f /b/schema-supabase-internos.sql
-restaurar "schema.sql" -f /b/schema.sql
+if [ -n "${ENSAIO_OMISSOES:-}" ]; then tr -d '\r' < "$ENSAIO_OMISSOES" > "$TMPD/omissoes.conf" || parar 4 "não leu $ENSAIO_OMISSOES"
+else git -C "$RAIZ_W" show "HEAD:$LISTA_OMI" 2>/dev/null | tr -d '\r' > "$TMPD/omissoes.conf" && [ -s "$TMPD/omissoes.conf" ] \
+  || parar 4 "não leu $LISTA_OMI do commit (HEAD)"; fi
+OMI_COMMIT="$(git -C "$RAIZ_W" rev-parse --short HEAD 2>/dev/null)"
+omitir() {  # $1 = arquivo: cópia derivada <nome>-ensaio.sql (mesmas linhas) com os comandos da lista embrulhados; imprime a contagem
+  PYTHONUTF8=1 python -I - "$(janelas "$TMPD/omissoes.conf")" "$(janelas "$TMPD/$1")" "$(janelas "$TMPD/${1%.sql}-ensaio.sql")" "$1" "$ARQS" <<'PY2'
+import re, sys
+conf, orig, dest, nome, arqs = sys.argv[1:6]
+ent = []
+for k, l in enumerate(open(conf, encoding='utf-8').read().split('\n'), 1):
+    if not l.strip() or l.startswith('#'): continue
+    p = l.split('|', 3)
+    if len(p) != 4 or p[0] not in ('schema.sql', 'schema-supabase-internos.sql') or not re.fullmatch(r'[0-9A-Z]{5}', p[1]) \
+       or not re.fullmatch(r'[1-9][0-9]*', p[2]) or not p[3].strip():
+        sys.exit(f'lista de omissões: linha {k} fora do formato arquivo|SQLSTATE|contagem|primeira linha')
+    if p[0] not in arqs.split(): sys.exit(f'lista de omissões: linha {k} cita {p[0]}, que não está no backup')
+    ent.append((k, p[0], p[1], int(p[2]), p[3]))
+if len({(e[1], e[4]) for e in ent}) != len(ent): sys.exit('lista de omissões: comando repetido')
+meus = {e[4]: e for e in ent if e[1] == nome}
+linhas = open(orig, encoding='utf-8', newline='').read().splitlines(keepends=True)
+achou = {e[0]: 0 for e in meus.values()}
+i = 0
+while i < len(linhas):
+    e = meus.get(linhas[i].rstrip('\r\n'))
+    if e is None: i += 1; continue
+    j = i
+    while not linhas[j].rstrip('\r\n').endswith(';'):
+        j += 1
+        if j >= len(linhas) or j - i > 20: sys.exit(f'lista de omissões: o comando da linha {e[0]} não termina em ; (linha {i + 1})')
+    corpo = ''.join(linhas[i:j + 1])
+    if '$ensaio' in corpo: sys.exit(f'lista de omissões: o comando da linha {e[0]} tem $ensaio')
+    fim = linhas[j][len(linhas[j].rstrip('\r\n')):]
+    linhas[i] = 'DO $ensaio$ BEGIN EXECUTE $ensaio_q$' + linhas[i]
+    linhas[j] = linhas[j].rstrip('\r\n') + "$ensaio_q$; RAISE EXCEPTION USING MESSAGE = 'ensaio: comando da lista passou', ERRCODE = 'ENS02'; " \
+        + f"EXCEPTION WHEN SQLSTATE '{e[2]}' THEN RAISE WARNING USING MESSAGE = 'ensaio-omitido', ERRCODE = 'ENS01'; END $ensaio$;" + fim
+    achou[e[0]] += 1
+    i = j + 1
+for e in meus.values():
+    if achou[e[0]] != e[3]:
+        sys.exit(f'lista de omissões: o comando da linha {e[0]} aparece {achou[e[0]]} vez(es) em {nome}; a lista fixa {e[3]}')
+open(dest, 'w', encoding='utf-8', newline='').write(''.join(linhas))
+print(sum(achou.values()))
+PY2
+}
+restaurar_omitindo() {  # $1 = arquivo: restaura a cópia derivada e confere que cada comando da lista falhou como esperado
+  local n w
+  n="$(omitir "$1" 2>"$TMPD/omitir-erro.txt")" || parar 4 "$1: $(tail -1 "$TMPD/omitir-erro.txt" | tr -d '\r')"
+  [[ "$n" =~ ^[0-9]+$ ]] || parar 4 "$1: não deu para preparar a cópia derivada"
+  restaurar "$1" -f "/b/${1%.sql}-ensaio.sql"
+  w="$(grep -cE '^psql:/b/[A-Za-z0-9._-]+:[0-9]+: WARNING: +ENS01' "$TMPD/erro.txt")"
+  [ "$w" = "$n" ] || parar 4 "$1: $w comandos da lista falharam como esperado; a lista fixa $n"
+  echo "$1: $n comando(s) da lista fechada falharam com o SQLSTATE esperado e ficaram de fora ($LISTA_OMI, $OMI_COMMIT)"
+}
+[ -f "$TMPD/schema-supabase-internos.sql" ] && restaurar_omitindo schema-supabase-internos.sql
+restaurar_omitindo schema.sql
 restaurar "data.sql" -c 'set session_replication_role = replica' -f /b/data.sql
 
 # ---- 5. contagens por tabela -----------------------------------------------------------------------------------------
@@ -673,6 +729,9 @@ fi
   if [ -n "$EXPORT" ]; then echo "reconciliados com o export de 06/12: as tabelas de public do export (etapa 7, reconciliacao.txt)"
   else echo "reconciliação com o export de 06/12: NÃO feita (sem a pasta do export)"; fi
   echo "EXCLUSÕES:"
+  echo "- roles.sql: 1 linha omitida (CREATE ROLE supabase_admin;): supabase_admin é o superusuário do bootstrap local, como no Supabase"
+  echo "- comandos omitidos (lista fechada $LISTA_OMI, commit $OMI_COMMIT; cada um falhou com o SQLSTATE esperado, na contagem exata):"
+  grep -vE '^(#|$)' "$TMPD/omissoes.conf" | sed 's/^/  - /'
   echo "- data-supabase-internos.sql ($([ -e "$BACKUP/data-supabase-internos.sql" ] && echo "presente na pasta do backup" || echo "ausente da pasta do backup")): sem hash conferido, não copiado, não restaurado e não reconciliado ($PARCIAL)"
   echo "- schemas e tabelas do data-supabase-internos.sql (auth, storage...): só como metadados (schema.tabela e número de linhas, pelo contar-data-internos.py, que este roteiro não roda e que depende de novo OK do Alfredo)"
   echo "- serviços do Supabase que uma restauração local não valida: Auth (login, sessões, provedores), API (PostgREST, chaves, RLS vista pela API), Storage (buckets e objetos), Realtime e Edge Functions"
