@@ -5,7 +5,7 @@
 import { NextResponse } from 'next/server';
 import { MercadoPagoAdapter } from '@/lib/payments/mercadopago';
 import { processarWebhook } from '@/lib/payments/webhook';
-import { RepositorioIndisponivel } from '@/lib/server/repositorioMemoria';
+import { RepositorioSupabase } from '@/lib/server/repositorioSupabase';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -25,7 +25,7 @@ async function responder(req: Request) {
     headers: req.headers,
     url: new URL(req.url),
     provedor,
-    repositorio: new RepositorioIndisponivel(),
+    repositorio: new RepositorioSupabase({ env }),
   });
 
   return NextResponse.json(saida.json, {

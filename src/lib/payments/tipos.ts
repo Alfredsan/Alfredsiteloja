@@ -112,10 +112,20 @@ export interface NovoPedido {
   subtotalCentavos: number;
   descontoCentavos: number;
   freteCentavos: number;
+  /** Desconto de frete da cotação (já abatido em freteCentavos); null/ausente = 0. */
+  descontoFreteCentavos?: number;
   taxaServicoCentavos: number;
   totalCentavos: number;
   marketplaceFeeCentavos: number;
   versaoDados?: unknown;
+  /** Linhas cotadas no servidor (preço unitário/total por item), para persistência; ausente em fakes antigos. */
+  itensCobranca?: Array<{
+    indice: number;
+    produtoId: string;
+    quantidade: number;
+    unitarioCentavos: number;
+    totalCentavos: number;
+  }>;
   status: 'aguardando_pagamento';
   provedor: string;
 }

@@ -192,10 +192,37 @@ interface CotacaoConferida {
   subtotalCentavos: number;
   descontoCentavos: number;
   freteCentavos: number;
+  descontoFreteCentavos: number;
   taxaServicoCentavos: number;
   totalCentavos: number;
   marketplaceFeeCentavos: number;
   versaoDados?: unknown;
+  itensCobranca?: Array<{
+    indice: number;
+    produtoId: string;
+    quantidade: number;
+    unitarioCentavos: number;
+    totalCentavos: number;
+  }>;
+}
+
+/** Linhas cotadas (preço por item) para persistência; ausentes/malformadas = undefined (fakes antigos). */
+function linhasDaCotacao(dados: Record<string, unknown>): CotacaoConferida['itensCobranca'] {
+  if (!Array.isArray(dados.linhas)) return undefined;
+  const linhas: NonNullable<CotacaoConferida['itensCobranca']> = [];
+  for (const [i, bruto] of dados.linhas.entries()) {
+    if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return undefined;
+    const l = bruto as Record<string, unknown>;
+    const indice = inteiroNaoNegativo(l.indice) ?? i;
+    const quantidade = inteiroNaoNegativo(l.quantidade);
+    const unitario = inteiroNaoNegativo(l.unitario_centavos);
+    const total = inteiroNaoNegativo(l.total_centavos);
+    if (typeof l.produto_id !== 'string' || !l.produto_id || quantidade === null || unitario === null || total === null) {
+      return undefined;
+    }
+    linhas.push({ indice, produtoId: l.produto_id, quantidade, unitarioCentavos: unitario, totalCentavos: total });
+  }
+  return linhas;
 }
 
 function inteiroNaoNegativo(valor: unknown): number | null {
@@ -214,14 +241,18 @@ function conferirCotacao(dados: Record<string, unknown>): CotacaoConferida | nul
   }
   if (taxa !== TAXA_SERVICO_ESPERADA_CENTAVOS) return null;
   if (total !== subtotal - desconto + frete + taxa) return null;
+  const descontoFreteBruto = dados.desconto_frete_centavos === undefined ? 0 : inteiroNaoNegativo(dados.desconto_frete_centavos);
+  if (descontoFreteBruto === null) return null;
   return {
     subtotalCentavos: subtotal,
     descontoCentavos: desconto,
     freteCentavos: frete,
+    descontoFreteCentavos: descontoFreteBruto,
     taxaServicoCentavos: taxa,
     totalCentavos: total,
     marketplaceFeeCentavos: taxa,
     versaoDados: dados.versao_dados,
+    itensCobranca: linhasDaCotacao(dados),
   };
 }
 
@@ -335,6 +366,8 @@ export async function processarCheckout(entrada: EntradaCheckout): Promise<Saida
       subtotalCentavos: cotacao.subtotalCentavos,
       descontoCentavos: cotacao.descontoCentavos,
       freteCentavos: cotacao.freteCentavos,
+      descontoFreteCentavos: cotacao.descontoFreteCentavos,
+      itensCobranca: cotacao.itensCobranca,
       taxaServicoCentavos: cotacao.taxaServicoCentavos,
       totalCentavos: cotacao.totalCentavos,
       marketplaceFeeCentavos: cotacao.marketplaceFeeCentavos,
@@ -367,7 +400,9 @@ export async function processarCheckout(entrada: EntradaCheckout): Promise<Saida
     ],
     totalCentavos: cotacao.totalCentavos,
     marketplaceFeeCentavos: cotacao.marketplaceFeeCentavos,
-    urlRetorno: `${appUrl}/checkout/retorno`,
+    // Etapa B: retorno na raiz da home (sheet no CartDrawer lê os parâmetros
+    // do provedor na URL); sem rota /checkout/retorno.
+    urlRetorno: `${appUrl}/`,
     urlNotificacao: `${appUrl}/api/payments/webhook`,
   };
 
