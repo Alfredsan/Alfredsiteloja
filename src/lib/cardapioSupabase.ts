@@ -5,22 +5,28 @@
    (o mesmo do cardapio.json), então nenhum componente muda. */
 import type { Bairro, Cardapio, Category, Cupom, Loja, OptionGroup, PriceModel, Product, Semana } from '@/types/cardapio';
 
-/* Consultas por tabela. As listas aninhadas vêm na ordem de `posicao`, que é a
-   ordem em que aparecem no site. */
+/* A loja do cardápio (contrato v1, seção 2). Toda consulta filtra por este `loja_id`;
+   o valor é o da linha única de `public.loja` na homologação, não é segredo. */
+export const LOJA_ID = '00000000-0000-0000-0000-000000000001';
+
+/* Consultas por tabela, alinhadas ao contrato v1 (seção 8): filtro por `loja_id`,
+   listas públicas só com `ativo=eq.true` e ordem por `posicao` (horários:
+   `dia.asc,posicao.asc`). As listas aninhadas seguem a mesma ordem. */
 export const CONSULTAS = {
   categorias:
-    'categorias?select=id,ordem,posicao,titulo,blurb,' +
+    'categorias?select=id,posicao,titulo,blurb,' +
     'produtos(id,posicao,titulo,descricao,preco_base,preco_a_partir,arte,imagem_id,imagem_id_nova,sem_fundo,esgotado,tag,' +
     'grupos_opcoes(id,posicao,titulo,minimo,maximo,modelo_preco,fracionado,' +
-    'opcoes(id,posicao,titulo,descricao,preco,esgotado,imagem_id,imagem_id_nova,sem_fundo)))' +
-    '&order=posicao.asc&produtos.order=posicao.asc&produtos.grupos_opcoes.order=posicao.asc' +
+    'opcoes(id,grupo_id,posicao,titulo,descricao,preco,esgotado,imagem_id,imagem_id_nova,sem_fundo)))' +
+    `&loja_id=eq.${LOJA_ID}&order=posicao.asc&produtos.order=posicao.asc&produtos.grupos_opcoes.order=posicao.asc` +
     '&produtos.grupos_opcoes.opcoes.order=posicao.asc',
   loja:
     'loja?select=nome,tagline,endereco,telefone,whatsapp,instagram,logo_id,atende_salao,atende_retirada,' +
-    'atende_delivery,cidades,pedido_minimo,taxa_servico,entrega_min,entrega_max,retirada_min,retirada_max,fuso',
-  horarios: 'horarios?select=dia,posicao,inicio,fim&order=dia.asc,posicao.asc',
-  bairros: 'bairros?select=id,posicao,cidade,nome,taxa,ativo&order=posicao.asc',
-  cupons: 'cupons?select=codigo,posicao,tipo,valor,rotulo,ativo&order=posicao.asc',
+    'atende_delivery,cidades,pedido_minimo,taxa_servico,entrega_min,entrega_max,retirada_min,retirada_max,fuso' +
+    `&loja_id=eq.${LOJA_ID}&limit=1`,
+  horarios: `horarios?select=dia,posicao,inicio,fim&loja_id=eq.${LOJA_ID}&order=dia.asc,posicao.asc`,
+  bairros: `bairros?select=id,posicao,cidade,nome,taxa,ativo&loja_id=eq.${LOJA_ID}&ativo=eq.true&order=posicao.asc`,
+  cupons: `cupons?select=codigo,posicao,tipo,valor,rotulo,ativo&loja_id=eq.${LOJA_ID}&ativo=eq.true&order=posicao.asc`,
 } as const;
 
 /* ── Formato das linhas que a API devolve ─────────────────────────────────── */
@@ -30,7 +36,7 @@ interface ProdutoDB {
   id: string; titulo: string; descricao: string; preco_base: number; preco_a_partir: number; arte: string;
   imagem_id: string | null; imagem_id_nova?: string | null; sem_fundo?: boolean | null; esgotado: boolean; tag: string; grupos_opcoes: GrupoDB[];
 }
-interface CategoriaDB { id: string; ordem: number; titulo: string; blurb: string; produtos: ProdutoDB[] }
+interface CategoriaDB { id: string; posicao: number; titulo: string; blurb: string; produtos: ProdutoDB[] }
 export interface LojaDB {
   nome: string; tagline: string; endereco: string; telefone: string; whatsapp: string; instagram: string;
   logo_id: string | null; atende_salao: boolean; atende_retirada: boolean; atende_delivery: boolean; cidades: string;
@@ -65,7 +71,7 @@ const comFoto = <T extends object>(obj: T, linha: FotoDB): T => {
 export function montarCardapio(r: RespostasSupabase): Cardapio {
   const menu: Category[] = r.categorias.map((c) => ({
     id: c.id,
-    order: c.ordem,
+    order: c.posicao,
     title: c.titulo,
     blurb: c.blurb,
     products: (c.produtos || []).map((p): Product => comFoto({
@@ -133,8 +139,8 @@ export function montarCardapio(r: RespostasSupabase): Cardapio {
 type Buscar = (url: string, init?: RequestInit & { next?: { revalidate?: number; tags?: string[] } }) => Promise<Response>;
 
 /** Busca as 5 tabelas em paralelo e monta o cardápio. Lança erro se algo falhar
- *  ou se o banco estiver vazio — quem chama decide o que fazer (dados.ts usa o
- *  cardápio salvo no projeto). */
+ *  ou se o banco estiver vazio — quem chama recebe o erro (não há mais cardápio
+ *  salvo de reserva: a falha precisa aparecer). */
 /* Diagnóstico do fallback (09/12, decisão do Alfredo): o erro e o log só levam TEXTOS ESTÁTICOS, escolhidos pelo
    status HTTP, pela tabela (das CONSULTAS acima) e pelo `code` do PostgREST. Do corpo da resposta só se lê o `code`, e só
    se ele tiver o formato de um SQLSTATE ou de um PGRSTnnn; `message`, `details` e `hint` nunca são lidos (podem trazer
@@ -152,7 +158,7 @@ const TEXTO_POR_CODIGO: Readonly<Record<string, string>> = {
   PGRST303: 'JWT com claims inválidas',
 };
 
-export type TipoFalhaCardapio = 'http' | 'rede' | 'resposta' | 'vazio';
+export type TipoFalhaCardapio = 'http' | 'rede' | 'resposta' | 'vazio' | 'configuracao';
 /** Falha conhecida da leitura do cardápio; a `message` é sempre um texto estático (ver acima). */
 export class ErroCardapio extends Error {
   constructor(readonly tipo: TipoFalhaCardapio, mensagem: string,

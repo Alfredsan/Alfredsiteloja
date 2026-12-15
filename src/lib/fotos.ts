@@ -97,5 +97,7 @@ export const FOTOS: Record<string, string> = {
 export const LOGOTIPO = '3e2b8507876e47e3567ed6fb504ed274';
 export const FOLHA_MONTAGEM = '4d57b4e3faaff3451f5237985c4c9422';
 
-/** Igual ao fotoUrl do original: mapa primeiro; senão o caminho de blob do artifact. */
-export const fotoUrl = (id: string): string => FOTOS[id] || '/_blob/' + id;
+/** Igual ao fotoUrl do original, mas sem o blob do artifact: mapa primeiro; senão
+ *  o arquivo em `/fotos/<id>` com extensão (WebP, o formato das fotos do projeto). */
+export const fotoUrl = (id: string): string => FOTOS[id]
+  || '/fotos/' + id + (/\.[a-z0-9]+$/i.test(id) ? '' : '.webp');

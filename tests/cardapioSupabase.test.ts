@@ -39,9 +39,18 @@ const semFundoNoJson = (): { id: string; imageId: string }[] => {
   return achados;
 };
 
-test('cardápio montado a partir do Supabase (colunas preenchidas) é IGUAL ao cardapio.json, sem exceção', () => {
+/* Contrato v1: a ordem da categoria vem de `posicao` (0..9, única). O cardapio.json
+   antigo gravou a coluna legada `ordem` (5 repetido, sem 8), então a comparação
+   estrita ignora só `order`; a ordem em si é fixada em tests/onda1-dados.test.ts. */
+const semOrdem = (x: unknown) => {
+  const o = x as { menu?: Array<Record<string, unknown>> };
+  if (!o || !Array.isArray(o.menu)) return x;
+  return { ...o, menu: o.menu.map(({ order: _order, ...resto }) => resto) };
+};
+
+test('cardápio montado a partir do Supabase (colunas preenchidas) é IGUAL ao cardapio.json, sem exceção (ordem à parte)', () => {
   const c = montarCardapio(respostasApos as never);
-  assert.deepEqual(limpa(c), limpa(dados));
+  assert.deepEqual(semOrdem(limpa(c)), semOrdem(limpa(dados)));
 });
 
 test('ARQ-03: a igualdade estrita FALHA com o banco sem as colunas preenchidas (prova de que o teste enxerga a lacuna)', () => {
@@ -108,7 +117,7 @@ test('busca: faz as 5 consultas e monta o cardápio', async () => {
   assert.equal(c.loja.whatsapp, '5527998442939');
 });
 
-test('busca: erro da API vira exceção (para dados.ts usar o cardápio salvo)', async () => {
+test('busca: erro da API vira exceção (o erro sobe para a página)', async () => {
   const fakeFetch = async () => new Response('{"message":"nope"}', { status: 500 });
   await assert.rejects(buscarCardapioSupabase('https://x.supabase.co', 'k', fakeFetch as never), /500/);
 });
