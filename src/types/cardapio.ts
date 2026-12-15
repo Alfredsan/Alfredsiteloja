@@ -88,6 +88,8 @@ export interface Cupom {
   valor: number;
   rotulo: string;
   ativo?: boolean;
+  /** Cupom de uso único por dispositivo (estado local, decidido pelo front; não vem do banco). */
+  usoUnico?: boolean;
 }
 
 export interface Cardapio {
