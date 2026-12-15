@@ -28,11 +28,14 @@ interface RodapeCarrinhoProps {
   podeAvancar: boolean;
   onAvancar: () => void;
   loja: Loja;
+  /** Pagamento online ativo no passo de pagamento: a finalização muda para os
+   *  dois botões grandes do passo e o rodapé esconde o CTA para não duplicar. */
+  ocultarCta?: boolean;
 }
 
 export function RodapeCarrinho({
   parado, step, modo, resumoAberto, onToggleResumo, totais, cupom, regiao, status, abertura, agendamento,
-  podeAvancar, onAvancar, loja,
+  podeAvancar, onAvancar, loja, ocultarCta = false,
 }: RodapeCarrinhoProps) {
   const { subtotal, descontoProdutos, freteFinal, servico, falta, total } = totais;
   return (
@@ -79,6 +82,7 @@ export function RodapeCarrinho({
         </p>
       )}
 
+      {!ocultarCta && (
       <motion.button type="button" onClick={onAvancar}
               aria-disabled={!podeAvancar}
               whileTap={parado ? undefined : (podeAvancar ? { scale: 0.97 } : { x: [0, -6, 6, -4, 4, 0] })}
@@ -94,6 +98,7 @@ export function RodapeCarrinho({
           </svg>
         )}
       </motion.button>
+      )}
     </motion.footer>
   );
 }

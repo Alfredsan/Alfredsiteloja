@@ -289,6 +289,30 @@ export function ProfileSheet({ onClose, onRepetir, onCardapio, lojaNome = 'Pizza
               )}
             </section>
 
+            {/* Privacidade e LGPD (Onda 2): o mesmo conteúdo da referência, agora
+               com a Next: Supabase no servidor, feedback via Telegram, tudo do
+               perfil só no aparelho e Mercado Pago só quando o online ligar. */}
+            <details className={CARTAO}>
+              <summary className={`cursor-pointer font-display text-sm uppercase tracking-wider text-ink ${ANEL}`}>
+                Privacidade e LGPD
+              </summary>
+              <div className="mt-3 space-y-2 text-xs leading-relaxed text-muted">
+                <p>
+                  Seus dados de perfil, favoritos, endereços, histórico, pontos e cupons usados ficam
+                  somente neste dispositivo. Nada disso sai do seu navegador, e apagar os dados do site
+                  apaga tudo de uma vez.
+                </p>
+                <ul className="list-disc space-y-1 pl-5">
+                  <li><strong className="text-ink">Endereço e CEP:</strong> o CEP informado é consultado em <code>viacep.com.br</code>; se a consulta falhar, usamos <code>brasilapi.com.br</code> como alternativa para preencher o endereço.</li>
+                  <li><strong className="text-ink">Mapas:</strong> os mapas carregam imagens de <code>tile.openstreetmap.org</code>, e a busca de endereço consulta <code>nominatim.openstreetmap.org</code>. Esses serviços recebem só o que é preciso para a consulta.</li>
+                  <li><strong className="text-ink">Rotas:</strong> o cálculo de rota envia as coordenadas da pizzaria e do destino para <code>router.project-osrm.org</code>; se o serviço não responder, mostramos uma estimativa em linha direta.</li>
+                  <li><strong className="text-ink">Sugestões e reclamações:</strong> vão direto para o Telegram da loja, sem gravação no banco do site.</li>
+                  <li><strong className="text-ink">Pagamento online:</strong> quando habilitado, o pagamento acontece no ambiente do Mercado Pago. O site não vê nem guarda os dados do seu cartão.</li>
+                </ul>
+                <p>As respostas de CEP, endereço e rota ficam em cache temporário só na memória desta página e somem ao fechar ou recarregar.</p>
+              </div>
+            </details>
+
             <p className="px-2 text-center text-[11px] leading-relaxed text-muted">
               Seus dados de perfil, favoritos, endereços, histórico e cupons usados ficam somente neste navegador. Para apagá-los, limpe os dados do site no seu navegador. O envio de sugestões e reclamações é feito pelo Telegram da loja, sem gravação no banco do site.
             </p>

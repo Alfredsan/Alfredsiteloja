@@ -13,6 +13,7 @@ import { FavoritosSheet } from '@/components/profile/FavoritosSheet';
 import { useProdutoModal } from '@/components/product/ProdutoModalProvider';
 import { linhasDoPedidoLocal } from '@/lib/local/repor';
 import type { PedidoLocal } from '@/lib/local/perfil';
+import { lerRetornoDoPagamento, limparParametrosDeRetorno, type RetornoPagamento } from '@/lib/checkoutRetorno';
 import { brl } from '@/lib/format';
 
 const MOLA_MACIA = { type: 'spring', stiffness: 220, damping: 28 } as const;
@@ -38,12 +39,25 @@ export function PageClient({ loja, bairros, cupons, menu, children }: PageClient
   const [abaRolagem, setAbaRolagem] = useState<AbaNav>('inicio');
   const [aviso, setAviso] = useState('');
   const avisoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /* Retorno do Mercado Pago (Onda 2, decisão aprovada): chega na URL da home
+     e abre a gaveta do carrinho como folha de resultado, sem rota dedicada. */
+  const [retornoPagamento, setRetornoPagamento] = useState<RetornoPagamento | null>(null);
   const reduzido = useReducedMotion() === true;
   const { carrinho, adicionar } = useCart();
   const { abrir } = useProdutoModal();
   const count = carrinho.reduce((s, l) => s + l.qty, 0);
 
   useEffect(() => () => { if (avisoTimer.current) clearTimeout(avisoTimer.current); }, []);
+
+  /* Lê os parâmetros de retorno uma única vez e tira eles da barra de endereço
+     (F5 depois do retorno abre a home limpa, sem reexibir o resultado). */
+  useEffect(() => {
+    const lido = lerRetornoDoPagamento(window.location.search);
+    if (!lido) return;
+    limparParametrosDeRetorno();
+    setRetornoPagamento(lido);
+    setCartOpen(true);
+  }, []);
 
   const avisar = (texto: string) => {
     setAviso(texto);
@@ -151,7 +165,9 @@ export function PageClient({ loja, bairros, cupons, menu, children }: PageClient
       </AnimatePresence>
       <BottomNav aba={abaAtual} onPick={escolherAba} />
       {children}
-      <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} gatilhoRef={gatilhoCarrinho} tecladoRef={abertaPeloTeclado} loja={loja} bairros={bairros} cupons={cupons} menu={menu} />
+      <CartDrawer open={cartOpen} onClose={() => { setCartOpen(false); setRetornoPagamento(null); }}
+                  retorno={retornoPagamento} aoConsumirRetorno={() => setRetornoPagamento(null)}
+                  gatilhoRef={gatilhoCarrinho} tecladoRef={abertaPeloTeclado} loja={loja} bairros={bairros} cupons={cupons} menu={menu} />
     </>
   );
 }

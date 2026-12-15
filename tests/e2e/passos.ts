@@ -53,11 +53,18 @@ export interface DadosCheckout {
   modo: 'delivery' | 'retirada';
   nome: string;
   bairro?: string;     // id do bairro (delivery)
-  endereco?: string;   // delivery
+  endereco?: string;   // delivery: 'Rua X, 123'
   pagamento: 'pix' | 'dinheiro' | 'credito' | 'debito' | 'picpay';
   troco?: string;
   cupom?: string;
   horario?: string;    // 'HH:MM' — só existe com a loja fechada
+}
+
+/** Onda 2: o passo de entrega separa rua e número; o teste antigo passa os dois
+ *  juntos ('Rua das Flores, 123'). Divide no último "número" do endereço. */
+function dividirEndereco(endereco: string): [string, string] {
+  const m = endereco.match(/^(.*),\s*(\d+.*)$/);
+  return m ? [m[1], m[2]] : [endereco, ''];
 }
 
 /** Do carrinho até o "Pedido pronto!". Devolve a mensagem que vai no link do WhatsApp. */
@@ -69,11 +76,14 @@ export async function fecharPedido(page: Page, d: DadosCheckout): Promise<string
   if (d.modo === 'retirada') await gaveta.getByText('Retirada', { exact: true }).click();
   await gaveta.locator('#nome').fill(d.nome);
   if (d.modo === 'delivery') {
-    // Lista de bairros da v5 (005a-2b): abre e toca no bairro pelo nome, como a pessoa faz.
+    // Onda 2: o CEP é o primeiro campo; a lista de bairros fica no modo manual.
+    await gaveta.getByRole('button', { name: 'Não sei o CEP' }).click();
     const nomeBairro = dados.bairros.find((b) => b.id === d.bairro)!.nome;
     await gaveta.locator('#bairro').click();
     await gaveta.getByRole('option', { name: new RegExp(`^${nomeBairro}`) }).click();
-    await gaveta.locator('#end').fill(d.endereco!);
+    const [rua, numero] = dividirEndereco(d.endereco!);
+    await gaveta.locator('#end').fill(rua);
+    await gaveta.locator('#num').fill(numero);
   }
   await gaveta.getByRole('button', { name: 'Ir para o pagamento' }).click();
 
