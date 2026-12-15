@@ -923,3 +923,28 @@ Antes, a instrução desconhecida era só ignorada. **Não rodado no arquivo rea
   - Motivo: a view vem da migration `20261203200003_vw_bairros_web.sql`. Pelo nome, ela é de 03/12 às 20h; os arquivos
     do backup são de 03/12 às 12h15.
   - Como ler: só essa ausência é esperada. Qualquer outra diferença de objeto continua sendo investigada.
+
+## 16. Contador do data-supabase-internos.sql direto do zip (15/12; NÃO auditado; NÃO executar no arquivo real)
+
+Decisão do Alfredo (15/12): o contador lê o arquivo **de dentro do zip cifrado, sem extrair**. Só roda no arquivo real
+depois do parecer do ChatGPT e de um OK separado do Alfredo.
+
+- `contar-data-internos.py --real -` lê a entrada padrão (`sys.stdin.buffer`), sem `seek`. Sem `--real`, o `-` é
+  recusado (o modo sem `--real` continua só para a fixture sintética, por caminho de arquivo).
+- `scripts/banco-local/contar-data-internos-zip.sh --real <zip> <entrada>` roda `7z x -so | contador --real -`:
+  - a senha é digitada no terminal e lida pelo próprio 7-Zip; nada de `-p` na linha de comando;
+  - a entrada precisa existir **exatamente uma vez** no zip, senão para antes de pedir a senha. O `7z x -so` com um nome
+    que não existe sai com 0 e não manda nada, e o contador diria "0 tabelas";
+  - a contagem só é impressa se o 7-Zip **e** o contador saírem com 0 (`pipefail` e `PIPESTATUS`). Senha errada, zip
+    corrompido ou leitura interrompida: `PAROU`, nenhuma contagem, saída 4;
+  - nada é gravado em disco; a lista do zip não é impressa;
+  - sem 7z no PATH, para com mensagem clara (saída 2); `CONTAR_7Z` aponta o executável quando ele não está no PATH.
+- **Testes** (`testar-contar-data-internos.sh`, caso 9): **40/40** (eram 24). Com um 7z falso que manda o arquivo
+  inteiro e sai com 2, o contador sozinho daria a contagem e o invólucro para: é a prova da checagem. Também: corte numa
+  fronteira de instrução com 7z 1, entrada ausente ou repetida, sem `-p`, sem gravação, e com o 7-Zip de verdade (se
+  houver) um zip AES-256 sintético com senha certa e errada; sem 7z no PATH, e `CONTAR_7Z` inexistente ou válido. Mutações que reprovam (3 casos cada): tirar a checagem do
+  código do 7-Zip, ou ler só o código do contador.
+- **NÃO testado:** o pedido de senha interativo (os testes mandam a senha pelo pipe). O Alfredo confere à mão com um zip
+  sintético fora do repositório antes de usar no arquivo real.
+- **Execução no arquivo real:** só depois do merge, a partir da `main` atualizada (não da branch). Rodar no Git Bash dentro do
+  Windows Terminal, não na janela mintty, para a senha não aparecer.

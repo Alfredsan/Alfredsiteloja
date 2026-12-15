@@ -19,6 +19,12 @@
 #   8. formato real não suportado (parecer de 11/12 ~09h; com --real, em cópias sintéticas): formato custom do pg_dump
 #      (PGDMP), gzip, COPY com opções (CSV), DDL e um comando qualquer fora da lista fechada param com saída 3, sem
 #      contagem, sem nome de tabela e sem o canário (nem o que estava no nome da tabela ou da instrução).
+#   9. entrada padrão e zip (decisão do Alfredo, 15/12): "--real -" lê o pipe e dá a mesma saída do caso 2; "-" sem
+#      --real é recusado; o contar-data-internos-zip.sh (com um 7z falso) só imprime a contagem se o 7-Zip E o contador
+#      saírem com 0: com o 7z mandando o arquivo inteiro e saindo com 2, o contador sozinho daria a contagem, e o
+#      invólucro para (é a prova da checagem do código de saída); corte no meio, entrada ausente ou repetida no zip
+#      também param; o 7z não recebe -p; com o 7-Zip de verdade (se houver), um zip AES-256 sintético conta com a
+#      senha certa e para com a errada; sem 7z no PATH para com mensagem clara, e CONTAR_7Z aponta o executável.
 # Uso (Git Bash; não precisa de Docker): scripts/banco-local/testar-contar-data-internos.sh   → TAP; 0 só se tudo passar.
 #      --hashes: imprime a linha da lista a partir da fixture gerada agora (para revisar e versionar).
 # =====================================================================================================================
@@ -165,8 +171,87 @@ falha8 "comando fora da lista (UPDATE): para, sem o valor" "instrução fora da 
 X="$TMP/y6.sql"; { cat "$F"; echo "SELECT 'CANARIOMETA7Q' AS segredo7q;"; } > "$X"
 falha8 "SELECT que não é setval/set_config: para" "instrução fora da lista fechada" "$X"
 
+# ---- caso 9: entrada padrão e zip -----------------------------------------------------------------------------------
+W=scripts/banco-local/contar-data-internos-zip.sh
+SAIDA="$(PYTHONUTF8=1 python -I "$P" --real - < "$F" 2>"$TMP/err9.txt")"; COD=$?; ERR="$(cat "$TMP/err9.txt")"; rm -f "$TMP/err9.txt"
+[ $COD = 0 ] && [ "$SAIDA" = "$ESP" ] && [ -z "$ERR" ] && ! tem_canario "$SAIDA" \
+  && ok "caso 9: --real - lê a entrada padrão e dá a mesma saída exata do caso 2" || nok "caso 9: --real - (código $COD)" "$(diff <(echo "$ESP") <(echo "$SAIDA"); echo "$ERR")"
+SAIDA="$(PYTHONUTF8=1 python -I "$P" - < "$F" 2>&1)"; COD=$?
+[ $COD = 2 ] && grep -q "recusado: a entrada padrão (-) só com --real" <<<"$SAIDA" && ! grep -qE '\|[0-9]+$|auth\.' <<<"$SAIDA" \
+  && ok "caso 9: - sem --real é recusado, sem nome nem contagem" || nok "caso 9: - sem --real (código $COD)" "$SAIDA"
+X="$TMP/x9.sql"; head -c 600 "$F" > "$X"
+SAIDA="$(PYTHONUTF8=1 python -I "$P" --real - < "$X" 2>&1)"; COD=$?
+[ $COD = 3 ] && ! grep -qE '\|[0-9]+$' <<<"$SAIDA" && ! tem_canario "$SAIDA" \
+  && ok "caso 9: pela entrada padrão, arquivo cortado no meio de uma instrução para (saída 3, sem contagem)" || nok "caso 9: corte pela entrada padrão (código $COD)" "$SAIDA"
+# 7z falso: "l" lista as entradas de FAKE_LISTA (uma por linha); "x -so" manda FAKE_ARQ e sai com FAKE_COD; registra os
+# argumentos (sem conteúdo) em FAKE_ARGS para conferir que não houve -p.
+Z9="$TMP/fake7z"; cat > "$Z9" <<'Z'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$FAKE_ARGS"
+case "$1" in
+  l) while IFS= read -r e; do [ -n "$e" ] && printf 'Path = %s\r\n' "$e"; done <<<"$FAKE_LISTA"; exit 0;;
+  x) cat "$FAKE_ARQ"; exit "$FAKE_COD";;
+esac
+exit 9
+Z
+chmod +x "$Z9"
+FA="$TMP/args9.txt"; : > "$FA"; ZIP9="$TMP/pacote.zip"; printf 'zip falso\n' > "$ZIP9"
+zipf() {  # $1 = lista de entradas, $2 = arquivo mandado pelo x -so, $3 = código de saída do 7z falso, $4 = entrada pedida
+  CONTAR_7Z="$Z9" FAKE_ARGS="$FA" FAKE_LISTA="$1" FAKE_ARQ="$2" FAKE_COD="$3" bash "$W" --real "$ZIP9" "$4"
+}
+SAIDA="$(zipf $'backup/roles.sql\nbackup/data-supabase-internos.sql' "$F" 0 data-supabase-internos.sql 2>"$TMP/err9.txt")"; COD=$?; ERR="$(cat "$TMP/err9.txt")"; rm -f "$TMP/err9.txt"
+[ $COD = 0 ] && [ "$SAIDA" = "$ESP" ] && [ -z "$ERR" ] && grep -qx 'x -so -- .*pacote.zip backup/data-supabase-internos.sql' "$FA" \
+  && ok "caso 9: invólucro com 7z que sai com 0: saída exata do caso 2, extraindo a entrada pelo nome completo achado na lista" \
+  || nok "caso 9: invólucro com 7z ok (código $COD)" "$(diff <(echo "$ESP") <(echo "$SAIDA")); echo "$ERR"; cat "$FA")"
+SOZINHO="$(PYTHONUTF8=1 python -I "$P" --real - < "$F" 2>/dev/null)"; CS=$?
+SAIDA="$(zipf data-supabase-internos.sql "$F" 2 data-supabase-internos.sql 2>&1)"; COD=$?
+[ $CS = 0 ] && [ "$SOZINHO" = "$ESP" ] && [ $COD = 4 ] && grep -q "PAROU: o 7-Zip terminou com código 2" <<<"$SAIDA" \
+  && ! grep -qE '\|[0-9]+$|total:|auth\.' <<<"$SAIDA" \
+  && ok "caso 9: 7z manda o arquivo inteiro e sai com 2 (o contador sozinho daria a contagem): o invólucro para, sem contagem, saída 4" \
+  || nok "caso 9: checagem do código do 7z (contador sozinho $CS, invólucro $COD)" "$SAIDA"
+X="$TMP/x9b.sql"; sed -n '1,/^SELECT pg_catalog.set_config/p' "$F" > "$X"
+SOZINHO="$(PYTHONUTF8=1 python -I "$P" --real - < "$X" 2>/dev/null)"; CS=$?
+SAIDA="$(zipf data-supabase-internos.sql "$X" 1 data-supabase-internos.sql 2>&1)"; COD=$?
+[ $CS = 0 ] && [ $COD = 4 ] && ! grep -qE '\|[0-9]+$|total:' <<<"$SAIDA" \
+  && ok "caso 9: leitura interrompida numa fronteira de instrução (o contador aceitaria) e 7z com 1: para, sem contagem" \
+  || nok "caso 9: corte com 7z 1 (contador sozinho $CS, invólucro $COD)" "$SAIDA"
+for caso in "0:" "2:a/data-supabase-internos.sql"$'\n'"b/data-supabase-internos.sql"; do
+  k="${caso%%:*}"; lista="${caso#*:}"
+  SAIDA="$(zipf "$lista" "$F" 0 data-supabase-internos.sql 2>&1)"; COD=$?
+  [ $COD = 4 ] && grep -q "exatamente uma vez no zip (casaram $k)" <<<"$SAIDA" && ! grep -qE '\|[0-9]+$|total:|a/|b/' <<<"$SAIDA" \
+    && ok "caso 9: entrada que casa $k vezes no zip: para antes de extrair, sem contagem e sem nomes da lista" || nok "caso 9: entrada $k vezes (código $COD)" "$SAIDA"
+done
+! grep -qE '(^| )-p' "$FA" && ! grep -nE '(^|[^a-z])-p|PASS|senha=' "$W" | grep -v '^[0-9]*:#' | grep -q . \
+  && ok "caso 9: o 7z nunca recebe -p (a senha é digitada no terminal e lida pelo próprio 7-Zip)" || nok "caso 9: apareceu -p ou senha" "$(cat "$FA")"
+! sed -E 's/<[a-z-]+>//g' "$W" | grep -nE '>[^&]' | grep -vE '^[0-9]+:#|>/dev/null|>&2' | grep -q . && ! grep -qE 'tee|mktemp|cp |mv ' "$W" \
+  && ok "caso 9: o invólucro não grava arquivo (só >&2 e /dev/null)" || nok "caso 9: o invólucro grava algo" "$(grep -nE '>' "$W")"
+if command -v 7z >/dev/null 2>&1; then
+  R="$TMP/r9"; mkdir "$R"; cp "$F" "$R/data-supabase-internos.sql"
+  (cd "$R" && 7z a -tzip -psenha-sintetica-9 -mem=AES256 pacote-real.zip data-supabase-internos.sql >/dev/null 2>&1)
+  SAIDA="$(printf 'senha-sintetica-9\n' | bash "$W" --real "$R/pacote-real.zip" data-supabase-internos.sql 2>/dev/null)"; COD=$?
+  [ $COD = 0 ] && [ "$SAIDA" = "$ESP" ] && ok "caso 9: 7-Zip de verdade, zip AES-256 sintético, senha certa: saída exata" \
+    || nok "caso 9: 7-Zip de verdade, senha certa (código $COD)" "$SAIDA"
+  SAIDA="$(printf 'errada\n' | bash "$W" --real "$R/pacote-real.zip" data-supabase-internos.sql 2>&1)"; COD=$?
+  [ $COD = 4 ] && grep -q "PAROU: o 7-Zip terminou com código" <<<"$SAIDA" && ! grep -qE '\|[0-9]+$|total:' <<<"$SAIDA" && ! tem_canario "$SAIDA" \
+    && ok "caso 9: 7-Zip de verdade, senha errada: para, sem contagem" || nok "caso 9: 7-Zip de verdade, senha errada (código $COD)" "$SAIDA"
+  rm -rf "$R"
+else
+  ok "caso 9: 7-Zip de verdade # SKIP sem 7z nesta máquina"
+fi
+PSEM="$(printf '%s' "$PATH" | tr ':' '\n' | while IFS= read -r d; do [ -e "$d/7z" ] || [ -e "$d/7z.exe" ] || printf '%s:' "$d"; done)"; PSEM="${PSEM%:}"
+SAIDA="$(PATH="$PSEM" "$(command -v bash)" "$W" --real "$ZIP9" data-supabase-internos.sql 2>&1)"; COD=$?
+[ $COD = 2 ] && grep -q "PAROU: 7-Zip (7z) não está no PATH; instale o 7-Zip ou aponte o executável em CONTAR_7Z" <<<"$SAIDA" && ! grep -qE '\|[0-9]+$|total:' <<<"$SAIDA" \
+  && ok "caso 9: sem 7z no PATH (e sem CONTAR_7Z): para com mensagem clara, saída 2, sem contagem" || nok "caso 9: sem 7z no PATH (código $COD)" "$SAIDA"
+SAIDA="$(CONTAR_7Z="$TMP/nao-existe/7z.exe" bash "$W" --real "$ZIP9" data-supabase-internos.sql 2>&1)"; COD=$?
+[ $COD = 2 ] && grep -q "PAROU: CONTAR_7Z não aponta um executável que exista" <<<"$SAIDA" \
+  && ok "caso 9: CONTAR_7Z apontando um caminho que não existe: para, saída 2" || nok "caso 9: CONTAR_7Z inexistente (código $COD)" "$SAIDA"
+SAIDA="$(PATH="$PSEM" CONTAR_7Z="$Z9" FAKE_ARGS="$FA" FAKE_LISTA=data-supabase-internos.sql FAKE_ARQ="$F" FAKE_COD=0 "$(command -v bash)" "$W" --real "$ZIP9" data-supabase-internos.sql 2>/dev/null)"; COD=$?
+[ $COD = 0 ] && [ "$SAIDA" = "$ESP" ] \
+  && ok "caso 9: sem 7z no PATH, com CONTAR_7Z apontando o executável: conta normalmente" || nok "caso 9: CONTAR_7Z com o executável (código $COD)" "$SAIDA"
+rm -f "$X" "$Z9" "$FA" "$ZIP9" "$TMP/x9.sql"
+
 # ---- caso 7: CODEOWNERS ----------------------------------------------------------------------------------------------
-for f in "$P" scripts/banco-local/testar-contar-data-internos.sh "$LISTA"; do
+for f in "$P" scripts/banco-local/testar-contar-data-internos.sh "$LISTA" scripts/banco-local/contar-data-internos-zip.sh; do
   g="/${f#./}"; grep -qE "^${g//./\\.} " .github/CODEOWNERS && ok "caso 7: $g no .github/CODEOWNERS" || nok "caso 7: falta $g no .github/CODEOWNERS"
 done
 
