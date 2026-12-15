@@ -3,7 +3,8 @@
 /* Modal do produto da v5 nova (ProductModal, linhas 2290-2760), porte literal.
    - Trocas do porte: tipos, funções de src/lib (linePrice, isValid, groupError, alternarOpcao, formaDoGrupo,
      capaDoSabor, nomeEspecifico, tituloDoGrupo), Foto, Stepper, ValorAnimado, fotoUrl e brl do projeto.
-   - Favorito (coração do título e aviso de login): TODO(P4). Sem o botão e sem a assinatura de favoritos; a P4 liga.
+   - Favorito (Onda 1): coração ao lado do título, local por dispositivo (sem
+     login). A chave é a mesma do card: produto ou produto:sabor inicial.
    - Movimento reduzido: <MotionConfig reducedMotion="user"> (a v5 faz o mesmo na raiz) tira as molas e os giros;
      o resto é CSS (transitions zeradas no globals.css) e o scroll até o grupo que falta fica sem 'smooth'.
      Não há useReducedMotion no render: o modal só abre no navegador, e o HTML do servidor não tem o que divergir. */
@@ -21,6 +22,8 @@ import { brl } from '@/lib/format';
 import { formaDoGrupo, capaDoSabor, nomeEspecifico, tituloDoGrupo } from '@/lib/modal';
 import { linePrice, isValid, groupError, alternarOpcao } from '@/lib/pricing';
 import { travarRolagem } from '@/lib/rolagem';
+import { alternarFavorito, chaveFavorito, useFavoritos } from '@/lib/local/favoritos';
+import { Coracao } from '@/components/favorites/Coracao';
 
 /* Molas copiadas da v5 (MOLA, MOLA_MACIA, entrada da caixa e da foto). */
 const MOLA = { type: 'spring', stiffness: 380, damping: 30 } as const;
@@ -52,8 +55,16 @@ export function ProductModal({ product, inicial, onClose, onAdd }: ProductModalP
   const listaRef = useRef<HTMLDivElement>(null);
   const heroRef = useRef<HTMLDivElement>(null);
 
-  /* TODO(P4): favorito do modal (chaveFav, apiFavoritos, coração ao lado do título e aviso "Entre para salvar
-     favoritos"). Na v5 vão nas linhas 2297-2336 e 2525-2548 e 2740-2775; ficam de fora até a P4 (ADR-018). */
+  /* ── FAVORITO (local por dispositivo) ── a chave é a mesma do card: produto, ou produto:sabor. */
+  const chaveFav = chaveFavorito(product, inicial);
+  const { itens: favoritos } = useFavoritos();
+  const favoritado = Boolean(favoritos[chaveFav]);
+  const [erroFav, setErroFav] = useState('');
+  const alternarFavoritoModal = () => {
+    setErroFav('');
+    const r = alternarFavorito(chaveFav);
+    if (!r.gravou) setErroFav('Não deu para salvar agora.');
+  };
 
   const medirFim = (el: HTMLDivElement | null) => {
     if (!el) return;
@@ -222,8 +233,21 @@ export function ProductModal({ product, inicial, onClose, onAdd }: ProductModalP
                 <div className="min-w-0">
                   <h2 id={`titulo-${product.id}`} className="text-[22px] font-bold leading-tight text-ink">{nomeDoModal}</h2>
                 </div>
-                {/* TODO(P4): botão de favorito (coração) aqui. */}
+                <motion.button type="button" onClick={alternarFavoritoModal}
+                               aria-pressed={favoritado}
+                               aria-label={favoritado ? 'Remover dos favoritos' : 'Salvar nos favoritos'}
+                               whileTap={{ scale: 0.8 }} transition={MOLA}
+                               className={`grid h-11 w-11 shrink-0 place-items-center rounded-pill border transition-colors ${
+                                 favoritado ? 'border-accent/40 bg-accent/10 text-accent' : 'border-line bg-surface text-muted hover:text-accent'}`}>
+                  <motion.span key={favoritado ? 'on' : 'off'} initial={{ scale: favoritado ? 0.4 : 1 }} animate={{ scale: 1 }}
+                               transition={{ type: 'spring', stiffness: 500, damping: 14 }}>
+                    <Coracao cheio={favoritado} />
+                  </motion.span>
+                </motion.button>
               </div>
+              <p role="status" aria-live="polite" className={`text-right text-[11px] ${erroFav ? 'mt-1 text-closed' : 'sr-only'}`}>
+                {erroFav || (favoritado ? 'Salvo nos favoritos' : '')}
+              </p>
             </div>
           </div>
 

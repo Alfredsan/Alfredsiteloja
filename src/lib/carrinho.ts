@@ -23,6 +23,17 @@ export function remover(carrinho: LinhaCarrinho[], uid: string): LinhaCarrinho[]
   return carrinho.filter((linha) => linha.uid !== uid);
 }
 
+/** Devolve um item removido ao mesmo lugar da lista ("Desfazer").
+ *  Retrocompatível: a posição é presa ao tamanho atual e uma linha com o mesmo
+ *  uid já presente não é duplicada. */
+export function restaurar(carrinho: LinhaCarrinho[], linha: LinhaCarrinho, indice: number): LinhaCarrinho[] {
+  if (linha.uid && carrinho.some((l) => l.uid === linha.uid)) return carrinho;
+  const posicao = Math.max(0, Math.min(Math.trunc(indice) || 0, carrinho.length));
+  const copia = [...carrinho];
+  copia.splice(posicao, 0, linha);
+  return copia;
+}
+
 export function carregarDoStorage(): LinhaCarrinho[] {
   if (typeof window === 'undefined') return [];
   try {
