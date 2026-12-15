@@ -917,3 +917,9 @@ Antes, a instrução desconhecida era só ignorada. **Não rodado no arquivo rea
   - Casos 4b e 4c. Mutações que reprovam: comando extra fora da lista, lista incompleta, contagem errada, SQLSTATE
     errado, comando da lista que passa, comando da lista ausente do dump e `ENSAIO_OMISSOES` fora do sintético.
   - O roteiro anterior reprova com a fixture nova (`roles.sql:22`, 42710).
+- **Achado esperado (registrado em 15/12, a pedido do Alfredo):** a view `public.vw_bairros_web` **não existe no backup
+  de 03/12**. Na comparação do restaurado com o estado atual, ela aparece como diferença **"ausente no backup"**:
+  é prevista e **não é falha da restauração**.
+  - Motivo: a view vem da migration `20261203200003_vw_bairros_web.sql`. Pelo nome, ela é de 03/12 às 20h; os arquivos
+    do backup são de 03/12 às 12h15.
+  - Como ler: só essa ausência é esperada. Qualquer outra diferença de objeto continua sendo investigada.
