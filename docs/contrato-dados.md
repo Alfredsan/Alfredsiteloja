@@ -1,0 +1,345 @@
+# Contrato de dados: cardápio, preço e checkout (fonte única da verdade)
+
+> **Guardião:** Claude Code (repositório `alfredsiteloja`). Decisão do Alfredo em 15/12/2026.
+> Toda mudança de schema, tabela, RLS ou regra de negócio do backend atualiza este arquivo **no mesmo commit/PR**.
+> O Alfredo repassa a versão nova à equipe Alfa (`test.referencia`). A equipe Alfa não edita este arquivo:
+> pedido de mudança vai por relatório técnico (AGENTS.md §7.1 do `test.referencia`).
+
+| Campo | Valor |
+|---|---|
+| Versão | 1 (15/12/2026) |
+| Ambiente descrito | Supabase de **homologação**, esquema `public` (8 tabelas). A produção não é descrita aqui. |
+| Conferido contra | catálogo do banco (`information_schema`, `pg_constraint`, `pg_policies`), em transação só leitura, em 15/12 |
+| Regras de negócio | `src/lib/pricing.ts`, `src/lib/checkout.ts`, `src/lib/hours.ts`, `src/lib/menu.ts` (seguem a v5, ADR-038) |
+| Leitura do app | `src/lib/cardapioSupabase.ts` |
+
+Em caso de conflito entre este arquivo e o código de `src/lib`, **vale o código**, e este arquivo é corrigido.
+
+---
+
+## 1. Acesso
+
+| Item | Regra |
+|---|---|
+| API | PostgREST: `${SUPABASE_URL}/rest/v1/<tabela>` |
+| Chave | **só a publishable** (`sb_publishable_…`), no header `apikey`. Sem `Authorization: Bearer` com ela. |
+| Proibido no front | `service_role`, chave secreta, URL ou chave da produção |
+| Operações do visitante (`anon`) | **só `SELECT`** nas 8 tabelas (e na view `vw_bairros_web`). Nenhuma escrita. |
+| Loja | `LOJA_ID = 00000000-0000-0000-0000-000000000001` (`uuid`) |
+| Filtro | toda consulta filtra `loja_id=eq.<LOJA_ID>` |
+| Ordenação | toda lista ordena por `posicao.asc` (horários: `dia.asc,posicao.asc`) |
+| Limite | PostgREST devolve até 1000 linhas por padrão; hoje a maior tabela (`opcoes`) tem menos de 300 |
+
+A URL e a chave publishable vêm da configuração do front (variável de ambiente ou `window.CONFIG`), nunca escritas no
+código ou no repositório.
+
+## 2. RLS (estado da homologação em 15/12)
+
+Em todas as 8 tabelas a RLS está **habilitada**, com estas políticas:
+
+| Política | Comando | Papéis | Condição |
+|---|---|---|---|
+| `leitura pública` | SELECT | `anon`, `authenticated` | `true` |
+| `admin insere` | INSERT | `authenticated` | `is_admin()` |
+| `admin altera` | UPDATE | `authenticated` | `is_admin()` |
+| `admin apaga` | DELETE | `authenticated` | `is_admin()` |
+
+`is_admin()` = o usuário logado está em `public.admins`. O `anon` recebe só o privilégio `SELECT` nas tabelas.
+
+Correções previstas (nada aplicado; cada uma, quando entrar, gera uma nova versão deste arquivo):
+
+| Card | Estado atual | Correção prevista |
+|---|---|---|
+| SEG-02 | a política de leitura de `cupons` não filtra por `ativo` | leitura pública só de cupom ativo; o admin vê todos. Depois, validação do cupom no servidor (ARQ-07) |
+| SEG-04 | `is_admin()` pode ser executada também por `anon` | execução só para `authenticated` |
+
+O front filtra `ativo=eq.true` onde a coluna existe; com as correções aplicadas, nada muda para quem já filtra.
+
+## 3. Relações
+
+```
+loja (loja_id) ─┬─ categorias ── produtos ── grupos_opcoes ── opcoes
+                ├─ bairros
+                ├─ cupons
+                └─ horarios
+```
+
+- `produtos.categoria_id → categorias.id` (ON DELETE CASCADE)
+- `grupos_opcoes.produto_id → produtos.id` (ON DELETE CASCADE)
+- `opcoes.grupo_id → grupos_opcoes.id` (ON DELETE CASCADE)
+- `loja_id` de todas as 8 tabelas → `catalogo.lojas.id` (esquema não exposto pela API)
+
+## 4. Tabelas
+
+Tipos do Postgres. "Obrig." = `NOT NULL`. `numeric` chega no JSON como número (ex.: `54.99`); os valores em R$ são
+`numeric(10,2)`.
+
+### 4.1 `loja` (uma linha por loja)
+
+Chave: `id boolean` (sempre `true`; restrição `CHECK (id)`). `loja_id` é `UNIQUE`. Use `loja_id` para filtrar.
+
+| Coluna | Tipo | Obrig. | Padrão | Nota |
+|---|---|---|---|---|
+| id | boolean | sim | `true` | não usar como chave |
+| loja_id | uuid | não | | filtro |
+| nome | text | sim | | |
+| tagline | text | sim | `''` | |
+| endereco | text | sim | `''` | |
+| telefone | text | sim | `''` | |
+| whatsapp | text | sim | `''` | só dígitos, com DDI |
+| instagram | text | sim | `''` | |
+| logo_id | text | não | | id da imagem |
+| atende_salao | boolean | sim | `true` | |
+| atende_retirada | boolean | sim | `true` | |
+| atende_delivery | boolean | sim | `true` | |
+| cidades | text | sim | `''` | texto livre |
+| pedido_minimo | numeric | sim | `0` | ≥ 0 |
+| taxa_servico | numeric | sim | `0` | ≥ 0 |
+| entrega_min / entrega_max | integer | sim | `30` / `60` | minutos |
+| retirada_min / retirada_max | integer | sim | `0` / `30` | minutos |
+| fuso | text | sim | `America/Sao_Paulo` | |
+
+### 4.2 `categorias`
+
+Chave: `id text`.
+
+| Coluna | Tipo | Obrig. | Padrão | Nota |
+|---|---|---|---|---|
+| id | text | sim | | |
+| ordem | integer | sim | `0` | **legado**: tem valor repetido (5) e não tem o 8. Não usar. |
+| posicao | integer | sim | `0` | **ordenar por esta** |
+| titulo | text | sim | | |
+| blurb | text | sim | `''` | `''` = sem subtítulo |
+| loja_id | uuid | não | | |
+
+O app ordena por `ordem` e desempata por `posicao`; nos dados de hoje o resultado é idêntico a ordenar só por `posicao`
+(conferido em 15/12). Se divergirem um dia, vale `posicao` e o app é corrigido.
+
+### 4.3 `produtos`
+
+Chave: `id text`.
+
+| Coluna | Tipo | Obrig. | Padrão | Nota |
+|---|---|---|---|---|
+| id | text | sim | | |
+| categoria_id | text | sim | | FK |
+| posicao | integer | sim | `0` | ordem dentro da categoria |
+| titulo | text | sim | | |
+| descricao | text | sim | `''` | |
+| preco_base | numeric | sim | `0` | ≥ 0. **Entra no cálculo** (seção 5) |
+| preco_a_partir | numeric | sim | `0` | ≥ 0. **Só exibição no card** (seção 5.4) |
+| arte | text | sim | `pizza-classic` | desenho de reserva quando não há foto |
+| imagem_id | text | não | | foto antiga |
+| imagem_id_nova | text | não | | foto nova; tem prioridade |
+| sem_fundo | boolean | não | | foto recortada |
+| esgotado | boolean | sim | `false` | card desabilitado, não abre o modal |
+| tag | text | sim | `''` | selo |
+| loja_id | uuid | não | | |
+
+Produto sem grupos é compra direta (ausência de grupos não é erro).
+
+### 4.4 `grupos_opcoes`
+
+Chave: `id text`.
+
+| Coluna | Tipo | Obrig. | Padrão | Restrição |
+|---|---|---|---|---|
+| id | text | sim | | |
+| produto_id | text | sim | | FK |
+| posicao | integer | sim | `0` | ordem das etapas no modal |
+| titulo | text | sim | | |
+| minimo | integer | sim | `0` | ≥ 0 |
+| maximo | integer | sim | `1` | ≥ 1 e `minimo ≤ maximo` |
+| modelo_preco | text | sim | `sum` | **`sum`, `max` ou `avg`** (CHECK) |
+| fracionado | boolean | sim | `false` | sabores divididos (meio a meio) |
+| loja_id | uuid | não | | |
+
+### 4.5 `opcoes`
+
+Chave composta: **(`grupo_id`, `id`)**. O `id` se repete entre grupos (o mesmo sabor em vários produtos): nunca use só
+`id` como chave ou `key` de lista.
+
+| Coluna | Tipo | Obrig. | Padrão | Restrição |
+|---|---|---|---|---|
+| grupo_id | text | sim | | FK |
+| id | text | sim | | |
+| posicao | integer | sim | `0` | |
+| titulo | text | sim | | |
+| descricao | text | sim | `''` | |
+| preco | numeric | sim | `0` | ≥ 0 |
+| esgotado | boolean | sim | `false` | opção desabilitada |
+| imagem_id | text | não | | |
+| imagem_id_nova | text | não | | |
+| sem_fundo | boolean | não | | |
+| loja_id | uuid | não | | |
+
+### 4.6 `bairros`
+
+Chave: `id text`.
+
+| Coluna | Tipo | Obrig. | Padrão | Restrição |
+|---|---|---|---|---|
+| id | text | sim | | |
+| posicao | integer | sim | `0` | |
+| cidade | text | sim | `''` | agrupar por cidade |
+| nome | text | sim | | |
+| taxa | numeric | sim | `0` | ≥ 0; taxa de entrega em R$ |
+| ativo | boolean | sim | `true` | listar só `ativo=eq.true` |
+| loja_id | uuid | não | | |
+
+### 4.7 `cupons`
+
+Chave: `codigo text`.
+
+| Coluna | Tipo | Obrig. | Padrão | Restrição |
+|---|---|---|---|---|
+| codigo | text | sim | | `codigo = upper(codigo)` |
+| posicao | integer | sim | `0` | |
+| tipo | text | sim | | `percentual`, `valor` ou `frete` |
+| valor | numeric | sim | `0` | ≥ 0 (`frete`: 0) |
+| rotulo | text | sim | `''` | texto pronto para exibir |
+| ativo | boolean | sim | `true` | |
+| loja_id | uuid | não | | |
+
+### 4.8 `horarios`
+
+Chave composta: (`dia`, `posicao`).
+
+| Coluna | Tipo | Obrig. | Restrição | Nota |
+|---|---|---|---|---|
+| dia | smallint | sim | 0 a 6 | **0 = domingo**, 1 = segunda … 6 = sábado (igual a `Date.getDay()`) |
+| posicao | integer | sim | | várias faixas no mesmo dia |
+| inicio | text | sim | `HH:MM` 24 h | |
+| fim | text | sim | `HH:MM` 24 h | `fim ≤ inicio` = a faixa passa da meia-noite |
+| loja_id | uuid | não | | |
+
+## 5. Preço do item (`modelo_preco`)
+
+Fonte: `src/lib/pricing.ts` (`groupPrice`, `linePrice`, `groupError`, `isValid`, `alternarOpcao`).
+
+### 5.1 Preço de um grupo
+
+```
+groupPrice(precos, modelo):
+  precos vazio  → 0
+  'sum'         → soma dos preços das opções escolhidas
+  'max'         → o maior preço entre as opções escolhidas
+  'avg'         → média dos preços das opções escolhidas
+  outro valor   → ERRO DE DADOS (não calcular; tratar como falha do cardápio)
+```
+
+O banco impede outro valor (CHECK). O erro é uma trava do front contra dado inesperado. (O app de hoje cai em `sum`
+nesse caso, que o CHECK torna impossível.)
+
+### 5.2 Preço unitário e da linha
+
+```
+unitario = preco_base + Σ (para cada grupo do produto) groupPrice(preços das opções escolhidas no grupo, modelo_preco)
+linha    = unitario × qtd
+```
+
+- `preco_base` **sempre** entra, mesmo quando o produto tem grupos (as opções somam ao preço base).
+- `preco_a_partir` **nunca** entra no cálculo.
+- `qtd` mínima é 1 (o "−" para no 1; o item sai pelo botão remover).
+- Cada "adicionar" cria uma **linha nova** no carrinho, sem juntar com uma igual.
+
+### 5.3 Seleção válida
+
+- Para cada grupo: `minimo ≤ escolhidas ≤ maximo`. Mensagens do app: `Escolha N` (quando `minimo = maximo`),
+  `Escolha ao menos N`, `No máximo N`.
+- O item só entra no carrinho com **todos** os grupos válidos.
+- Grupo com `maximo = 1`: escolher outra opção **troca** a anterior. Grupo cheio: a escolha a mais é ignorada.
+  Tocar numa opção já escolhida a desmarca.
+- Opção ou produto `esgotado` não pode ser escolhido.
+- `fracionado = true` com 2 ou mais escolhas: cada sabor sai no pedido como `1/n <título>` (ex.: `1/2 Calabresa`).
+  Com `modelo_preco = max`, cobra o sabor mais caro.
+
+### 5.4 Preço exibido no card (só exibição)
+
+```
+preco_a_partir > 0  →  "a partir de " + preco_a_partir
+senão               →  preco_base
+```
+
+## 6. Totais do pedido
+
+Fonte: `src/lib/checkout.ts` (`calcularTotais`, `validarCupom`).
+
+```
+subtotal  = Σ linhas
+frete     = modo = delivery ? taxa do bairro escolhido : 0        (retirada e salão: 0)
+desconto  = cupom 'percentual' → subtotal × valor / 100
+            cupom 'valor'      → min(valor, subtotal)
+            cupom 'frete'      → 0, e o frete vira 0
+servico   = carrinho com ao menos 1 linha ? loja.taxa_servico : 0
+total     = max(0, subtotal − desconto) + frete + servico
+falta     = max(0, loja.pedido_minimo − subtotal)                 (pedido mínimo: compara o subtotal ANTES do desconto)
+```
+
+- O desconto vale só sobre os itens: **frete e taxa de serviço não são descontáveis**.
+- Cupom: o código digitado passa por `trim()` e `toUpperCase()` e é comparado com `codigo`. Só cupom `ativo`.
+  Mensagens do app: `Cupom não encontrado ou expirado.` (inexistente **ou** inativo, mesma mensagem) e
+  `Este cupom só vale para entrega.` (cupom `frete` fora do delivery).
+- Um cupom por pedido.
+
+### 6.1 Arredondamento (regra única)
+
+1. **Nenhum arredondamento no meio do cálculo.** Somas, `max`, `avg`, percentual e total são calculados com o valor
+   cheio.
+2. **Arredonda só na exibição**, com 2 casas: `Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })`
+   (é o `brl()` do app).
+3. Quem quiser calcular em centavos inteiros pode, desde que **não arredonde** o resultado do percentual nem da média
+   antes do total (guarde a fração até exibir).
+
+Hoje só o percentual pode gerar fração de centavo (`avg` não está em uso). Caso raro e conhecido: num empate exato de
+meio centavo, duas implementações podem diferir em R$ 0,01. Até existir cálculo no servidor (ARQ-07), **o valor que vale
+é o da mensagem do WhatsApp gerada pelo app**.
+
+## 7. Horário de funcionamento
+
+Fonte: `src/lib/hours.ts` (`statusLoja`).
+
+- Calcular "aberto agora" no fuso de `loja.fuso`, nunca no fuso do aparelho.
+- Aberta se o horário atual está dentro de alguma faixa de hoje, **ou** dentro de uma faixa de ontem que passa da
+  meia-noite (`fim ≤ inicio` e agora ≤ `fim`).
+- Com a loja fechada, o pedido é aceito como **agendado** para a próxima abertura.
+
+## 8. Consultas de leitura
+
+`L = 00000000-0000-0000-0000-000000000001`. Todas por `GET`, com o header `apikey`.
+
+```text
+loja        loja?select=nome,tagline,endereco,telefone,whatsapp,instagram,logo_id,atende_salao,atende_retirada,
+              atende_delivery,cidades,pedido_minimo,taxa_servico,entrega_min,entrega_max,retirada_min,retirada_max,fuso
+            &loja_id=eq.L&limit=1
+cardapio    categorias?select=id,posicao,titulo,blurb,
+              produtos(id,posicao,titulo,descricao,preco_base,preco_a_partir,arte,imagem_id,imagem_id_nova,sem_fundo,esgotado,tag,
+                grupos_opcoes(id,posicao,titulo,minimo,maximo,modelo_preco,fracionado,
+                  opcoes(id,grupo_id,posicao,titulo,descricao,preco,esgotado,imagem_id,imagem_id_nova,sem_fundo)))
+            &loja_id=eq.L&order=posicao.asc&produtos.order=posicao.asc
+            &produtos.grupos_opcoes.order=posicao.asc&produtos.grupos_opcoes.opcoes.order=posicao.asc
+bairros     bairros?select=id,posicao,cidade,nome,taxa,ativo&loja_id=eq.L&ativo=eq.true&order=posicao.asc
+horarios    horarios?select=dia,posicao,inicio,fim&loja_id=eq.L&order=dia.asc,posicao.asc
+```
+
+Peça sempre a lista explícita de campos (nunca `select=*`). Cupons não têm consulta pronta neste contrato: o destino é a
+validação no servidor (SEG-02 e ARQ-07, seção 9).
+
+No embed, o filtro `loja_id` vale só para `categorias`; as tabelas filhas vêm pela FK. Com uma segunda loja, acrescente
+`&produtos.loja_id=eq.L` e o equivalente nos níveis internos.
+
+## 9. Fora deste contrato (ainda não existe na homologação)
+
+- Cálculo do preço no servidor (`fn_cotar_pedido_web`, card ARQ-07). Hoje o preço é calculado só no front.
+- Validação de cupom no servidor (destino da SEG-02). Hoje o cupom é validado no front.
+- "Cupom de uso único por aparelho": estado atual, regra só do front, sem garantia no servidor; correção prevista,
+  limite de uso no servidor (card ADM-CUPONS), depois do modelo de pedidos.
+- Feedback e relatos de erro não passam pelo banco (AGENTS.md §7.5 do `test.referencia`).
+
+Quando qualquer um destes entrar, este arquivo ganha uma nova versão.
+
+## Histórico
+
+| Versão | Data | Mudança |
+|---|---|---|
+| 1 | 15/12/2026 | Primeira versão: schema da homologação conferido no catálogo, regras de `src/lib`, RLS de hoje, SEG-02 e SEG-04 como correções previstas; consultas com lista explícita de campos e sem consulta pronta de cupons. |
