@@ -85,6 +85,8 @@ test.describe('desktop', () => {
     await cabecalho(page).click();
     const gaveta = gavetaDe(page);
     await gaveta.getByRole('button', { name: 'Continuar' }).click();
+    // Onda 2: o seletor de bairro mora no modo manual, atrás do atalho sem CEP.
+    await gaveta.getByRole('button', { name: 'Não sei o CEP' }).click();
     await gaveta.locator('#bairro').click();
     const lista = gaveta.getByRole('listbox');
     await expect(lista).toBeVisible();

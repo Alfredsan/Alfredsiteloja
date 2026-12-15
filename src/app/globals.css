@@ -28,6 +28,7 @@
   --c-ok:        21 122 51;   /* #157A33 verde (aberto, WhatsApp)      */
   --c-closed:    168 40 30;   /* #A8281E tijolo (fechada, erros)       */
   --c-field:     168 128 92;  /* #A8805C borda de campo (≥ 3:1)        */
+  --c-neon:      255 59 106;  /* #FF3B6A coral-neon (pulso do pagamento) */
   --c-on-hot:    255 246 227; /* #FFF6E3 creme sobre laranja           */
   --c-hot-mark:  255 226 122; /* #FFE27A estrelinhas douradas da fita  */
   --c-pop:       255 252 244; /* lista de bairros                      */
@@ -64,6 +65,7 @@
   --c-ok:        79 170 90;   /* #4FAA5A verde de bandeira   */
   --c-closed:    198 128 118; /* #C68076 fechada             */
   --c-field:     112 118 134; /* #707686 borda de campo e opção (≥ 3:1 sobre o fundo) */
+  --c-neon:      255 59 106;  /* #FF3B6A coral-neon (pulso do pagamento) */
   --c-on-hot:    240 240 240;
   --c-hot-mark:  240 192 96;
   --c-pop:       0 0 0;
@@ -386,3 +388,32 @@ input[type="time"]::-webkit-calendar-picker-indicator { filter: var(--f-picker);
    arbitrário de cor que a regra 2 não aceita em classe do Tailwind. Mesmo caminho das `.faixa-*` das bebidas (ADR-021, exceção (b)):
    o valor fica aqui, ao pé da letra. Pendente de confirmação do Alfredo (aplicado por analogia; sem token novo). */
 .trilho-passos { box-shadow: inset 0 1px 2px rgb(0 0 0 / .12); }
+
+/* ── MAPA LEAFLET (referencia.html linhas 570–586) ──────────────────
+   Estilos funcionais da versão MAPA, porte literal (troca só os tokens, que já existem como cores RGB).
+   O container é role="application" com aria-label; a altura de 240px vale para todas as instâncias. */
+.mapa-leaflet { height: 240px; min-height: 220px; width: 100%; overflow: hidden; border-radius: var(--r-md, 14px); border: 1px solid rgb(var(--c-line)); position: relative; z-index: 0; background: rgb(var(--c-surface-2)); }
+.mapa-leaflet .leaflet-pane, .mapa-leaflet .leaflet-top, .mapa-leaflet .leaflet-bottom { z-index: 1; }
+.mapa-leaflet .leaflet-control { z-index: 2; }
+.mapa-leaflet .leaflet-tile-pane { filter: sepia(.18) saturate(.88) brightness(1.03); }
+.mapa-leaflet .leaflet-control-zoom { border: 0; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 14px rgb(59 19 5 / .22); }
+.mapa-leaflet .leaflet-control-zoom a { width: 36px; height: 36px; line-height: 34px; border: 1px solid rgb(var(--c-line)); background: rgb(var(--c-surface)); color: rgb(var(--c-text)); font-weight: 700; transition: background-color .18s, color .18s, border-color .18s; }
+.mapa-leaflet .leaflet-control-zoom a:hover, .mapa-leaflet .leaflet-control-zoom a:focus-visible { background: rgb(var(--c-accent)); border-color: rgb(var(--c-accent)); color: rgb(var(--c-bg)); }
+.mapa-pino { display: grid; place-items: center; width: 40px; height: 40px; border: 3px solid #fff; border-radius: 50% 50% 50% 8px; background: #DC2626; color: #fff; font-size: 21px; line-height: 1; transform: rotate(-45deg); box-shadow: 0 4px 12px rgb(59 19 5 / .35); }
+.mapa-pino span { transform: rotate(45deg); }
+.mapa-cliente-pin { display: grid; place-items: center; width: 34px; height: 34px; border: 3px solid #fff; border-radius: 50% 50% 50% 8px; background: #157A33; color: #fff; font-size: 22px; line-height: 1; transform: rotate(-45deg); box-shadow: 0 4px 12px rgb(59 19 5 / .3); }
+.mapa-cliente-pin span { transform: rotate(45deg); }
+.mapa-leaflet path.rota-entrega-animada { stroke-dasharray: var(--rota-length, 1000); stroke-dashoffset: var(--rota-length, 1000); animation: rota-tracada 1.8s cubic-bezier(.22,.75,.3,1) forwards; }
+@keyframes rota-tracada { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .mapa-leaflet path.rota-entrega-animada { animation: none; stroke-dasharray: none; stroke-dashoffset: 0; } }
+.mapa-popup { font: 14px 'Barlow', system-ui, sans-serif; color: #3B1305; }
+.mapa-popup a { display: inline-block; margin-top: 5px; color: #DC2626; font-weight: 700; text-decoration: underline; }
+.mapa-leaflet .mapa-div-icon, .mapa-leaflet .mapa-cliente-div-icon { border: 0; background: transparent; }
+
+/* Pulso do botão Mercado Pago (mockup estados a–b, aprovado): halo coral-neon de 2 s.
+   Em movimento reduzido, o halo não pulsa (regra global de prefers-reduced-motion abaixo). */
+@keyframes pulso-pagamento { 0% { box-shadow: 0 0 0 0 rgb(var(--c-neon) / .5); } 70% { box-shadow: 0 0 0 16px rgb(var(--c-neon) / 0); } 100% { box-shadow: 0 0 0 0 rgb(var(--c-neon) / 0); } }
+.pulso-pagamento { animation: pulso-pagamento 2s ease-in-out infinite; }
+@keyframes pulso-sucesso { 0% { box-shadow: 0 0 0 0 rgb(var(--c-neon) / .45); } 70% { box-shadow: 0 0 0 14px rgb(var(--c-neon) / 0); } 100% { box-shadow: 0 0 0 0 rgb(var(--c-neon) / 0); } }
+.pulso-sucesso { animation: pulso-sucesso 1.6s ease-in-out 2; }
+@media (prefers-reduced-motion: reduce) { .pulso-pagamento, .pulso-sucesso { animation: none !important; } }

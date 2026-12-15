@@ -16,6 +16,7 @@ import { Icone } from '@/components/cart/Icone';
 import { TituloSecao } from '@/components/ui/TituloSecao';
 import { MOLA, grade, subir } from '@/components/ui/movimento';
 import { useStatusLoja } from '@/components/useStatusLoja';
+import { MapaLoja } from '@/components/mapa/MapaLoja';
 
 export function Loja({ cfg, bairros }: { cfg: LojaCfg; bairros: Bairro[] }) {
   const { status, hoje } = useStatusLoja(cfg);
@@ -89,6 +90,8 @@ export function Loja({ cfg, bairros }: { cfg: LojaCfg; bairros: Bairro[] }) {
                 </div>
               )}
             </dl>
+
+            <MapaLoja className="mt-5" nomeLoja={cfg.nome} enderecoLoja={cfg.endereco} />
           </motion.div>
 
           {/* Horários */}

@@ -7,6 +7,8 @@
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion';
 import type { Cupom } from '@/types/cardapio';
 import { hhmm, type Abertura } from '@/lib/hours';
+import type { EstadoCheckout } from '@/lib/checkoutClient';
+import { PagamentoOnline } from './PagamentoOnline';
 import { Icone } from './Icone';
 import { CampoErro } from './CampoErro';
 import { campoCls } from './estilos';
@@ -41,11 +43,16 @@ interface PassoPagamentoProps {
   onAplicarCupom: () => void;
   onRemoverCupom: () => void;
   parado: boolean;
+  /** Bloco Mercado Pago (Onda 2): só visível quando o servidor habilitou. */
+  pagamentoOnline?: { disponivel: boolean; estado: EstadoCheckout; erro: string | null };
+  onPagarOnline?: () => void;
+  onFinalizarWhatsApp?: () => void;
 }
 
 export function PassoPagamento({
   modo, abertura, status, horarios, horarioEscolhido, onHorario, pagamentos, pagamento, onPagamento,
   troco, onTroco, cuponsAtivos, cupomInput, onCupomInput, cupomErro, cupom, onAplicarCupom, onRemoverCupom, parado,
+  pagamentoOnline, onPagarOnline, onFinalizarWhatsApp,
 }: PassoPagamentoProps) {
   const fechada = Boolean(status && !status.aberta);
   return (
@@ -153,6 +160,17 @@ export function PassoPagamento({
         </AnimatePresence>
         <CampoErro id="erro-cupom" texto={cupomErro} parado={parado} />
       </div>
+
+      {pagamentoOnline && onPagarOnline && onFinalizarWhatsApp && (
+        <PagamentoOnline
+          habilitado={pagamentoOnline.disponivel}
+          estado={pagamentoOnline.estado}
+          erro={pagamentoOnline.erro}
+          onPagar={onPagarOnline}
+          onFinalizarWhatsApp={onFinalizarWhatsApp}
+          parado={parado}
+        />
+      )}
     </div>
   );
 }

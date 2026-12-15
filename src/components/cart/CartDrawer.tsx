@@ -8,6 +8,11 @@ import { statusLoja, proximaAbertura, horariosAgendamento, type Abertura } from 
 import {
   calcularTotais, validarCupom, montarMensagem, numeroWhatsApp, meiosPagamentoDisponiveis, corrigirPagamento,
 } from '@/lib/checkout';
+import { montarPedidoCheckout, iniciarCheckout, redirecionarParaCheckout, type EstadoCheckout } from '@/lib/checkoutClient';
+import { consultarDisponibilidade } from '@/lib/checkoutDisponibilidade';
+import { isoDoAgendamento } from '@/lib/agendamentoIso';
+import { montarEndereco } from '@/lib/mapa/geo';
+import type { RetornoPagamento as TipoRetornoPagamento } from '@/lib/checkoutRetorno';
 import { montarLinha } from '@/lib/pricing';
 import { sugerirBebidas } from '@/lib/sugestoes';
 import { travarRolagem } from '@/lib/rolagem';
@@ -18,6 +23,7 @@ import { PassoItens } from './PassoItens';
 import { PassoEntrega } from './PassoEntrega';
 import { PassoPagamento } from './PassoPagamento';
 import { PedidoPronto } from './PedidoPronto';
+import { RetornoPagamento } from './RetornoPagamento';
 import { RodapeCarrinho } from './RodapeCarrinho';
 
 export type GatilhoCarrinho = 'cabecalho' | 'flutuante';
@@ -25,6 +31,10 @@ export type GatilhoCarrinho = 'cabecalho' | 'flutuante';
 interface CartDrawerProps {
   open: boolean;
   onClose: () => void;
+  /** Retorno do Mercado Pago (Onda 2): a gaveta abre como sheet de resultado. */
+  retorno?: TipoRetornoPagamento | null;
+  /** Chamado quando o resultado do retorno sai da tela (fechar ou tentar de novo). */
+  aoConsumirRetorno?: () => void;
   gatilhoRef?: RefObject<GatilhoCarrinho>;
   /** DES-41b: verdadeiro quando o gatilho foi acionado pelo teclado; a gaveta consome o valor ao abrir. */
   tecladoRef?: RefObject<boolean>;
@@ -54,7 +64,7 @@ const MOLA = { type: 'spring', stiffness: 380, damping: 30 } as const;
 const MOLA_MACIA = { type: 'spring', stiffness: 220, damping: 28 } as const;
 const PAINEL = { type: 'spring', stiffness: 320, damping: 34 } as const;
 
-export function CartDrawer({ open, onClose, gatilhoRef, tecladoRef, loja, bairros, cupons, menu }: CartDrawerProps) {
+export function CartDrawer({ open, onClose, retorno = null, aoConsumirRetorno, gatilhoRef, tecladoRef, loja, bairros, cupons, menu }: CartDrawerProps) {
   const { carrinho, adicionar, alterarQuantidade, remover, restaurar, cupomPedido, pedirCupom, informarCupom } = useCart();
   const cuponsUsados = useCuponsUsados();
   const [step, setStep] = useState(0);
@@ -62,6 +72,15 @@ export function CartDrawer({ open, onClose, gatilhoRef, tecladoRef, loja, bairro
   const [bairro, setBairro] = useState('');
   const [nome, setNome] = useState('');
   const [endereco, setEndereco] = useState('');
+  /* Entrega por CEP (Onda 2): cep, número e complemento somam ao endereço final. */
+  const [cep, setCep] = useState('');
+  const [numero, setNumero] = useState('');
+  const [complemento, setComplemento] = useState('');
+  const [manual, setManual] = useState(false);
+  /* Checkout online (Onda 2, contrato §6): estados do PagamentoOnline. */
+  const [estadoCheckout, setEstadoCheckout] = useState<EstadoCheckout>('idle');
+  const [erroCheckout, setErroCheckout] = useState<string | null>(null);
+  const [pagamentoOnlineDisponivel, setPagamentoOnlineDisponivel] = useState(false);
   const [pagamento, setPagamento] = useState('pix');
   const [troco, setTroco] = useState('');
   const [cupomInput, setCupomInput] = useState('');
@@ -164,6 +183,9 @@ export function CartDrawer({ open, onClose, gatilhoRef, tecladoRef, loja, bairro
       setCupomInput('');
       setCupomErro('');
       setDesfazer(null);
+      setEstadoCheckout('idle');
+      setErroCheckout(null);
+      setPagamentoOnlineDisponivel(false);
       if (desfazerTimer.current) { clearTimeout(desfazerTimer.current); desfazerTimer.current = null; }
       return;
     }
@@ -217,6 +239,16 @@ export function CartDrawer({ open, onClose, gatilhoRef, tecladoRef, loja, bairro
   }, [open]);
 
   const regiao = bairro && bairrosAtivos.find((b) => b.id === bairro);
+
+  /* O servidor decide se o pagamento online aparece: o bloco só é oferecido
+     quando GET /api/checkout/disponibilidade devolve habilitado = true. */
+  useEffect(() => {
+    if (!open || step !== 2) return;
+    let vivo = true;
+    setPagamentoOnlineDisponivel(false);
+    consultarDisponibilidade().then((ok) => { if (vivo) setPagamentoOnlineDisponivel(ok); });
+    return () => { vivo = false; };
+  }, [open, step]);
   const totais = useMemo(() =>
     calcularTotais({ lines: carrinho, modo, regiao: regiao || null, cupom, cfg: loja }),
     [carrinho, modo, regiao, cupom, loja]);
@@ -226,14 +258,15 @@ export function CartDrawer({ open, onClose, gatilhoRef, tecladoRef, loja, bairro
   const sugestoes = useMemo(() => sugerirBebidas(menu, carrinho), [menu, carrinho]);
 
   const podeAvancar = step === 0 ? carrinho.length > 0 && falta <= 0
-    : step === 1 ? nome && (modo === 'retirada' || (bairro && endereco)) && falta <= 0
+    : step === 1 ? Boolean(nome.trim()) && (modo === 'retirada' || (bairro && endereco.trim() && numero.trim())) && falta <= 0
     : falta <= 0;
 
   /* Erros de cada campo do passo de entrega (usados aqui só para levar o foco ao primeiro campo com problema). */
   const erros = {
     nome: !nome.trim() ? 'Diga como devemos chamar você.' : '',
     bairro: modo === 'delivery' && !bairro ? 'Escolha o bairro da entrega.' : '',
-    endereco: modo === 'delivery' && !endereco.trim() ? 'Informe rua, número e complemento.' : '',
+    endereco: modo === 'delivery' && !endereco.trim() ? 'Informe a rua.' : '',
+    numero: modo === 'delivery' && !numero.trim() ? 'Informe o número (ou S/N).' : '',
   };
   useEffect(() => { setTentou(false); }, [step]);
   /* Cada passo começa do topo, com o cabeçalho inteiro. */
@@ -247,8 +280,12 @@ export function CartDrawer({ open, onClose, gatilhoRef, tecladoRef, loja, bairro
       setTentou(true);
       /* Leva o foco ao primeiro campo com problema. */
       if (step === 1) {
-        const primeiro = ['nome', 'bairro', 'end'].find((id) =>
-          (id === 'nome' && erros.nome) || (id === 'bairro' && erros.bairro) || (id === 'end' && erros.endereco));
+        const primeiro = erros.nome ? 'nome'
+          : modo === 'delivery' && erros.bairro && !manual ? 'cep'
+          : modo === 'delivery' && erros.bairro && manual ? 'bairro'
+          : erros.endereco ? 'end'
+          : erros.numero ? 'num'
+          : null;
         const el = primeiro && document.getElementById(primeiro);
         if (el) el.focus();
       }
@@ -274,9 +311,13 @@ export function CartDrawer({ open, onClose, gatilhoRef, tecladoRef, loja, bairro
     if (lojaAberta === false) setPagamento((atual) => corrigirPagamento(atual, false));
   }, [lojaAberta]);
 
+  /* Endereço de entrega em uma linha (rua + número + complemento), como a v5
+     monta para a mensagem do WhatsApp e para o corpo do checkout online. */
+  const enderecoCompleto = useMemo(() => montarEndereco(endereco, numero, complemento), [endereco, numero, complemento]);
+
   const mensagem = useMemo(() =>
-    montarMensagem({ lines: carrinho, totais, cupom, modo, regiao: regiao || null, nome, endereco, pagamento, troco, cfg: loja, agendamento }),
-    [carrinho, totais, cupom, modo, regiao, nome, endereco, pagamento, troco, loja, agendamento]);
+    montarMensagem({ lines: carrinho, totais, cupom, modo, regiao: regiao || null, nome, endereco: enderecoCompleto, pagamento, troco, cfg: loja, agendamento }),
+    [carrinho, totais, cupom, modo, regiao, nome, enderecoCompleto, pagamento, troco, loja, agendamento]);
 
   const copiarMensagem = () => {
     navigator.clipboard.writeText(mensagem)
@@ -329,6 +370,37 @@ export function CartDrawer({ open, onClose, gatilhoRef, tecladoRef, loja, bairro
     if (cupom && (cupom as Cupom & { usoUnico?: boolean }).usoUnico !== false) marcarCupomUsado(cupom.codigo);
   };
 
+  /* Pagamento online (Onda 2, contrato §6): só IDs, quantidades e seleções no
+     corpo; preços e totais ficam no servidor. O cupom de uso único é marcado
+     assim que o pagamento começa. Sucesso = redirecionamento externo HTTPS. */
+  const pagarOnline = async () => {
+    if (estadoCheckout === 'processando' || estadoCheckout === 'redirecionando') return;
+    if (carrinho.length === 0) return;
+    setEstadoCheckout('processando');
+    setErroCheckout(null);
+    if (cupom && (cupom as Cupom & { usoUnico?: boolean }).usoUnico !== false) marcarCupomUsado(cupom.codigo);
+    const pedido = montarPedidoCheckout({
+      linhas: carrinho,
+      modalidade: modo,
+      bairroId: modo === 'delivery' ? bairro : null,
+      cupom,
+      agendamento: isoDoAgendamento(agendamento, loja.fuso),
+      nome,
+      endereco: modo === 'delivery' ? enderecoCompleto : null,
+    });
+    const resultado = await iniciarCheckout(pedido, { lojaAberta });
+    if (resultado.ok) {
+      setEstadoCheckout('redirecionando');
+      redirecionarParaCheckout(resultado.redirectUrl);
+      return;
+    }
+    setErroCheckout(resultado.mensagem);
+    setEstadoCheckout(
+      ['CHECKOUT_DESATIVADO', 'PROVEDOR_NAO_CONFIGURADO', 'CHECKOUT_INDISPONIVEL'].includes(resultado.codigo)
+        ? 'indisponivel' : 'erro',
+    );
+  };
+
   const zap = numeroWhatsApp(loja.whatsapp);
 
   return (
@@ -363,7 +435,7 @@ export function CartDrawer({ open, onClose, gatilhoRef, tecladoRef, loja, bairro
                   transition={MOLA}
                   style={{ top: teclado ? '0.75rem' : `calc(${rolou ? '0.75rem' : '1.25rem'} + env(safe-area-inset-top, 0px))` }}
                   className={`absolute right-4 z-10 grid h-10 w-10 place-items-center rounded-pill border border-line bg-bg/80 text-sm leading-normal text-muted backdrop-blur hover:text-ink ${parado ? '' : 'transition-[top] duration-300'}`}>✕</motion.button>
-          {!enviado && carrinho.length > 0 && (
+          {!retorno && !enviado && carrinho.length > 0 && (
             <div className="relative">
               <PassosCheckout step={step} setStep={(i) => { setStep(i); setEnviado(false); }} passos={PASSOS} parado={parado} compacto={rolou} />
             </div>
@@ -375,7 +447,7 @@ export function CartDrawer({ open, onClose, gatilhoRef, tecladoRef, loja, bairro
                       initial={{ opacity: 0, x: 28 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={parado ? { duration: 0 } : { duration: 0.26, ease: EASE }}>
-            {step === 0 && (
+            {!retorno && step === 0 && (
               <PassoItens
                 carrinho={carrinho}
                 loja={loja}
@@ -392,15 +464,24 @@ export function CartDrawer({ open, onClose, gatilhoRef, tecladoRef, loja, bairro
 
             {/* text-sm leading-normal nas raízes de Entrega, Pagamento e Pronto: na v5 o que não tem tamanho
                 herda o font: 14px do invólucro do Artifact, que também zera o line-height (PEN-21). */}
-            {step === 1 && (
+            {!retorno && step === 1 && (
               <PassoEntrega
                 loja={loja}
+                bairros={bairrosAtivos}
                 modo={modo}
                 onChangeModo={(m) => { setModo(m); setBairro(''); }}
                 nome={nome}
                 setNome={setNome}
+                cep={cep}
+                setCep={setCep}
                 endereco={endereco}
                 setEndereco={setEndereco}
+                numero={numero}
+                setNumero={setNumero}
+                complemento={complemento}
+                setComplemento={setComplemento}
+                manual={manual}
+                setManual={setManual}
                 bairro={bairro}
                 setBairro={setBairro}
                 regiao={regiao || undefined}
@@ -413,7 +494,17 @@ export function CartDrawer({ open, onClose, gatilhoRef, tecladoRef, loja, bairro
               />
             )}
 
-            {carrinho.length > 0 && enviado && (
+            {retorno && !enviado && (
+              <RetornoPagamento
+                parado={parado}
+                retorno={retorno}
+                zap={zap}
+                onFechar={onClose}
+                onTentarNovamente={() => { aoConsumirRetorno?.(); setEnviado(false); setStep(2); }}
+              />
+            )}
+
+            {!retorno && carrinho.length > 0 && enviado && (
               <PedidoPronto
                 parado={parado}
                 agendamento={agendamento}
@@ -432,7 +523,7 @@ export function CartDrawer({ open, onClose, gatilhoRef, tecladoRef, loja, bairro
               />
             )}
 
-            {step === 2 && !enviado && (
+            {!retorno && step === 2 && !enviado && (
               <PassoPagamento
                 modo={modo}
                 abertura={abertura}
@@ -453,6 +544,9 @@ export function CartDrawer({ open, onClose, gatilhoRef, tecladoRef, loja, bairro
                 onAplicarCupom={aplicarCupom}
                 onRemoverCupom={removerCupom}
                 parado={parado}
+                pagamentoOnline={{ disponivel: pagamentoOnlineDisponivel, estado: estadoCheckout, erro: erroCheckout }}
+                onPagarOnline={pagarOnline}
+                onFinalizarWhatsApp={avancar}
               />
             )}
           </motion.div>
@@ -475,9 +569,10 @@ export function CartDrawer({ open, onClose, gatilhoRef, tecladoRef, loja, bairro
         </AnimatePresence>
 
         <AnimatePresence initial={false}>
-        {carrinho.length > 0 && !teclado && !listaAberta && !enviado && (
+        {!retorno && carrinho.length > 0 && !teclado && !listaAberta && !enviado && (
           <RodapeCarrinho
             key="rodape"
+            ocultarCta={Boolean(pagamentoOnlineDisponivel) && step === 2}
             parado={parado}
             step={step}
             modo={modo}
