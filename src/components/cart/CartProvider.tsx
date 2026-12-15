@@ -2,13 +2,15 @@
 
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import type { LinhaCarrinho } from '@/types/cardapio';
-import { adicionar, alterarQuantidade, remover, carregarDoStorage, salvarNoStorage } from '@/lib/carrinho';
+import { adicionar, alterarQuantidade, remover, restaurar, carregarDoStorage, salvarNoStorage } from '@/lib/carrinho';
 
 interface CartContextType {
   carrinho: LinhaCarrinho[];
   adicionar: (linha: LinhaCarrinho) => void;
   alterarQuantidade: (uid: string, qtd: number) => void;
   remover: (uid: string) => void;
+  /** Devolve um item removido à posição original (botão "Desfazer"). */
+  restaurar: (linha: LinhaCarrinho, indice: number) => void;
   /** Código de cupom pedido fora do carrinho (botão "Aplicar" da faixa de promoção).
       TODO(P3): sem quem chame desde a P1b (a faixa do cupom agora só copia o código, como na v5 nova). O efeito que o
       consome está em CartDrawer.tsx ("Aplicar" na faixa de promoção). Remover os dois juntos na P3. */
@@ -50,8 +52,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setCarrinho((prev) => remover(prev, uid));
   };
 
+  const handleRestaurar = (linha: LinhaCarrinho, indice: number) => {
+    setCarrinho((prev) => restaurar(prev, linha, indice));
+  };
+
   return (
-    <CartContext.Provider value={{ carrinho, adicionar: handleAdicionar, alterarQuantidade: handleAlterarQuantidade, remover: handleRemover, cupomPedido, pedirCupom: setCupomPedido, cupomAplicado, informarCupom: setCupomAplicado }}>
+    <CartContext.Provider value={{ carrinho, adicionar: handleAdicionar, alterarQuantidade: handleAlterarQuantidade, remover: handleRemover, restaurar: handleRestaurar, cupomPedido, pedirCupom: setCupomPedido, cupomAplicado, informarCupom: setCupomAplicado }}>
       {children}
     </CartContext.Provider>
   );

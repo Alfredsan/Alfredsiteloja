@@ -44,15 +44,39 @@ export function calcularTotais(args: {
   return { subtotal, descontoProdutos, freteBase, freteFinal, servico, total, falta };
 }
 
-/** Valida o código digitado. Mesmas mensagens do botão "Aplicar" original. */
-export function validarCupom(input: string, cupons: Cupom[], modo: Modo):
+/** Valida o código digitado. Mesmas mensagens do botão "Aplicar" original.
+ *  `usados` (opcional, retrocompatível) é a lista de cupons já usados neste
+ *  dispositivo: cupom sem `usoUnico: false` só vale uma vez. */
+export const CUPOM_JA_USADO = 'Este cupom já foi usado.';
+
+export function validarCupom(input: string, cupons: Cupom[], modo: Modo, usados?: Iterable<string> | null):
   { ok: true; cupom: Cupom } | { ok: false; erro: string; limpar: boolean } | null {
   const code = input.trim().toUpperCase();
   if (!code) return null;
   const c = cupons.find((x) => String(x.codigo || '').toUpperCase() === code && x.ativo !== false);
   if (!c) return { ok: false, erro: 'Cupom não encontrado ou expirado.', limpar: true };
+  if ((c as Cupom & { usoUnico?: boolean }).usoUnico !== false) {
+    const lista = usados ? Array.from(usados).map((x) => String(x).trim().toUpperCase()) : [];
+    if (lista.includes(code)) return { ok: false, erro: CUPOM_JA_USADO, limpar: false };
+  }
   if (c.tipo === 'frete' && modo !== 'delivery') return { ok: false, erro: 'Este cupom só vale para entrega.', limpar: false };
   return { ok: true, cupom: c };
+}
+
+/** Meios de pagamento aceitos com a loja fechada (pedido agendado): dinheiro e
+ *  PicPay só valem com a loja aberta, como na referência. */
+export const PAGAMENTOS_SO_LOJA_ABERTA = ['dinheiro', 'picpay'] as const;
+
+export function meiosPagamentoDisponiveis(lojaAberta: boolean) {
+  return lojaAberta
+    ? PAGAMENTOS
+    : PAGAMENTOS.filter((p) => !(PAGAMENTOS_SO_LOJA_ABERTA as readonly string[]).includes(p.id));
+}
+
+/** Corrige uma seleção que deixou de ser aceita (ex.: dinheiro com a loja
+ *  fechada) para o PIX, sem deixar o formulário com um meio inválido. */
+export function corrigirPagamento(pagamento: string, lojaAberta: boolean): string {
+  return meiosPagamentoDisponiveis(lojaAberta).some((p) => p.id === pagamento) ? pagamento : 'pix';
 }
 
 export function montarMensagem(args: {

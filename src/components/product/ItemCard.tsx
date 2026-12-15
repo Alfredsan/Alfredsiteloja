@@ -4,7 +4,9 @@
    - Substitui o ProductCard (v5 anterior). Cores só por tokens do tema e pelas classes do globals.css (ADR-021):
      .card-fundo, .card-foto-fundo, .cat-*, .card-cat, .badge-num, .card-produto* e .destaque-* (os "#6a1c14", "#fff",
      "rgb(150 20 20 / .95)" e "#ffe27a" que a v5 escreve no style ficam em classes, com a linha da v5 comentada lá).
-   - Sem favorito: TODO(P4) (BotaoFavorito da v5, junto com a conta).
+   - Favorito (Onda 1): coração no card, local por dispositivo (sem login). A
+     chave é a mesma do modal (produto ou produto:sabor). Em "Meus favoritos" o
+     card avisa quem o usa para oferecer "Desfazer".
    - Celular: useCelular e FADE_CARD como na v5, mas o valor só muda depois de montar (ver useCelular.ts).
    - Movimento reduzido: quem usa o card envolve a seção em <MotionConfig reducedMotion="user">, como a v5 faz na raiz;
      o resto vai por CSS (motion-reduce: e a regra global de prefers-reduced-motion). */
@@ -16,14 +18,16 @@ import { brl } from '@/lib/format';
 import { Badge } from '@/components/ui/Badge';
 import { FADE_CARD, subir } from '@/components/ui/movimento';
 import { useCelular } from '@/components/useCelular';
+import { BotaoFavorito } from '@/components/favorites/BotaoFavorito';
 import { Foto } from './Foto';
 
 export type AoAbrirProduto = (product: Product, inicial: Selecao | null) => void;
 
 const TEMAS = ['promocoes', 'promocionais', 'tradicionais', 'especiais', 'doces'];
 
-export function ItemCard({ entrada, onOpen, destaque = false, tema = '' }: {
+export function ItemCard({ entrada, onOpen, destaque = false, tema = '', aoFavoritar }: {
   entrada: Entrada; onOpen: AoAbrirProduto; destaque?: boolean; tema?: string;
+  aoFavoritar?: (chave: string, favorito: boolean) => void;
 }) {
   const catCls = TEMAS.includes(tema) ? ` cat-${tema} card-cat` : '';
   const celular = useCelular();
@@ -49,7 +53,7 @@ export function ItemCard({ entrada, onOpen, destaque = false, tema = '' }: {
         <div className="absolute inset-0 transition-transform duration-700 ease-out group-hover:scale-105">
           <Foto item={entrada} size={240} />
         </div>
-        {/* TODO(P4): <BotaoFavorito chave={entrada.id} className="right-3 top-3" /> */}
+        <BotaoFavorito chave={entrada.id} aoMudar={aoFavoritar} className="right-3 top-3" />
         <h3 className="destaque-titulo relative z-10 p-4 pr-16 font-display text-3xl font-bold uppercase leading-none tracking-wide sm:p-5 sm:pr-16 sm:text-5xl">{nome}</h3>
         <div className="relative z-10 p-4 sm:p-5">
           {entrada.description && (
@@ -76,7 +80,7 @@ export function ItemCard({ entrada, onOpen, destaque = false, tema = '' }: {
       type="button" disabled={esgotado} variants={subir} {...fade}
       whileHover={esgotado ? undefined : { y: -6 }} whileTap={esgotado ? undefined : { scale: 0.97 }}
       onClick={() => onOpen(entrada.product, entrada.inicial)}
-      className={`card-produto anel motion-reduce:[transform:none!important] group flex h-full flex-col overflow-hidden rounded-[var(--r-lg)] border border-line card-fundo p-2.5 text-left disabled:opacity-40 sm:p-3${catCls}`}
+      className={`card-produto anel motion-reduce:[transform:none!important] group relative flex h-full flex-col overflow-hidden rounded-[var(--r-lg)] border border-line card-fundo p-2.5 text-left disabled:opacity-40 sm:p-3${catCls}`}
     >
       <div className="card-produto__foto card-foto-fundo relative aspect-[4/3] w-full overflow-hidden rounded-[calc(var(--r-lg)-6px)]">
         <div className="h-full transition-transform duration-500 ease-out group-hover:scale-110 group-hover:rotate-[4deg]">
@@ -88,7 +92,7 @@ export function ItemCard({ entrada, onOpen, destaque = false, tema = '' }: {
             {num}
           </span>
         )}
-        {/* TODO(P4): <BotaoFavorito chave={entrada.id} className="-right-0.5 -top-0.5" /> */}
+        <BotaoFavorito chave={entrada.id} aoMudar={aoFavoritar} className="-right-0.5 -top-0.5" />
         {entrada.tag && (
           <span className="absolute bottom-2 left-2">
             <Badge tone={entrada.tag === 'Combo' ? 'hot' : 'accent'}>{entrada.tag}</Badge>
