@@ -179,3 +179,16 @@ test('etapa-b: checkout persiste linhas/desconto de frete e retorno vai para a r
   assert.ok(capturada.c);
   assert.equal(capturada.c?.urlRetorno, 'https://preview.exemplo.com.br/');
 });
+
+test('etapa-b: SUPABASE_RPC_SCHEMA=public troca o perfil para as funções-ponte', async () => {
+  const { chamadas, fetchImpl } = montarFetchFake();
+  const repo = new RepositorioSupabase({
+    env: { ...ENV, SUPABASE_RPC_SCHEMA: 'public' },
+    fetchImpl: fetchImpl as never,
+  });
+  await repo.criarPedido(NOVO);
+  const rpc = chamadas.find((c) => c.url.endsWith('/rpc/criar_pedido'));
+  assert.ok(rpc);
+  assert.equal(rpc.init.headers?.['Content-Profile'], 'public');
+  assert.equal(rpc.init.headers?.['Accept-Profile'], 'public');
+});

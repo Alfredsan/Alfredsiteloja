@@ -5,8 +5,10 @@
 // que vive só em variável de ambiente do servidor. Sem SDK.
 //
 // Limites conhecidos do schema atual (registrados no relatório da Etapa B):
-// - O schema `catalogo` precisa estar exposto no PostgREST; sem isso a API
-//   responde 406 PGRST106 e toda escrita falha de forma controlada (503).
+// - O schema catalogo precisa estar exposto no PostgREST (406 PGRST106 sem
+//   isso) OU a frente de Dados publica funções-ponte em public: nesse caso,
+//   SUPABASE_RPC_SCHEMA=public troca o perfil das chamadas (mesmos nomes).
+//   Sem um dos dois, toda escrita falha de forma controlada (503).
 // - Não há função de leitura de pedido por external_reference: o índice
 //   em memória resolve pedidoId -> uuids nesta instância do servidor.
 // - atualizar_status_pagamento atualiza a TENTATIVA; pedidos.status não é
@@ -56,6 +58,11 @@ export class RepositorioSupabase implements PedidoRepository {
       opcoes.fetchImpl ?? ((url, init) => globalThis.fetch(url, init as RequestInit));
   }
 
+  /** Schema das RPCs/leituras: 'catalogo' (padrão) ou 'public' (funções-ponte do Dado). */
+  private schemaRpc(): string {
+    return this.env.SUPABASE_RPC_SCHEMA === 'public' ? 'public' : 'catalogo';
+  }
+
   private baseUrl(): string {
     const base = (this.env.SUPABASE_URL || this.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/+$/, '');
     if (!base || !this.env.SUPABASE_SERVICE_ROLE_KEY) throw erroRepositorio();
@@ -68,8 +75,8 @@ export class RepositorioSupabase implements PedidoRepository {
       'Content-Type': 'application/json',
       apikey: chave,
       Authorization: `Bearer ${chave}`,
-      'Accept-Profile': 'catalogo',
-      'Content-Profile': 'catalogo',
+      'Accept-Profile': this.schemaRpc(),
+      'Content-Profile': this.schemaRpc(),
     };
   }
 
