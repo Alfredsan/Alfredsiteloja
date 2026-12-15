@@ -201,8 +201,28 @@ export class RepositorioSupabase implements PedidoRepository {
 
   async buscarPorId(pedidoId: string): Promise<PedidoResumo | null> {
     const indice = this.indice.get(pedidoId);
-    if (!indice) return null;
-    return { pedidoId, totalCentavos: indice.totalCentavos, status: indice.status };
+    if (indice) {
+      return { pedidoId, totalCentavos: indice.totalCentavos, status: indice.status };
+    }
+    // Reserva (instância nova/sem índice): lê o pedido persistido pela
+    // external_reference via ler_pedido_por_external_reference (ponte public
+    // da migration 090002; no perfil catalogo a função também existe lá).
+    // Qualquer falha/ausência vira null — o webhook trata sem confirmar.
+    try {
+      const dados = await this.rpcCatalogo('ler_pedido_por_external_reference', {
+        p_external_reference: pedidoId,
+      });
+      if (!dados || typeof dados !== 'object' || Array.isArray(dados)) return null;
+      const pedido = (dados as Record<string, unknown>).pedido;
+      if (!pedido || typeof pedido !== 'object' || Array.isArray(pedido)) return null;
+      const p = pedido as Record<string, unknown>;
+      const total = typeof p.total_centavos === 'number' ? p.total_centavos : Number(p.total_centavos);
+      const status = typeof p.status === 'string' ? p.status : '';
+      if (!Number.isInteger(total) || total < 0 || !status) return null;
+      return { pedidoId, totalCentavos: total, status };
+    } catch {
+      return null;
+    }
   }
 
   async eventoWebhookJaRegistrado(eventoId: string): Promise<boolean> {

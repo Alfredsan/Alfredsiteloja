@@ -31,6 +31,7 @@ function montarFetchFake() {
     if (url.endsWith('/rpc/registrar_tentativa_pagamento')) return responder('tentativa-uuid-1');
     if (url.endsWith('/rpc/registrar_evento_pagamento')) return responder(true);
     if (url.endsWith('/rpc/atualizar_status_pagamento')) return responder(null);
+    if (url.endsWith('/rpc/ler_pedido_por_external_reference')) return responder({ pedido: { status: 'pago', total_centavos: 5399 }, itens: [] });
     return responder({ message: 'rota inesperada' }, 404);
   };
   return { chamadas, fetchImpl };
@@ -191,4 +192,14 @@ test('etapa-b: SUPABASE_RPC_SCHEMA=public troca o perfil para as funções-ponte
   assert.ok(rpc);
   assert.equal(rpc.init.headers?.['Content-Profile'], 'public');
   assert.equal(rpc.init.headers?.['Accept-Profile'], 'public');
+});
+
+test('etapa-b: buscarPorId sem índice em memória lê pela external_reference (ponte 090002)', async () => {
+  const { chamadas, fetchImpl } = montarFetchFake();
+  const repo = new RepositorioSupabase({ env: ENV, fetchImpl: fetchImpl as never });
+  const resumo = await repo.buscarPorId('pedido-frio-1');
+  assert.deepEqual(resumo, { pedidoId: 'pedido-frio-1', totalCentavos: 5399, status: 'pago' });
+  const rpc = chamadas.find((c) => c.url.endsWith('/rpc/ler_pedido_por_external_reference'));
+  assert.ok(rpc);
+  assert.equal(JSON.parse(rpc.init.body ?? '{}').p_external_reference, 'pedido-frio-1');
 });
