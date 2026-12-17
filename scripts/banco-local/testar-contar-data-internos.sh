@@ -24,7 +24,9 @@
 #      saírem com 0: com o 7z mandando o arquivo inteiro e saindo com 2, o contador sozinho daria a contagem, e o
 #      invólucro para (é a prova da checagem do código de saída); corte no meio, entrada ausente ou repetida no zip
 #      também param; o 7z não recebe -p; com o 7-Zip de verdade (se houver), um zip AES-256 sintético conta com a
-#      senha certa e para com a errada; sem 7z no PATH para com mensagem clara, e CONTAR_7Z aponta o executável.
+#      senha certa e para com a errada; sem 7z no PATH para com mensagem clara, e CONTAR_7Z aponta o executável;
+#      (17/12, parecer do ChatGPT) pasta com curinga, @ ou - no caminho achado para antes de extrair (também com o
+#      7-Zip de verdade, pasta @lista), e o caminho repetido só por maiúsculas ou numa pasta mais funda também para.
 # Uso (Git Bash; não precisa de Docker): scripts/banco-local/testar-contar-data-internos.sh   → TAP; 0 só se tudo passar.
 #      --hashes: imprime a linha da lista a partir da fixture gerada agora (para revisar e versionar).
 # =====================================================================================================================
@@ -221,6 +223,28 @@ for caso in "0:" "2:a/data-supabase-internos.sql"$'\n'"b/data-supabase-internos.
   [ $COD = 4 ] && grep -q "exatamente uma vez no zip (casaram $k)" <<<"$SAIDA" && ! grep -qE '\|[0-9]+$|total:|a/|b/' <<<"$SAIDA" \
     && ok "caso 9: entrada que casa $k vezes no zip: para antes de extrair, sem contagem e sem nomes da lista" || nok "caso 9: entrada $k vezes (código $COD)" "$SAIDA"
 done
+# Parecer do ChatGPT (17/12): o caminho ACHADO na lista (pela pasta, quando se pede só o nome do arquivo) vai literal ao
+# 7-Zip; pasta com curinga ou que começa com @ ou - não pode chegar lá. O 7z falso nem é chamado com "x".
+for pasta in 'b*k' 'pasta?' '[a]' '@lista' '-r' 'x/@y'; do
+  : > "$FA"
+  SAIDA="$(zipf "$pasta/data-supabase-internos.sql" "$F" 0 data-supabase-internos.sql 2>&1)"; COD=$?
+  [ $COD = 4 ] && grep -q "PAROU: o caminho achado no zip tem curinga" <<<"$SAIDA" && ! grep -q '^x ' "$FA" \
+    && ! grep -qE '\|[0-9]+$|total:' <<<"$SAIDA" && ! grep -qF -- "$pasta" <<<"$SAIDA" \
+    && ok "caso 9: pasta '$pasta' no caminho achado: para antes de extrair, sem contagem e sem o nome" \
+    || nok "caso 9: pasta '$pasta' no caminho achado (código $COD)" "$SAIDA"$'\n'"$(cat "$FA")"
+done
+# A unicidade vale para o caminho LITERAL usado na extração: o 7-Zip no Windows não diferencia maiúsculas e um nome com
+# pasta pode casar também numa pasta mais funda. A primeira checagem acha 1; a segunda conta 2 e para.
+for lista in "backup/data-supabase-internos.sql"$'\n'"BACKUP/Data-Supabase-Internos.sql" \
+             "backup/data-supabase-internos.sql"$'\n'"x/backup/data-supabase-internos.sql"; do
+  : > "$FA"
+  SAIDA="$(zipf "$lista" "$F" 0 backup/data-supabase-internos.sql 2>&1)"; COD=$?
+  [ $COD = 4 ] && grep -q "o caminho achado precisa ser único no zip" <<<"$SAIDA" && grep -q "(casaram 2)" <<<"$SAIDA" \
+    && ! grep -q '^x ' "$FA" && ! grep -qE '\|[0-9]+$|total:|backup' <<<"$SAIDA" \
+    && ok "caso 9: caminho literal repetido para o 7-Zip ($(sed -n 2p <<<"$lista" | cut -d/ -f1)/...): para antes de extrair" \
+    || nok "caso 9: unicidade do caminho literal (código $COD)" "$SAIDA"$'\n'"$(cat "$FA")"
+done
+: > "$FA"
 ! grep -qE '(^| )-p' "$FA" && ! grep -nE '(^|[^a-z])-p|PASS|senha=' "$W" | grep -v '^[0-9]*:#' | grep -q . \
   && ok "caso 9: o 7z nunca recebe -p (a senha é digitada no terminal e lida pelo próprio 7-Zip)" || nok "caso 9: apareceu -p ou senha" "$(cat "$FA")"
 ! sed -E 's/<[a-z-]+>//g' "$W" | grep -nE '>[^&]' | grep -vE '^[0-9]+:#|>/dev/null|>&2' | grep -q . && ! grep -qE 'tee|mktemp|cp |mv ' "$W" \
@@ -234,7 +258,13 @@ if command -v 7z >/dev/null 2>&1; then
   SAIDA="$(printf 'errada\n' | bash "$W" --real "$R/pacote-real.zip" data-supabase-internos.sql 2>&1)"; COD=$?
   [ $COD = 4 ] && grep -q "PAROU: o 7-Zip terminou com código" <<<"$SAIDA" && ! grep -qE '\|[0-9]+$|total:' <<<"$SAIDA" && ! tem_canario "$SAIDA" \
     && ok "caso 9: 7-Zip de verdade, senha errada: para, sem contagem" || nok "caso 9: 7-Zip de verdade, senha errada (código $COD)" "$SAIDA"
-  rm -rf "$R"
+  R2="$TMP/r9b"; mkdir -p "$R2/@lista"; cp "$F" "$R2/@lista/data-supabase-internos.sql"
+  (cd "$R2" && 7z a -tzip -psenha-sintetica-9 -mem=AES256 pacote-arroba.zip -- @lista/data-supabase-internos.sql >/dev/null 2>&1)
+  SAIDA="$(printf 'senha-sintetica-9\n' | bash "$W" --real "$R2/pacote-arroba.zip" data-supabase-internos.sql 2>&1)"; COD=$?
+  [ -f "$R2/pacote-arroba.zip" ] && [ $COD = 4 ] && grep -q "PAROU: o caminho achado no zip tem curinga" <<<"$SAIDA" && ! grep -qE '\|[0-9]+$|total:|@lista' <<<"$SAIDA" \
+    && ok "caso 9: 7-Zip de verdade, entrada dentro da pasta @lista: para antes de pedir a senha" \
+    || nok "caso 9: 7-Zip de verdade, pasta @lista (código $COD)" "$SAIDA"
+  rm -rf "$R" "$R2"
 else
   ok "caso 9: 7-Zip de verdade # SKIP sem 7z nesta máquina"
 fi

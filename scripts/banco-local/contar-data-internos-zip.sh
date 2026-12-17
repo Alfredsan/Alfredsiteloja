@@ -14,6 +14,9 @@
 #   - a entrada precisa existir EXATAMENTE uma vez no zip (por nome completo ou pelo nome do arquivo em qualquer pasta),
 #     senão para antes de pedir a senha: o 7z x -so com um nome que não existe sai com 0 e não manda nada, e o
 #     contador imprimiria "0 tabelas" como se fosse verdade;
+#   - o caminho ACHADO no zip (que é o que vai ao 7-Zip) também é conferido (parecer do ChatGPT, 17/12): curinga ou
+#     parte que começa com @ ou - para; e ele precisa ser único como o 7-Zip o casaria (sem diferenciar maiúsculas,
+#     \ igual a /, e também numa pasta mais funda);
 #   - a contagem SÓ é impressa se o 7-Zip E o contador terminarem com 0 (pipefail e PIPESTATUS dos dois). Senha
 #     errada, zip corrompido ou leitura interrompida: "PAROU", nenhuma contagem, saída 4;
 #   - a lista do zip (7z l) não é impressa; nos erros sai só a contagem de entradas que casaram, nunca nomes.
@@ -47,6 +50,16 @@ CASA="$(printf '%s\n' "$LISTA" | tr -d '\r' | sed -n 's/^Path = //p' | awk -v e=
   n == e || b == e { print n; k++ } END { exit (k == 1 ? 0 : 1) }')"
 n="$(printf '%s' "$CASA" | grep -c .)"
 [ "$n" = 1 ] || para "a entrada precisa existir exatamente uma vez no zip (casaram $n)"
+# 1b) o caminho ACHADO (CASA) é o que vai literal ao 7-Zip; casando só pelo nome do arquivo, ele traz a pasta do zip,
+#     que não passou pela checagem do nome pedido: curinga (* ? [) ou parte que começa com @ ou - para aqui.
+case "/$CASA" in *'*'*|*'?'*|*'['*|*/@*|*/-*) para "o caminho achado no zip tem curinga ou uma parte que começa com @ ou - (não é passado ao 7-Zip)";; esac
+# 1c) a unicidade vale para o caminho literal usado na extração: o 7-Zip no Windows não diferencia maiúsculas, aceita
+#     \ e /, e um nome com pasta pode casar também numa pasta mais funda. Conta assim, por cima, e exige 1.
+m="$(printf '%s\n' "$LISTA" | tr -d '\r' | sed -n 's/^Path = //p' | awk -v c="$CASA" '
+  BEGIN { c = tolower(c) }
+  { n = tolower($0); gsub(/\\/, "/", n) }
+  n == c || (length(c) < length(n) && substr(n, length(n) - length(c)) == "/" c) { k++ } END { print k + 0 }')"
+[ "$m" = 1 ] || para "o caminho achado precisa ser único no zip, sem diferenciar maiúsculas nem numa pasta mais funda (casaram $m)"
 
 # 2) 7z x -so | contador; a senha é pedida pelo 7-Zip no terminal (stdin dele é o terminal)
 SAIDA="$("$Z" x -so -- "$(zw "$ZIP")" "$CASA" | PYTHONUTF8=1 python -I "$(zw "$PWD/$P")" --real -; echo "status ${PIPESTATUS[0]} ${PIPESTATUS[1]}")"

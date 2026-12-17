@@ -938,8 +938,15 @@ depois do parecer do ChatGPT e de um OK separado do Alfredo.
   - a contagem só é impressa se o 7-Zip **e** o contador saírem com 0 (`pipefail` e `PIPESTATUS`). Senha errada, zip
     corrompido ou leitura interrompida: `PAROU`, nenhuma contagem, saída 4;
   - nada é gravado em disco; a lista do zip não é impressa;
-  - sem 7z no PATH, para com mensagem clara (saída 2); `CONTAR_7Z` aponta o executável quando ele não está no PATH.
-- **Testes** (`testar-contar-data-internos.sh`, caso 9): **40/40** (eram 24). Com um 7z falso que manda o arquivo
+  - sem 7z no PATH, para com mensagem clara (saída 2); `CONTAR_7Z` aponta o executável quando ele não está no PATH;
+  - **parecer do ChatGPT (17/12):** o caminho **achado** no zip (com a pasta, quando se pede só o nome do arquivo) é o
+    que vai literal ao 7-Zip, então ele também é conferido: curinga (`*`, `?`, `[`) ou parte que começa com `@` ou `-`
+    para antes de extrair. E a unicidade vale para esse caminho literal como o 7-Zip o casaria (sem diferenciar
+    maiúsculas, `\` igual a `/`, e também numa pasta mais funda): mais de uma entrada, para (saída 4, sem nomes).
+- **Testes** (`testar-contar-data-internos.sh`, caso 9): **49/49** (eram 40 em 15/12 e 24 antes). 17/12: pastas `b*k`,
+  `pasta?`, `[a]`, `@lista`, `-r` e `x/@y` no caminho achado, caminho repetido só por maiúsculas ou numa pasta mais
+  funda, e com o 7-Zip de verdade um zip com a pasta `@lista`. Mutações que reprovam: tirar a checagem do caminho
+  achado (7 casos), desligar a unicidade literal (2), tirar só as maiúsculas (1) ou só a pasta mais funda (1). Com um 7z falso que manda o arquivo
   inteiro e sai com 2, o contador sozinho daria a contagem e o invólucro para: é a prova da checagem. Também: corte numa
   fronteira de instrução com 7z 1, entrada ausente ou repetida, sem `-p`, sem gravação, e com o 7-Zip de verdade (se
   houver) um zip AES-256 sintético com senha certa e errada; sem 7z no PATH, e `CONTAR_7Z` inexistente ou válido. Mutações que reprovam (3 casos cada): tirar a checagem do
