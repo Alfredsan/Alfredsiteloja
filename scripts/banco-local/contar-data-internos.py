@@ -4,6 +4,9 @@
 #
 #   python -I scripts/banco-local/contar-data-internos.py <arquivo>            (só a fixture sintética dos testes)
 #   python -I scripts/banco-local/contar-data-internos.py --real <arquivo>     (qualquer arquivo)
+#   ... | python -I scripts/banco-local/contar-data-internos.py --real -         (entrada padrão; 15/12, decisão do
+#        Alfredo: o arquivo real sai do zip cifrado direto para cá e nunca é extraído. Use pelo
+#        scripts/banco-local/contar-data-internos-zip.sh, que só imprime a contagem se o 7-Zip terminar com sucesso.)
 #
 # NÃO rodar com --real no arquivo do backup antes do parecer do ChatGPT e de um NOVO OK do Alfredo (11/12).
 #
@@ -25,7 +28,9 @@
 # ignorado sem imprimir nada: SET, RESET, BEGIN, COMMIT, SELECT pg_catalog.set_config(...), SELECT pg_catalog.setval(...)
 # e as linhas de meta-comando do psql (\restrict, \connect).
 # =====================================================================================================================
+import contextlib
 import hashlib
+import io
 import os
 import re
 import subprocess
@@ -85,6 +90,23 @@ class Nomes:
         return self.fora[chave]
 
 
+def linhas(f, inicio):
+    # As linhas do arquivo com os 5 bytes já lidos na frente, sem seek (a entrada padrão é um pipe e não volta).
+    pend = b''
+    for l in io.BytesIO(inicio):
+        if l.endswith(b'\n'):
+            yield pend + l
+            pend = b''
+        else:
+            pend += l
+    for l in f:
+        if pend:
+            l, pend = pend + l, b''
+        yield l
+    if pend:
+        yield pend
+
+
 def contar(caminho):
     nome = Nomes()
     contagens = {}
@@ -120,14 +142,13 @@ def contar(caminho):
         if modo != 'copy':
             tabela, n = None, 0
 
-    with open(caminho, 'rb') as f:
+    with (open(caminho, 'rb') if caminho != '-' else contextlib.nullcontext(sys.stdin.buffer)) as f:
         inicio = f.read(5)
         if inicio == b'PGDMP':
             raise Falha('formato não suportado: arquivo do formato custom do pg_dump (binário)')
         if inicio[:2] == b'\x1f\x8b':
             raise Falha('formato não suportado: arquivo comprimido (gzip)')
-        f.seek(0)
-        for nl, bruta in enumerate(f, 1):
+        for nl, bruta in enumerate(linhas(f, inicio), 1):
             try:
                 linha = bruta.decode('utf-8')
             except UnicodeDecodeError:
@@ -219,9 +240,15 @@ def main(args):
     if args and args[0] == '--real':
         real, args = True, args[1:]
     if len(args) != 1:
-        sair('uso: contar-data-internos.py [--real] <arquivo>', 2)
+        sair('uso: contar-data-internos.py [--real] <arquivo>   (ou --real - para ler a entrada padrão)', 2)
     caminho = args[0]
-    if not os.path.isfile(caminho):
+    if caminho == '-':
+        if not real:
+            sair('recusado: a entrada padrão (-) só com --real; sem --real, só a fixture sintética da lista fixa, por '
+                 'caminho de arquivo.', 2)
+        if sys.stdin is None or sys.stdin.isatty():
+            sair('a entrada padrão não é um pipe (use: 7z x -so ... | contar-data-internos.py --real -)', 2)
+    elif not os.path.isfile(caminho):
         sair('o arquivo não existe', 2)
     if not real and sha256(caminho) not in lista_sintetica():
         sair('recusado: o arquivo não é uma fixture sintética da lista fixa (%s, do commit). O arquivo real só com '
