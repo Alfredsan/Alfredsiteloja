@@ -7,6 +7,12 @@
 #   2. lista de hashes com um hash trocado: para na etapa 1, antes de subir o container;
 #   3. schema.sql sem a linha de versão: para na etapa 2;
 #   4. data.sql que viola uma constraint: para na etapa 4, e a saída não traz o valor da linha (só o SQLSTATE);
+#  4b. roles.sql no formato do Supabase (14/12; a 1ª rodada real parou em CREATE ROLE postgres, 42710): restaura com o
+#      cluster nascido com supabase_admin, só o CREATE ROLE supabase_admin fica de fora; sem essa linha, para na etapa 4;
+#  4c. lista fechada (ensaio-omissoes.conf, opção B do Alfredo, 14/12): o schema.sql sintético tem os 24 comandos do
+#      Supabase que não rodam no postgres:17 (vault e event triggers), e eles falham com o SQLSTATE e a contagem da lista;
+#      NEGATIVOS: comando extra fora da lista, lista incompleta, contagem errada, SQLSTATE errado, comando da lista que
+#      passa, comando da lista ausente do dump e ENSAIO_OMISSOES com backup que não é o sintético;
 #   5. depois de cada caso, nenhum container nem volume do ensaio sobra, e a cópia temporária sumiu;
 #   6. o valor-canário nunca aparece na saída nem na pasta de evidência;
 #   7. reconciliação (seção 8): tabela igual, diferença esperada, diferença NÃO explicada, coluna excluída do hash
@@ -66,16 +72,120 @@ CUPOM_CANARIO="CANARIOCUPOM7F3A"
 CANARIO="canario-ensaio-7f3a9c@exemplo.invalid"
 montar() {  # $1 = pasta: a fixture "base", determinística (fim de linha LF, nada que dependa da máquina ou da hora)
   mkdir -p "$1"
+  # roles.sql no formato do pg_dumpall 17 do Supabase (14/12: o ensaio real parou na etapa 4 em CREATE ROLE postgres,
+  # 42710): \restrict, a role postgres criada e rebaixada a NOSUPERUSER, supabase_admin, GRANT ... GRANTED BY. Sem senha.
   cat > "$1/roles.sql" <<'R'
-create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
-create role authenticator login noinherit; grant anon, authenticated, service_role to authenticator;
+--
+-- PostgreSQL database cluster dump
+--
+
+\restrict EnsaioSinteticoSemDadoReal0000000000000000000000000000000000
+
+SET default_transaction_read_only = off;
+
+SET client_encoding = 'UTF8';
+SET standard_conforming_strings = on;
+
+--
+-- Roles
+--
+
+CREATE ROLE anon;
+ALTER ROLE anon WITH NOSUPERUSER INHERIT NOCREATEROLE NOCREATEDB NOLOGIN NOREPLICATION NOBYPASSRLS;
+CREATE ROLE authenticated;
+ALTER ROLE authenticated WITH NOSUPERUSER INHERIT NOCREATEROLE NOCREATEDB NOLOGIN NOREPLICATION NOBYPASSRLS;
+CREATE ROLE authenticator;
+ALTER ROLE authenticator WITH NOSUPERUSER NOINHERIT NOCREATEROLE NOCREATEDB LOGIN NOREPLICATION NOBYPASSRLS;
+CREATE ROLE postgres;
+ALTER ROLE postgres WITH NOSUPERUSER INHERIT CREATEROLE CREATEDB LOGIN REPLICATION BYPASSRLS;
+CREATE ROLE service_role;
+ALTER ROLE service_role WITH NOSUPERUSER INHERIT NOCREATEROLE NOCREATEDB NOLOGIN NOREPLICATION BYPASSRLS;
+CREATE ROLE supabase_admin;
+ALTER ROLE supabase_admin WITH SUPERUSER INHERIT CREATEROLE CREATEDB LOGIN REPLICATION BYPASSRLS;
+
+--
+-- User Configurations
+--
+
+--
+-- User Config "postgres"
+--
+
+ALTER ROLE postgres SET search_path TO E'\\$user', 'public', 'extensions';
+
+--
+-- Role memberships
+--
+
+GRANT anon TO authenticator WITH INHERIT TRUE GRANTED BY supabase_admin;
+GRANT anon TO postgres WITH ADMIN OPTION, INHERIT TRUE GRANTED BY supabase_admin;
+GRANT authenticated TO authenticator WITH INHERIT TRUE GRANTED BY supabase_admin;
+GRANT authenticated TO postgres WITH ADMIN OPTION, INHERIT TRUE GRANTED BY supabase_admin;
+GRANT service_role TO authenticator WITH INHERIT TRUE GRANTED BY supabase_admin;
+GRANT service_role TO postgres WITH ADMIN OPTION, INHERIT TRUE GRANTED BY supabase_admin;
+
+\unrestrict EnsaioSinteticoSemDadoReal0000000000000000000000000000000000
+
+--
+-- PostgreSQL database cluster dump complete
+--
+
 R
   { echo "-- Dumped from database version 17.6"; echo "-- Dumped by pg_dump version 17.6"
     echo "create schema auth; create table auth.users (id uuid primary key, email text unique);"
     echo 'create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;'
+    # 14/12: formato do Supabase (schema.sql do backup de 03/12): storage mínimo, extensões, vault e event triggers
+    cat <<'SUPA'
+create schema storage; create table storage.buckets (id text primary key, name text not null);
+CREATE EXTENSION IF NOT EXISTS "pg_stat_statements" WITH SCHEMA "extensions";
+CREATE EXTENSION IF NOT EXISTS "supabase_vault" WITH SCHEMA "vault";
+COMMENT ON EXTENSION "supabase_vault" IS 'Supabase Vault Extension';
+SUPA
     for m in 20261005120000_cardapio.sql 20261005130000_visitante_so_le.sql 20261116112829_arq03_passo1_colunas_imagem_id_nova_sem_fundo.sql; do
       tr -d '\r' < "supabase/migrations/$m"; echo; done
     echo "create view public.vw_bairros_web as select nome, taxa from public.bairros;"
+    cat <<'SUPA'
+CREATE PUBLICATION "supabase_realtime" WITH (publish = 'insert, update, delete, truncate');
+ALTER PUBLICATION "supabase_realtime" OWNER TO "postgres";
+GRANT ALL ON FUNCTION "vault"."_crypto_aead_det_decrypt"("message" "bytea", "additional" "bytea", "key_id" bigint, "context" "bytea", "nonce" "bytea") TO "postgres" WITH GRANT OPTION;
+GRANT ALL ON FUNCTION "vault"."_crypto_aead_det_decrypt"("message" "bytea", "additional" "bytea", "key_id" bigint, "context" "bytea", "nonce" "bytea") TO "service_role";
+GRANT ALL ON FUNCTION "vault"."create_secret"("new_secret" "text", "new_name" "text", "new_description" "text", "new_key_id" "uuid") TO "postgres" WITH GRANT OPTION;
+GRANT ALL ON FUNCTION "vault"."create_secret"("new_secret" "text", "new_name" "text", "new_description" "text", "new_key_id" "uuid") TO "service_role";
+GRANT ALL ON FUNCTION "vault"."update_secret"("secret_id" "uuid", "new_secret" "text", "new_name" "text", "new_description" "text", "new_key_id" "uuid") TO "postgres" WITH GRANT OPTION;
+GRANT ALL ON FUNCTION "vault"."update_secret"("secret_id" "uuid", "new_secret" "text", "new_name" "text", "new_description" "text", "new_key_id" "uuid") TO "service_role";
+GRANT SELECT,REFERENCES,DELETE,TRUNCATE ON TABLE "vault"."secrets" TO "postgres" WITH GRANT OPTION;
+GRANT SELECT,DELETE ON TABLE "vault"."secrets" TO "service_role";
+GRANT SELECT,REFERENCES,DELETE,TRUNCATE ON TABLE "vault"."decrypted_secrets" TO "postgres" WITH GRANT OPTION;
+GRANT SELECT,DELETE ON TABLE "vault"."decrypted_secrets" TO "service_role";
+
+--
+-- Name: issue_graphql_placeholder; Type: EVENT TRIGGER; Schema: -; Owner: supabase_admin
+--
+
+CREATE EVENT TRIGGER "issue_graphql_placeholder" ON "sql_drop"
+         WHEN TAG IN ('DROP EXTENSION')
+   EXECUTE FUNCTION "extensions"."set_graphql_placeholder"();
+
+ALTER EVENT TRIGGER "issue_graphql_placeholder" OWNER TO "supabase_admin";
+CREATE EVENT TRIGGER "issue_pg_cron_access" ON "ddl_command_end"
+         WHEN TAG IN ('CREATE EXTENSION')
+   EXECUTE FUNCTION "extensions"."grant_pg_cron_access"();
+ALTER EVENT TRIGGER "issue_pg_cron_access" OWNER TO "supabase_admin";
+CREATE EVENT TRIGGER "issue_pg_graphql_access" ON "ddl_command_end"
+         WHEN TAG IN ('CREATE EXTENSION')
+   EXECUTE FUNCTION "extensions"."grant_pg_graphql_access"();
+ALTER EVENT TRIGGER "issue_pg_graphql_access" OWNER TO "supabase_admin";
+CREATE EVENT TRIGGER "issue_pg_net_access" ON "ddl_command_end"
+         WHEN TAG IN ('CREATE EXTENSION')
+   EXECUTE FUNCTION "extensions"."grant_pg_net_access"();
+ALTER EVENT TRIGGER "issue_pg_net_access" OWNER TO "supabase_admin";
+CREATE EVENT TRIGGER "pgrst_ddl_watch" ON "ddl_command_end"
+   EXECUTE FUNCTION "extensions"."pgrst_ddl_watch"();
+ALTER EVENT TRIGGER "pgrst_ddl_watch" OWNER TO "supabase_admin";
+CREATE EVENT TRIGGER "pgrst_drop_watch" ON "sql_drop"
+   EXECUTE FUNCTION "extensions"."pgrst_drop_watch"();
+ALTER EVENT TRIGGER "pgrst_drop_watch" OWNER TO "supabase_admin";
+SUPA
   } > "$1/schema.sql"
   { tr -d '\r' < supabase/seed.sql; echo
     echo "insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000aa', '$CANARIO');"
@@ -88,10 +198,12 @@ alterar() {  # $1 = nome da fixture, $2 = pasta já montada: as variações dos 
     caso2-hash-trocado) echo "-- mudou" >> "$2/data.sql" ;;
     caso3-sem-versao) sed -i '/^-- Dump/d' "$2/schema.sql" ;;
     caso4-constraint) echo "insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000bb', '$CANARIO');" >> "$2/data.sql" ;;
+    caso4b-sem-supabase-admin) sed -i '/^CREATE ROLE supabase_admin;$/d' "$2/roles.sql" ;;
+    caso4c-comando-extra) echo 'CREATE EXTENSION IF NOT EXISTS "pg_graphql" WITH SCHEMA "graphql";' >> "$2/schema.sql" ;;
     *) echo "fixture desconhecida: $1" >&2; return 1 ;;
   esac
 }
-FIXTURES="base caso2-hash-trocado caso3-sem-versao caso4-constraint"
+FIXTURES="base caso2-hash-trocado caso3-sem-versao caso4-constraint caso4b-sem-supabase-admin caso4c-comando-extra"
 trio() { echo "$(sha256sum "$1/roles.sql" | cut -c1-64) $(sha256sum "$1/schema.sql" | cut -c1-64) $(sha256sum "$1/data.sql" | cut -c1-64)"; }
 if [ "${1:-}" = --hashes ]; then
   echo "# trio de SHA-256 (roles.sql schema.sql data.sql) das fixtures do testar-ensaio-restauracao.sh; gerado com --hashes"
@@ -117,7 +229,7 @@ canario_em() { grep -rqF "$CANARIO" "$@" 2>/dev/null; }
 
 # ---- caso 12: as fixtures geradas agora batem com a lista fixa versionada (a que o roteiro lê do commit) ----------
 # QTD_SINT fixa quantos trios a lista tem: um trio a mais (um novo "sintético") obriga a mudar esta linha, no diff.
-QTD_SINT=4
+QTD_SINT=6
 ESPERADO="$(git show "HEAD:$LISTA_SINT" 2>/dev/null | tr -d '\r' | grep -v '^#')"
 GERADO="$(for fx in $FIXTURES; do montar "$TMP/f-$fx" && alterar "$fx" "$TMP/f-$fx" && echo "$(trio "$TMP/f-$fx") $fx"; done)"
 if [ -n "$ESPERADO" ] && [ "$ESPERADO" = "$GERADO" ] && git diff --quiet HEAD -- "$LISTA_SINT"; then
@@ -129,6 +241,7 @@ QTD="$(git show "HEAD:$LISTA_SINT" 2>/dev/null | tr -d '\r' | grep -cE '^[0-9a-f
 grep -qE '^/scripts/banco-local/ensaio-sinteticos\.sha256 ' .github/CODEOWNERS && grep -qE '^/scripts/banco-local/testar-ensaio-restauracao\.sh ' .github/CODEOWNERS \
   && grep -qE '^/scripts/banco-local/ensaio-restauracao\.sh ' .github/CODEOWNERS && ok "caso 12: a lista, o gerador das fixtures e o roteiro estão no .github/CODEOWNERS" \
   || nok "caso 12: falta entrada no .github/CODEOWNERS"
+grep -qE '^/scripts/banco-local/ensaio-omissoes\.conf ' .github/CODEOWNERS && ok "caso 4c: a lista de omissões (ensaio-omissoes.conf) está no .github/CODEOWNERS" || nok "caso 4c: falta o ensaio-omissoes.conf no .github/CODEOWNERS"
 grep -qE '^/scripts/banco-local/ensaio-leitura-elevada\.ps1 ' .github/CODEOWNERS && ok "caso 12: o passo elevado (ensaio-leitura-elevada.ps1) está no .github/CODEOWNERS" || nok "caso 12: falta o ensaio-leitura-elevada.ps1 no .github/CODEOWNERS"
 ! grep -vE '^[[:space:]]*#' scripts/banco-local/ensaio-leitura-elevada.ps1 | grep -qiE 'Set-ItemProperty|New-ItemProperty|Remove-Item|New-Item|reg(\.exe)? +(add|delete)|Set-Content|Out-File|Add-Content|docker|Invoke-WebRequest|Start-Process' \
   && [ "$(grep -c 'IO.File\]::Open' scripts/banco-local/ensaio-leitura-elevada.ps1)" = 1 ] && grep -q "FileMode\]::CreateNew" scripts/banco-local/ensaio-leitura-elevada.ps1 \
@@ -151,6 +264,7 @@ juntar cupons | sed "s/'PIZZA20'/'$CUPOM_CANARIO'/" > "$X/cupons_rows.sql"      
 (cd "$X" && sha256sum *_rows.sql > hashes_sql_sha256.txt)
 printf 'public.categorias|titulo|teste: título trocado de propósito\r\n' > "$TMP/esperadas.conf"   # CRLF de propósito
 SAIDA="$(ENSAIO_DIFERENCAS="$TMP/esperadas.conf" bash "$S" "$B" "$E" "$X" 2>&1)"; COD=$?
+printf "%s\n" "$SAIDA" > "$TMP/saida-caso1.txt"   # caso 4b
 if [ $COD = 0 ] && grep -q "ENSAIO DE TESTE" <<<"$SAIDA" && ! grep -q "ENSAIO APROVADO" <<<"$SAIDA" \
    && grep -q "hashes conferidos contra o manifesto recebido (SHA256SUMS)" <<<"$SAIDA" && grep -qx "integridade histórica do backup: hashes conferidos contra o manifesto recebido (o roteiro não confere a data do manifesto)" "$E/veredito.txt" \
    && grep -q "major 17" <<<"$SAIDA" && grep -qE '^public\.produtos\|[0-9]+$' "$E/contagens-backup.txt" \
@@ -172,12 +286,12 @@ if grep -qx 'public.bairros|10|10|0|hash|igual (contagem e hash)' "$R" \
 else nok "caso 1: reconciliação" "$(cat "$R" "$E/export-origem.txt" 2>&1)"; fi
 if ! grep -rqF "$CUPOM_CANARIO" "$E" && ! grep -qF "$CUPOM_CANARIO" <<<"$SAIDA"; then ok "caso 1: o código de cupom (canário) não aparece na saída nem na evidência"; else nok "caso 1: código de cupom vazou"; fi
 sobrou && nok "caso 1: sobrou container, volume ou cópia" || ok "caso 1: nada sobrou (container, volume, cópia)"
-grep -qF "restauração PARCIAL: não cobre data-supabase-internos.sql" "$E/veredito.txt" \
-  && grep -qF "== ENSAIO DE TESTE (conferência de disco substituída; restauração PARCIAL: não cobre data-supabase-internos.sql)" <<<"$SAIDA" \
-  && ok "caso 14: o relatório diz \"restauração PARCIAL: não cobre data-supabase-internos.sql\" (veredito e linha final)" || nok "caso 14: rótulo PARCIAL" "$(cat "$E/veredito.txt")"
+grep -qF "restauração PARCIAL: não cobre data-supabase-internos.sql, a extensão supabase_vault nem os event triggers; roles.sql rodou com 1 linha omitida (CREATE ROLE supabase_admin)" "$E/veredito.txt" \
+  && grep -qF "== ENSAIO DE TESTE (conferência de disco substituída; restauração PARCIAL: não cobre data-supabase-internos.sql, a extensão supabase_vault nem os event triggers; roles.sql rodou com 1 linha omitida (CREATE ROLE supabase_admin))" <<<"$SAIDA" \
+  && ok "caso 14: o relatório diz \"restauração PARCIAL: não cobre data-supabase-internos.sql, a extensão supabase_vault nem os event triggers; roles.sql rodou com 1 linha omitida (CREATE ROLE supabase_admin)\" (veredito e linha final)" || nok "caso 14: rótulo PARCIAL" "$(cat "$E/veredito.txt")"
 grep -qx "arquivos com hashes conferidos contra o manifesto recebido (SHA256SUMS): roles.sql, schema.sql, data.sql" "$E/cobertura.txt" \
   && grep -qx "reconciliados com o export de 06/12: as tabelas de public do export (etapa 7, reconciliacao.txt)" "$E/cobertura.txt" \
-  && grep -qx -- "- data-supabase-internos.sql (ausente da pasta do backup): sem hash conferido, não copiado, não restaurado e não reconciliado (restauração PARCIAL: não cobre data-supabase-internos.sql)" "$E/cobertura.txt" \
+  && grep -qx -- "- data-supabase-internos.sql (ausente da pasta do backup): sem hash conferido, não copiado, não restaurado e não reconciliado (restauração PARCIAL: não cobre data-supabase-internos.sql, a extensão supabase_vault nem os event triggers; roles.sql rodou com 1 linha omitida (CREATE ROLE supabase_admin))" "$E/cobertura.txt" \
   && grep -q -- "^- serviços do Supabase que uma restauração local não valida: Auth" "$E/cobertura.txt" && ! grep -qF "$CANARIO" "$E/cobertura.txt" && ! grep -qF "$CUPOM_CANARIO" "$E/cobertura.txt" \
   && ok "caso 15: relatório de cobertura (ensaio com lista e export): hash conferido, reconciliação e exclusões, sem valor" || nok "caso 15: cobertura" "$(cat "$E/cobertura.txt")"
 if ! canario_em "$E" && ! grep -qF "$CANARIO" <<<"$SAIDA"; then ok "caso 1: o canário (que está no data.sql) não aparece na saída nem na evidência"; else nok "caso 1: canário vazou"; fi
@@ -211,6 +325,47 @@ SAIDA="$(bash "$S" "$B" "$E" 2>&1)"; COD=$?
   && ok "caso 4: constraint violada para na etapa 4 com arquivo:linha:SQLSTATE" || nok "caso 4 (saída $COD)" "$SAIDA"
 ! grep -qF "$CANARIO" <<<"$SAIDA" && ! canario_em "$E" && ok "caso 4: o valor da linha não aparece (nem na evidência)" || nok "caso 4: vazou" "$SAIDA"
 sobrou && nok "caso 4: sobrou algo" || ok "caso 4: nada sobrou"
+
+# ---- caso 4b (14/12): roles.sql do Supabase; o cluster nasce com supabase_admin e só o CREATE ROLE dela não roda ---
+grep -q "^roles.sql: 1 linha não executada (CREATE ROLE supabase_admin" "$TMP/saida-caso1.txt" && grep -qx "ok: roles.sql" "$TMP/saida-caso1.txt" \
+  && ok "caso 4b: roles.sql no formato do Supabase (CREATE ROLE postgres, GRANTED BY supabase_admin) restaura; só o CREATE ROLE supabase_admin fica de fora" \
+  || nok "caso 4b: roles.sql do Supabase" "$(cat "$TMP/saida-caso1.txt")"
+B="$TMP/b4b"; E="$TMP/e4b"; montar "$B"; alterar caso4b-sem-supabase-admin "$B"
+SAIDA="$(bash "$S" "$B" "$E" 2>&1)"; COD=$?
+[ $COD = 2 ] && grep -q "PAROU na etapa 4: o roles.sql tem 0 linhas CREATE ROLE supabase_admin (esperada exatamente 1)" <<<"$SAIDA" && ! grep -q "ok: roles.sql" <<<"$SAIDA" \
+  && ok "caso 4b: roles.sql sem o CREATE ROLE supabase_admin para na etapa 4, antes de restaurar" || nok "caso 4b (saída $COD)" "$SAIDA"
+sobrou && nok "caso 4b: sobrou algo" || ok "caso 4b: nada sobrou"
+
+# ---- caso 4c (14/12, opção B): lista fechada e exata do que não roda no postgres:17 (ensaio-omissoes.conf) --------
+grep -qx "schema.sql: 24 comando(s) da lista fechada falharam com o SQLSTATE esperado e ficaram de fora (scripts/banco-local/ensaio-omissoes.conf, $(git rev-parse --short HEAD))" "$TMP/saida-caso1.txt" \
+  && grep -qx "ok: schema.sql" "$TMP/saida-caso1.txt" \
+  && ok "caso 4c: formato do Supabase (vault ausente, event triggers para funções ausentes, auth e storage mínimos): os 24 comandos da lista falham como esperado e o resto restaura" \
+  || nok "caso 4c: lista de omissões no caso 1" "$(grep -E 'schema|PAROU' "$TMP/saida-caso1.txt")"
+C1="$TMP/e1/cobertura.txt"
+[ "$(grep -c '^  - schema.sql|' "$C1")" = 24 ] && grep -qx -- '  - schema.sql|0A000|1|CREATE EXTENSION IF NOT EXISTS "supabase_vault" WITH SCHEMA "vault";' "$C1" \
+  && grep -qx -- '  - schema.sql|42883|1|CREATE EVENT TRIGGER "pgrst_drop_watch" ON "sql_drop"' "$C1" \
+  && grep -qx -- "- roles.sql: 1 linha omitida (CREATE ROLE supabase_admin;): supabase_admin é o superusuário do bootstrap local, como no Supabase" "$C1" \
+  && ok "caso 15: a cobertura lista os 24 comandos omitidos (com SQLSTATE e contagem) e a linha omitida do roles.sql" || nok "caso 15: comandos omitidos na cobertura" "$(cat "$C1")"
+omineg() {  # $1 = descrição, $2 = texto esperado (regex) depois de "PAROU na etapa 4: ", $3 = backup, $4 = lista ("" = a do commit)
+  local desc="$1" esp="$2" b="$3" l="$4" e="$TMP/eo-$RANDOM"
+  if [ -n "$l" ]; then SAIDA="$(ENSAIO_OMISSOES="$l" bash "$S" "$b" "$e" 2>&1)"; else SAIDA="$(bash "$S" "$b" "$e" 2>&1)"; fi; COD=$?
+  if [ $COD = 2 ] && grep -qE "PAROU na etapa 4: $esp" <<<"$SAIDA" && grep -qx "ok: roles.sql" <<<"$SAIDA" && ! grep -qx "ok: schema.sql" <<<"$SAIDA" \
+     && ! grep -q "ok: data.sql" <<<"$SAIDA" && ! sobrou && ! grep -qF "$CANARIO" <<<"$SAIDA" && ! canario_em "$e"; then ok "caso 4c: $desc"
+  else nok "caso 4c: $desc (saída $COD)" "$SAIDA"; fi
+}
+B="$TMP/b4c"; montar "$B"; alterar caso4c-comando-extra "$B"
+omineg "comando EXTRA que falha e não está na lista: para na etapa 4 (ON_ERROR_STOP)" 'schema.sql falhou \(psql:/b/schema-ensaio.sql:[0-9]+: ERROR: +0A000\)' "$B" ""
+B="$TMP/b4m"; montar "$B"; OMI="$(git show HEAD:scripts/banco-local/ensaio-omissoes.conf | tr -d '\r')"
+grep -vF 'COMMENT ON EXTENSION "supabase_vault"' <<<"$OMI" > "$TMP/omi-incompleta.conf"
+omineg "lista INCOMPLETA (sem o COMMENT ON EXTENSION supabase_vault): para na etapa 4" 'schema.sql falhou \(psql:/b/schema-ensaio.sql:[0-9]+: ERROR: +42704\)' "$B" "$TMP/omi-incompleta.conf"
+sed 's/^schema.sql|42883|1|CREATE EVENT TRIGGER "pgrst_ddl_watch"/schema.sql|42883|2|CREATE EVENT TRIGGER "pgrst_ddl_watch"/' <<<"$OMI" > "$TMP/omi-contagem.conf"
+omineg "CONTAGEM errada na lista (2 em vez de 1): para na etapa 4, antes de restaurar o schema.sql" 'schema.sql: lista de omissões: o comando da linha [0-9]+ aparece 1 vez\(es\) em schema.sql; a lista fixa 2' "$B" "$TMP/omi-contagem.conf"
+sed 's/^schema.sql|0A000|1|CREATE EXTENSION IF NOT EXISTS "supabase_vault"/schema.sql|42P01|1|CREATE EXTENSION IF NOT EXISTS "supabase_vault"/' <<<"$OMI" > "$TMP/omi-sqlstate.conf"
+omineg "SQLSTATE errado na lista (42P01 em vez de 0A000): para na etapa 4" 'schema.sql falhou \(psql:/b/schema-ensaio.sql:[0-9]+: ERROR: +0A000\)' "$B" "$TMP/omi-sqlstate.conf"
+{ echo "$OMI"; echo 'schema.sql|0A000|1|CREATE EXTENSION IF NOT EXISTS "pg_stat_statements" WITH SCHEMA "extensions";'; } > "$TMP/omi-passa.conf"
+omineg "comando da lista que PASSA (pg_stat_statements): para na etapa 4" 'schema.sql falhou \(psql:/b/schema-ensaio.sql:[0-9]+: ERROR: +ENS02\)' "$B" "$TMP/omi-passa.conf"
+{ echo "$OMI"; echo 'schema.sql|0A000|1|CREATE EXTENSION IF NOT EXISTS "pg_graphql" WITH SCHEMA "graphql";'; } > "$TMP/omi-ausente.conf"
+omineg "comando da lista que NÃO está no dump (contagem 0): para na etapa 4" 'schema.sql: lista de omissões: o comando da linha [0-9]+ aparece 0 vez\(es\)' "$B" "$TMP/omi-ausente.conf"
 
 # ---- caso 5: evidência dentro do repositório é recusada ----------------------------------------------------------
 B="$TMP/b5"; montar "$B"
@@ -304,7 +459,7 @@ variante base
 printf '#!/bin/sh\necho 0\n' > "$TMP/pag-desligada"; printf '#!/bin/sh\necho "em uso neste boot: 1; configurados: 0; gerência automática: False; registro: []"\n' > "$TMP/pag-sem-reiniciar"
 chmod +x "$TMP"/vol-* "$TMP"/hib-* "$TMP"/swap-* "$TMP"/pag-* "$TMP"/desp-*
 MEM=(ENSAIO_VOLUME_CMD="$TMP/vol-veracrypt" ENSAIO_HIBERNACAO_CMD="$TMP/hib-desligada" ENSAIO_PAGINACAO_CMD="$TMP/pag-desligada" ENSAIO_DESPEJO_CMD="$TMP/desp-desligado" ENSAIO_SWAP_CMD="$TMP/swap-zero" ENSAIO_ELEVADA="$TMP/v-base/elev" ENSAIO_DEPOIS_CMD="$TMP/depois-stub" DEP_V=base DEP_ACAO=ok)
-PARCIAL="restauração PARCIAL: não cobre data-supabase-internos.sql"
+PARCIAL="restauração PARCIAL: não cobre data-supabase-internos.sql, a extensão supabase_vault nem os event triggers; roles.sql rodou com 1 linha omitida (CREATE ROLE supabase_admin)"
 B="$TMP/bm"; E="$TMP/em"; montar "$B"; printf 'INSERT INTO auth.users VALUES (%s);\n' "'$CANARIO'" > "$B/data-supabase-internos.sql"
 SAIDA="$(env "${MEM[@]}" bash "$S" --memoria "$B" "$E" 2>&1)"; COD=$?; rm -f "$TMP/v-base/elev/depois.txt"
 V="$E/variante-memoria.txt"
@@ -335,7 +490,7 @@ grep -qx "arquivos com hash calculado, SEM lista da época (integridade NÃO val
   && grep -qx -- "- data-supabase-internos.sql (presente na pasta do backup): sem hash conferido, não copiado, não restaurado e não reconciliado ($PARCIAL)" "$C" \
   && grep -q -- "^- schemas e tabelas do data-supabase-internos.sql (auth, storage...): só como metadados" "$C" \
   && grep -q -- "^- serviços do Supabase que uma restauração local não valida: Auth (login, sessões, provedores), API (PostgREST, chaves, RLS vista pela API), Storage (buckets e objetos)" "$C" \
-  && ! grep -qF "$CANARIO" "$C" && ! grep -qE "[0-9a-f]{64}|'" "$C" && [ "$(wc -l < "$C")" = 8 ] \
+  && ! grep -qF "$CANARIO" "$C" && ! grep -qE "[0-9a-f]{64}|'" "$C" && [ "$(wc -l < "$C")" = 34 ] \
   && ok "caso 15: relatório de cobertura (variante): sem lista, exclusões (data-supabase-internos.sql presente e NÃO lido, metadados, Auth/API/Storage), sem valor nem hash" \
   || nok "caso 15: relatório de cobertura (variante)" "$(cat "$C")"
 grep -qF "$PARCIAL" "$E/veredito.txt" && grep -qF "== ENSAIO DE TESTE (conferência de disco substituída; $PARCIAL)" <<<"$SAIDA" \
@@ -397,6 +552,7 @@ memneg "leitura de TESTE (teste=sim) com um dump fora da lista fixa, sem nenhum 
 memneg "roteiro rodando ELEVADO: para (Docker e o resto sem elevação)" 0 "o roteiro precisa rodar SEM elevação" "$SINT" "$TMP/en-elev" "${MEM[@]}" ENSAIO_ELEVADO_CMD="$TMP/elevado-sim"
 memneg "ENSAIO_ELEVADO_CMD com um dump fora da lista fixa: recusa" 0 "só valem com o backup sintético" "$REAL" "$TMP/en-elev2" -u ENSAIO_DISCO_CMD ENSAIO_ELEVADO_CMD="$TMP/elevado-sim"
 memneg "ENSAIO_DEPOIS_CMD com um dump fora da lista fixa: recusa" 0 "só valem com o backup sintético" "$REAL" "$TMP/en-dep2" -u ENSAIO_DISCO_CMD ENSAIO_DEPOIS_CMD="$TMP/depois-stub"
+memneg "ENSAIO_OMISSOES com backup fora da lista fixa: recusa (a lista de omissões só troca nos testes)" 0 "só valem com o backup sintético" "$REAL" "$TMP/en30" -u ENSAIO_DISCO_CMD ENSAIO_OMISSOES="$TMP/omi-passa.conf"
 memneg "ENSAIO_SEM_CONTROLE com backup fora da lista fixa: recusa" 0 "só valem com o backup sintético" "$REAL" "$TMP/en26" -u ENSAIO_DISCO_CMD ENSAIO_SEM_CONTROLE=core
 memneg "container sem --ulimit core=0: para na etapa 3, antes de restaurar" 3 "o container não tem --ulimit core=0" "$SINT" "$TMP/en27" "${MEM[@]}" ENSAIO_SEM_CONTROLE=core
 memneg "container sem --read-only: para na etapa 3, antes de restaurar" 3 "a raiz do container não é só leitura" "$SINT" "$TMP/en28" "${MEM[@]}" ENSAIO_SEM_CONTROLE=ro

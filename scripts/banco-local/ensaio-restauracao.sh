@@ -99,7 +99,10 @@ CONF_ESP="${ENSAIO_DIFERENCAS:-$RAIZ/scripts/banco-local/ensaio-diferencas-esper
 TMPD=""; SUBIU=""; TESTE=""; INTEGRIDADE="hashes conferidos contra o manifesto recebido (o roteiro não confere a data do manifesto)"; LISTA=""; VEREDITO_OK=""
 ELEV="${ENSAIO_ELEVADA:-}"; PRECISA_DEPOIS=""; A_META=""; A_BOOT=""; A_CHAVE=""   # leitura elevada (despejo ao vivo)
 # O ensaio NÃO restaura o data-supabase-internos.sql (dados dos schemas internos do Supabase): todo relatório diz isso.
-PARCIAL="restauração PARCIAL: não cobre data-supabase-internos.sql"
+PARCIAL="restauração PARCIAL: não cobre data-supabase-internos.sql, a extensão supabase_vault nem os event triggers; roles.sql rodou com 1 linha omitida (CREATE ROLE supabase_admin)"
+# Comandos que não rodam no postgres:17 (14/12, opção B do Alfredo): lista fechada e exata, lida do commit (como a dos
+# sintéticos). ENSAIO_OMISSOES troca o arquivo só com o backup sintético (etapa 0), para os negativos dos testes.
+LISTA_OMI="scripts/banco-local/ensaio-omissoes.conf"
 
 limpar() {
   if [ -n "$SUBIU" ]; then docker rm -f -v "$NOME" >/dev/null 2>&1; docker volume rm -f "$VOL" >/dev/null 2>&1; fi
@@ -151,6 +154,14 @@ reprovar() {
 trap limpar EXIT
 trap 'exit 130' INT TERM HUP   # Ctrl+C, fechar o terminal: o trap EXIT roda. kill -9 e queda de energia: não (etapa 0).
 parar() { echo "PAROU na etapa $1: $2"; exit 2; }
+# Superusuário do cluster local (14/12): a 1ª rodada real parou na etapa 4 em CREATE ROLE postgres (42710), porque a imagem
+# nasce com o superusuário postgres e o roles.sql do Supabase cria a role postgres (e a rebaixa a NOSUPERUSER). No Supabase
+# o superusuário do bootstrap é supabase_admin, e os GRANT ... GRANTED BY supabase_admin só valem (Postgres 16+) se o
+# grantor for o superusuário do bootstrap ou tiver ADMIN na role (senão 42501). Por isso o cluster nasce com supabase_admin
+# e a ÚNICA linha não executada do roles.sql é a que cria essa role (exatamente uma, linha inteira; senão para na etapa 4),
+# trocada por comentário numa cópia derivada dentro da cópia temporária (mesmo número de linhas: o erro aponta a linha do
+# original). O roles.sql com hash conferido não muda; o ALTER ROLE supabase_admin e o resto rodam como estão.
+SU="supabase_admin"
 sha() { sha256sum "$1" | cut -c1-64; }
 janelas() { cygpath -m "$1" 2>/dev/null || echo "$1"; }
 LISTA_SINT="scripts/banco-local/ensaio-sinteticos.sha256"; SINT_TRIO=""
@@ -284,8 +295,8 @@ swap_kb() {  # SwapTotal da máquina virtual do Docker (WSL2), lido de dentro do
 [ -d "$BACKUP" ] || parar 0 "a pasta do backup não existe"
 [ -z "${ENSAIO_DOCKER_DADOS:-}" ] || parar 0 "ENSAIO_DOCKER_DADOS não é aceita: o local dos dados do Docker é conferido pelo próprio Docker"
 if sintetico; then TESTE=1
-elif [ -n "${ENSAIO_DISCO_CMD:-}${ENSAIO_ICACLS:-}${ENSAIO_VOLUME_CMD:-}${ENSAIO_HIBERNACAO_CMD:-}${ENSAIO_PAGINACAO_CMD:-}${ENSAIO_DESPEJO_CMD:-}${ENSAIO_DEPOIS_CMD:-}${ENSAIO_ELEVADO_CMD:-}${ENSAIO_SWAP_CMD:-}${ENSAIO_SEM_CONTROLE:-}" ]; then
-  parar 0 "ENSAIO_DISCO_CMD/ENSAIO_ICACLS/ENSAIO_VOLUME_CMD/ENSAIO_HIBERNACAO_CMD/ENSAIO_PAGINACAO_CMD/ENSAIO_DESPEJO_CMD/ENSAIO_DEPOIS_CMD/ENSAIO_ELEVADO_CMD/ENSAIO_SWAP_CMD/ENSAIO_SEM_CONTROLE só valem com o backup sintético dos testes (trio de SHA-256 na lista fixa $LISTA_SINT do commit); este backup não é o sintético"
+elif [ -n "${ENSAIO_DISCO_CMD:-}${ENSAIO_ICACLS:-}${ENSAIO_VOLUME_CMD:-}${ENSAIO_HIBERNACAO_CMD:-}${ENSAIO_PAGINACAO_CMD:-}${ENSAIO_DESPEJO_CMD:-}${ENSAIO_DEPOIS_CMD:-}${ENSAIO_ELEVADO_CMD:-}${ENSAIO_SWAP_CMD:-}${ENSAIO_SEM_CONTROLE:-}${ENSAIO_OMISSOES:-}" ]; then
+  parar 0 "ENSAIO_DISCO_CMD/ENSAIO_ICACLS/ENSAIO_VOLUME_CMD/ENSAIO_HIBERNACAO_CMD/ENSAIO_PAGINACAO_CMD/ENSAIO_DESPEJO_CMD/ENSAIO_DEPOIS_CMD/ENSAIO_ELEVADO_CMD/ENSAIO_SWAP_CMD/ENSAIO_SEM_CONTROLE/ENSAIO_OMISSOES só valem com o backup sintético dos testes (trio de SHA-256 na lista fixa $LISTA_SINT do commit); este backup não é o sintético"
 fi
 [ "$(elevado)" = nao ] || parar 0 "o roteiro precisa rodar SEM elevação (Git Bash comum; só o ensaio-leitura-elevada.ps1 roda como administrador); elevação: $(elevado)"
 docker version >/dev/null 2>&1 || parar 0 "o Docker não está rodando"
@@ -440,22 +451,22 @@ if [ -n "$MEMORIA" ]; then   # PGDATA em tmpfs no lugar do volume que a imagem d
   docker run -d --name "$NOME" --network none --log-driver none "${CTL[@]}" \
     --tmpfs "$DEST:rw,size=${ENSAIO_TMPFS_TAM:-1g},mode=0700" -e PGDATA="$DEST" \
     --tmpfs /var/run/postgresql:rw,size=16m --tmpfs /tmp:rw,size=64m \
-    -e POSTGRES_PASSWORD="$SENHA" -v "$TMPD_W:/b:ro" "postgres:$MAJOR" >/dev/null 2>&1 || parar 3 "não subiu o postgres:$MAJOR"
+    -e POSTGRES_USER="$SU" -e POSTGRES_DB=postgres -e POSTGRES_PASSWORD="$SENHA" -v "$TMPD_W:/b:ro" "postgres:$MAJOR" >/dev/null 2>&1 || parar 3 "não subiu o postgres:$MAJOR"
 else
   SUBIU=1
   docker run -d --name "$NOME" --network none --mount "type=volume,src=$VOL,dst=/var/lib/postgresql/data" \
-    -e POSTGRES_PASSWORD="$SENHA" -v "$TMPD_W:/b:ro" "postgres:$MAJOR" >/dev/null 2>&1 || parar 3 "não subiu o postgres:$MAJOR"
+    -e POSTGRES_USER="$SU" -e POSTGRES_DB=postgres -e POSTGRES_PASSWORD="$SENHA" -v "$TMPD_W:/b:ro" "postgres:$MAJOR" >/dev/null 2>&1 || parar 3 "não subiu o postgres:$MAJOR"
 fi
 unset SENHA
 pronto=0
 for _ in $(seq 1 90); do   # o servidor temporário da inicialização tem listen_addresses vazio; só o definitivo tem '*'
-  [ "$(docker exec "$NOME" psql -U postgres -XtAc "show listen_addresses" 2>/dev/null | tr -d '\r ')" = "*" ] && { pronto=1; break; }
+  [ "$(docker exec "$NOME" psql -U "$SU" -d postgres -XtAc "show listen_addresses" 2>/dev/null | tr -d '\r ')" = "*" ] && { pronto=1; break; }
   sleep 1
 done
 [ $pronto = 1 ] || parar 3 "o Postgres local não ficou pronto"
-LOCAL="$(docker exec "$NOME" psql -U postgres -XtAc "show server_version" | tr -d '\r ')"
+LOCAL="$(docker exec "$NOME" psql -U "$SU" -d postgres -XtAc "show server_version" | tr -d '\r ')"
 [ "${LOCAL%%.*}" = "$MAJOR" ] || parar 3 "o container é $LOCAL, não $MAJOR"
-PGD="$(docker exec "$NOME" psql -U postgres -XtAc "show data_directory" | tr -d '\r ')"
+PGD="$(docker exec "$NOME" psql -U "$SU" -d postgres -XtAc "show data_directory" | tr -d '\r ')"
 if [ -n "$MEMORIA" ]; then   # tudo conferido pelo Docker e de dentro do container, ANTES de restaurar
   [ "$(docker inspect -f '{{.HostConfig.LogConfig.Type}}' "$NOME" 2>/dev/null | tr -d '\r')" = none ] || parar 3 "o log do container não está desligado (docker inspect)"
   docker inspect -f '{{range $k, $v := .HostConfig.Tmpfs}}{{$k}}{{"\n"}}{{end}}' "$NOME" 2>/dev/null | tr -d '\r' | grep -qxF "$DEST" \
@@ -500,22 +511,84 @@ fi
 restaurar() {  # $1 = etapa, $2.. = argumentos do psql
   local etapa="$1"; shift
   if ! docker exec -e PGOPTIONS='-c client_min_messages=warning' "$NOME" \
-       psql -U postgres -X -q -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate "$@" >/dev/null 2>"$TMPD/erro.txt"; then
+       psql -U "$SU" -d postgres -X -q -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate "$@" >/dev/null 2>"$TMPD/erro.txt"; then
     local onde; onde="$(grep -oE '^psql:/b/[A-Za-z0-9._-]+:[0-9]+: (ERROR|FATAL): +[0-9A-Z]{5}' "$TMPD/erro.txt" | head -1)"
     parar 4 "$etapa falhou (${onde:-sem linha psql:arquivo:linha:SQLSTATE; o resto do erro não é mostrado})"
   fi
   echo "ok: $etapa"
 }
 echo "== 4. restauração (ON_ERROR_STOP; erro só como arquivo:linha:SQLSTATE)"
-restaurar "roles.sql" -f /b/roles.sql
+awk '{ l = $0; sub(/\r$/, "", l)
+       if (l == "CREATE ROLE supabase_admin;" || l == "CREATE ROLE \"supabase_admin\";") { n++; print "-- (ensaio) " l " não executada: supabase_admin é o superusuário do bootstrap local"; next }
+       print }
+     END { print n + 0 > "/dev/stderr" }' "$TMPD/roles.sql" > "$TMPD/roles-ensaio.sql" 2>"$TMPD/roles-n.txt" \
+  || parar 4 "não deu para preparar a cópia derivada do roles.sql"
+NL="$(tr -d '\r ' < "$TMPD/roles-n.txt")"
+[ "$NL" = 1 ] || parar 4 "o roles.sql tem $NL linhas CREATE ROLE supabase_admin (esperada exatamente 1)"
+[ "$(awk 'END { print NR }' "$TMPD/roles.sql")" = "$(awk 'END { print NR }' "$TMPD/roles-ensaio.sql")" ] || parar 4 "a cópia derivada do roles.sql mudou o número de linhas"
+echo "roles.sql: 1 linha não executada (CREATE ROLE supabase_admin: é o superusuário do bootstrap local, como no Supabase); o resto roda como está"
+restaurar "roles.sql" -f /b/roles-ensaio.sql
 restaurar "extensões (extensions, pgcrypto, uuid-ossp)" -c 'create schema if not exists extensions; create extension if not exists pgcrypto schema extensions; create extension if not exists "uuid-ossp" schema extensions;'
-[ -f "$TMPD/schema-supabase-internos.sql" ] && restaurar "schema-supabase-internos.sql" -f /b/schema-supabase-internos.sql
-restaurar "schema.sql" -f /b/schema.sql
+if [ -n "${ENSAIO_OMISSOES:-}" ]; then tr -d '\r' < "$ENSAIO_OMISSOES" > "$TMPD/omissoes.conf" || parar 4 "não leu $ENSAIO_OMISSOES"
+else git -C "$RAIZ_W" show "HEAD:$LISTA_OMI" 2>/dev/null | tr -d '\r' > "$TMPD/omissoes.conf" && [ -s "$TMPD/omissoes.conf" ] \
+  || parar 4 "não leu $LISTA_OMI do commit (HEAD)"; fi
+OMI_COMMIT="$(git -C "$RAIZ_W" rev-parse --short HEAD 2>/dev/null)"
+omitir() {  # $1 = arquivo: cópia derivada <nome>-ensaio.sql (mesmas linhas) com os comandos da lista embrulhados; imprime a contagem
+  python -I -X utf8 - "$(janelas "$TMPD/omissoes.conf")" "$(janelas "$TMPD/$1")" "$(janelas "$TMPD/${1%.sql}-ensaio.sql")" "$1" "$ARQS" <<'PY2'
+import re, sys
+conf, orig, dest, nome, arqs = sys.argv[1:6]
+ent = []
+for k, l in enumerate(open(conf, encoding='utf-8').read().split('\n'), 1):
+    if not l.strip() or l.startswith('#'): continue
+    p = l.split('|', 3)
+    if len(p) != 4 or p[0] not in ('schema.sql', 'schema-supabase-internos.sql') or not re.fullmatch(r'[0-9A-Z]{5}', p[1]) \
+       or not re.fullmatch(r'[1-9][0-9]*', p[2]) or not p[3].strip():
+        sys.exit(f'lista de omissões: linha {k} fora do formato arquivo|SQLSTATE|contagem|primeira linha')
+    if p[0] not in arqs.split(): sys.exit(f'lista de omissões: linha {k} cita {p[0]}, que não está no backup')
+    ent.append((k, p[0], p[1], int(p[2]), p[3]))
+if len({(e[1], e[4]) for e in ent}) != len(ent): sys.exit('lista de omissões: comando repetido')
+meus = {e[4]: e for e in ent if e[1] == nome}
+linhas = open(orig, encoding='utf-8', newline='').read().splitlines(keepends=True)
+achou = {e[0]: 0 for e in meus.values()}
+i = 0
+while i < len(linhas):
+    e = meus.get(linhas[i].rstrip('\r\n'))
+    if e is None: i += 1; continue
+    j = i
+    while not linhas[j].rstrip('\r\n').endswith(';'):
+        j += 1
+        if j >= len(linhas) or j - i > 20: sys.exit(f'lista de omissões: o comando da linha {e[0]} não termina em ; (linha {i + 1})')
+    corpo = ''.join(linhas[i:j + 1])
+    if '$ensaio' in corpo: sys.exit(f'lista de omissões: o comando da linha {e[0]} tem $ensaio')
+    fim = linhas[j][len(linhas[j].rstrip('\r\n')):]
+    linhas[i] = 'DO $ensaio$ BEGIN EXECUTE $ensaio_q$' + linhas[i]
+    linhas[j] = linhas[j].rstrip('\r\n') + "$ensaio_q$; RAISE EXCEPTION USING MESSAGE = 'ensaio: comando da lista passou', ERRCODE = 'ENS02'; " \
+        + f"EXCEPTION WHEN SQLSTATE '{e[2]}' THEN RAISE WARNING USING MESSAGE = 'ensaio-omitido', ERRCODE = 'ENS01'; END $ensaio$;" + fim
+    achou[e[0]] += 1
+    i = j + 1
+for e in meus.values():
+    if achou[e[0]] != e[3]:
+        sys.exit(f'lista de omissões: o comando da linha {e[0]} aparece {achou[e[0]]} vez(es) em {nome}; a lista fixa {e[3]}')
+open(dest, 'w', encoding='utf-8', newline='').write(''.join(linhas))
+print(sum(achou.values()))
+PY2
+}
+restaurar_omitindo() {  # $1 = arquivo: restaura a cópia derivada e confere que cada comando da lista falhou como esperado
+  local n w
+  n="$(omitir "$1" 2>"$TMPD/omitir-erro.txt")" || parar 4 "$1: $(tail -1 "$TMPD/omitir-erro.txt" | tr -d '\r')"
+  [[ "$n" =~ ^[0-9]+$ ]] || parar 4 "$1: não deu para preparar a cópia derivada"
+  restaurar "$1" -f "/b/${1%.sql}-ensaio.sql"
+  w="$(grep -cE '^psql:/b/[A-Za-z0-9._-]+:[0-9]+: WARNING: +ENS01' "$TMPD/erro.txt")"
+  [ "$w" = "$n" ] || parar 4 "$1: $w comandos da lista falharam como esperado; a lista fixa $n"
+  echo "$1: $n comando(s) da lista fechada falharam com o SQLSTATE esperado e ficaram de fora ($LISTA_OMI, $OMI_COMMIT)"
+}
+[ -f "$TMPD/schema-supabase-internos.sql" ] && restaurar_omitindo schema-supabase-internos.sql
+restaurar_omitindo schema.sql
 restaurar "data.sql" -c 'set session_replication_role = replica' -f /b/data.sql
 
 # ---- 5. contagens por tabela -----------------------------------------------------------------------------------------
 echo "== 5. contagens por tabela (schema.tabela|linhas)"
-docker exec -i "$NOME" psql -U postgres -X -At -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate <<'SQL' > "$EVID/contagens-backup.txt" 2>"$TMPD/erro.txt" \
+docker exec -i "$NOME" psql -U "$SU" -d postgres -X -At -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate <<'SQL' > "$EVID/contagens-backup.txt" 2>"$TMPD/erro.txt" \
   || parar 5 "contagem ($(grep -oE '(ERROR|FATAL): +[0-9A-Z]{5}' "$TMPD/erro.txt" | head -1))"
 select format('select %L || ''|'' || count(*) from %I.%I', n.nspname || '.' || c.relname, n.nspname, c.relname)
   from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -527,7 +600,7 @@ cat "$EVID/contagens-backup.txt"
 # ---- 6. inventário do #95 sobre o restaurado -----------------------------------------------------------------------
 echo "== 6. inventario.sql ($INV_COMMIT) sobre o restaurado: SHA-256 por seção"
 docker exec -e PGOPTIONS='-c default_transaction_read_only=on -c statement_timeout=30s' "$NOME" \
-  psql -U postgres -X -A -t -F '|' -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -f /b/inventario.sql > "$TMPD/inventario-saida.txt" 2>"$TMPD/erro.txt" \
+  psql -U "$SU" -d postgres -X -A -t -F '|' -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -f /b/inventario.sql > "$TMPD/inventario-saida.txt" 2>"$TMPD/erro.txt" \
   || parar 6 "inventário ($(grep -oE '^psql:/b/[a-z._]+:[0-9]+: (ERROR|FATAL): +[0-9A-Z]{5}' "$TMPD/erro.txt" | head -1))"
 awk -v saida="$EVID/inventario-hashes.txt" '
   /^== / { if (sec != "") { close(cmd) } sec = substr($0, 4); cmd = "sha256sum | cut -c1-64 | sed \"s|^|" sec " · |\" >> \"" saida "\""; next }
@@ -572,7 +645,7 @@ PY
     [[ "$n" =~ ^[0-9]+$ ]] || parar 7 "não deu para contar as linhas de $(basename "$f")"
     echo "public.$(basename "$f" _rows.sql)|$n" >> "$EVID/contagens-export.txt"
   done
-  psqlr() { docker exec -i "$NOME" psql -U postgres -X -At -q -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate "$@" 2>"$TMPD/erro.txt"; }
+  psqlr() { docker exec -i "$NOME" psql -U "$SU" -d postgres -X -At -q -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate "$@" 2>"$TMPD/erro.txt"; }
   psqlr <<'SQL' >/dev/null || parar 7 "funções de hash ($(grep -oE '(ERROR|FATAL): +[0-9A-Z]{5}' "$TMPD/erro.txt" | head -1))"
 create schema exp0612; create schema ensaio;
 create function ensaio.h(rel text, expr text) returns text language plpgsql as $f$
@@ -601,7 +674,7 @@ SQL
   while IFS='|' read -r t ne <&3; do   # fd 3: o docker exec -i não come a lista
     nb="$(grep -m1 "^$t|" "$EVID/contagens-backup.txt" | cut -d'|' -f2)"
     if [ -z "$nb" ]; then
-      nb="$(docker exec "$NOME" psql -U postgres -X -At -c "select count(*) from $t" 2>/dev/null | tr -d '\r')"; nb="${nb:-ausente}"
+      nb="$(docker exec "$NOME" psql -U "$SU" -d postgres -X -At -c "select count(*) from $t" 2>/dev/null | tr -d '\r')"; nb="${nb:-ausente}"
     fi
     if [[ "$nb" =~ ^[0-9]+$ ]]; then dif=$((ne - nb)); else dif="—"; fi
     # os .conf podem vir com CRLF (autocrlf do Windows): o \r sai antes de comparar
@@ -618,7 +691,7 @@ SQL
       b="${t#public.}"
       if ! psqlr -c "create table exp0612.\"$b\" as select * from $t limit 0" >/dev/null; then
         itens="estrutura"
-      elif ! docker exec "$NOME" psql -U postgres -X -q -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -f "/b/x/${b}_rows.sql" >/dev/null 2>"$TMPD/erro.txt"; then
+      elif ! docker exec "$NOME" psql -U "$SU" -d postgres -X -q -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -f "/b/x/${b}_rows.sql" >/dev/null 2>"$TMPD/erro.txt"; then
         itens="${itens:+$itens,}estrutura($(grep -oE '(ERROR|FATAL): +[0-9A-Z]{5}' "$TMPD/erro.txt" | head -1 | grep -oE '[0-9A-Z]{5}$'))"
       else
         psqlr -c "select * from ensaio.reconciliar('$t', '{${excl}}')" > "$TMPD/rec.txt" || parar 7 "hash de $t"
@@ -656,6 +729,9 @@ fi
   if [ -n "$EXPORT" ]; then echo "reconciliados com o export de 06/12: as tabelas de public do export (etapa 7, reconciliacao.txt)"
   else echo "reconciliação com o export de 06/12: NÃO feita (sem a pasta do export)"; fi
   echo "EXCLUSÕES:"
+  echo "- roles.sql: 1 linha omitida (CREATE ROLE supabase_admin;): supabase_admin é o superusuário do bootstrap local, como no Supabase"
+  echo "- comandos omitidos (lista fechada $LISTA_OMI, commit $OMI_COMMIT; cada um falhou com o SQLSTATE esperado, na contagem exata; texto entre aspas trocado por <texto>):"
+  grep -vE '^(#|$)' "$TMPD/omissoes.conf" | sed "s/'[^']*'/<texto>/g; s/^/  - /"
   echo "- data-supabase-internos.sql ($([ -e "$BACKUP/data-supabase-internos.sql" ] && echo "presente na pasta do backup" || echo "ausente da pasta do backup")): sem hash conferido, não copiado, não restaurado e não reconciliado ($PARCIAL)"
   echo "- schemas e tabelas do data-supabase-internos.sql (auth, storage...): só como metadados (schema.tabela e número de linhas, pelo contar-data-internos.py, que este roteiro não roda e que depende de novo OK do Alfredo)"
   echo "- serviços do Supabase que uma restauração local não valida: Auth (login, sessões, provedores), API (PostgREST, chaves, RLS vista pela API), Storage (buckets e objetos), Realtime e Edge Functions"

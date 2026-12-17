@@ -876,3 +876,98 @@ Antes, a instrução desconhecida era só ignorada. **Não rodado no arquivo rea
   - o arquivo trocado com o mesmo tamanho passa a ser aprovado (saída 0);
   - a chave escrita depois do boot deixa de parar o ensaio;
   - o formato da evidência muda.
+
+## 15. Primeira rodada real parou na etapa 4: superusuário e lista fechada de omissões (14/12; NÃO auditado; NÃO executar)
+
+- **A rodada:** o Alfredo rodou o ensaio uma vez. Hashes conferidos contra o `MANIFEST.txt`, major 17, controles de
+  ambiente OK, limpeza conferida e leitura "depois" feita. Parou na etapa 4 com `psql:/b/roles.sql:28`, SQLSTATE 42710.
+  Nenhum dado foi exposto.
+- **Causa:** a linha 28 é `CREATE ROLE postgres`. O container nascia com o superusuário padrão da imagem, `postgres`.
+  - A linha 29 rebaixa `postgres` a NOSUPERUSER, então pular só o CREATE não bastava.
+  - Os 22 `GRANT ... GRANTED BY supabase_admin` só valem (Postgres 16+) se o grantor for o superusuário do bootstrap.
+    Senão dão 42501.
+- **Superusuário:** o cluster nasce com `supabase_admin` (`POSTGRES_USER`), como no Supabase, e `POSTGRES_DB=postgres`.
+  - A única linha do `roles.sql` que não roda é `CREATE ROLE supabase_admin;`. Ela precisa aparecer exatamente uma vez;
+    senão a etapa 4 para.
+  - Ela vira comentário numa cópia derivada (`roles-ensaio.sql`, na cópia temporária, com o mesmo número de linhas).
+  - O `roles.sql` com hash conferido não muda.
+- **Lista fechada (opção B do Alfredo):** `scripts/banco-local/ensaio-omissoes.conf`, lida do commit e no CODEOWNERS.
+  Tem 24 comandos, cada um com arquivo, SQLSTATE e contagem exata:
+  - `CREATE EXTENSION supabase_vault` (0A000) e o comentário dela (42704);
+  - 10 GRANT no schema `vault` (3F000);
+  - 6 `CREATE EVENT TRIGGER` para funções de `extensions` que não estão no dump (42883) e os 6 `ALTER EVENT TRIGGER ... OWNER` (42704).
+- **Como a lista funciona:**
+  - Cada comando listado roda numa cópia derivada (`schema-ensaio.sql`, mesmas linhas), dentro de um `DO` que só aceita
+    o SQLSTATE da lista. Se passar, dá ENS02; com outro SQLSTATE, o erro sobe.
+  - O `ON_ERROR_STOP` continua valendo, então qualquer erro fora da lista para a etapa 4.
+  - Contagem diferente da lista também para, antes de restaurar. Depois, o número de avisos ENS01 tem de bater com a lista.
+  - `ENSAIO_OMISSOES` troca a lista só com o backup sintético.
+- **Relatórios:**
+  - O rótulo passa a ser "restauração PARCIAL: não cobre data-supabase-internos.sql, a extensão supabase_vault nem os
+    event triggers; roles.sql rodou com 1 linha omitida (CREATE ROLE supabase_admin)".
+  - A cobertura lista a linha omitida do `roles.sql` e os 24 comandos, com o texto entre aspas trocado por `<texto>`.
+- **Opção A (imagem `supabase/postgres`), avaliada e não adotada:**
+  - Existe para o major 17 (tags 17.11 e 17.12), mas nasce com todas as roles e schemas do Supabase. O `roles.sql` e o
+    `schema-supabase-internos.sql` colidiriam em massa (42710).
+  - Ela escreve configuração e chave fora do PGDATA e sobe workers (pg_net, pg_cron), o que bate de frente com raiz só
+    leitura e sem rede.
+- **Testes:** 121/121.
+  - Fixtures sintéticas no formato do Supabase: `roles.sql` do pg_dumpall 17; `schema.sql` com `auth` e `storage`
+    mínimos, vault, grants e event triggers.
+  - Casos 4b e 4c. Mutações que reprovam: comando extra fora da lista, lista incompleta, contagem errada, SQLSTATE
+    errado, comando da lista que passa, comando da lista ausente do dump e `ENSAIO_OMISSOES` fora do sintético.
+  - O roteiro anterior reprova com a fixture nova (`roles.sql:22`, 42710).
+- **Achado esperado (registrado em 15/12, a pedido do Alfredo):** a view `public.vw_bairros_web` **não existe no backup
+  de 03/12**. Na comparação do restaurado com o estado atual, ela aparece como diferença **"ausente no backup"**:
+  é prevista e **não é falha da restauração**.
+  - Motivo: a view vem da migration `20261203200003_vw_bairros_web.sql`. Pelo nome, ela é de 03/12 às 20h; os arquivos
+    do backup são de 03/12 às 12h15.
+  - Como ler: só essa ausência é esperada. Qualquer outra diferença de objeto continua sendo investigada.
+
+## 16. Contador do data-supabase-internos.sql direto do zip (15/12; NÃO auditado; NÃO executar no arquivo real)
+
+Decisão do Alfredo (15/12): o contador lê o arquivo **de dentro do zip cifrado, sem extrair**. Só roda no arquivo real
+depois do parecer do ChatGPT e de um OK separado do Alfredo.
+
+- `contar-data-internos.py --real -` lê a entrada padrão (`sys.stdin.buffer`), sem `seek`. Sem `--real`, o `-` é
+  recusado (o modo sem `--real` continua só para a fixture sintética, por caminho de arquivo).
+- `scripts/banco-local/contar-data-internos-zip.sh --real <zip> <entrada>` roda `7z x -so | contador --real -`:
+  - a senha é digitada no terminal e lida pelo próprio 7-Zip; nada de `-p` na linha de comando;
+  - a entrada precisa existir **exatamente uma vez** no zip, senão para antes de pedir a senha. O `7z x -so` com um nome
+    que não existe sai com 0 e não manda nada, e o contador diria "0 tabelas";
+  - a contagem só é impressa se o 7-Zip **e** o contador saírem com 0 (`pipefail` e `PIPESTATUS`). Senha errada, zip
+    corrompido ou leitura interrompida: `PAROU`, nenhuma contagem, saída 4;
+  - nada é gravado em disco; a lista do zip não é impressa;
+  - sem 7z no PATH, para com mensagem clara (saída 2); `CONTAR_7Z` aponta o executável quando ele não está no PATH;
+  - **parecer do ChatGPT (17/12):** o caminho **achado** no zip (com a pasta, quando se pede só o nome do arquivo) é o
+    que vai literal ao 7-Zip, então ele também é conferido: curinga (`*`, `?`, `[`) ou parte que começa com `@` ou `-`
+    para antes de extrair. E a unicidade vale para esse caminho literal como o 7-Zip o casaria (sem diferenciar
+    maiúsculas, `\` igual a `/`, e também numa pasta mais funda): mais de uma entrada, para (saída 4, sem nomes);
+  - **17/12 (decisões do Alfredo depois do teste manual):** o caminho achado precisa ser **arquivo** com **tamanho maior
+    que zero** pelo listing do 7-Zip (`Folder = -`, `Size` > 0); pasta, arquivo vazio ou lista sem esses campos: para.
+    E a **senha sem eco**: no teste manual de 17/12 a senha digitada apareceu na tela e o aviso do 7-Zip não apareceu.
+    Com a entrada num terminal, o invólucro imprime o próprio aviso no stderr ("digite a senha do zip e Enter; ela não
+    aparece na tela"), desliga o eco (`stty -echo`), confere que desligou (`stty -a`) e só então chama o 7-Zip; o estado
+    volta (`stty <estado salvo>`) em qualquer saída por `trap` (EXIT, INT, TERM). Se não der para salvar o estado,
+    desligar o eco ou se ele continuar ligado: para **sem pedir a senha**. Sem terminal, nada muda.
+- **Testes** (`testar-contar-data-internos.sh`, casos 9 e 10): **63/63** (49 em f94bd00, 40 em 15/12, 24 antes).
+  17/12, à tarde: entrada que é pasta, pasta com tamanho, arquivo vazio ou sem `Folder`/`Size` (com o 7z falso, que agora
+  lista como o de verdade) e, com o 7-Zip de verdade, um zip só com a pasta e outro com o arquivo vazio; caso 10 com um
+  `stty` falso. Corrigido também: em `f94bd00` a checagem "o 7z nunca recebe `-p`" passou a olhar um registro zerado;
+  agora olha o registro acumulado de todas as chamadas do 7z falso e exige que ele não esteja vazio. Mutações que reprovam: tirar a checagem de arquivo (6 casos), só `Folder` (1), só o tamanho (2), o
+  `stty -echo` (3), a conferência do eco (2), o trap de EXIT (2), a detecção do terminal (7), o aviso (1). O trap de
+  TERM e o de INT sozinhos não são pegos: o bash roda o trap de EXIT também ao morrer por TERM (sem EXIT e sem TERM, o
+  teste do TERM reprova); INT não é testável aqui (processo em segundo plano ignora INT).
+  Em `f94bd00` (17/12, manhã): pastas `b*k`,
+  `pasta?`, `[a]`, `@lista`, `-r` e `x/@y` no caminho achado, caminho repetido só por maiúsculas ou numa pasta mais
+  funda, e com o 7-Zip de verdade um zip com a pasta `@lista`. Mutações que reprovam: tirar a checagem do caminho
+  achado (7 casos), desligar a unicidade literal (2), tirar só as maiúsculas (1) ou só a pasta mais funda (1). Com um 7z falso que manda o arquivo
+  inteiro e sai com 2, o contador sozinho daria a contagem e o invólucro para: é a prova da checagem. Também: corte numa
+  fronteira de instrução com 7z 1, entrada ausente ou repetida, sem `-p`, sem gravação, e com o 7-Zip de verdade (se
+  houver) um zip AES-256 sintético com senha certa e errada; sem 7z no PATH, e `CONTAR_7Z` inexistente ou válido. Mutações que reprovam (3 casos cada): tirar a checagem do
+  código do 7-Zip, ou ler só o código do contador.
+- **NÃO testado:** o pedido de senha interativo (os testes mandam a senha pelo pipe) nem o `stty` num terminal de
+  verdade: se o eco some de fato para o 7-Zip, o Ctrl+C com o terminal restaurado e o aviso na tela. O Alfredo confere à
+  mão com um zip sintético fora do repositório antes de usar no arquivo real.
+- **Execução no arquivo real:** só depois do merge, a partir da `main` atualizada (não da branch). Rodar no Git Bash dentro do
+  Windows Terminal, não na janela mintty, para a senha não aparecer.
