@@ -2,8 +2,9 @@
 
 > **Guardião:** Claude Code (repositório `alfredsiteloja`). Decisão do Alfredo em 15/12/2026.
 > Toda mudança de schema, tabela, RLS ou regra de negócio do backend atualiza este arquivo **no mesmo commit/PR**.
-> O Alfredo repassa a versão nova à equipe Alfa (`test.referencia`). A equipe Alfa não edita este arquivo:
-> pedido de mudança vai por relatório técnico (AGENTS.md §7.1 do `test.referencia`).
+> O Alfredo repassa a versão nova ao OpenBot (`test.referencia`). O OpenBot e os agentes dele, incluindo o Alfa,
+> orquestrador do OpenBot, não editam este arquivo: pedido de mudança vai por relatório técnico (AGENTS.md §7.1 do
+> `test.referencia`).
 
 | Campo | Valor |
 |---|---|
@@ -33,27 +34,27 @@ Em caso de conflito entre este arquivo e o código de `src/lib`, **vale o códig
 A URL e a chave publishable vêm da configuração do front (variável de ambiente ou `window.CONFIG`), nunca escritas no
 código ou no repositório.
 
-## 2. RLS (estado da homologação em 15/12)
+## 2. RLS e o que o OpenBot pode usar (estado da homologação em 15/12)
 
-Em todas as 8 tabelas a RLS está **habilitada**, com estas políticas:
+Em todas as 8 tabelas a RLS está **habilitada**. Para o OpenBot, valem só estes recursos:
 
-| Política | Comando | Papéis | Condição |
-|---|---|---|---|
-| `leitura pública` | SELECT | `anon`, `authenticated` | `true` |
-| `admin insere` | INSERT | `authenticated` | `is_admin()` |
-| `admin altera` | UPDATE | `authenticated` | `is_admin()` |
-| `admin apaga` | DELETE | `authenticated` | `is_admin()` |
+| Recurso | Papel | Operação permitida |
+|---|---|---|
+| `loja`, `categorias`, `produtos`, `grupos_opcoes`, `opcoes`, `bairros`, `horarios` | visitante (`anon`) | só leitura (`SELECT`), pelas consultas da seção 8 |
+| view `vw_bairros_web` | visitante (`anon`) | só leitura (`SELECT`) |
+| qualquer escrita (`INSERT`, `UPDATE`, `DELETE`) | — | nenhuma pela chave anon; escrita só pelo painel administrativo, com usuário administrador |
 
-`is_admin()` = o usuário logado está em `public.admins`. O `anon` recebe só o privilégio `SELECT` nas tabelas.
+Fora desta tabela, nada é usado pelo OpenBot sem uma versão nova deste contrato. O front filtra `ativo=eq.true` onde a
+coluna existe.
 
-Correções previstas (nada aplicado; cada uma, quando entrar, gera uma nova versão deste arquivo):
+Há duas correções de segurança pendentes. Os detalhes ficam no registro interno do cofre; aqui, só o comportamento:
 
 | Card | Estado atual | Correção prevista |
 |---|---|---|
-| SEG-02 | a política de leitura de `cupons` não filtra por `ativo` | leitura pública só de cupom ativo; o admin vê todos. Depois, validação do cupom no servidor (ARQ-07) |
-| SEG-04 | `is_admin()` pode ser executada também por `anon` | execução só para `authenticated` |
+| SEG-02 | A validação de cupons ocorre no navegador. | Restringir a leitura pública aos cupons ativos na etapa parcial e migrar a validação para o servidor. |
+| SEG-04 | A revisão dos privilégios de uma função administrativa está pendente. | Restringir a execução aos papéis previstos e preservar o fluxo administrativo. |
 
-O front filtra `ativo=eq.true` onde a coluna existe; com as correções aplicadas, nada muda para quem já filtra.
+Cada uma, quando aplicada, gera uma nova versão deste arquivo.
 
 ## 3. Relações
 
