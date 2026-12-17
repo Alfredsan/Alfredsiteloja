@@ -20,15 +20,24 @@ visibilidade.
    eles, e este arquivo é corrigido.
 2. **Nada é aplicado na homologação ou na produção** sem, juntos:
    - OK expresso do Alfredo, dado para aquela aplicação;
-   - migration (ou script de correção) versionada no repositório;
+   - migration (ou script de correção) versionada no repositório **e já na `main`, por PR mergeado**;
    - CI verde no SHA exato que será aplicado;
    - parecer do ChatGPT (GOV-01).
-3. **Merge na `main` é só do Alfredo** (regra 10 do `CLAUDE.md`).
-4. **Nenhuma alteração direta no banco** fora de PR revisado e do wrapper com a trava do ref (ADR-064): nem SQL Editor,
+3. **Migration e SQL, em qualquer banco (homologação, produção ou outro projeto), só pelo Claude Code**, a partir da
+   `main`, depois do PR mergeado e do parecer GOV-01, pelo wrapper com a trava do ref. **Nenhum outro agente** executa
+   SQL, abre conexão direta com banco nem guarda credencial de banco (URL de conexão, senha ou chave de serviço), em
+   arquivo, variável ou pasta acessível a ele.
+   - **Exceção**, só quando o Claude Code estiver indisponível: OK **escrito** do Alfredo, com **escopo** (o que pode
+     mudar, em qual banco) e **prazo**, registrado em ADR **antes** da mudança. O que passar do escopo ou do prazo é
+     deriva (ADR-064). A mudança feita pela exceção entra depois por PR, com parecer GOV-01.
+4. **Merge na `main` é só do Alfredo** (regra 10 do `CLAUDE.md`).
+5. **Nenhuma alteração direta no banco** fora de PR revisado e do wrapper com a trava do ref (ADR-064): nem SQL Editor,
    nem `psql` à mão, nem painel de tabelas, nem "só para testar". Diagnóstico é só leitura.
-5. **Parecer do GOV-01 por head:** antes de qualquer merge, o ChatGPT dá parecer sobre o head exato do PR. Commit novo
+6. **Parecer do GOV-01 por head:** antes de qualquer merge, o ChatGPT dá parecer sobre o head exato do PR. Commit novo
    no PR pede parecer novo.
-6. **Nenhum agente lê, imprime ou cola arquivos `.env*`** (nem trechos, nem valores), em nenhuma das frentes.
+7. **Nenhum agente lê, imprime ou cola arquivos `.env*`** (nem trechos, nem valores), em nenhuma das frentes.
+8. **Cada agente commita com identidade git própria** (nome e e-mail dele), nunca com a do Alfredo nem com a de outro
+   agente.
 
 ---
 
@@ -60,6 +69,8 @@ Os demais agentes (Codex, GOV-02; DeepSeek) seguem o `CLAUDE.md`.
 - Lê o Supabase **só pela chave anon (publishable)**, dentro do que a seção 2 permite.
 - **A autonomia do Alfa** (commits, branches e deploys) vale **só no repositório e na Vercel do próprio OpenBot**. Fora
   deles, nenhum agente do OpenBot escreve, publica nem faz deploy.
+- **O app do GitHub do OpenBot** tem permissão **só no repositório do OpenBot** ("Only select repositories"). Não tem
+  acesso ao repositório principal; mudança nessa permissão só pelo Alfredo, registrada em ADR.
 - **Não pode:**
   - criar, alterar ou executar migrations ou SQL de schema;
   - alterar políticas de RLS ou regras de autenticação;
