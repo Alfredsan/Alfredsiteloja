@@ -942,8 +942,23 @@ depois do parecer do ChatGPT e de um OK separado do Alfredo.
   - **parecer do ChatGPT (17/12):** o caminho **achado** no zip (com a pasta, quando se pede só o nome do arquivo) é o
     que vai literal ao 7-Zip, então ele também é conferido: curinga (`*`, `?`, `[`) ou parte que começa com `@` ou `-`
     para antes de extrair. E a unicidade vale para esse caminho literal como o 7-Zip o casaria (sem diferenciar
-    maiúsculas, `\` igual a `/`, e também numa pasta mais funda): mais de uma entrada, para (saída 4, sem nomes).
-- **Testes** (`testar-contar-data-internos.sh`, caso 9): **49/49** (eram 40 em 15/12 e 24 antes). 17/12: pastas `b*k`,
+    maiúsculas, `\` igual a `/`, e também numa pasta mais funda): mais de uma entrada, para (saída 4, sem nomes);
+  - **17/12 (decisões do Alfredo depois do teste manual):** o caminho achado precisa ser **arquivo** com **tamanho maior
+    que zero** pelo listing do 7-Zip (`Folder = -`, `Size` > 0); pasta, arquivo vazio ou lista sem esses campos: para.
+    E a **senha sem eco**: no teste manual de 17/12 a senha digitada apareceu na tela e o aviso do 7-Zip não apareceu.
+    Com a entrada num terminal, o invólucro imprime o próprio aviso no stderr ("digite a senha do zip e Enter; ela não
+    aparece na tela"), desliga o eco (`stty -echo`), confere que desligou (`stty -a`) e só então chama o 7-Zip; o estado
+    volta (`stty <estado salvo>`) em qualquer saída por `trap` (EXIT, INT, TERM). Se não der para salvar o estado,
+    desligar o eco ou se ele continuar ligado: para **sem pedir a senha**. Sem terminal, nada muda.
+- **Testes** (`testar-contar-data-internos.sh`, casos 9 e 10): **63/63** (49 em f94bd00, 40 em 15/12, 24 antes).
+  17/12, à tarde: entrada que é pasta, pasta com tamanho, arquivo vazio ou sem `Folder`/`Size` (com o 7z falso, que agora
+  lista como o de verdade) e, com o 7-Zip de verdade, um zip só com a pasta e outro com o arquivo vazio; caso 10 com um
+  `stty` falso. Corrigido também: em `f94bd00` a checagem "o 7z nunca recebe `-p`" passou a olhar um registro zerado;
+  agora olha o registro acumulado de todas as chamadas do 7z falso e exige que ele não esteja vazio. Mutações que reprovam: tirar a checagem de arquivo (6 casos), só `Folder` (1), só o tamanho (2), o
+  `stty -echo` (3), a conferência do eco (2), o trap de EXIT (2), a detecção do terminal (7), o aviso (1). O trap de
+  TERM e o de INT sozinhos não são pegos: o bash roda o trap de EXIT também ao morrer por TERM (sem EXIT e sem TERM, o
+  teste do TERM reprova); INT não é testável aqui (processo em segundo plano ignora INT).
+  Em `f94bd00` (17/12, manhã): pastas `b*k`,
   `pasta?`, `[a]`, `@lista`, `-r` e `x/@y` no caminho achado, caminho repetido só por maiúsculas ou numa pasta mais
   funda, e com o 7-Zip de verdade um zip com a pasta `@lista`. Mutações que reprovam: tirar a checagem do caminho
   achado (7 casos), desligar a unicidade literal (2), tirar só as maiúsculas (1) ou só a pasta mais funda (1). Com um 7z falso que manda o arquivo
@@ -951,7 +966,8 @@ depois do parecer do ChatGPT e de um OK separado do Alfredo.
   fronteira de instrução com 7z 1, entrada ausente ou repetida, sem `-p`, sem gravação, e com o 7-Zip de verdade (se
   houver) um zip AES-256 sintético com senha certa e errada; sem 7z no PATH, e `CONTAR_7Z` inexistente ou válido. Mutações que reprovam (3 casos cada): tirar a checagem do
   código do 7-Zip, ou ler só o código do contador.
-- **NÃO testado:** o pedido de senha interativo (os testes mandam a senha pelo pipe). O Alfredo confere à mão com um zip
-  sintético fora do repositório antes de usar no arquivo real.
+- **NÃO testado:** o pedido de senha interativo (os testes mandam a senha pelo pipe) nem o `stty` num terminal de
+  verdade: se o eco some de fato para o 7-Zip, o Ctrl+C com o terminal restaurado e o aviso na tela. O Alfredo confere à
+  mão com um zip sintético fora do repositório antes de usar no arquivo real.
 - **Execução no arquivo real:** só depois do merge, a partir da `main` atualizada (não da branch). Rodar no Git Bash dentro do
   Windows Terminal, não na janela mintty, para a senha não aparecer.

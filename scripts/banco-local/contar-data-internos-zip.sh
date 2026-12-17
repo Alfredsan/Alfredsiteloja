@@ -17,6 +17,11 @@
 #   - o caminho ACHADO no zip (que é o que vai ao 7-Zip) também é conferido (parecer do ChatGPT, 17/12): curinga ou
 #     parte que começa com @ ou - para; e ele precisa ser único como o 7-Zip o casaria (sem diferenciar maiúsculas,
 #     \ igual a /, e também numa pasta mais funda);
+#   - o caminho achado precisa ser ARQUIVO com tamanho maior que zero pelo listing do 7-Zip (Folder = -, Size > 0;
+#     17/12): pasta ou arquivo vazio para, sem contagem;
+#   - senha sem eco (17/12): com a entrada num terminal, aviso próprio no stderr, eco desligado (stty -echo) e conferido
+#     ANTES de o 7-Zip pedir a senha, e o estado do terminal volta em qualquer saída (EXIT, INT, TERM), inclusive em
+#     falha; se não der para desligar o eco, para sem pedir a senha;
 #   - a contagem SÓ é impressa se o 7-Zip E o contador terminarem com 0 (pipefail e PIPESTATUS dos dois). Senha
 #     errada, zip corrompido ou leitura interrompida: "PAROU", nenhuma contagem, saída 4;
 #   - a lista do zip (7z l) não é impressa; nos erros sai só a contagem de entradas que casaram, nunca nomes.
@@ -60,9 +65,37 @@ m="$(printf '%s\n' "$LISTA" | tr -d '\r' | sed -n 's/^Path = //p' | awk -v c="$C
   { n = tolower($0); gsub(/\\/, "/", n) }
   n == c || (length(c) < length(n) && substr(n, length(n) - length(c)) == "/" c) { k++ } END { print k + 0 }')"
 [ "$m" = 1 ] || para "o caminho achado precisa ser único no zip, sem diferenciar maiúsculas nem numa pasta mais funda (casaram $m)"
+# 1d) o caminho achado precisa ser ARQUIVO (Folder = -) com tamanho maior que zero (Size), pelo listing do próprio 7-Zip
+#     (decisão do Alfredo, 17/12): uma pasta ou um arquivo vazio não manda nada pelo x -so, e o contador diria
+#     "0 tabelas". Sem as linhas Folder e Size na lista, também para (falha fechada).
+TIPO="$(printf '%s\n' "$LISTA" | tr -d '\r' | awk -v c="$CASA" '
+  /^Path = / { n = substr($0, 8); gsub(/\\/, "/", n); dentro = (n == c); if (dentro) k++; next }
+  dentro && /^Folder = / { f = substr($0, 10) }
+  dentro && /^Size = / { s = substr($0, 8) }
+  END { if (k == 1 && f == "-" && s ~ /^[0-9]+$/ && 0 < s + 0) print "arquivo"; else print "nao" }')"
+[ "$TIPO" = arquivo ] || para "o caminho achado no zip não é um arquivo com tamanho maior que zero (pasta, vazio ou sem Folder/Size na lista)"
 
-# 2) 7z x -so | contador; a senha é pedida pelo 7-Zip no terminal (stdin dele é o terminal)
+# 2) senha sem eco (decisão do Alfredo, 17/12). Se a entrada padrão é um terminal, o eco é desligado ANTES de o 7-Zip
+#    pedir a senha, e o estado do terminal volta em qualquer saída (EXIT, INT, TERM), inclusive em falha. Se não der para
+#    salvar o estado ou desligar o eco, ou se o eco continuar ligado, para SEM pedir a senha (falha fechada). Sem
+#    terminal (testes por pipe), nada muda. CONTAR_STTY e CONTAR_TESTE_TERMINAL são só para os testes: um stty falso e
+#    forçar este caminho (o que só deixa o script mais cauteloso).
+ESTADO=""
+restaura() { if [ -n "$ESTADO" ]; then "$STTY" "$ESTADO" 2>/dev/null; ESTADO=""; fi; }
+if [ -t 0 ] || [ -n "${CONTAR_TESTE_TERMINAL:-}" ]; then
+  STTY="${CONTAR_STTY:-stty}"
+  ESTADO="$("$STTY" -g 2>/dev/null)" && [ -n "$ESTADO" ] || { ESTADO=""; para "não deu para ler o estado do terminal (stty -g); a senha não foi pedida"; }
+  trap 'restaura' EXIT
+  trap 'restaura; exit 130' INT
+  trap 'restaura; exit 143' TERM
+  "$STTY" -echo 2>/dev/null || para "não deu para desligar o eco do terminal (stty -echo); a senha não foi pedida"
+  "$STTY" -a 2>/dev/null | grep -qE '(^|[ ;])-echo([ ;]|$)' || para "o eco do terminal continua ligado; a senha não foi pedida"
+  echo "digite a senha do zip e Enter; ela não aparece na tela" >&2
+fi
+
+# 3) 7z x -so | contador; a senha é lida pelo próprio 7-Zip (nenhum -p)
 SAIDA="$("$Z" x -so -- "$(zw "$ZIP")" "$CASA" | PYTHONUTF8=1 python -I "$(zw "$PWD/$P")" --real -; echo "status ${PIPESTATUS[0]} ${PIPESTATUS[1]}")"
+if [ -n "$ESTADO" ]; then echo >&2; restaura; fi   # o Enter não ecoou: quebra a linha; e devolve o eco já aqui
 ST="$(printf '%s\n' "$SAIDA" | tail -n 1)"; SAIDA="$(printf '%s\n' "$SAIDA" | sed '$d')"
 read -r _ c7 cpy <<<"$ST"
 [ "$c7" = 0 ] || para "o 7-Zip terminou com código $c7 (senha errada, zip corrompido ou leitura interrompida)"

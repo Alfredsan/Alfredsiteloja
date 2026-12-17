@@ -26,7 +26,11 @@
 #      também param; o 7z não recebe -p; com o 7-Zip de verdade (se houver), um zip AES-256 sintético conta com a
 #      senha certa e para com a errada; sem 7z no PATH para com mensagem clara, e CONTAR_7Z aponta o executável;
 #      (17/12, parecer do ChatGPT) pasta com curinga, @ ou - no caminho achado para antes de extrair (também com o
-#      7-Zip de verdade, pasta @lista), e o caminho repetido só por maiúsculas ou numa pasta mais funda também para.
+#      7-Zip de verdade, pasta @lista), e o caminho repetido só por maiúsculas ou numa pasta mais funda também para;
+#      (17/12) entrada que é pasta, arquivo vazio ou sem Folder/Size na lista para (também com o 7-Zip de verdade).
+#  10. senha sem eco (17/12), com um stty falso e o caminho do terminal forçado: aviso, eco desligado e conferido antes
+#      do 7-Zip, estado restaurado no fim, em falha (stty ou 7z) e com TERM; stty que falha ou eco que continua ligado:
+#      para sem pedir a senha; o stty de verdade sem terminal falha fechado; sem terminal, nada muda.
 # Uso (Git Bash; não precisa de Docker): scripts/banco-local/testar-contar-data-internos.sh   → TAP; 0 só se tudo passar.
 #      --hashes: imprime a linha da lista a partir da fixture gerada agora (para revisar e versionar).
 # =====================================================================================================================
@@ -36,6 +40,7 @@ cd "$(dirname "$0")/../.."
 P=scripts/banco-local/contar-data-internos.py
 LISTA=scripts/banco-local/data-internos-sinteticos.sha256
 TMP="$(mktemp -d)"; trap 'rm -rf "${TMP:?}"' EXIT
+exec </dev/null   # 17/12: o invólucro muda de caminho com a entrada num terminal; os testes nunca usam o terminal de quem roda
 CANARIOS="canario-int-1@exemplo.invalid canario-int-2@exemplo.invalid CANARIOIDENT7Q CANARIOTOKEN7Q1 CANARIOTOKEN7Q2 CANARIOBUCKET7Q CANARIORESTRICT7Q 987654321 CANARIOMETA7Q CANARIOJWT7Q"
 fixture() {  # $1 = arquivo: dump de dados sintético no formato do pg_dump (fim de linha LF, nada da máquina nem da hora)
   cat > "$1" <<'F'
@@ -189,10 +194,19 @@ SAIDA="$(PYTHONUTF8=1 python -I "$P" --real - < "$X" 2>&1)"; COD=$?
 # argumentos (sem conteúdo) em FAKE_ARGS para conferir que não houve -p.
 Z9="$TMP/fake7z"; cat > "$Z9" <<'Z'
 #!/usr/bin/env bash
-printf '%s\n' "$*" >> "$FAKE_ARGS"
+printf '%s\n' "$*" >> "$FAKE_ARGS"; printf '%s\n' "$*" >> "$FAKE_ARGS.todos"   # .todos nunca é zerado
 case "$1" in
-  l) while IFS= read -r e; do [ -n "$e" ] && printf 'Path = %s\r\n' "$e"; done <<<"$FAKE_LISTA"; exit 0;;
-  x) cat "$FAKE_ARQ"; exit "$FAKE_COD";;
+  l) while IFS= read -r e; do
+       [ -n "$e" ] || continue
+       nome="${e%%|*}"; tipo=""; [ "$nome" != "$e" ] && tipo="${e#*|}"
+       printf 'Path = %s\r\n' "$nome"
+       case "$tipo" in   # como o 7-Zip de verdade lista (17/12): Folder = +/- e Size; o sufixo |X escolhe o caso
+         D) printf 'Folder = +\r\nSize = 0\r\n';;      DS) printf 'Folder = +\r\nSize = 10\r\n';;
+         0) printf 'Folder = -\r\nSize = 0\r\n';;      SEM) ;;
+         *) printf 'Folder = -\r\nSize = 123\r\n';;
+       esac
+     done <<<"$FAKE_LISTA"; exit 0;;
+  x) [ -n "${FAKE_DORME:-}" ] && sleep "$FAKE_DORME"; cat "$FAKE_ARQ"; exit "$FAKE_COD";;
 esac
 exit 9
 Z
@@ -244,9 +258,73 @@ for lista in "backup/data-supabase-internos.sql"$'\n'"BACKUP/Data-Supabase-Inter
     && ok "caso 9: caminho literal repetido para o 7-Zip ($(sed -n 2p <<<"$lista" | cut -d/ -f1)/...): para antes de extrair" \
     || nok "caso 9: unicidade do caminho literal (código $COD)" "$SAIDA"$'\n'"$(cat "$FA")"
 done
+# 17/12 (decisão do Alfredo): o caminho achado precisa ser ARQUIVO e ter tamanho maior que zero, pelo listing do 7-Zip.
+for tipo in 'D:pasta' 'DS:pasta com tamanho' '0:arquivo vazio' 'SEM:sem Folder e Size na lista'; do
+  t="${tipo%%:*}"; : > "$FA"
+  SAIDA="$(zipf "data-supabase-internos.sql|$t" "$F" 0 data-supabase-internos.sql 2>&1)"; COD=$?
+  [ $COD = 4 ] && grep -q "PAROU: o caminho achado no zip não é um arquivo com tamanho maior que zero" <<<"$SAIDA" \
+    && ! grep -q '^x ' "$FA" && ! grep -qE '\|[0-9]+$|total:' <<<"$SAIDA" \
+    && ok "caso 9: entrada que é ${tipo#*:}: para antes de extrair, sem contagem" \
+    || nok "caso 9: entrada que é ${tipo#*:} (código $COD)" "$SAIDA"$'\n'"$(cat "$FA")"
+done
 : > "$FA"
-! grep -qE '(^| )-p' "$FA" && ! grep -nE '(^|[^a-z])-p|PASS|senha=' "$W" | grep -v '^[0-9]*:#' | grep -q . \
-  && ok "caso 9: o 7z nunca recebe -p (a senha é digitada no terminal e lida pelo próprio 7-Zip)" || nok "caso 9: apareceu -p ou senha" "$(cat "$FA")"
+
+# ---- caso 10: senha sem eco (decisão do Alfredo, 17/12) --------------------------------------------------------------
+# Sem terminal de verdade aqui: CONTAR_TESTE_TERMINAL força o caminho do terminal e CONTAR_STTY põe um stty falso que
+# registra as chamadas em FAKE_STTY_LOG. FAKE_STTY_MODO: ok | falha-g | falha-echo | eco-continua.
+S10="$TMP/fakestty"; cat > "$S10" <<'Z'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$FAKE_STTY_LOG"
+case "$1" in
+  -g) [ "$FAKE_STTY_MODO" = falha-g ] && exit 1; echo estado-salvo-7q; exit 0;;
+  -echo) [ "$FAKE_STTY_MODO" = falha-echo ] && exit 1; exit 0;;
+  -a) [ "$FAKE_STTY_MODO" = eco-continua ] && echo 'speed 38400 baud; line = 0; echo echoe' || echo 'speed 38400 baud; line = 0; -echo echoe'; exit 0;;
+  estado-salvo-7q) exit 0;;
+esac
+exit 9
+Z
+chmod +x "$S10"; SL="$TMP/stty.log"
+term() {  # $1 = modo do stty falso, $2 = código do 7z falso; o resto vai para o ambiente
+  : > "$SL"; : > "$FA"
+  CONTAR_TESTE_TERMINAL=1 CONTAR_STTY="$S10" FAKE_STTY_LOG="$SL" FAKE_STTY_MODO="$1" \
+    CONTAR_7Z="$Z9" FAKE_ARGS="$FA" FAKE_LISTA=data-supabase-internos.sql FAKE_ARQ="$F" FAKE_COD="$2" \
+    bash "$W" --real "$ZIP9" data-supabase-internos.sql
+}
+SAIDA="$(term ok 0 2>"$TMP/err10.txt")"; COD=$?; ERR="$(cat "$TMP/err10.txt")"
+[ $COD = 0 ] && [ "$SAIDA" = "$ESP" ] && [ "$(tr '\n' ' ' < "$SL")" = "-g -echo -a estado-salvo-7q " ] \
+  && grep -q "digite a senha do zip e Enter; ela não aparece na tela" <<<"$ERR" && grep -q '^x ' "$FA" \
+  && ok "caso 10: terminal: aviso próprio no stderr, eco desligado e conferido antes do 7-Zip, estado restaurado no fim; contagem exata" \
+  || nok "caso 10: terminal ok (código $COD)" "$(cat "$SL"; echo "$ERR")"
+for caso in "falha-g:não deu para ler o estado do terminal:-g " "falha-echo:não deu para desligar o eco:-g -echo estado-salvo-7q " "eco-continua:o eco do terminal continua ligado:-g -echo -a estado-salvo-7q "; do
+  modo="${caso%%:*}"; r="${caso#*:}"; msg="${r%%:*}"; seq="${r#*:}"
+  SAIDA="$(term "$modo" 0 2>&1)"; COD=$?
+  [ $COD = 4 ] && grep -q "PAROU: $msg" <<<"$SAIDA" && ! grep -q '^x ' "$FA" && ! grep -q 'digite a senha' <<<"$SAIDA" \
+    && ! grep -qE '\|[0-9]+$|total:' <<<"$SAIDA" && [ "$(tr '\n' ' ' < "$SL")" = "$seq" ] \
+    && ok "caso 10: stty $modo: para SEM pedir a senha (7-Zip não extrai), e o estado volta quando foi salvo" \
+    || nok "caso 10: stty $modo (código $COD)" "$SAIDA"$'\n'"$(cat "$SL")"
+done
+SAIDA="$(term ok 2 2>&1)"; COD=$?
+[ $COD = 4 ] && grep -q "PAROU: o 7-Zip terminou com código 2" <<<"$SAIDA" && [ "$(tail -n 1 "$SL")" = estado-salvo-7q ] \
+  && ok "caso 10: senha errada (7z com 2) num terminal: para e o estado do terminal volta" || nok "caso 10: falha com terminal (código $COD)" "$SAIDA"$'\n'"$(cat "$SL")"
+: > "$SL"; : > "$FA"
+( CONTAR_TESTE_TERMINAL=1 CONTAR_STTY="$S10" FAKE_STTY_LOG="$SL" FAKE_STTY_MODO=ok CONTAR_7Z="$Z9" FAKE_ARGS="$FA" \
+  FAKE_LISTA=data-supabase-internos.sql FAKE_ARQ="$F" FAKE_COD=0 FAKE_DORME=3 \
+  exec bash "$W" --real "$ZIP9" data-supabase-internos.sql >"$TMP/out10.txt" 2>&1 ) &
+PID=$!; for _ in $(seq 1 50); do grep -q '^x ' "$FA" 2>/dev/null && break; sleep 0.1; done; kill -TERM "$PID" 2>/dev/null; wait "$PID"; COD=$?
+[ $COD = 143 ] && [ "$(tail -n 1 "$SL")" = estado-salvo-7q ] && ! grep -qE '\|[0-9]+$|total:' "$TMP/out10.txt" \
+  && ok "caso 10: TERM durante a leitura: sai com 143, sem contagem, e o estado do terminal volta" \
+  || nok "caso 10: TERM (código $COD)" "$(cat "$SL" "$TMP/out10.txt")"
+SAIDA="$(printf 'x\n' | CONTAR_TESTE_TERMINAL=1 CONTAR_7Z="$Z9" FAKE_ARGS="$FA" FAKE_LISTA=data-supabase-internos.sql FAKE_ARQ="$F" FAKE_COD=0 bash "$W" --real "$ZIP9" data-supabase-internos.sql 2>&1)"; COD=$?
+[ $COD = 4 ] && grep -q "PAROU: não deu para ler o estado do terminal" <<<"$SAIDA" && ! grep -qE '\|[0-9]+$|total:' <<<"$SAIDA" \
+  && ok "caso 10: stty DE VERDADE com a entrada num pipe (caminho do terminal forçado): falha fechada, sem pedir a senha" \
+  || nok "caso 10: stty de verdade sem terminal (código $COD)" "$SAIDA"
+: > "$SL"
+SAIDA="$(CONTAR_STTY="$S10" FAKE_STTY_LOG="$SL" FAKE_STTY_MODO=ok CONTAR_7Z="$Z9" FAKE_ARGS="$FA" FAKE_LISTA=data-supabase-internos.sql FAKE_ARQ="$F" FAKE_COD=0 bash "$W" --real "$ZIP9" data-supabase-internos.sql 2>"$TMP/err10.txt" </dev/null)"; COD=$?
+[ $COD = 0 ] && [ "$SAIDA" = "$ESP" ] && [ ! -s "$SL" ] && ! grep -q 'digite a senha' "$TMP/err10.txt" \
+  && ok "caso 10: sem terminal (entrada que não é tty): nada muda, o stty nem é chamado" || nok "caso 10: sem terminal (código $COD)" "$(cat "$SL" "$TMP/err10.txt")"
+rm -f "$S10" "$SL" "$TMP/err10.txt" "$TMP/out10.txt"; : > "$FA"
+[ -s "$FA.todos" ] && grep -q '^x ' "$FA.todos" && ! grep -qE '(^| )-p' "$FA.todos" && ! grep -nE '(^|[^a-z])-p|PASS|senha=' "$W" | grep -v '^[0-9]*:#' | grep -q . \
+  && ok "caso 9: o 7z nunca recebe -p em nenhuma chamada do caso 9 (a senha é lida pelo próprio 7-Zip)" || nok "caso 9: apareceu -p ou senha" "$(cat "$FA.todos")"
 ! sed -E 's/<[a-z-]+>//g' "$W" | grep -nE '>[^&]' | grep -vE '^[0-9]+:#|>/dev/null|>&2' | grep -q . && ! grep -qE 'tee|mktemp|cp |mv ' "$W" \
   && ok "caso 9: o invólucro não grava arquivo (só >&2 e /dev/null)" || nok "caso 9: o invólucro grava algo" "$(grep -nE '>' "$W")"
 if command -v 7z >/dev/null 2>&1; then
@@ -264,7 +342,18 @@ if command -v 7z >/dev/null 2>&1; then
   [ -f "$R2/pacote-arroba.zip" ] && [ $COD = 4 ] && grep -q "PAROU: o caminho achado no zip tem curinga" <<<"$SAIDA" && ! grep -qE '\|[0-9]+$|total:|@lista' <<<"$SAIDA" \
     && ok "caso 9: 7-Zip de verdade, entrada dentro da pasta @lista: para antes de pedir a senha" \
     || nok "caso 9: 7-Zip de verdade, pasta @lista (código $COD)" "$SAIDA"
-  rm -rf "$R" "$R2"
+  R3="$TMP/r9c"; mkdir -p "$R3/pasta/data-supabase-internos.sql"; printf 'x\n' > "$R3/pasta/data-supabase-internos.sql/x.txt"
+  (cd "$R3/pasta" && 7z a -tzip -psenha-sintetica-9 -mem=AES256 ../so-pasta.zip data-supabase-internos.sql >/dev/null 2>&1)
+  mkdir "$R3/vazio"; : > "$R3/vazio/data-supabase-internos.sql"
+  (cd "$R3/vazio" && 7z a -tzip -psenha-sintetica-9 -mem=AES256 ../vazio.zip data-supabase-internos.sql >/dev/null 2>&1)
+  for z in so-pasta vazio; do
+    SAIDA="$(printf 'senha-sintetica-9\n' | bash "$W" --real "$R3/$z.zip" data-supabase-internos.sql 2>&1)"; COD=$?
+    [ -f "$R3/$z.zip" ] && [ $COD = 4 ] && grep -q "PAROU: o caminho achado no zip não é um arquivo com tamanho maior que zero" <<<"$SAIDA" \
+      && ! grep -qE '\|[0-9]+$|total:' <<<"$SAIDA" \
+      && ok "caso 9: 7-Zip de verdade, entrada que é $z: para antes de pedir a senha, sem contagem" \
+      || nok "caso 9: 7-Zip de verdade, $z (código $COD)" "$SAIDA"
+  done
+  rm -rf "$R" "$R2" "$R3"
 else
   ok "caso 9: 7-Zip de verdade # SKIP sem 7z nesta máquina"
 fi
