@@ -1,11 +1,16 @@
 # GOVERNANCE.md: protocolo de governança (Pizzaria Chefe Paulista)
 
-> **Rascunho** (17/12/2026), a partir da versão do Alfredo, com os ajustes pedidos por ele. Não vale até o merge, que é
-> do Alfredo.
+> **Versão:** v2, 17/12/2026 (rascunho; não vale até o merge, que é do Alfredo).
+> **A cópia do OpenBot deve ser idêntica a esta**, byte a byte. Mudança só por PR neste repositório, com versão e data
+> novas neste cabeçalho.
 
 **Ambiente compartilhado:** Supabase `Chefe Paulista Homologação`.
 **Arquitetura:** uma fonte única de verdade no banco de dados, com duas frentes isoladas em contas GitHub/Vercel
 distintas.
+
+**Isolamento é de credencial e identidade, não silo:** cada frente usa as próprias contas e chaves, e as duas seguem
+vendo o repositório, os PRs, o contrato de dados e o KANBAN. Segredos e registros restritos do cofre ficam fora dessa
+visibilidade.
 
 ---
 
@@ -30,7 +35,7 @@ distintas.
 |---|---|
 | **Alfredo** | Responsável pelo projeto. Decide, dá os OKs e faz todos os merges. |
 | **Claude Code** | Backend, banco, regras de negócio e consolidação no repositório principal. Guardião do contrato de dados (`docs/contrato-dados.md`). |
-| **OpenBot** | Frente visual: laboratório de UI/UX e componentes isolados, em conta GitHub/Vercel própria. |
+| **OpenBot** | Frente visual (é a "equipe Alfa" citada no contrato de dados): laboratório de UI/UX e componentes isolados, em conta GitHub/Vercel própria. |
 | **ChatGPT (GOV-01)** | Auditor externo de segurança e banco, só leitura. O parecer é opinião, não ordem. |
 | **Gemini** | Revisor externo (segunda opinião de código e ideias de design). O parecer é opinião, não ordem. |
 
@@ -67,11 +72,12 @@ Os demais agentes (Codex, GOV-02; DeepSeek) seguem o `CLAUDE.md`.
 
 ---
 
-## 3. Referências visuais
+## 3. Referências visuais e estrutura das telas
 
+### 3.1 Referências
 1. **`Referência Mapa e Rodapé - Seleção/Carrinho`**
-   - **Extrair apenas:** a exibição e o posicionamento do **mapa** (localização fixa da pizzaria via Mapbox) e a **barra
-     inferior fixa**, que é exclusiva das telas de seleção/personalização de produto e do carrinho.
+   - **Extrair apenas:** a exibição e o posicionamento do **mapa** (localização fixa da pizzaria via Mapbox) e o desenho
+     das barras fixas, na distribuição da seção 3.2.
    - **Descartar:** o layout da home e qualquer lógica de taxas ou bairros desta referência.
 2. **`Referência Visual Refinada`**
    - **Extrair apenas:** a direção estética geral (tema claro, espaçamento, tipografia e limpeza visual) para a
@@ -81,9 +87,25 @@ Os demais agentes (Codex, GOV-02; DeepSeek) seguem o `CLAUDE.md`.
    viole as regras de negócio vigentes nem as regras do `CLAUDE.md` (cores do tema, movimento reduzido, comparação no
    `tools\`).
 
-> **PONTO A DECIDIR (Alfredo):** uma **barra fixa na tela de Favoritos** contradiz a regra do item 1 (barra inferior
-> fixa só na seleção/personalização de produto e no carrinho). Ou a regra ganha Favoritos, ou a barra sai de lá. Até a
-> decisão, vale o item 1, e a barra em Favoritos não é implementada.
+### 3.2 Estrutura das telas (decisão do Alfredo, 17/12)
+- **Globais, em todas as telas, inclusive Favoritos:**
+  - barra superior: ícone da loja, botão do WhatsApp e status aberto/fechado;
+  - barra de navegação inferior;
+  - pílula vermelha do carrinho.
+- **Exclusiva do cardápio:** a barra de categorias.
+
+**A CONFIRMAR** (complementos; valem como proposta até a confirmação do Alfredo):
+1. A pílula do carrinho só aparece com item no carrinho e some no checkout, no pagamento e na confirmação.
+2. O conteúdo de cada tela reserva espaço para as barras fixas (nada fica escondido atrás delas).
+3. O status aberto/fechado vem dos horários do banco, no fuso `America/Sao_Paulo`, e o número do WhatsApp vem do
+   banco; nenhum dos dois fica escrito no código do repositório público.
+
+**A DECIDIR:** o comportamento das telas com a loja fechada.
+
+### 3.3 Favoritos, pedido e conta (decisão do Alfredo, 17/12)
+- Os favoritos ficam **no próprio aparelho** do cliente.
+- O pedido é feito **sem login**.
+- Conta de cliente só **depois** que o fluxo principal estiver validado e rodando.
 
 ---
 
@@ -127,8 +149,8 @@ Sem chave, URL de projeto, token nem dado real de cliente no pedido.
 
 ### Dados de teste
 - **Só dados fictícios:** nenhum dado real de cliente ou pedido, nem cópia da produção.
-- **Identificáveis:** todo registro de teste leva um marcador combinado no texto (por exemplo, o prefixo `TESTE-`) e
-  dados claramente falsos (e-mail `@exemplo.invalid`, telefone de mentira).
+- **Identificáveis:** todo registro de teste leva o prefixo `TESTE-` no texto e dados claramente falsos: e-mail
+  `@exemplo.invalid` e telefone fictício com DDD `00`.
 - **Só por script aprovado:** dado de teste entra e sai por script versionado no repositório, que apaga o que criou e só
   o que criou, aplicado conforme a seção 0. Nunca à mão.
 - **Registros estruturais** (loja, cardápio, bairros, horários, cupons) não são criados, alterados nem apagados para
