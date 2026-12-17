@@ -20,19 +20,20 @@ Em caso de conflito entre este arquivo e o código de `src/lib`, **vale o códig
 
 ## 1. Acesso
 
+Comportamento do app atual (`src/lib/cardapioSupabase.ts` e `src/lib/dados.ts`), conferido em 17/12:
+
 | Item | Regra |
 |---|---|
-| API | PostgREST: `${SUPABASE_URL}/rest/v1/<tabela>` |
-| Chave | **só a publishable** (`sb_publishable_…`), no header `apikey`. Sem `Authorization: Bearer` com ela. |
-| Proibido no front | `service_role`, chave secreta, URL ou chave da produção |
-| Operações do visitante (`anon`) | **só `SELECT`** nas 8 tabelas (e na view `vw_bairros_web`). Nenhuma escrita. |
-| Loja | `LOJA_ID = 00000000-0000-0000-0000-000000000001` (`uuid`) |
-| Filtro | toda consulta filtra `loja_id=eq.<LOJA_ID>` |
+| API | PostgREST: `${SUPABASE_URL}/rest/v1/<tabela>`, só `GET` |
+| Onde lê | no servidor do app (Next.js), com cache de até 60 s; se o banco falhar ou vier vazio, o app usa o cardápio salvo no projeto |
+| Chave | **só a chave pública** (publishable/anon), enviada no header `apikey` e também no `Authorization`; nenhuma outra chave |
+| Proibido no front | chave de serviço, chave secreta, URL de conexão direta ao banco, URL ou chave da produção |
+| Operações do visitante (`anon`) | **só leitura**. Nenhuma escrita. |
+| Loja | hoje há uma loja só (`LOJA_ID = 00000000-0000-0000-0000-000000000001`, `uuid`); as consultas do app não filtram por loja. Com uma segunda loja, o filtro por `loja_id` passa a ser obrigatório em toda consulta |
 | Ordenação | toda lista ordena por `posicao.asc` (horários: `dia.asc,posicao.asc`) |
 | Limite | PostgREST devolve até 1000 linhas por padrão; hoje a maior tabela (`opcoes`) tem menos de 300 |
 
-A URL e a chave publishable vêm da configuração do front (variável de ambiente ou `window.CONFIG`), nunca escritas no
-código ou no repositório.
+A URL e a chave pública vêm da configuração do app (variável de ambiente), nunca escritas no código ou no repositório.
 
 ## 2. RLS e o que o OpenBot pode usar (estado da homologação em 15/12)
 
@@ -307,27 +308,36 @@ Fonte: `src/lib/hours.ts` (`statusLoja`).
 
 ## 8. Consultas de leitura
 
-`L = 00000000-0000-0000-0000-000000000001`. Todas por `GET`, com o header `apikey`.
+As consultas que o app faz hoje, todas por `GET`, com a chave pública (seção 1):
 
 ```text
 loja        loja?select=nome,tagline,endereco,telefone,whatsapp,instagram,logo_id,atende_salao,atende_retirada,
               atende_delivery,cidades,pedido_minimo,taxa_servico,entrega_min,entrega_max,retirada_min,retirada_max,fuso
-            &loja_id=eq.L&limit=1
-cardapio    categorias?select=id,posicao,titulo,blurb,
+cardapio    categorias?select=id,ordem,posicao,titulo,blurb,
               produtos(id,posicao,titulo,descricao,preco_base,preco_a_partir,arte,imagem_id,imagem_id_nova,sem_fundo,esgotado,tag,
                 grupos_opcoes(id,posicao,titulo,minimo,maximo,modelo_preco,fracionado,
-                  opcoes(id,grupo_id,posicao,titulo,descricao,preco,esgotado,imagem_id,imagem_id_nova,sem_fundo)))
-            &loja_id=eq.L&order=posicao.asc&produtos.order=posicao.asc
+                  opcoes(id,posicao,titulo,descricao,preco,esgotado,imagem_id,imagem_id_nova,sem_fundo)))
+            &order=posicao.asc&produtos.order=posicao.asc
             &produtos.grupos_opcoes.order=posicao.asc&produtos.grupos_opcoes.opcoes.order=posicao.asc
-bairros     bairros?select=id,posicao,cidade,nome,taxa,ativo&loja_id=eq.L&ativo=eq.true&order=posicao.asc
-horarios    horarios?select=dia,posicao,inicio,fim&loja_id=eq.L&order=dia.asc,posicao.asc
+bairros     bairros?select=id,posicao,cidade,nome,taxa,ativo&order=posicao.asc
+horarios    horarios?select=dia,posicao,inicio,fim&order=dia.asc,posicao.asc
 ```
 
-Peça sempre a lista explícita de campos (nunca `select=*`). Cupons não têm consulta pronta neste contrato: o destino é a
-validação no servidor (SEG-02 e ARQ-07, seção 9).
+- Peça sempre a lista explícita de campos (nunca `select=*`).
+- **Bairros:** a consulta traz ativos e inativos; o app mostra só os ativos.
+- **Cupons:** comportamento atual mantido sem alteração até a SEG-02 (o app lê a lista de cupons e a validação acontece
+  no navegador). Não é um recurso para o OpenBot usar (seção 2); o destino é a validação no servidor (seção 9).
+- Quando houver uma segunda loja, cada consulta ganha `&loja_id=eq.<LOJA_ID>` (no embed, também nos níveis internos).
 
-No embed, o filtro `loja_id` vale só para `categorias`; as tabelas filhas vêm pela FK. Com uma segunda loja, acrescente
-`&produtos.loja_id=eq.L` e o equivalente nos níveis internos.
+## 8a. Painel administrativo
+
+Comportamento do painel do app (`/admin`), só com usuário **administrador autenticado**:
+
+- Entrada por e-mail e senha no Supabase Auth; sem sessão, ou sem papel de administrador conferido no banco, o painel não
+  abre.
+- Leituras com a sessão do administrador: dados da loja, horários, categorias, produtos, bairros e cupons.
+- Alterações só pelo painel, com administrador, por rotina do banco que confere o papel; nunca pela chave pública.
+- Nada do painel é usado pelo front público nem pelo OpenBot sem uma versão nova deste contrato.
 
 ## 9. Fora deste contrato (ainda não existe na homologação)
 
@@ -336,6 +346,8 @@ No embed, o filtro `loja_id` vale só para `categorias`; as tabelas filhas vêm 
 - "Cupom de uso único por aparelho": estado atual, regra só do front, sem garantia no servidor; correção prevista,
   limite de uso no servidor (card ADM-CUPONS), depois do modelo de pedidos.
 - Feedback e relatos de erro não passam pelo banco (AGENTS.md §7.5 do `test.referencia`).
+- Fluxo de checkout de pagamento, com o gateway definido em ADR: ainda não existe no backend. O front não chama gateway
+  de pagamento direto.
 
 Quando qualquer um destes entrar, este arquivo ganha uma nova versão.
 
