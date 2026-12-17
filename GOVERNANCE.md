@@ -1,8 +1,8 @@
 # GOVERNANCE.md: protocolo de governança (Pizzaria Chefe Paulista)
 
 > **Versão:** v3, 17/12/2026 (rascunho; não vale até o merge, que é do Alfredo).
-> **A cópia do OpenBot deve ser idêntica a esta**, byte a byte. Mudança só por PR neste repositório, com versão e data
-> novas neste cabeçalho.
+> **A cópia do OpenBot deve ser idêntica a esta**, byte a byte, conferida por SHA-256 contra a versão da `main` depois
+> do merge. Mudança só por PR neste repositório, com versão e data novas neste cabeçalho.
 
 **Ambiente compartilhado:** Supabase `Chefe Paulista Homologação`.
 **Arquitetura:** uma fonte única de verdade no banco de dados, com duas frentes isoladas em contas GitHub/Vercel
@@ -26,6 +26,9 @@ visibilidade.
 3. **Merge na `main` é só do Alfredo** (regra 10 do `CLAUDE.md`).
 4. **Nenhuma alteração direta no banco** fora de PR revisado e do wrapper com a trava do ref (ADR-064): nem SQL Editor,
    nem `psql` à mão, nem painel de tabelas, nem "só para testar". Diagnóstico é só leitura.
+5. **Parecer do GOV-01 por head:** antes de qualquer merge, o ChatGPT dá parecer sobre o head exato do PR. Commit novo
+   no PR pede parecer novo.
+6. **Nenhum agente lê, imprime ou cola arquivos `.env*`** (nem trechos, nem valores), em nenhuma das frentes.
 
 ---
 
@@ -47,19 +50,37 @@ Os demais agentes (Codex, GOV-02; DeepSeek) seguem o `CLAUDE.md`.
 - **Prepara, em PR**, tudo o que muda a fundação. A aplicação segue a seção 0.
   - Tabelas, colunas, índices e migrations no Supabase.
   - Políticas de RLS, Auth e triggers.
-  - Regras de negócio: cardápio real, lista completa de bairros e taxas de entrega, fluxo de checkout InfinitePay.
+  - Regras de negócio: cardápio real, lista completa de bairros e taxas de entrega, fluxo de checkout de pagamento,
+    com o gateway definido em ADR.
 - Consolida no repositório principal os componentes de UI aprovados, por card e em branch própria.
 - Mantém `docs/contrato-dados.md` em dia no mesmo PR de qualquer mudança de schema, RLS ou regra (regra 12).
 
 ### OpenBot e seus agentes, incluindo o Alfa (frente visual)
 - Constrói e refina telas, layout, espaçamento e tipografia seguindo as referências aprovadas (seção 3).
 - Lê o Supabase **só pela chave anon (publishable)**, dentro do que a seção 2 permite.
+- **A autonomia do Alfa** (commits, branches e deploys) vale **só no repositório e na Vercel do próprio OpenBot**. Fora
+  deles, nenhum agente do OpenBot escreve, publica nem faz deploy.
 - **Não pode:**
   - criar, alterar ou executar migrations ou SQL de schema;
   - alterar políticas de RLS ou regras de autenticação;
-  - ter chave de serviço (`service_role`) ou chave secreta no ambiente dele;
-  - alterar o cálculo de frete por bairro ou o fluxo de checkout InfinitePay;
+  - ter no ambiente dele (arquivos, variáveis ou pastas acessíveis aos agentes) **URL de conexão direta ao banco, chave
+    de serviço (`service_role`) ou outra chave secreta do banco, nem token de pagamento de produção**;
+  - alterar o cálculo de frete por bairro ou o fluxo de checkout de pagamento (gateway definido em ADR);
   - gravar, sobrescrever ou apagar registros no banco de homologação.
+- **O `AGENTS.md` do OpenBot** cita este arquivo e a seção 0, e não a contradiz. Em conflito, vale este arquivo, e o
+  `AGENTS.md` é corrigido.
+
+#### Inventário dos agentes do OpenBot
+
+Mantido pelo Alfa: agente novo, ou mudança de ferramenta ou permissão, entra aqui por PR antes de ser usado.
+
+| Agente | Função | Pode (só no repositório e na Vercel do OpenBot) | Não pode |
+|---|---|---|---|
+| Alfa (orquestrador) | Coordena os demais agentes, consolida as entregas e abre os relatórios técnicos | shell, git (commit, branch, push) e deploy de preview | merge ou push no repositório principal; banco fora da seção 2 |
+| Integração de Dados | Camada de leitura do cardápio e do painel | shell e git | escrita no banco; leituras fora do contrato de dados |
+| Guardião da Interface | Telas do cardápio e do painel | shell e git | mudar regra de negócio ou o fluxo de pagamento |
+| Preview e Entrega | Dependências, previews e testes de fumaça | shell, git e deploy de preview | ler ou imprimir `.env*`; promover para produção |
+| Design Artista | Consultoria visual e mockups | só leitura e relatórios | editar código |
 
 ---
 
@@ -78,7 +99,7 @@ Os demais agentes (Codex, GOV-02; DeepSeek) seguem o `CLAUDE.md`.
 
 ### 3.1 Referências
 1. **`Referência Mapa e Rodapé - Seleção/Carrinho`**
-   - **Extrair apenas:** a exibição e o posicionamento do **mapa** (localização fixa da pizzaria via Mapbox) e o desenho
+   - **Extrair apenas:** a exibição e o posicionamento do **mapa** (localização fixa da pizzaria; provedor de mapa: a decidir) e o desenho
      das barras fixas, na distribuição da seção 3.2.
    - **Descartar:** o layout da home e qualquer lógica de taxas ou bairros desta referência.
 2. **`Referência Visual Refinada`**
