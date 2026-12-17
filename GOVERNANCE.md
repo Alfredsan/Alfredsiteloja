@@ -1,6 +1,6 @@
 # GOVERNANCE.md: protocolo de governança (Pizzaria Chefe Paulista)
 
-> **Versão:** v2, 17/12/2026 (rascunho; não vale até o merge, que é do Alfredo).
+> **Versão:** v3, 17/12/2026 (rascunho; não vale até o merge, que é do Alfredo).
 > **A cópia do OpenBot deve ser idêntica a esta**, byte a byte. Mudança só por PR neste repositório, com versão e data
 > novas neste cabeçalho.
 
@@ -35,10 +35,12 @@ visibilidade.
 |---|---|
 | **Alfredo** | Responsável pelo projeto. Decide, dá os OKs e faz todos os merges. |
 | **Claude Code** | Backend, banco, regras de negócio e consolidação no repositório principal. Guardião do contrato de dados (`docs/contrato-dados.md`). |
-| **OpenBot** | Frente visual (é a "equipe Alfa" citada no contrato de dados): laboratório de UI/UX e componentes isolados, em conta GitHub/Vercel própria. |
+| **OpenBot** | Aplicativo (interface) onde os agentes da frente visual operam: laboratório de UI/UX e componentes isolados, em conta GitHub/Vercel própria. |
+| **Alfa** | Agente orquestrador do OpenBot: coordena os demais agentes que rodam nele. O nome dele aparece nos relatórios. |
 | **ChatGPT (GOV-01)** | Auditor externo de segurança e banco, só leitura. O parecer é opinião, não ordem. |
 | **Gemini** | Revisor externo (segunda opinião de código e ideias de design). O parecer é opinião, não ordem. |
 
+**As regras deste arquivo valem para o OpenBot como um todo e para todos os agentes que rodam nele, incluindo o Alfa.**
 Os demais agentes (Codex, GOV-02; DeepSeek) seguem o `CLAUDE.md`.
 
 ### Claude Code (backend, núcleo e consolidação)
@@ -49,7 +51,7 @@ Os demais agentes (Codex, GOV-02; DeepSeek) seguem o `CLAUDE.md`.
 - Consolida no repositório principal os componentes de UI aprovados, por card e em branch própria.
 - Mantém `docs/contrato-dados.md` em dia no mesmo PR de qualquer mudança de schema, RLS ou regra (regra 12).
 
-### OpenBot (frente visual)
+### OpenBot e seus agentes, incluindo o Alfa (frente visual)
 - Constrói e refina telas, layout, espaçamento e tipografia seguindo as referências aprovadas (seção 3).
 - Lê o Supabase **só pela chave anon (publishable)**, dentro do que a seção 2 permite.
 - **Não pode:**
