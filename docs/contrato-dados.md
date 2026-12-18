@@ -8,13 +8,18 @@
 
 | Campo | Valor |
 |---|---|
-| Versão | 1 (15/12/2026) |
-| Ambiente descrito | Supabase de **homologação**, esquema `public` (8 tabelas). A produção não é descrita aqui. |
+| Versão | 1.1 (18/12/2026) |
+| Ambiente descrito | **Retrato da homologação conferido em 15/12, sujeito à reconciliação da deriva detectada depois** (card DRIFT-HOM-01): Supabase de homologação, esquema `public` (8 tabelas). A produção não é descrita aqui. |
 | Conferido contra | catálogo do banco (`information_schema`, `pg_constraint`, `pg_policies`), em transação só leitura, em 15/12 |
 | Regras de negócio | `src/lib/pricing.ts`, `src/lib/checkout.ts`, `src/lib/hours.ts`, `src/lib/menu.ts` (seguem a v5, ADR-038) |
 | Leitura do app | `src/lib/cardapioSupabase.ts` |
 
 Em caso de conflito entre este arquivo e o código de `src/lib`, **vale o código**, e este arquivo é corrigido.
+
+> **Retrato de 15/12.** O que este arquivo diz sobre a homologação (tabelas, RLS, o que existe e o que não existe) vale
+> para a conferência de 15/12. Depois dela foi detectada deriva na homologação (migrations aplicadas fora da `main`,
+> 17/12). Objetos que apareceram depois não fazem parte deste contrato até a reconciliação (DRIFT-HOM-01) e um PR na
+> `main` com versão nova deste arquivo.
 
 ---
 
@@ -339,7 +344,11 @@ Comportamento do painel do app (`/admin`), só com usuário **administrador aute
 - Alterações só pelo painel, com administrador, por rotina do banco que confere o papel; nunca pela chave pública.
 - Nada do painel é usado pelo front público nem pelo OpenBot sem uma versão nova deste contrato.
 
-## 9. Fora deste contrato (ainda não existe na homologação)
+## 9. Fora deste contrato (ausente do retrato de 15/12)
+
+Esta seção se limita ao retrato de 15/12: lista o que não existia na homologação naquela conferência. Não afirma nada
+sobre o estado atual da homologação, que tem deriva posterior a reconciliar (DRIFT-HOM-01); objeto que exista lá hoje
+sem estar na `main` continua fora deste contrato.
 
 - Cálculo do preço no servidor (`fn_cotar_pedido_web`, card ARQ-07). Hoje o preço é calculado só no front.
 - Validação de cupom no servidor (destino da SEG-02). Hoje o cupom é validado no front.
@@ -356,3 +365,4 @@ Quando qualquer um destes entrar, este arquivo ganha uma nova versão.
 | Versão | Data | Mudança |
 |---|---|---|
 | 1 | 15/12/2026 | Primeira versão: schema da homologação conferido no catálogo, regras de `src/lib`, RLS de hoje, SEG-02 e SEG-04 como correções previstas; consultas com lista explícita de campos e sem consulta pronta de cupons. |
+| 1.1 | 18/12/2026 | Parecer GOV-01 de 18/12: o arquivo se identifica como retrato da homologação conferido em 15/12, sujeito à reconciliação da deriva detectada depois (DRIFT-HOM-01); §9 delimitada a esse retrato. Sem mudança de schema, RLS ou regra. |
