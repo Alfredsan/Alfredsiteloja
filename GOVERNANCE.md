@@ -18,21 +18,34 @@ visibilidade.
 
 1. Este arquivo **não revoga** o `CLAUDE.md`, os ADRs nem as regras permanentes do projeto. Em caso de conflito, valem
    eles, e este arquivo é corrigido.
-2. **Nada é aplicado na homologação ou na produção** sem, juntos:
-   - OK expresso do Alfredo, dado para aquela aplicação;
-   - migration (ou script de correção) versionada no repositório **e já na `main`, por PR mergeado**;
-   - CI verde no SHA exato que será aplicado;
-   - parecer do ChatGPT (GOV-01).
-3. **Migration e SQL, em qualquer banco (homologação, produção ou outro projeto), só pelo Claude Code**, a partir da
-   `main`, depois do PR mergeado e do parecer GOV-01, pelo wrapper com a trava do ref. **Nenhum outro agente** executa
-   SQL, abre conexão direta com banco nem guarda credencial de banco (URL de conexão, senha ou chave de serviço), em
-   arquivo, variável ou pasta acessível a ele.
-   - **Exceção**, só quando o Claude Code estiver indisponível: OK **escrito** do Alfredo, com **escopo** (o que pode
-     mudar, em qual banco) e **prazo**, registrado em ADR **antes** da mudança. O que passar do escopo ou do prazo é
-     deriva (ADR-064). A mudança feita pela exceção entra depois por PR, com parecer GOV-01.
+2. **Nada é aplicado na homologação ou na produção** sem, juntos, os requisitos abaixo (R1 a R5):
+   - **R1** OK expresso do Alfredo, dado para aquela aplicação;
+   - **R2** migration (ou script de correção) versionada no repositório **e já na `main`, por PR mergeado**;
+   - **R3** CI verde no SHA exato que será aplicado;
+   - **R4** parecer do ChatGPT (GOV-01);
+   - **R5** aplicação pelo Claude Code, pelo wrapper com a trava do ref.
+   O único afastamento é a exceção temporária do item 3, e só nos requisitos que ela disser expressamente que dispensa.
+3. **SQL e migration, em três situações distintas:**
+   - **(a) Banco local descartável, com dados sintéticos:** permitido a **qualquer agente**. Banco criado e apagado na
+     própria máquina (por exemplo, Postgres em Docker sem porta publicada), sem backup, dump ou dado real, sem rede para
+     banco remoto e sem credencial de banco remoto. Serve para testar migration, pgTAP e consulta antes do PR.
+   - **(b) Diagnóstico somente leitura em banco remoto** (homologação, produção ou outro projeto): **só o Claude Code**,
+     com OK do Alfredo para aquela leitura, credencial fornecida por ele numa variável da sessão (nunca em arquivo) e
+     sessão com `default_transaction_read_only=on`. Não escreve nada, nem tabela temporária.
+   - **(c) Aplicação em banco remoto** (migration, script de correção ou qualquer escrita): **só o Claude Code**, com
+     os requisitos R1 a R5 do item 2. **Nenhum outro agente** executa SQL em banco remoto, abre conexão direta com ele
+     nem guarda credencial de banco remoto (URL de conexão, senha ou chave de serviço), em arquivo, variável ou pasta
+     acessível a ele.
+   - **Exceção temporária**, só quando o Claude Code estiver indisponível: OK **escrito** do Alfredo, registrado em ADR
+     **antes** da mudança, com **escopo** (o que pode mudar, em qual banco), **prazo**, **qual agente** executa e
+     **quais requisitos do item 2 ele dispensa, nomeados um a um** (por exemplo: "dispensa R2, R3 e R5"). Requisito não
+     nomeado continua valendo; R1 nunca é dispensado. O que passar do escopo, do prazo ou dos requisitos dispensados é
+     deriva (ADR-064). A mudança feita pela exceção entra depois por PR, com CI e parecer GOV-01.
 4. **Merge na `main` é só do Alfredo** (regra 10 do `CLAUDE.md`).
-5. **Nenhuma alteração direta no banco** fora de PR revisado e do wrapper com a trava do ref (ADR-064): nem SQL Editor,
-   nem `psql` à mão, nem painel de tabelas, nem "só para testar". Diagnóstico é só leitura.
+5. **Nenhuma alteração direta no banco remoto** fora de PR revisado e do wrapper com a trava do ref (ADR-064): nem SQL
+   Editor, nem `psql` à mão, nem painel de tabelas, nem "só para testar". Diagnóstico é só leitura (item 3b). O único
+   afastamento é a exceção temporária do item 3, nos requisitos que ela dispensar expressamente. O banco local
+   descartável do item 3a não é "banco" para esta regra.
 6. **Parecer do GOV-01 por head:** antes de qualquer merge, o ChatGPT dá parecer sobre o head exato do PR. Commit novo
    no PR pede parecer novo.
 7. **Nenhum agente lê, imprime ou cola arquivos `.env*`** (nem trechos, nem valores), em nenhuma das frentes.
@@ -72,7 +85,8 @@ Os demais agentes (Codex, GOV-02; DeepSeek) seguem o `CLAUDE.md`.
 - **O app do GitHub do OpenBot** tem permissão **só no repositório do OpenBot** ("Only select repositories"). Não tem
   acesso ao repositório principal; mudança nessa permissão só pelo Alfredo, registrada em ADR.
 - **Não pode:**
-  - criar, alterar ou executar migrations ou SQL de schema;
+  - criar ou alterar migrations, ou executar migration ou SQL em banco remoto (o banco local descartável do §0, item
+    3a, é permitido);
   - alterar políticas de RLS ou regras de autenticação;
   - ter no ambiente dele (arquivos, variáveis ou pastas acessíveis aos agentes) **URL de conexão direta ao banco, chave
     de serviço (`service_role`) ou outra chave secreta do banco, nem token de pagamento de produção**;
@@ -147,11 +161,19 @@ Mantido pelo Alfa: agente novo, ou mudança de ferramenta ou permissão, entra a
 
 ### Travas técnicas (o sistema impede)
 - A **chave de serviço não existe no ambiente do front**: o front só tem a chave publishable.
-- **RLS habilitada e fechada:** o papel anon só tem leitura; escrita exige usuário autenticado e administrador.
 - A **conta do front não tem escrita no repositório principal**: ela não faz push nem merge ali.
 
+### Condições técnicas a comprovar (não declaradas verificadas na homologação)
+Valem como requisito; só contam como cumpridas com prova registrada (pgTAP no banco local descartável e leitura
+somente leitura do banco remoto, item 3b), feita depois da reconciliação da deriva da homologação (card DRIFT-HOM-01).
+- **RLS habilitada e fechada:** o papel anon só tem as leituras da seção 2; escrita exige usuário autenticado e
+  administrador.
+- **Privilégios efetivos:** anon e authenticated sem escrita fora do previsto, inclusive por herança de papéis e por
+  função com privilégio do dono; execução de função revogada de `public` quando a função não for para a API.
+
 ### Combinados (dependem de disciplina; o descumprimento é parada segura)
-- Não executar SQL nem migration, nem pedir a quem tem acesso que execute "só para testar".
+- Não executar SQL nem migration em banco remoto, nem pedir a quem tem acesso que execute "só para testar" (o banco
+  local descartável do §0, item 3a, é permitido).
 - Seguir as referências da seção 3 e o contrato de dados.
 - Usar só as leituras e funções da seção 2.
 - Regras de dados de teste e janelas (seção 6).
