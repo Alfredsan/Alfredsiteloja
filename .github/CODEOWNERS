@@ -19,3 +19,9 @@
 /.github/ci-leve.txt                              @Alfredsan
 /scripts/ci/                                      @Alfredsan
 /.github/ci-leve-revisao.md                       @Alfredsan
+# DRIFT-HOM-01 (18/12): comparação de esquema somente leitura com a homologação (guarda, máscara e testes).
+/scripts/banco-local/comparar-esquema-onda.sh     @Alfredsan
+/scripts/banco-local/esquema-catalogo.sql         @Alfredsan
+/scripts/banco-local/comparar-esquema.py          @Alfredsan
+/scripts/banco-local/comparar-migrations.py       @Alfredsan
+/scripts/banco-local/testar-comparar-esquema.sh   @Alfredsan
