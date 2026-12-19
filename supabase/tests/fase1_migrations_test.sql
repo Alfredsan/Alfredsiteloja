@@ -54,7 +54,7 @@ select has_view('catalogo', 'vw_saldo_estoque', 'saldo = soma dos movimentos (vi
 -- ---------------------------------------------------------------------------------------------------------------------
 -- C. public de hoje: intacto para o site, com loja_id acrescentado (ARQ-02)
 -- ---------------------------------------------------------------------------------------------------------------------
-select is((select count(*)::int from pg_policies where schemaname = 'public'), 33, 'public continua com as 33 políticas');
+select is((select count(*)::int from pg_policies where schemaname = 'public'), 34, 'public com as 34 políticas (33 + 1 da SEG-02)');
 select is((select count(*)::int from information_schema.columns
             where table_schema = 'public' and column_name = 'loja_id' and is_nullable = 'YES'
               and table_name in ('loja', 'horarios', 'categorias', 'produtos', 'grupos_opcoes', 'opcoes', 'bairros', 'cupons')), 8,
