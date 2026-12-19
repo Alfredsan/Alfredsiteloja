@@ -1,6 +1,7 @@
 # GOVERNANCE.md: protocolo de governança (Pizzaria Chefe Paulista)
 
-> **Versão:** v3, 17/12/2026 (rascunho; não vale até o merge, que é do Alfredo).
+> **Versão:** v3.1, 19/12/2026 (em vigor desde 19/12/2026, merge do PR #110; a v3.1 só corrige este cabeçalho, sem mudar
+> regra).
 > **A cópia do OpenBot deve ser idêntica a esta**, byte a byte, conferida por SHA-256 contra a versão da `main` depois
 > do merge. Mudança só por PR neste repositório, com versão e data novas neste cabeçalho.
 
