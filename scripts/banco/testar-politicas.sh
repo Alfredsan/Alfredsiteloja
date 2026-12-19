@@ -46,8 +46,16 @@ create schema auth; create table auth.users (id uuid primary key);
 create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;
 create schema extensions;
 SQL
+# A 20261215090001 termina conferindo a loja matriz, que só existe na carga: linha sintética antes, apagada depois.
+loja_onda() { # $1 = antes|depois, $2 = migration, resto = opções do psql
+  local q="insert into catalogo.lojas (codigo, nome, taxa_servico) values ('CP-MATRIZ', 'Loja sintética da 20261215090001', 0.99)"; [ "$1" = depois ] && q="delete from catalogo.lojas where codigo = 'CP-MATRIZ' and nome = 'Loja sintética da 20261215090001'"
+  [[ "$2" == 20261215090001_* ]] || return 0
+  shift 2; sql "$@" -c "$q" >/dev/null || { echo "Bail out! loja sintética da 20261215090001"; exit 1; }
+}
 for m in $(ls supabase/migrations/ | grep -E '^[0-9]{14}_.+\.sql$' | sort); do
+  loja_onda antes "$m"
   sql -1 -f "/repo/supabase/migrations/$m" >/dev/null 2>"$TMP/mig.err" || { echo "Bail out! migration $m: $(tail -2 "$TMP/mig.err")"; exit 1; }
+  loja_onda depois "$m"
 done
 # Banco "pre": as mesmas migrations SEM a SEG-02 (o estado da homologação e da produção antes de aplicá-la).
 docker exec "$NOME" createdb -U postgres pre || { echo "Bail out! createdb pre"; exit 1; }
@@ -58,7 +66,9 @@ create schema extensions;
 SQL
 for m in $(ls supabase/migrations/ | grep -E '^[0-9]{14}_.+\.sql$' | sort); do
   [ "$m" = "$SEG02" ] && continue
+  loja_onda antes "$m" -d pre
   sql -d pre -1 -f "/repo/supabase/migrations/$m" >/dev/null 2>"$TMP/mig.err" || { echo "Bail out! migration $m (pre): $(tail -2 "$TMP/mig.err")"; exit 1; }
+  loja_onda depois "$m" -d pre
 done
 
 # ---- inventário e referência ------------------------------------------------------------------------------------------
