@@ -33,8 +33,8 @@ select ok(not has_column_privilege('vw_bairros_web_dono', 'catalogo.bairros', 'c
 -- ---------------------------------------------------------------------------------------------------------------------
 select is((select count(*)::int from pg_class c where c.relnamespace = 'catalogo'::regnamespace and c.relkind = 'r' and not c.relrowsecurity), 0,
           'toda tabela do catalogo tem RLS ligada');
-select is((select count(*)::int from pg_class c where c.relnamespace = 'catalogo'::regnamespace and c.relkind = 'r'), 24,
-          'catalogo tem 24 tabelas (15 do contrato + 9 complementares)');
+select is((select count(*)::int from pg_class c where c.relnamespace = 'catalogo'::regnamespace and c.relkind = 'r'), 28,
+          'catalogo tem 28 tabelas (15 do contrato + 9 complementares + 4 da Etapa B)');
 select ok(not has_schema_privilege('anon', 'catalogo', 'USAGE'), 'anon sem USAGE em catalogo');
 select is((select count(*)::int from pg_class c where c.relnamespace = 'catalogo'::regnamespace and c.relkind in ('r', 'v')
             and (has_table_privilege('anon', c.oid, 'SELECT') or has_table_privilege('anon', c.oid, 'INSERT')
@@ -54,7 +54,7 @@ select has_view('catalogo', 'vw_saldo_estoque', 'saldo = soma dos movimentos (vi
 -- ---------------------------------------------------------------------------------------------------------------------
 -- C. public de hoje: intacto para o site, com loja_id acrescentado (ARQ-02)
 -- ---------------------------------------------------------------------------------------------------------------------
-select is((select count(*)::int from pg_policies where schemaname = 'public'), 33, 'public continua com as 33 políticas');
+select is((select count(*)::int from pg_policies where schemaname = 'public'), 34, 'public com as 34 políticas (33 + 1 da SEG-02)');
 select is((select count(*)::int from information_schema.columns
             where table_schema = 'public' and column_name = 'loja_id' and is_nullable = 'YES'
               and table_name in ('loja', 'horarios', 'categorias', 'produtos', 'grupos_opcoes', 'opcoes', 'bairros', 'cupons')), 8,
