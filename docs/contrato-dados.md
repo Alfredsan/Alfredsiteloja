@@ -354,8 +354,10 @@ escrita nova fica disponível pela chave pública nem com a sessão de administr
 `registrar_tentativa_pagamento`, `registrar_evento_pagamento`, `atualizar_status_pagamento` e
 `ler_pedido_por_external_reference`.
 
-- A `20261216000001` repete o conteúdo da `20261215234239`: aplicada depois dela, não muda nada. A `20261216000002` não
-  cria nem altera objeto.
+- **Duplicidade intencional:** a `20261216000001` repete o SQL da `20261215234239`, byte a byte. As duas ficam porque as duas
+  estão no histórico do banco; aplicada depois dela, não muda nenhuma função.
+- **Limitação da `20261216000002`:** não cria nem altera objeto, e passa mesmo se faltar alguma das 5 funções do `catalogo`.
+  Não vale como prova de que a sequência está completa; a prova é o teste `supabase/tests/onda_pontes_acl_test.sql`.
 - **Só o `service_role` executa.** `anon` e `authenticated` (inclusive o administrador) recebem erro de permissão; nenhuma é
   recurso do OpenBot.
 
@@ -381,4 +383,4 @@ Quando qualquer um destes entrar, este arquivo ganha uma nova versão.
 |---|---|---|
 | 1 | 15/12/2026 | Primeira versão: schema da homologação conferido no catálogo, regras de `src/lib`, RLS de hoje, SEG-02 e SEG-04 como correções previstas; consultas com lista explícita de campos e sem consulta pronta de cupons. |
 | 1.1 | 18/12/2026 | Parecer GOV-01 de 18/12: o arquivo se identifica como retrato da homologação conferido em 15/12, sujeito à reconciliação da deriva detectada depois (DRIFT-HOM-01); §9 delimitada a esse retrato. Sem mudança de schema, RLS ou regra. |
-| 1.4 | 19/12/2026 | PR da `20261216000001` e da `20261216000002`: seção 8b registra que a primeira repete a `20261215234239` e que a segunda não muda objeto. Nenhum recurso novo para o front, o painel ou o OpenBot. |
+| 1.4 | 19/12/2026 | PR da `20261216000001` e da `20261216000002`: seção 8b registra que a primeira repete a `20261215234239` de propósito e que a segunda não muda objeto nem prova que as funções existem. Nenhum recurso novo para o front, o painel ou o OpenBot. |
