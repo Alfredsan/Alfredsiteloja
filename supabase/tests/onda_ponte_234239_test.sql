@@ -2,6 +2,7 @@
 -- pgTAP da 20261215234239_arq07_rpc_ponte_public (SQL registrado na homologação). DRIFT-HOM-01, PR 2.
 -- Comportamento: o pagamento propaga para o pedido, e as pontes do public delegam para o catalogo. Os privilégios e o
 -- search_path das pontes ficam no teste do PR 3 (onda_pontes_acl_test.sql).
+-- Duplicidade intencional: a 20261216000001 (PR 3) tem o mesmo SQL, byte a byte; as duas estão no histórico do banco.
 -- Precisa da 20261215090001 (PR 1). Só em Postgres local descartável (scripts/banco-local/testar-onda.sh, do PR 1).
 -- Dados SINTÉTICOS (loja TESTE-PONTE). Termina em ROLLBACK.
 -- =====================================================================================================================

@@ -357,6 +357,8 @@ escrita nova fica disponível pela chave pública nem com a sessão de administr
 - **Só o `service_role` executa.** `anon` e `authenticated` (inclusive o administrador) recebem erro de permissão.
 - Estar no esquema `public` **não** faz delas recurso do OpenBot: a lista de funções liberadas continua vazia
   (`GOVERNANCE.md`, seção 2).
+- **Duplicidade intencional:** a migration `20261216000001` repete este mesmo SQL, byte a byte. As duas ficam porque as duas
+  estão no histórico do banco; aplicar a segunda depois desta não muda nenhuma função.
 
 ## 9. Fora deste contrato (ausente do retrato de 15/12)
 
@@ -380,4 +382,4 @@ Quando qualquer um destes entrar, este arquivo ganha uma nova versão.
 |---|---|---|
 | 1 | 15/12/2026 | Primeira versão: schema da homologação conferido no catálogo, regras de `src/lib`, RLS de hoje, SEG-02 e SEG-04 como correções previstas; consultas com lista explícita de campos e sem consulta pronta de cupons. |
 | 1.1 | 18/12/2026 | Parecer GOV-01 de 18/12: o arquivo se identifica como retrato da homologação conferido em 15/12, sujeito à reconciliação da deriva detectada depois (DRIFT-HOM-01); §9 delimitada a esse retrato. Sem mudança de schema, RLS ou regra. |
-| 1.3 | 19/12/2026 | PR da `20261215234239`: seção 8b com as 5 funções-ponte no `public`, executáveis só pelo `service_role`. Nenhum recurso novo para o front, o painel ou o OpenBot. |
+| 1.3 | 19/12/2026 | PR da `20261215234239`: seção 8b com as 5 funções-ponte no `public`, executáveis só pelo `service_role`, e a duplicidade intencional com a `20261216000001`. Nenhum recurso novo para o front, o painel ou o OpenBot. |
