@@ -25,3 +25,5 @@
 /scripts/banco-local/comparar-esquema.py          @Alfredsan
 /scripts/banco-local/comparar-migrations.py       @Alfredsan
 /scripts/banco-local/testar-comparar-esquema.sh   @Alfredsan
+/scripts/banco-local/alvo-homolog.py              @Alfredsan
+/scripts/banco-local/testar-esquema-catalogo-pg.sh @Alfredsan

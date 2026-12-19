@@ -4,7 +4,12 @@
 --   categoria <TAB> objeto <TAB> atributo <TAB> valor
 -- Código (corpo de função, expressão de política, definição de view/índice/constraint/default) sai só como md5 do
 -- texto normalizado: o comparador diz "difere", nunca o conteúdo. Nenhuma linha de tabela é lida (sem dados).
--- Variável: :'esquemas' = lista separada por vírgula (ex.: public,catalogo,limites).
+-- INVENTÁRIO DE NAMESPACES (GOV-01, 19/12): cada lado lista TODOS os próprios esquemas, sem receber lista de fora. Assim
+-- um esquema que só existe num dos bancos aparece. Os da plataforma (lista fechada em "espacos") entram no inventário,
+-- mas o conteúdo deles não é comparado; qualquer outro é da aplicação e entra inteiro. Só pg_* e information_schema
+-- ficam fora (são do próprio Postgres).
+-- PRIVILÉGIOS: os efetivos (com herança) dos papéis da aplicação, com REFERENCES e MAINTAIN (Postgres 17), inclusive por
+-- coluna; e as ACLs explícitas de TODO papel que receba algo (PUBLIC e papéis fora da lista), com a opção de repassar.
 -- =====================================================================================================================
 \set ON_ERROR_STOP 1
 \pset format unaligned
@@ -13,7 +18,15 @@
 begin transaction isolation level repeatable read read only;
 select 'guarda', 'transacao', 'read_only', current_setting('transaction_read_only');
 
-with alvo as (select unnest(string_to_array(:'esquemas', ',')) as nsp),
+with espacos as (
+  select n.oid, n.nspname, n.nspowner, n.nspacl,
+         case when n.nspname in ('auth','storage','extensions','graphql','graphql_public','realtime','_realtime',
+           'supabase_functions','vault','pgbouncer','supabase_migrations','net','cron','pgsodium','pgsodium_masks',
+           '_analytics','pgtle','topology','tiger','tiger_data') then 'plataforma' else 'aplicacao' end as classe
+  from pg_namespace n
+  where n.nspname not like 'pg\_%' and n.nspname <> 'information_schema'
+),
+alvo as (select nspname as nsp from espacos where classe = 'aplicacao'),
 papeis as (
   select r.oid, r.rolname from pg_roles r
   where r.rolname in ('anon', 'authenticated', 'service_role', 'authenticator', 'postgres')
@@ -35,8 +48,9 @@ fn as (
     and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')   -- fora de extensões
 )
 select * from (
-  -- esquemas
-  select 'esquema'::text as cat, n.nspname::text as obj, 'existe'::text as atr, 't'::text as val from pg_namespace n where n.nspname in (select nsp from alvo)
+  -- inventário de namespaces (aplicação e plataforma) e esquemas comparados
+  select 'namespace'::text as cat, nspname::text as obj, 'classe'::text as atr, classe::text as val from espacos
+  union all select 'esquema', n.nspname, 'existe', 't' from pg_namespace n where n.nspname in (select nsp from alvo)
   union all select 'esquema', n.nspname, 'dono', pg_get_userbyid(n.nspowner) from pg_namespace n where n.nspname in (select nsp from alvo)
   union all
   -- relações
@@ -110,15 +124,39 @@ select * from (
   where n.nspname in (select nsp from alvo)
   union all
   select 'grant_tabela', p.rolname || ' em ' || r.nome, pr, has_table_privilege(p.oid, r.oid, pr)::text
-  from papeis p cross join rel r cross join unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) pr
+  from papeis p cross join rel r cross join unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER','MAINTAIN']) pr
   where r.relkind in ('r','p','v','m','f')
   union all
   select 'grant_sequencia', p.rolname || ' em ' || r.nome, pr, has_sequence_privilege(p.oid, r.oid, pr)::text
   from papeis p cross join rel r cross join unnest(array['USAGE','SELECT','UPDATE']) pr where r.relkind = 'S'
   union all
+  select 'grant_coluna', p.rolname || ' em ' || r.nome || '.' || quote_ident(a.attname), pr,
+         has_column_privilege(p.oid, r.oid, a.attnum, pr)::text
+  from papeis p cross join rel r join pg_attribute a on a.attrelid = r.oid and a.attnum > 0 and not a.attisdropped
+  cross join unnest(array['SELECT','INSERT','UPDATE','REFERENCES']) pr
+  where r.relkind in ('r','p','v','m','f')
+  union all
+  -- ACLs explícitas, de qualquer papel (ACL nula = a padrão do dono, acldefault); '*' = pode repassar
+  select 'acl_esquema', case when e.grantee = 0 then 'PUBLIC' else pg_get_userbyid(e.grantee) end || ' em ' || n.nspname,
+         e.privilege_type, string_agg(distinct case when e.is_grantable then 't*' else 't' end, ',')
+  from espacos n cross join lateral aclexplode(coalesce(n.nspacl, acldefault('n', n.nspowner))) e
+  where n.classe = 'aplicacao' group by 1, 2, 3
+  union all
+  select 'acl_relacao', case when e.grantee = 0 then 'PUBLIC' else pg_get_userbyid(e.grantee) end || ' em ' || r.nome,
+         e.privilege_type, string_agg(distinct case when e.is_grantable then 't*' else 't' end, ',')
+  from rel r cross join lateral aclexplode(coalesce(r.relacl,
+         acldefault((case when r.relkind = 'S' then 's' else 'r' end)::"char", r.relowner))) e
+  group by 1, 2, 3
+  union all
+  select 'acl_funcao', case when e.grantee = 0 then 'PUBLIC' else pg_get_userbyid(e.grantee) end || ' em ' || f.nome,
+         e.privilege_type, string_agg(distinct case when e.is_grantable then 't*' else 't' end, ',')
+  from fn f join pg_proc pp on pp.oid = f.oid
+  cross join lateral aclexplode(coalesce(pp.proacl, acldefault('f', f.proowner))) e
+  group by 1, 2, 3
+  union all
   select 'grant_coluna_explicito', x.grantee_nome || ' em ' || r.nome || '.' || quote_ident(a.attname), x.privilege_type, 't'
   from rel r join pg_attribute a on a.attrelid = r.oid and a.attnum > 0 and not a.attisdropped and a.attacl is not null
-  cross join lateral (select coalesce(nullif(pg_get_userbyid(e.grantee), '-'), 'PUBLIC') as grantee_nome, e.privilege_type
+  cross join lateral (select case when e.grantee = 0 then 'PUBLIC' else pg_get_userbyid(e.grantee) end as grantee_nome, e.privilege_type
                       from aclexplode(a.attacl) e) x
   union all
   select 'grant_funcao', p.rolname || ' em ' || f.nome, 'EXECUTE', has_function_privilege(p.oid, f.oid, 'EXECUTE')::text
@@ -131,7 +169,7 @@ select * from (
   union all
   -- privilégios padrão nos esquemas-alvo (e globais) dos papéis da aplicação
   select 'privilegio_padrao', pg_get_userbyid(d.defaclrole) || ' / ' || coalesce(n.nspname, '(global)') || ' / ' || d.defaclobjtype::text,
-         coalesce(nullif(pg_get_userbyid(e.grantee), '-'), 'PUBLIC') || ':' || e.privilege_type, 't'
+         case when e.grantee = 0 then 'PUBLIC' else pg_get_userbyid(e.grantee) end || ':' || e.privilege_type, 't'
   from pg_default_acl d left join pg_namespace n on n.oid = d.defaclnamespace cross join lateral aclexplode(d.defaclacl) e
   where n.nspname is null or n.nspname in (select nsp from alvo)
   union all

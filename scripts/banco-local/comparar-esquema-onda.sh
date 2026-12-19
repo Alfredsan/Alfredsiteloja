@@ -17,9 +17,21 @@
 #   para a 20261215234239, a forma dos statements sem valores). Compara com o banco local por NOME e por
 #   COMPORTAMENTO. Sem a variável, a parte é pulada e o script diz isso.
 #
-# A URL nunca é impressa nem passada na linha de comando (vai por "docker run -e HOMOLOG_DB_URL", herdada do ambiente).
+# ALVO (GOV-01, 19/12): antes de ligar qualquer coisa, o alvo-homolog.py confere que a URL é a da homologação conhecida; a
+#   produção e qualquer alvo desconhecido são recusados sem conectar.
+# SENHA: a URL é separada em partes e o psql recebe PGHOST, PGUSER, PGPASSWORD etc. pelo ambiente ("docker run -e NOME",
+#   sem valor). Nem a URL nem a senha aparecem em linha de comando, no computador ou dentro do contêiner.
+# EVIDÊNCIA: tudo, inclusive os intermediários, fica numa pasta nova, restrita ao usuário e FORA de qualquer repositório.
+#   Os intermediários (histórico em base64, erros brutos do psql) ficam em .intermediarios e são apagados no fim.
+#
 # Uso:   bash scripts/banco-local/comparar-esquema-onda.sh            (Docker Desktop ligado)
-# Saída: pasta em $SAIDA (padrão: temporária, impressa no fim) com local.tsv, homolog.tsv e os relatórios (.txt).
+#   SAIDA=<pasta>  opcional; nova ou vazia. Padrão: %LOCALAPPDATA%/chefe-paulista/evidencias/comparacao-<data>-<pid>
+#                  (no Linux, $XDG_STATE_HOME ou ~/.local/state).
+# Código de saída (e última linha "RESULTADO: ..."):
+#   0 IGUAL      as duas comparações rodaram inteiras, sem nenhuma diferença
+#   1 DIFERENTE  as duas comparações rodaram inteiras e há diferença (inclusive as já conhecidas: cada uma pede explicação)
+#   2 ENTRADA    entrada recusada antes de conectar: URL, alvo ou pasta de evidência
+#   3 PARCIAL    não rodou inteira (sem HOMOLOG_DB_URL, Docker parado, falha ou leitura no meio): nada pode ser concluído
 # =====================================================================================================================
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
@@ -34,10 +46,9 @@ REF_EQUIV=20261216000001   # a DETALHE equivale a esta? (texto normalizado e nom
 SENHA="local-descartavel-$$"
 NOME="comparar-esquema-$$"
 PY="${PYTHON:-python}"
-TMP="$(mktemp -d)"; TMP_W="$(cygpath -m "$TMP" 2>/dev/null || echo "$TMP")"
-SAIDA="${SAIDA:-$(mktemp -d)}"; mkdir -p "$SAIDA"
-trap 'docker rm -f "$NOME" >/dev/null 2>&1; rm -rf "${TMP:?}"' EXIT
-falha() { echo "PAROU: $*"; exit 3; }
+falha() { echo "PAROU: $*"; echo "RESULTADO: PARCIAL (nada pode ser concluído)"; exit 3; }
+entrada() { echo "RECUSADO: $*; nada foi lido"; echo "RESULTADO: ENTRADA"; exit 2; }
+[ $# -eq 0 ] || entrada "o script não recebe argumentos"
 # Mascara o que pode sair numa mensagem de erro do psql: URL, senha, host completo (*.supabase.co/.com, pooler), usuário
 # postgres.<ref>, a ref (a da própria URL, por literal, e qualquer sequência de 20 minúsculas) e endereços IPv4/IPv6.
 mascara() {
@@ -56,13 +67,49 @@ mascara() {
          -e 's#[0-9a-fA-F]{0,4}(:[0-9a-fA-F]{0,4}){3,7}#<ip oculto>#g'
 }
 
-# Formato da URL conferido ANTES de ligar qualquer coisa (o valor nunca é impresso).
+# ---- 1. alvo: identificado ANTES de ligar qualquer coisa (nenhum valor é impresso) -----------------------------------
+H_HOST=""; H_PORTA=""; H_USUARIO=""; H_BANCO=""; H_SENHA=""
+export -n HOMOLOG_DB_URL 2>/dev/null || true   # daqui em diante nenhum processo filho herda a URL
 if [ -n "${HOMOLOG_DB_URL:-}" ]; then
-  case "$HOMOLOG_DB_URL" in
-    postgres://*@*|postgresql://*@*) ;;
-    *) falha "HOMOLOG_DB_URL não tem o formato postgres[ql]://usuario:senha@host:porta/banco (valor não impresso); nada foi lido" ;;
-  esac
+  partes="$(HOMOLOG_DB_URL="$HOMOLOG_DB_URL" "$PY" -I "$AQUI/alvo-homolog.py" scripts/banco/supabase-alvo.sh 2>&1)" \
+    || entrada "$(mascara <<<"$partes" | tail -1)"
+  mapfile -t P <<<"$partes"
+  [ "${#P[@]}" -eq 6 ] || entrada "alvo não identificado"
+  H_HOST="${P[0]}"; H_PORTA="${P[1]}"; H_USUARIO="${P[2]}"; H_BANCO="${P[3]}"; H_SENHA="${P[5]}"
+  unset partes P
+  echo "alvo: homologação conhecida (host, usuário e banco conferidos)"
 fi
+
+# ---- 2. evidência: pasta nova, restrita ao usuário e fora de qualquer repositório git --------------------------------
+SAIDA="${SAIDA:-${LOCALAPPDATA:-${XDG_STATE_HOME:-$HOME/.local/state}}/chefe-paulista/evidencias/comparacao-$(date +%Y%m%d-%H%M%S)-$$}"
+SAIDA="$(cygpath -u "$SAIDA" 2>/dev/null || echo "$SAIDA")"
+case "$SAIDA" in /*) ;; *) entrada "SAIDA tem de ser um caminho absoluto" ;; esac
+[ ! -L "$SAIDA" ] || entrada "a pasta de evidência é um link"
+if [ -e "$SAIDA" ]; then
+  [ -d "$SAIDA" ] && [ -z "$(ls -A "$SAIDA")" ] || entrada "a pasta de evidência já existe e não está vazia"
+fi
+existente="$SAIDA"; while [ ! -d "$existente" ]; do existente="$(dirname "$existente")"; done
+existente="$(cd "$existente" && pwd -P)" || entrada "a pasta de evidência não pôde ser resolvida"
+case "${existente,,}/" in */onedrive*/*) entrada "a pasta de evidência está no OneDrive (sincroniza com a nuvem)" ;; esac
+d="$existente"
+while :; do
+  [ ! -e "$d/.git" ] || entrada "a pasta de evidência está dentro de um repositório git"
+  [ "$d" != "$(dirname "$d")" ] || break
+  d="$(dirname "$d")"
+done
+umask 077
+mkdir -p "$SAIDA" || entrada "a pasta de evidência não pôde ser criada"
+if command -v icacls >/dev/null 2>&1; then   # Windows: tira as permissões herdadas e deixa só o usuário atual
+  icacls "$(cygpath -w "$SAIDA")" /inheritance:r /grant:r "$(whoami.exe 2>/dev/null | tr -d '\r' || whoami):(OI)(CI)F" >/dev/null 2>&1 \
+    || entrada "não deu para restringir a pasta de evidência"
+else
+  chmod 700 "$SAIDA" || entrada "não deu para restringir a pasta de evidência"
+fi
+TMP="$SAIDA/.intermediarios"; mkdir "$TMP" || entrada "a pasta de intermediários não pôde ser criada"
+TMP_W="$(cygpath -m "$TMP" 2>/dev/null || echo "$TMP")"; SAIDA_W="$(cygpath -m "$SAIDA" 2>/dev/null || echo "$SAIDA")"
+trap 'docker rm -f "$NOME" >/dev/null 2>&1; rm -rf "${TMP:?}"' EXIT
+echo "evidência: $SAIDA_W"
+
 docker version >/dev/null 2>&1 || falha "Docker não está rodando"
 for img in "$IMG_LOCAL" "$IMG_CLIENTE"; do
   docker image inspect "$img" >/dev/null 2>&1 || falha "imagem $img não está no computador (o script não baixa nada)"
@@ -106,34 +153,32 @@ for m in "${ONDA[@]}"; do
 done
 echo "local: $aplicadas migrations aplicadas num banco limpo, como postgres (sem superusuário)"
 
-ESQUEMAS="$(psql_local -At -c "select string_agg(nspname, ',' order by nspname) from pg_namespace
-  where nspname not like 'pg\_%' and nspname not in ('information_schema','auth','storage','extensions','graphql',
-  'graphql_public','realtime','_realtime','supabase_functions','vault','pgbouncer','supabase_migrations','net','cron',
-  'pgsodium','pgsodium_masks','_analytics','pgtle','topology','tiger','tiger_data')")" || falha "lista de esquemas"
-echo "esquemas comparados: $ESQUEMAS"
-psql_local -v esquemas="$ESQUEMAS" -f /m/catalogo.sql > "$SAIDA/local.tsv" 2>"$TMP/cat.err" || falha "catálogo local: $(tail -3 "$TMP/cat.err")"
+# Cada lado inventaria os PRÓPRIOS esquemas (esquema-catalogo.sql): nenhum recebe a lista do outro.
+psql_local -f /m/catalogo.sql > "$SAIDA/local.tsv" 2>"$TMP/cat.err" || falha "catálogo local: $(tail -3 "$TMP/cat.err")"
 echo "local: $(grep -vc '^guarda' "$SAIDA/local.tsv") fatos no catálogo; $(cut -f1,2 "$SAIDA/local.tsv" | sort -u | cut -f1 | sort | uniq -c | tr -s ' ' | tr '\n' ';')"
 
 # ---- PARTE HOMOLOGAÇÃO -----------------------------------------------------------------------------------------------
 if [ -z "${HOMOLOG_DB_URL:-}" ]; then
   echo "HOMOLOG_DB_URL não está definida nesta sessão: parte da homologação PULADA (só a parte local rodou)."
-  echo "saída: $SAIDA"
-  exit 0
+  echo "RESULTADO: PARCIAL (nada pode ser concluído sobre a homologação)"
+  exit 3
 fi
 # Somente leitura em duas camadas, as duas por sessão: PGOPTIONS (conexão direta) e um psqlrc que roda
 # "set default_transaction_read_only = on" antes de -c, -f ou stdin (o Session pooler/Supavisor não repassa PGOPTIONS).
 # Sem -X, para o psqlrc rodar; o PSQLRC aponta só para esse arquivo. A guarda abaixo confere "on" antes de ler.
 printf '%s\n' '\set ON_ERROR_STOP 1' 'set default_transaction_read_only = on;' > "$TMP/psqlrc-somente-leitura"
-homolog() { # psql só leitura, num cliente descartável; a URL vem do ambiente
-  docker run --rm -i -e HOMOLOG_DB_URL -e PGOPTIONS='-c default_transaction_read_only=on' \
-    -e PSQLRC=/m/psqlrc-somente-leitura \
+homolog() { # psql só leitura, num cliente descartável; a conexão vem do ambiente ("-e NOME", sem valor na linha de comando)
+  PGHOST="$H_HOST" PGPORT="$H_PORTA" PGUSER="$H_USUARIO" PGDATABASE="$H_BANCO" PGPASSWORD="$H_SENHA" PGSSLMODE=require \
+  docker run --rm -i -e PGHOST -e PGPORT -e PGUSER -e PGDATABASE -e PGPASSWORD -e PGSSLMODE -e PGCONNECT_TIMEOUT=20 \
+    -e PGOPTIONS='-c default_transaction_read_only=on' -e PSQLRC=/m/psqlrc-somente-leitura \
     -e PGAPPNAME=comparar-esquema-somente-leitura -v "$TMP_W:/m:ro" "$IMG_CLIENTE" \
-    bash -c 'exec psql "$HOMOLOG_DB_URL" -q -v ON_ERROR_STOP=1 "$@"' _ "$@"
+    psql -q -v ON_ERROR_STOP=1 "$@"
 }
+parcial=0   # uma leitura secundária que falha não para o resto, mas impede concluir
 g="$(homolog -At -c "show default_transaction_read_only" 2>"$TMP/h.err")" || falha "conexão: $(tail -2 "$TMP/h.err" | mascara)"
 [ "$g" = "on" ] || falha "a sessão da homologação não ficou somente leitura (default_transaction_read_only=$g); nada foi lido"
 echo "homologação: sessão somente leitura confirmada"
-homolog -v esquemas="$ESQUEMAS" -f /m/catalogo.sql > "$SAIDA/homolog.tsv" 2>"$TMP/h.err" \
+homolog -f /m/catalogo.sql > "$SAIDA/homolog.tsv" 2>"$TMP/h.err" \
   || falha "catálogo da homologação: $(tail -3 "$TMP/h.err" | mascara)"
 grep -qx $'guarda\ttransacao\tread_only\ton' "$SAIDA/homolog.tsv" || falha "a transação do catálogo não estava READ ONLY"
 homolog -At -F $'\t' > "$TMP/historico.tsv" 2>"$TMP/h.err" <<'SQL' || falha "histórico: $(tail -3 "$TMP/h.err" | mascara)"
@@ -149,7 +194,7 @@ SQL
 # Autoria registrada (SEM O VALOR): por versão, se created_by está vazio ou preenchido e um rótulo de identidade
 # (id1, id2…) que só diz se as versões preenchidas têm a mesma identidade. Lido por to_jsonb para não falhar se a coluna
 # não existir. O valor nunca sai do banco: só o rótulo do dense_rank.
-homolog -At -F $'\t' > "$SAIDA/autoria.tsv" 2>"$TMP/h.err" <<'SQL' || echo "autoria: leitura indisponível ($(tail -1 "$TMP/h.err" | mascara))"
+homolog -At -F $'\t' > "$SAIDA/autoria.tsv" 2>"$TMP/h.err" <<'SQL' || { parcial=1; echo "autoria: leitura indisponível ($(tail -1 "$TMP/h.err" | mascara))"; }
 begin transaction read only;
 with a as (
   select m.version, nullif(btrim(to_jsonb(m)->>'created_by'), '') as cb,
@@ -171,7 +216,7 @@ fi
 # Cupons (SÓ NÚMEROS): a 20261215090001 desativou os cupons ativos com categoria, pedido mínimo ou validade vazios e
 # avisou os ids só por NOTICE. Lendo hoje não dá para separar quem ela desativou de quem já estava inativo: o último
 # número é o TETO do que ela pode ter desativado.
-homolog -At -F $'\t' > "$SAIDA/cupons.tsv" 2>"$TMP/h.err" <<'SQL' || echo "cupons: contagem indisponível ($(tail -1 "$TMP/h.err" | mascara))"
+homolog -At -F $'\t' > "$SAIDA/cupons.tsv" 2>"$TMP/h.err" <<'SQL' || { parcial=1; echo "cupons: contagem indisponível ($(tail -1 "$TMP/h.err" | mascara))"; }
 begin transaction read only;
 select count(*) as total,
        count(*) filter (where ativo) as ativos,
@@ -183,9 +228,22 @@ commit;
 SQL
 [ -s "$SAIDA/cupons.tsv" ] && awk -F'\t' '{print "cupons em catalogo.cupons: total="$1" ativos="$2" inativos="$3" inativos_com_campo_vazio(teto do que a 090001 desativou)="$4}' "$SAIDA/cupons.tsv"
 
-"$PY" -I "$AQUI/comparar-esquema.py" "$SAIDA/local.tsv" "$SAIDA/homolog.tsv" | tee "$SAIDA/diferencas-esquema.txt"
+# Os comparadores dizem 0 (igual), 1 (diferente) ou 2 (erro). Sem "| tee", que esconderia o código. O 0 e o 1 só valem
+# com a linha de total no relatório, que é a última coisa que cada comparador escreve.
+compara() { # relatório, linha final esperada, comando...
+  local rel="$1" fim="$2" rc; shift 2
+  "$@" > "$rel" 2>"$TMP/compara.err"; rc=$?
+  cat "$rel"
+  case $rc in 0|1) tail -1 "$rel" | grep -q "^== $fim: [0-9]" && return $rc ;; esac
+  echo "comparador não terminou (saída $rc): $(tail -1 "$TMP/compara.err" | mascara)"; return 2
+}
+compara "$SAIDA/diferencas-esquema.txt" "Total de diferenças" \
+  "$PY" -I "$AQUI/comparar-esquema.py" "$SAIDA_W/local.tsv" "$SAIDA_W/homolog.tsv"; rc_esquema=$?
 # caminhos no formato do Windows: com MSYS_NO_PATHCONV=1 o Python nativo não entende /tmp/...
-"$PY" -I "$AQUI/comparar-migrations.py" "$TMP_W/historico.tsv" "$TMP_W/main" "$TMP_W/onda-todas" "$DETALHE" "$REF_EQUIV" \
-  | tee "$SAIDA/diferencas-migrations.txt"
-echo "saída: $SAIDA"
+compara "$SAIDA/diferencas-migrations.txt" "Versões com diferença" \
+  "$PY" -I "$AQUI/comparar-migrations.py" "$TMP_W/historico.tsv" "$TMP_W/main" "$TMP_W/onda-todas" "$DETALHE" "$REF_EQUIV"; rc_migrations=$?
+echo "evidência: $SAIDA_W"
 echo "Fim do uso da homologação: a variável HOMOLOG_DB_URL pode sair da sessão (unset HOMOLOG_DB_URL)."
+[ $rc_esquema -le 1 ] && [ $rc_migrations -le 1 ] && [ $parcial = 0 ] || falha "a comparação não terminou inteira"
+if [ $rc_esquema = 0 ] && [ $rc_migrations = 0 ]; then echo "RESULTADO: IGUAL"; exit 0; fi
+echo "RESULTADO: DIFERENTE (esquema: $rc_esquema, migrations: $rc_migrations; 1 = há diferença)"; exit 1

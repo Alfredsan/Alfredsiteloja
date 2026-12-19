@@ -7,6 +7,7 @@ Conteúdo comparado por hash do texto normalizado (sem linhas de comentário, se
 impresso, exceto para <versao-detalhada>: lá sai a FORMA de cada statement (primeiras palavras), com textos entre
 aspas e números trocados por marcadores. Com <versao-referencia>, diz se a <versao-detalhada> equivale a ela (texto
 normalizado e lista de NOMES do que cada uma cria ou concede: funções, tabelas, políticas, grants e revokes).
+Saída 0 = iguais; 1 = há diferenças (inclusive arquivo sem registro); 2 = erro de entrada ou erro interno.
 """
 import base64
 import hashlib
@@ -98,7 +99,11 @@ def main():
             nomes[v] = nome
             if ordem:
                 stmts[v].append((int(ordem), base64.b64decode(b64).decode("utf8") if b64 else ""))
+    if not nomes:
+        raise ValueError("histórico vazio")
     amain, aonda = arquivos(pmain), arquivos(ponda)
+    if not amain:
+        raise ValueError("nenhuma migration na pasta da main")
     dif = 0
     print("== Histórico da homologação × arquivos do repositório")
     for v in sorted(nomes):
@@ -127,11 +132,16 @@ def main():
     faltam_onda = sorted(set(aonda) - set(amain) - set(nomes))
     print(f"-- arquivos da main sem registro na homologação: {len(faltam)} {' '.join(faltam)}")
     print(f"-- arquivos só da onda1-dados sem registro na homologação: {len(faltam_onda)} {' '.join(faltam_onda)}")
-    dif += len(faltam)
+    dif += len(faltam) + len(faltam_onda)
     print(f"== Versões com diferença: {dif}")
     return 1 if dif else 0
 
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")  # python -I ignora PYTHONIOENCODING; no Windows sairia cp1252
-    sys.exit(main())
+    sys.stderr.reconfigure(encoding="utf-8")
+    try:
+        sys.exit(main())
+    except Exception as e:  # um traceback sairia com 1, igual a "há diferenças"; a mensagem não traz conteúdo
+        print(f"erro de entrada: {type(e).__name__}", file=sys.stderr)
+    sys.exit(2)
