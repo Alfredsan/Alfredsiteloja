@@ -50,6 +50,11 @@ Migração do site original em HTML para Next.js 15 + TypeScript + Tailwind, **s
     Fluxo: o Claude Code abre um PR; o merge é sempre feito pelo Alfredo no GitHub.
     Merge na `main` publica na Vercel.
 11. **Exceção temporária (ADR-020, 13/11/2026):** durante o porte da v5 nova, vale o ADR-020 em vez da regra 4 literal. Acaba quando as 6 etapas do `verificar` aprovarem por inteiro (desde a P1c são 8 etapas, com `sprint2_loja`); a partir daí, vale a regra 4 sem ressalva.
+12. **Contrato de dados ([`docs/contrato-dados.md`](docs/contrato-dados.md)):** é a fonte única da verdade sobre os
+    dados para o OpenBot (`test.referencia`). **Responsável: o Claude Code.** Todo PR que mude schema, tabela, RLS ou
+    regra de negócio (`src/lib`, `supabase/migrations`) atualiza o contrato **no mesmo PR**, com versão nova no histórico
+    dele; PR assim sem o contrato atualizado não está pronto para merge. Nada de chave, URL ou ref de projeto, nem código
+    de cupom, no contrato. (Referência histórica: decisão do Alfredo em 15/12, ADR-082.)
 
 ## Retomada após reinício
 
