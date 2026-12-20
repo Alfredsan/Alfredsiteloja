@@ -75,7 +75,10 @@ subir_rest && (cd "$RAIZ" && npx tsx scripts/banco-local/cardapio-postgrest.ts s
 echo "== 3) migrations da Fase 1 (cada arquivo numa transação)"
 for f in $(ls "$RAIZ/supabase/migrations" | sort); do
   v=${f%%_*}; [ "$v" -le 20261116112829 ] && continue
+  # A 20261215090001 termina conferindo a loja matriz, que só existe na carga: linha sintética antes, apagada depois.
+  [[ "$f" == 20261215090001_* ]] && { psqlq -c "insert into catalogo.lojas (codigo, nome, taxa_servico) values ('CP-MATRIZ', 'Loja sintética da 20261215090001', 0.99)" >/dev/null || exit 3; }
   if psqlq -1 -f "/repo/supabase/migrations/$f" >/dev/null; then echo "  ok    $f"; else echo "  FALHOU $f"; exit 3; fi
+  [[ "$f" == 20261215090001_* ]] && { psqlq -c "delete from catalogo.lojas where codigo = 'CP-MATRIZ' and nome = 'Loja sintética da 20261215090001'" >/dev/null || exit 3; }
 done
 psqlq -At -c "select 'depois: login='||rolcanlogin||' bypassrls='||rolbypassrls||' createdb='||rolcreatedb||' create_em_public='||has_schema_privilege(oid,'public','CREATE') from pg_roles where rolname='vw_bairros_web_dono'"
 

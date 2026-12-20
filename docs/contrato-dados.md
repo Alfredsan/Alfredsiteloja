@@ -8,7 +8,7 @@
 
 | Campo | Valor |
 |---|---|
-| Versão | 1.4 (19/12/2026) |
+| Versão | 1.4 (20/12/2026) |
 | Ambiente descrito | **Retrato da homologação conferido em 15/12, sujeito à reconciliação da deriva detectada depois** (card DRIFT-HOM-01): Supabase de homologação, esquema `public` (8 tabelas). A produção não é descrita aqui. |
 | Conferido contra | catálogo do banco (`information_schema`, `pg_constraint`, `pg_policies`), em transação só leitura, em 15/12 |
 | Regras de negócio | `src/lib/pricing.ts`, `src/lib/checkout.ts`, `src/lib/hours.ts`, `src/lib/menu.ts` (seguem a v5, ADR-038) |
@@ -350,16 +350,40 @@ Descreve o que as migrations da `main` criam, não uma leitura nova da homologa�
 para o resto deste arquivo). **Nada muda para o front público, para o painel nem para o OpenBot:** nenhuma leitura ou
 escrita nova fica disponível pela chave pública nem com a sessão de administrador.
 
-**Pontes no esquema `public`** (migrations `20261216000001` e `20261216000002`): `criar_pedido`,
-`registrar_tentativa_pagamento`, `registrar_evento_pagamento`, `atualizar_status_pagamento` e
-`ler_pedido_por_external_reference`.
+**Tabelas** (migration `20261215090001`), no esquema `catalogo`, que a API não expõe:
 
-- **Duplicidade intencional:** a `20261216000001` repete o SQL da `20261215234239`, byte a byte. As duas ficam porque as duas
-  estão no histórico do banco; aplicada depois dela, não muda nenhuma função.
-- **Limitação da `20261216000002`:** não cria nem altera objeto, e passa mesmo se faltar alguma das 5 funções do `catalogo`.
-  Não vale como prova de que a sequência está completa; a prova é o teste `supabase/tests/onda_pontes_acl_test.sql`.
-- **Só o `service_role` executa.** `anon` e `authenticated` (inclusive o administrador) recebem erro de permissão; nenhuma é
-  recurso do OpenBot.
+| Tabela | Guarda |
+|---|---|
+| `catalogo.pedidos` | pedido: modalidade (`ENTREGA` ou `RETIRADA`), totais em centavos, status e dados do cliente |
+| `catalogo.itens_pedido` | itens do pedido, com quantidade de 1 a 20 e valores em centavos |
+| `catalogo.tentativas_pagamento` | cada tentativa de pagamento de um pedido, com o status |
+| `catalogo.eventos_pagamento` | avisos recebidos do provedor de pagamento, sem repetição (`evento_id` único) |
+
+- **Acesso:** RLS habilitada e forçada, sem nenhuma política; `anon`, `authenticated` e `service_role` não têm privilégio
+  direto nas quatro tabelas.
+- **Funções internas** (`catalogo.criar_pedido`, `registrar_tentativa_pagamento`, `registrar_evento_pagamento`,
+  `atualizar_status_pagamento`): só o `service_role` executa, ou seja, só o servidor.
+- **Dado pessoal:** nome e endereço do cliente ficam em `catalogo.pedidos`. Nunca vão para o front, para relatório nem para
+  dado de teste.
+- **Status do pedido:** `aguardando_pagamento`, `pago`, `recusado`, `cancelado`, `expirado`, `estornado`. **Da tentativa:**
+  `pendente`, `pago`, `recusado`, `cancelado`, `expirado`, `estornado`, `em_analise`.
+- **Cupons do esquema `catalogo`** (não é a tabela `cupons` da seção 4.7, que não muda): cupom ativo passa a exigir
+  categoria, pedido mínimo e validade; os ativos sem algum desses campos são desativados pela migration.
+- O fluxo de checkout de pagamento continua não existindo para o front (seção 9).
+
+**Funções no esquema `public`** (migration `20261215234239`): `criar_pedido`, `registrar_tentativa_pagamento`,
+`registrar_evento_pagamento`, `atualizar_status_pagamento` e `ler_pedido_por_external_reference`.
+
+- São pontes para o servidor chamar as funções internas do esquema `catalogo` pela API.
+- **Só o `service_role` executa.** `anon` e `authenticated` (inclusive o administrador) recebem erro de permissão.
+- Estar no esquema `public` **não** faz delas recurso do OpenBot: a lista de funções liberadas continua vazia
+  (`GOVERNANCE.md`, seção 2).
+- **Duplicidade intencional:** a migration `20261216000001` repete este mesmo SQL, byte a byte. As duas ficam porque as duas
+  estão no histórico do banco; aplicar a segunda depois desta não muda nenhuma função.
+- **Repetição registrada** (migrations `20261216000001` e `20261216000002`): a `20261216000001` é a duplicidade
+  descrita acima. A `20261216000002` não cria nem altera objeto e passa mesmo se faltar alguma das 5 funções do `catalogo`:
+  não vale como prova de que a sequência está completa. A prova é o teste `supabase/tests/onda_pontes_acl_test.sql`,
+  que reprova se faltar qualquer uma das funções.
 
 ## 9. Fora deste contrato (ausente do retrato de 15/12)
 
@@ -372,8 +396,8 @@ sem estar na `main` continua fora deste contrato.
 - "Cupom de uso único por aparelho": estado atual, regra só do front, sem garantia no servidor; correção prevista,
   limite de uso no servidor (card ADM-CUPONS), depois do modelo de pedidos.
 - Feedback e relatos de erro não passam pelo banco (AGENTS.md §7.5 do `test.referencia`).
-- Fluxo de checkout de pagamento, com o gateway definido em ADR: ainda não existe no backend. O front não chama gateway
-  de pagamento direto.
+- Fluxo de checkout de pagamento, com o gateway definido em ADR: ainda não existe no backend, só a estrutura interna da
+  seção 8b. O front não chama gateway de pagamento direto.
 
 Quando qualquer um destes entrar, este arquivo ganha uma nova versão.
 
@@ -383,4 +407,6 @@ Quando qualquer um destes entrar, este arquivo ganha uma nova versão.
 |---|---|---|
 | 1 | 15/12/2026 | Primeira versão: schema da homologação conferido no catálogo, regras de `src/lib`, RLS de hoje, SEG-02 e SEG-04 como correções previstas; consultas com lista explícita de campos e sem consulta pronta de cupons. |
 | 1.1 | 18/12/2026 | Parecer GOV-01 de 18/12: o arquivo se identifica como retrato da homologação conferido em 15/12, sujeito à reconciliação da deriva detectada depois (DRIFT-HOM-01); §9 delimitada a esse retrato. Sem mudança de schema, RLS ou regra. |
-| 1.4 | 19/12/2026 | PR da `20261216000001` e da `20261216000002`: seção 8b registra que a primeira repete a `20261215234239` de propósito e que a segunda não muda objeto nem prova que as funções existem. Nenhum recurso novo para o front, o painel ou o OpenBot. |
+| 1.2 | 19/12/2026 | PR da `20261215090001`: seção 8b com as 4 tabelas internas de pedidos e pagamentos (RLS forçada sem política, funções só do `service_role`) e a regra nova dos cupons do `catalogo`. Nenhum recurso novo para o front, o painel ou o OpenBot. |
+| 1.3 | 19/12/2026 | PR da `20261215234239`: seção 8b com as 5 funções-ponte no `public`, executáveis só pelo `service_role`, e a duplicidade intencional com a `20261216000001`. Nenhum recurso novo para o front, o painel ou o OpenBot. |
+| 1.4 | 20/12/2026 | PR da `20261216000001` e da `20261216000002`: seção 8b registra a repetição da `20261215234239` e que a `20261216000002` não muda objeto nem prova que as funções existem (a prova é o teste pgTAP). Nenhum recurso novo para o front, o painel ou o OpenBot. |
