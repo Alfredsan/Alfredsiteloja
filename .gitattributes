@@ -26,3 +26,7 @@ supabase/conferencia/SHA256SUMS text eol=lf
 
 # Contagem dos bairros (ADM-BAIRROS, ação contar-bairros): o SHA-256 registrado é do arquivo com LF.
 supabase/conferencia/contar-bairros.sql text eol=lf
+
+# Migrations da onda (DRIFT-HOM-01): já aplicadas na homologação; o SHA-256 conferido é do arquivo com LF.
+supabase/migrations/20261215* text eol=lf
+supabase/migrations/20261216* text eol=lf

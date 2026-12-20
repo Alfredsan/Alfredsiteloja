@@ -69,8 +69,11 @@ for m in $(ls supabase/migrations | sort); do
               ('00000000-0000-0000-0000-0000000c0f02', '$L6', 'LEG-INATIVO', 'valor', 5, false);" >/dev/null \
       || { echo "Bail out! cupons antigos sintéticos"; exit 1; }
   fi
+  # A 20261215090001 termina conferindo a loja matriz, que só existe na carga: linha sintética antes, apagada depois.
+  [[ "$m" == 20261215090001_* ]] && { sql -c "insert into catalogo.lojas (codigo, nome, taxa_servico) values ('CP-MATRIZ', 'Loja sintética da 20261215090001', 0.99)" >/dev/null || { echo "Bail out! loja da 20261215090001"; exit 1; }; }
   if sql -1 -f "/repo/supabase/migrations/$m" >/dev/null 2>"$TMP/mig.err"; then ok "migration $m"
   else nok "migration $m" "$(cat "$TMP/mig.err")"; echo "Bail out! migration $m"; exit 1; fi
+  [[ "$m" == 20261215090001_* ]] && { sql -c "delete from catalogo.lojas where codigo = 'CP-MATRIZ' and nome = 'Loja sintética da 20261215090001'" >/dev/null || { echo "Bail out! limpeza da 20261215090001"; exit 1; }; }
   if [ "$m" = "$M6" ]; then
     # [A] de 11/12: a 200006 desativa o cupom ativo sem os campos, diz o id e nunca o código, e o CHECK nasce validado.
     confere "200006: cupom antigo ATIVO sem os campos foi desativado (os dois antigos ficam inativos)" \

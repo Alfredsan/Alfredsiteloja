@@ -1,0 +1,299 @@
+#!/usr/bin/env bash
+# =====================================================================================================================
+# Testes SINTÉTICOS da comparação de esquema (PR 0 da regularização, DRIFT-HOM-01; 18/12). Sem banco, sem rede, sem
+# Docker: só fixtures inventadas aqui (ref, host, IPs e textos falsos). Nenhum dado real.
+# Casos:
+#   1. mascara(): esconde URL, senha, host *.supabase.co/.com (direto e pooler), postgres.<ref>, a ref (literal da URL e
+#      qualquer sequência de 20 minúsculas) e IPv4/IPv6; NÃO esconde um horário (12:34:56) nem nomes comuns;
+#   2. URL fora do formato, produção, alvo desconhecido, parâmetro na URL etc. param ANTES do Docker, com saída 2 e sem
+#      imprimir o valor (alvo-homolog.py e wrapper);
+#   3. comparar-esquema.py: catálogos iguais = saída 0 e "Total de diferenças: 0"; com objeto só de um lado, RLS
+#      desligada, código diferente (md5) e privilégio padrão ausente = saída 1, cada um na seção certa, e o md5 nunca
+#      aparece na saída;
+#   4. comparar-migrations.py: histórico igual aos arquivos = IGUAL e saída 0; versão com grant a mais para anon e nome
+#      trocado = DIFERENTE, NOME DIFERENTE e o item listado na equivalência; versão sem arquivo = SEM ARQUIVO; o texto
+#      entre aspas dos statements (canário) nunca aparece na saída;
+#   5. travas estáticas da parte da homologação: guarda "show default_transaction_read_only" que exige "on", psqlrc com
+#      SET por sessão (o pooler não repassa PGOPTIONS), homolog() sem -X (senão o psqlrc não roda), transações
+#      "begin transaction read only", conexão só por "-e NOME" sem valor, nada de .env;
+#   6. o wrapper inteiro, num repositório git temporário e com um "docker" falso que registra cada argumento: senha e URL
+#      nunca na linha de comando; evidência fora de repositório, restrita e sem intermediários no fim; códigos de saída
+#      0 (igual), 1 (diferente), 2 (entrada) e 3 (parcial).
+# O catálogo SQL (namespaces, MAINTAIN, REFERENCES) é testado num Postgres real por testar-esquema-catalogo-pg.sh.
+# Uso: bash scripts/banco-local/testar-comparar-esquema.sh   (saída 0 = todos passaram)
+# =====================================================================================================================
+set -uo pipefail
+export MSYS_NO_PATHCONV=1
+cd "$(dirname "$0")/../.."
+AQUI="scripts/banco-local"
+ALVO="$AQUI/comparar-esquema-onda.sh"
+PY="${PYTHON:-python}"
+TMP="$(mktemp -d)"; TMP_W="$(cygpath -m "$TMP" 2>/dev/null || echo "$TMP")"
+trap '[ -n "${MANTER:-}" ] && echo "pasta mantida (MANTER): $TMP_W" || rm -rf "${TMP:?}"' EXIT
+ok=0; falhou=0
+passa() { ok=$((ok+1)); echo "ok   - $*"; }
+falha() { falhou=$((falhou+1)); echo "FALHA - $*"; }
+checa() { if eval "$2"; then passa "$1"; else falha "$1"; fi; }
+
+REF_FALSA="abcdefghijklmnopqrst"           # 20 minúsculas, inventada
+OUTRA_REF="zyxwvutsrqponmlkjihg"
+URL_FALSA="postgresql://postgres.${REF_FALSA}:senha-falsa-123@aws-0-xx-falsa-1.pooler.supabase.com:5432/postgres"
+
+# ---- 1. mascara() ----------------------------------------------------------------------------------------------------
+eval "$(sed -n '/^mascara() {/,/^}/p' "$ALVO")"
+cat > "$TMP/erros.txt" <<EOF
+psql: error: connection to server at "db.${REF_FALSA}.supabase.co" (2001:db8:85a3:0:0:8a2e:370:7334), port 6543 failed: Network is unreachable
+FATAL: password authentication failed for user "postgres.${REF_FALSA}"
+connection to server at "aws-0-xx-falsa-1.pooler.supabase.com" (198.51.100.23), port 5432 failed
+FATAL: Tenant or user not found: ${OUTRA_REF}
+erro ao usar ${URL_FALSA} com password=senha-falsa-123
+aviso: ${REF_FALSA} sozinha
+ERROR: relation catalogo.cupons does not exist at 12:34:56
+EOF
+HOMOLOG_DB_URL="$URL_FALSA" mascara < "$TMP/erros.txt" > "$TMP/mascarado.txt"
+for segredo in "$REF_FALSA" "$OUTRA_REF" "senha-falsa-123" "pooler.supabase.com" "supabase.co" "2001:db8:85a3" "198.51.100.23" "postgresql://"; do
+  checa "1. mascara esconde '${segredo:0:6}…'" "! grep -qF -- '$segredo' '$TMP/mascarado.txt'"
+done
+checa "1. mascara mantém o horário 12:34:56" "grep -qF '12:34:56' '$TMP/mascarado.txt'"
+checa "1. mascara mantém nomes comuns (catalogo.cupons)" "grep -qF 'catalogo.cupons' '$TMP/mascarado.txt'"
+checa "1. mascara mantém o número de linhas" "[ \$(wc -l < '$TMP/mascarado.txt') -eq \$(wc -l < '$TMP/erros.txt') ]"
+HOMOLOG_DB_URL="" mascara < "$TMP/erros.txt" > "$TMP/mascarado2.txt"
+checa "1. mascara sem a variável ainda esconde a ref (padrão de 20 minúsculas)" "! grep -qF '$REF_FALSA' '$TMP/mascarado2.txt'"
+
+# ---- 2. alvo identificado antes de conectar --------------------------------------------------------------------------
+# As refs saem do supabase-alvo.sh (fonte única); as senhas e os hosts são inventados.
+REF_H="$(sed -nE 's/^REF_HOMOLOG_CONHECIDO=([a-z]{20}).*/\1/p' scripts/banco/supabase-alvo.sh)"
+REF_P="$(sed -nE 's/^REF_PRODUCAO=([a-z]{20}).*/\1/p' scripts/banco/supabase-alvo.sh)"
+checa "2. as duas refs conhecidas existem e são diferentes" "[ ${#REF_H} -eq 20 ] && [ ${#REF_P} -eq 20 ] && [ '$REF_H' != '$REF_P' ]"
+SENHA_F="senha-falsa-123"; POOL="aws-0-xx-falsa-1.pooler.supabase.com"
+identifica() { HOMOLOG_DB_URL="$1" "$PY" -I "$AQUI/alvo-homolog.py" scripts/banco/supabase-alvo.sh 2>&1; }
+aceita() { # nome, url, senha esperada
+  local s c; s="$(identifica "$2")"; c=$?
+  if [ $c -eq 0 ] && [ "$(tail -1 <<<"$s")" = "$3" ]; then passa "2. aceita: $1"; else falha "2. aceita: $1 (saída $c)"; fi; }
+recusa() { # nome, url, trecho do motivo
+  local s c; s="$(identifica "$2")"; c=$?
+  if [ $c -eq 2 ] && grep -qF "$3" <<<"$s" && ! grep -qE "$SENHA_F|supabase\.|$REF_H|$REF_P|Traceback" <<<"$s"; then passa "2. recusa: $1"
+  else falha "2. recusa: $1 (saída $c)"; fi; }
+aceita "homologação pelo pooler" "postgresql://postgres.$REF_H:$SENHA_F@$POOL:5432/postgres" "$SENHA_F"
+aceita "homologação direta, sem porta" "postgres://postgres:$SENHA_F@db.$REF_H.supabase.co/postgres" "$SENHA_F"
+aceita "senha codificada (%40, %25, espaço)" "postgres://postgres:a%40b%25c%20d@db.$REF_H.supabase.co:5432/postgres" "a@b%c d"
+recusa "produção pelo pooler" "postgresql://postgres.$REF_P:$SENHA_F@$POOL:5432/postgres" "PRODUÇÃO"
+recusa "produção direta" "postgres://postgres:$SENHA_F@db.$REF_P.supabase.co:5432/postgres" "PRODUÇÃO"
+recusa "produção em maiúsculas" "postgres://postgres:$SENHA_F@db.${REF_P^^}.supabase.co:5432/postgres" "PRODUÇÃO"
+recusa "produção escondida por codificação %XX" "postgres://postgres.%$(printf '%02x' "'${REF_P:0:1}")${REF_P:1}:$SENHA_F@$POOL:5432/postgres" "PRODUÇÃO"
+recusa "host da homologação com usuário da produção" "postgres://postgres.$REF_P:$SENHA_F@db.$REF_H.supabase.co:5432/postgres" "PRODUÇÃO"
+recusa "projeto desconhecido pelo pooler" "$URL_FALSA" "DESCONHECIDO"
+recusa "projeto desconhecido direto" "postgres://postgres:$SENHA_F@db.$REF_FALSA.supabase.co:5432/postgres" "DESCONHECIDO"
+recusa "servidor local" "postgres://postgres:$SENHA_F@localhost:5432/postgres" "DESCONHECIDO"
+recusa "host parecido" "postgres://postgres.$REF_H:$SENHA_F@$POOL.exemplo.invalid:5432/postgres" "DESCONHECIDO"
+recusa "?host= trocando o servidor" "postgres://postgres.$REF_H:$SENHA_F@$POOL:5432/postgres?host=exemplo.invalid" "parâmetro"
+recusa "dois hosts" "postgres://postgres.$REF_H:$SENHA_F@$POOL:5432,exemplo.invalid:5432/postgres" "interpretada"
+recusa "porta do modo transação (6543)" "postgres://postgres.$REF_H:$SENHA_F@$POOL:6543/postgres" "porta"
+recusa "outro banco" "postgres://postgres.$REF_H:$SENHA_F@$POOL:5432/outro" "banco"
+recusa "sem senha" "postgres://postgres.$REF_H@$POOL:5432/postgres" "senha"
+recusa "quebra de linha codificada na senha" "postgres://postgres.$REF_H:a%0Ab@$POOL:5432/postgres" "controle"
+recusa "fora do formato" "so-uma-senha-sem-arroba" "formato"
+sed '/^REF_PRODUCAO=/d' scripts/banco/supabase-alvo.sh > "$TMP/alvo-sem-ref.sh"
+HOMOLOG_DB_URL="postgres://postgres:$SENHA_F@db.$REF_H.supabase.co/postgres" "$PY" -I "$AQUI/alvo-homolog.py" "$TMP_W/alvo-sem-ref.sh" >/dev/null 2>&1; cod=$?
+checa "2. sem a ref da produção no supabase-alvo.sh: recusa (saída 2)" "[ $cod -eq 2 ]"
+
+# ---- 3. comparar-esquema.py ------------------------------------------------------------------------------------------
+MD5A="0123456789abcdef0123456789abcdef"; MD5B="fedcba9876543210fedcba9876543210"
+{ printf 'guarda\ttransacao\tread_only\ton\n'
+  printf 'namespace\tcatalogo\tclasse\taplicacao\n'
+  printf 'relacao\tcatalogo.lojas\trls\ttrue\n'
+  printf 'relacao\tcatalogo.lojas\tdono\tpostgres\n'
+  printf 'funcao\tcatalogo.fn_x(uuid)\tcorpo_md5\t%s\n' "$MD5A"
+  printf 'privilegio_padrao\tpostgres / public / r\tanon:SELECT\tt\n'
+  printf 'grant_tabela\tcatalogo.lojas\tanon:SELECT\tfalse\n'
+  printf 'politica\tcatalogo.lojas.p1\tcomando\tSELECT\n'; } > "$TMP/l.tsv"
+cp "$TMP/l.tsv" "$TMP/h-igual.tsv"
+"$PY" -I "$AQUI/comparar-esquema.py" "$TMP_W/l.tsv" "$TMP_W/h-igual.tsv" > "$TMP/c1.txt"; cod=$?
+checa "3. catálogos iguais: saída 0" "[ $cod -eq 0 ]"
+checa "3. catálogos iguais: total 0" "grep -q 'Total de diferenças: 0' '$TMP/c1.txt'"
+{ printf 'guarda\ttransacao\tread_only\ton\n'
+  printf 'namespace\tcatalogo\tclasse\taplicacao\n'
+  printf 'relacao\tcatalogo.lojas\trls\tfalse\n'
+  printf 'relacao\tcatalogo.lojas\tdono\tpostgres\n'
+  printf 'funcao\tcatalogo.fn_x(uuid)\tcorpo_md5\t%s\n' "$MD5B"
+  printf 'privilegio_padrao\tpostgres / public / r\tmanter\tt\n'
+  printf 'grant_tabela\tcatalogo.lojas\tanon:SELECT\tfalse\n'
+  printf 'politica\tcatalogo.lojas.p2\tcomando\tSELECT\n'; } > "$TMP/h-dif.tsv"
+"$PY" -I "$AQUI/comparar-esquema.py" "$TMP_W/l.tsv" "$TMP_W/h-dif.tsv" > "$TMP/c2.txt"; cod=$?
+checa "3. com diferenças: saída 1" "[ $cod -eq 1 ]"
+checa "3. política só local e só na homologação, por nome" "grep -q 'catalogo.lojas.p1' '$TMP/c2.txt' && grep -q 'catalogo.lojas.p2' '$TMP/c2.txt'"
+checa "3. RLS desligada aparece com os dois valores" "grep -q 'catalogo.lojas: rls local=true homolog=false' '$TMP/c2.txt'"
+checa "3. código diferente sai só como 'difere'" "grep -q 'catalogo.fn_x(uuid): corpo difere' '$TMP/c2.txt'"
+checa "3. md5 nunca aparece na saída" "! grep -qE '$MD5A|$MD5B' '$TMP/c2.txt'"
+checa "3. privilégio padrão ausente na homologação aparece" "grep -q 'anon:SELECT: local=t homolog=(ausente)' '$TMP/c2.txt'"
+
+# grants de um lado só, em objeto que existe nos dois: são diferença
+for caso in "acl_relacao|PUBLIC em catalogo.lojas|MAINTAIN" "acl_relacao|papel_fora_da_lista em catalogo.lojas|REFERENCES" \
+            "privilegio_padrao|postgres / catalogo / r|anon:MAINTAIN"; do
+  IFS='|' read -r c o a <<<"$caso"
+  { cat "$TMP/l.tsv"; printf '%s\t%s\t%s\tt\n' "$c" "$o" "$a"; } > "$TMP/h-acl.tsv"
+  "$PY" -I "$AQUI/comparar-esquema.py" "$TMP_W/l.tsv" "$TMP_W/h-acl.tsv" > "$TMP/c3.txt"; cod=$?
+  checa "3. $c $a só na homologação: saída 1 e listado" "[ $cod -eq 1 ] && grep -qF '$o $a: local=(ausente) homolog=t' '$TMP/c3.txt'"
+done
+# namespace só de um lado, nos dois sentidos, da aplicação e da plataforma
+for classe in aplicacao plataforma; do
+  { cat "$TMP/l.tsv"; printf 'namespace\tesquema_extra\tclasse\t%s\n' "$classe"; } > "$TMP/ns.tsv"
+  "$PY" -I "$AQUI/comparar-esquema.py" "$TMP_W/l.tsv" "$TMP_W/ns.tsv" > "$TMP/n1.txt"; a=$?
+  "$PY" -I "$AQUI/comparar-esquema.py" "$TMP_W/ns.tsv" "$TMP_W/l.tsv" > "$TMP/n2.txt"; b=$?
+  checa "3. namespace ($classe) só na homologação: saída 1 e listado" "[ $a -eq 1 ] && grep -q 'esquema_extra ($classe): SÓ NA HOMOLOGAÇÃO' '$TMP/n1.txt'"
+  checa "3. namespace ($classe) só no local: saída 1 e listado" "[ $b -eq 1 ] && grep -q 'esquema_extra ($classe): SÓ NO LOCAL' '$TMP/n2.txt'"
+done
+# erro de entrada nunca sai como 0 nem 1
+: > "$TMP/vazio.tsv"; grep -v '^guarda' "$TMP/l.tsv" > "$TMP/sem-guarda.tsv"; grep -v '^namespace' "$TMP/l.tsv" > "$TMP/sem-ns.tsv"
+{ cat "$TMP/l.tsv"; echo "linha sem tabulação"; } > "$TMP/torta.tsv"; printf '\xff\xfe' > "$TMP/binario.tsv"
+for x in vazio sem-guarda sem-ns torta binario inexistente; do
+  "$PY" -I "$AQUI/comparar-esquema.py" "$TMP_W/l.tsv" "$TMP_W/$x.tsv" >/dev/null 2>"$TMP/e.txt"; cod=$?
+  checa "3. catálogo $x: saída 2, sem traceback" "[ $cod -eq 2 ] && ! grep -q Traceback '$TMP/e.txt'"
+done
+
+# ---- 4. comparar-migrations.py ---------------------------------------------------------------------------------------
+CANARIO="canario-texto-nao-pode-sair"
+mkdir -p "$TMP/main" "$TMP/onda"
+cat > "$TMP/main/20990101000001_base.sql" <<EOF
+-- comentário que não conta
+create table catalogo.t (id int, nota text default '$CANARIO');
+grant select on table catalogo.t to authenticated;
+EOF
+cat > "$TMP/onda/20990101000002_ponte.sql" <<EOF
+create or replace function public.f(p uuid) returns int language sql as \$\$ select 1 \$\$;
+revoke all on function public.f(uuid) from public, anon;
+grant execute on function public.f(uuid) to service_role;
+EOF
+cp "$TMP/main/20990101000001_base.sql" "$TMP/onda/"
+cat > "$TMP/onda/20990101000003_detalhe.sql" <<'EOF'
+select 1;
+EOF
+b64() { printf '%s' "$1" | base64 | tr -d '\n'; }
+hist() { # versao nome ordem statement
+  printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$(b64 "$4")"; }
+{ hist 20990101000001 base 1 "create table catalogo.t (id int, nota text default '$CANARIO')"
+  hist 20990101000001 base 2 "grant select on table catalogo.t to authenticated"
+  hist 20990101000002 ponte 1 'create or replace function public.f(p uuid) returns int language sql as $$ select 1 $$'
+  hist 20990101000002 ponte 2 "revoke all on function public.f(uuid) from public, anon"
+  hist 20990101000002 ponte 3 "grant execute on function public.f(uuid) to service_role"
+  hist 20990101000003 ponte 1 "$(cat "$TMP/onda/20990101000002_ponte.sql")"; } > "$TMP/hist-igual.tsv"
+"$PY" -I "$AQUI/comparar-migrations.py" "$TMP_W/hist-igual.tsv" "$TMP_W/main" "$TMP_W/onda" 20990101000003 20990101000002 > "$TMP/m1.txt"; cod=$?
+checa "4. base e ponte iguais aos arquivos" "grep -q '20990101000001 base (2 statements): main: conteúdo IGUAL' '$TMP/m1.txt' && grep -q '20990101000002 ponte (3 statements): onda1-dados: conteúdo IGUAL' '$TMP/m1.txt'"
+checa "4. versão detalhada com nome e conteúdo diferentes do arquivo" "grep -q '20990101000003 ponte (1 statements): onda1-dados: conteúdo DIFERENTE, NOME DIFERENTE' '$TMP/m1.txt'"
+checa "4. equivalência IGUAL contra o arquivo e o registro" "[ \$(grep -c 'texto normalizado IGUAL; 3 itens' '$TMP/m1.txt') -eq 2 ]"
+checa "4. canário (texto entre aspas) não aparece" "! grep -qF '$CANARIO' '$TMP/m1.txt'"
+{ grep -v '^20990101000003' "$TMP/hist-igual.tsv"
+  hist 20990101000003 ponte 1 "$(cat "$TMP/onda/20990101000002_ponte.sql"; echo 'grant execute on function public.f(uuid) to anon;')"
+  hist 20990101000009 orfa 1 "select '$CANARIO'"; } > "$TMP/hist-dif.tsv"
+"$PY" -I "$AQUI/comparar-migrations.py" "$TMP_W/hist-dif.tsv" "$TMP_W/main" "$TMP_W/onda" 20990101000003 20990101000002 > "$TMP/m2.txt"; cod=$?
+checa "4. com diferença: saída 1" "[ $cod -eq 1 ]"
+checa "4. equivalência DIFERENTE lista o grant a mais para anon" "grep -q 'texto normalizado DIFERENTE' '$TMP/m2.txt' && grep -q 'só na 20990101000003: grant execute em public.f to anon' '$TMP/m2.txt'"
+checa "4. versão sem arquivo = SEM ARQUIVO" "grep -q '20990101000009 orfa (1 statements): SEM ARQUIVO' '$TMP/m2.txt'"
+checa "4. canário não aparece (nem na forma da versão detalhada)" "! grep -qF '$CANARIO' '$TMP/m2.txt'"
+
+"$PY" -I "$AQUI/comparar-migrations.py" "$TMP_W/vazio.tsv" "$TMP_W/main" "$TMP_W/onda" 20990101000003 >/dev/null 2>&1; cod=$?
+checa "4. histórico vazio: saída 2" "[ $cod -eq 2 ]"
+"$PY" -I "$AQUI/comparar-migrations.py" "$TMP_W/hist-igual.tsv" "$TMP_W/main" "$TMP_W/nao-existe" 20990101000003 >/dev/null 2>&1; cod=$?
+checa "4. pasta inexistente: saída 2 (não 1)" "[ $cod -eq 2 ]"
+
+# ---- 5. travas estáticas da parte da homologação ---------------------------------------------------------------------
+corpo="$(sed -n '/^homolog() {/,/^}/p' "$ALVO")"
+checa "5. guarda lê default_transaction_read_only" "grep -q 'show default_transaction_read_only' '$ALVO'"
+checa "5. guarda exige 'on' antes de ler" "grep -qF '[ \"\$g\" = \"on\" ] || falha' '$ALVO'"
+checa "5. psqlrc com SET default_transaction_read_only = on" "grep -qF \"'set default_transaction_read_only = on;'\" '$ALVO'"
+checa "5. homolog() usa o psqlrc" "grep -q 'PSQLRC=/m/psqlrc-somente-leitura' <<<\"\$corpo\""
+checa "5. homolog() sem -X (o psqlrc precisa rodar)" "! grep -qE 'psql[^|]*[[:space:]]-X' <<<\"\$corpo\""
+checa "5. conexão só por '-e NOME', sem valor; a URL não entra no contêiner" "grep -q -- '-e PGPASSWORD -e' <<<\"\$corpo\" && ! grep -qE -- '-e (PGPASSWORD|PGHOST|PGUSER)=' <<<\"\$corpo\" && ! grep -q 'HOMOLOG_DB_URL' <<<\"\$corpo\""
+checa "5. toda consulta por stdin abre transação READ ONLY" "[ \$(grep -c '^begin transaction read only;' '$ALVO') -ge 3 ]"
+checa "5. o script não lê .env (fora dos comentários)" "! grep -v '^[[:space:]]*#' '$ALVO' | grep -qE '\\.env'"
+
+# ---- 6. o wrapper inteiro, com docker falso ----------------------------------------------------------------------------
+R="$TMP/repo"; FAKE="$TMP/fake"; EV="$TMP/evidencias"; mkdir -p "$R/scripts/banco" "$R/$AQUI" "$R/supabase/migrations" "$FAKE/bin" "$EV"
+cp "$AQUI"/{comparar-esquema-onda.sh,comparar-esquema.py,comparar-migrations.py,esquema-catalogo.sql,alvo-homolog.py} "$R/$AQUI/"
+cp scripts/banco/supabase-alvo.sh "$R/scripts/banco/"
+g() { git -C "$TMP_W/repo" -c core.hooksPath=/dev/null -c core.autocrlf=false -c user.name=teste -c user.email=teste@exemplo.invalid "$@" >/dev/null 2>&1; }
+g init -q; echo "select 1;" > "$R/supabase/migrations/20990101000001_base.sql"; g add -A; g commit -qm main; g update-ref refs/remotes/origin/main HEAD
+ONDA3=(20261215090001_arq07_etapa_b_pedidos_pagamentos 20261216000001_arq07_rpc_ponte_public 20261216000002_validacao_ponte)
+for m in "${ONDA3[@]}"; do echo "select 2;" > "$R/supabase/migrations/$m.sql"; done; g add -A; g commit -qm onda; g update-ref refs/remotes/origin/feat/onda1-dados HEAD
+{ hist 20990101000001 base 1 "select 1"; for m in "${ONDA3[@]}"; do hist "${m%%_*}" "${m#*_}" 1 "select 2"; done; } > "$FAKE/hist.tsv"
+cp "$TMP/l.tsv" "$FAKE/local.tsv"
+cat > "$FAKE/bin/docker" <<'DOCKER'
+#!/usr/bin/env bash
+printf '%s\n' "$@" >> "$FAKE/args.log"
+[ -n "${HOMOLOG_DB_URL+x}" ] && echo "URL herdada" >> "$FAKE/ambiente.log"
+case "$1" in version) [ -z "${SEM_DOCKER:-}" ]; exit ;; image|rm) exit 0 ;; esac
+[ "$1 $2" = "run -d" ] && exit 0
+if [ "$1" = exec ]; then case "$*" in *catalogo.sql*) cat "$FAKE/local.tsv" ;; esac; exit 0; fi
+[ "$PGPASSWORD" = "$SENHA_ESPERADA" ] && echo "senha recebida" >> "$FAKE/ambiente.log"
+quebra() { [ "${QUEBRA:-}" = "$1" ] && { echo "erro em db.abcdefghijklmnopqrst.supabase.co" >&2; exit 2; }; }
+case "$*" in
+  *"show default_transaction_read_only"*) quebra conexao; echo "${GUARDA:-on}"; exit 0 ;;
+  *catalogo.sql*) quebra catalogo; cat "${HOMOLOG_TSV:-$FAKE/local.tsv}"; exit 0 ;;
+esac
+entrada="$(cat)"
+case "$entrada" in
+  *base64*) quebra historico; cat "${HIST_TSV:-$FAKE/hist.tsv}" ;;
+  *created_by*) quebra autoria; printf '20990101000001\tvazio\t\n' ;;
+  *catalogo.cupons*) quebra cupons; printf '3\t0\t3\t3\n' ;;
+esac
+DOCKER
+chmod +x "$FAKE/bin/docker"
+SENHA_ESP='s3nh@ falsa%'; URL_OK="postgresql://postgres.$REF_H:s3nh%40%20falsa%25@$POOL:5432/postgres"
+k=0
+roda() { # variáveis extras... ; deixa $cod, $E (pasta de evidência) e saida.txt
+  k=$((k+1)); E="$EV/r$k"; rm -f "${FAKE:?}/args.log" "${FAKE:?}/ambiente.log"
+  env PATH="$FAKE/bin:$PATH" FAKE="$FAKE" SENHA_ESPERADA="$SENHA_ESP" PYTHON="$PY" HOMOLOG_DB_URL="$URL_OK" SAIDA="$E" "$@" \
+    bash "$R/$AQUI/comparar-esquema-onda.sh" > "$TMP/saida.txt" 2>&1; cod=$?; }
+fim() { tail -1 "$TMP/saida.txt" | grep -q "^RESULTADO: $1"; }
+intocado() { [ ! -e "$FAKE/args.log" ]; }
+
+roda
+checa "6. tudo igual: saída 0 e RESULTADO: IGUAL" "[ $cod -eq 0 ] && fim IGUAL"
+checa "6. o psql da homologação recebeu a senha decodificada pelo ambiente" "grep -q 'senha recebida' '$FAKE/ambiente.log'"
+checa "6. senha (crua ou codificada), ref e URL fora de toda linha de comando do docker" "[ -s '$FAKE/args.log' ] && ! grep -qF -e '$SENHA_ESP' -e 's3nh%40' -e 'postgresql://' -e '$REF_H' '$FAKE/args.log'"
+checa "6. o docker não herda a HOMOLOG_DB_URL" "! grep -q 'URL herdada' '$FAKE/ambiente.log'"
+checa "6. senha, ref e host fora da saída" "! grep -qF -e 's3nh' -e '$REF_H' -e 'pooler.supabase' '$TMP/saida.txt'"
+checa "6. evidência completa na pasta" "[ -s '$E/local.tsv' ] && [ -s '$E/homolog.tsv' ] && [ -s '$E/diferencas-esquema.txt' ] && [ -s '$E/diferencas-migrations.txt' ]"
+checa "6. intermediários apagados no fim" "[ ! -e '$E/.intermediarios' ]"
+checa "6. intermediários montados de dentro da pasta de evidência" "grep -qE 'evidencias/r1/\\.intermediarios:/m:ro$' '$FAKE/args.log'"
+if command -v icacls >/dev/null 2>&1; then
+  acl="$(icacls "$(cygpath -w "$E")" | grep -c ':(')"
+  checa "6. pasta de evidência restrita a um único usuário" "[ '$acl' -eq 1 ]"
+else checa "6. pasta de evidência restrita (700)" "[ \"\$(stat -c %a '$E')\" = 700 ]"; fi
+
+sed 's/\trls\ttrue/\trls\tfalse/' "$TMP/l.tsv" > "$FAKE/dif.tsv"
+roda HOMOLOG_TSV="$FAKE/dif.tsv"; checa "6. esquema diferente: saída 1 e RESULTADO: DIFERENTE" "[ $cod -eq 1 ] && fim DIFERENTE"
+sed '$d' "$FAKE/hist.tsv" > "$FAKE/hist-falta.tsv"
+roda HIST_TSV="$FAKE/hist-falta.tsv"; checa "6. só o histórico diferente (falta uma versão da onda): saída 1" "[ $cod -eq 1 ] && fim DIFERENTE"
+
+recusado() { checa "6. $1: saída 2, sem chamar o docker" "[ $cod -eq 2 ] && fim ENTRADA && intocado"; }
+roda HOMOLOG_DB_URL="postgresql://postgres.$REF_P:$SENHA_F@$POOL:5432/postgres"; recusado "produção"
+checa "6. produção: motivo dito, sem valor" "grep -q 'PRODUÇÃO' '$TMP/saida.txt' && ! grep -qE '$SENHA_F|$REF_P' '$TMP/saida.txt'"
+roda HOMOLOG_DB_URL="$URL_FALSA"; recusado "alvo desconhecido"
+roda HOMOLOG_DB_URL="so-uma-senha-sem-arroba"; recusado "URL fora do formato"
+checa "6. URL fora do formato: valor não impresso" "! grep -qF 'so-uma-senha' '$TMP/saida.txt'"
+roda SAIDA="$R/evidencia"; recusado "evidência dentro do repositório"
+checa "6. evidência dentro do repositório: nada foi criado" "[ ! -e '$R/evidencia' ]"
+mkdir -p "$TMP/outro/.git"; roda SAIDA="$TMP/outro/a/b"; recusado "evidência dentro de outro repositório"
+roda SAIDA="evidencia-relativa"; recusado "evidência em caminho relativo"
+mkdir -p "$TMP/OneDrive - teste"; roda SAIDA="$TMP/OneDrive - teste/x"; recusado "evidência no OneDrive"
+mkdir -p "$TMP/cheia"; echo x > "$TMP/cheia/antiga.tsv"; roda SAIDA="$TMP/cheia"; recusado "evidência em pasta não vazia"
+checa "6. pasta não vazia: o arquivo antigo continua lá" "grep -qx x '$TMP/cheia/antiga.tsv'"
+
+parcial() { checa "6. $1: saída 3 e RESULTADO: PARCIAL" "[ $cod -eq 3 ] && fim PARCIAL"; }
+roda HOMOLOG_DB_URL=; parcial "sem HOMOLOG_DB_URL (só a parte local)"
+roda SEM_DOCKER=1; parcial "Docker parado"
+roda GUARDA=off; parcial "sessão sem somente leitura"
+checa "6. sessão sem somente leitura: o catálogo não foi lido" "[ ! -e '$E/homolog.tsv' ]"
+for q in conexao catalogo historico autoria cupons; do
+  roda QUEBRA=$q; parcial "leitura que falha ($q)"
+  checa "6. leitura que falha ($q): erro mascarado e sem intermediários" "! grep -q 'abcdefghijklmnopqrst' '$TMP/saida.txt' && [ ! -e '$E/.intermediarios' ]"
+done
+printf 'guarda\ttransacao\tread_only\ton\n' > "$FAKE/cortado.tsv"
+roda HOMOLOG_TSV="$FAKE/cortado.tsv"; parcial "catálogo da homologação incompleto"
+roda HIST_TSV=/dev/null; parcial "histórico vazio"
+cp "$R/$AQUI/comparar-esquema.py" "$TMP/bom.py"; printf 'import sys\nsys.exit(1)\n' > "$R/$AQUI/comparar-esquema.py"
+roda; parcial "comparador que morre com código 1, sem relatório"; cp "$TMP/bom.py" "$R/$AQUI/comparar-esquema.py"
+
+echo "== $ok passaram, $falhou falharam"
+[ "$falhou" -eq 0 ]
