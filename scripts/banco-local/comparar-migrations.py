@@ -2,7 +2,8 @@
 
 Uso: python -I comparar-migrations.py <historico.tsv> <pasta-main> <pasta-onda> <versao-detalhada> [<versao-referencia>]
   historico.tsv: version <TAB> name <TAB> ordem <TAB> statement em base64 (gerado pelo comparar-esquema-onda.sh)
-  pasta-main / pasta-onda: arquivos .sql de origin/main e de origin/feat/onda1-dados
+  pasta-main / pasta-onda: arquivos .sql de origin/main e de origin/feat/onda1-dados (vazia no modo --sequencia-main; aí
+  o arquivo da <versao-referencia> é o da main)
 Conteúdo comparado por hash do texto normalizado (sem linhas de comentário, sem espaços, sem ';'). Nada do conteúdo é
 impresso, exceto para <versao-detalhada>: lá sai a FORMA de cada statement (primeiras palavras), com textos entre
 aspas e números trocados por marcadores. Com <versao-referencia>, diz se a <versao-detalhada> equivale a ela (texto
@@ -126,8 +127,9 @@ def main():
             for o, s in sorted(stmts[v]):
                 print(f"      {o:3}: {forma(s)}")
     if ref and detalhe in nomes:
+        arq, pasta = (aonda.get(ref), ponda) if ref in aonda else (amain.get(ref), pmain)
         equivalencia(detalhe, "\n".join(s for _, s in sorted(stmts[detalhe])), ref,
-                     "\n".join(s for _, s in sorted(stmts.get(ref, []))), aonda.get(ref), pasta_ref=ponda)
+                     "\n".join(s for _, s in sorted(stmts.get(ref, []))), arq, pasta_ref=pasta)
     faltam = sorted(set(amain) - set(nomes))
     faltam_onda = sorted(set(aonda) - set(amain) - set(nomes))
     print(f"-- arquivos da main sem registro na homologação: {len(faltam)} {' '.join(faltam)}")

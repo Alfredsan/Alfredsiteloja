@@ -18,7 +18,10 @@
 #      "begin transaction read only", conexão só por "-e NOME" sem valor, nada de .env;
 #   6. o wrapper inteiro, num repositório git temporário e com um "docker" falso que registra cada argumento: senha e URL
 #      nunca na linha de comando; evidência fora de repositório, restrita e sem intermediários no fim; códigos de saída
-#      0 (igual), 1 (diferente), 2 (entrada) e 3 (parcial).
+#      0 (igual), 1 (diferente), 2 (entrada) e 3 (parcial);
+#   7. o modo --sequencia-main (depois dos merges da onda): só as migrations da main, cada uma uma vez e em ordem, com a
+#      semente sintética logo antes da 20261215090001; não usa a branch da onda; registra o SHA da main. Negativos: main
+#      sem qualquer uma das 4 versões, versão repetida, marcador no lugar da ponte, migration que falha, argumento errado.
 # O catálogo SQL (namespaces, MAINTAIN, REFERENCES) é testado num Postgres real por testar-esquema-catalogo-pg.sh.
 # Uso: bash scripts/banco-local/testar-comparar-esquema.sh   (saída 0 = todos passaram)
 # =====================================================================================================================
@@ -223,7 +226,9 @@ printf '%s\n' "$@" >> "$FAKE/args.log"
 [ -n "${HOMOLOG_DB_URL+x}" ] && echo "URL herdada" >> "$FAKE/ambiente.log"
 case "$1" in version) [ -z "${SEM_DOCKER:-}" ]; exit ;; image|rm) exit 0 ;; esac
 [ "$1 $2" = "run -d" ] && exit 0
-if [ "$1" = exec ]; then case "$*" in *catalogo.sql*) cat "$FAKE/local.tsv" ;; esac; exit 0; fi
+if [ "$1" = exec ]; then
+  [ -n "${QUEBRA_MIG:-}" ] && case "$*" in *"/m/main/$QUEBRA_MIG"*) echo "erro sintético" >&2; exit 3 ;; esac
+  case "$*" in *catalogo.sql*) cat "$FAKE/local.tsv" ;; esac; exit 0; fi
 [ "$PGPASSWORD" = "$SENHA_ESPERADA" ] && echo "senha recebida" >> "$FAKE/ambiente.log"
 quebra() { [ "${QUEBRA:-}" = "$1" ] && { echo "erro em db.abcdefghijklmnopqrst.supabase.co" >&2; exit 2; }; }
 case "$*" in
@@ -243,7 +248,7 @@ k=0
 roda() { # variáveis extras... ; deixa $cod, $E (pasta de evidência) e saida.txt
   k=$((k+1)); E="$EV/r$k"; rm -f "${FAKE:?}/args.log" "${FAKE:?}/ambiente.log"
   env PATH="$FAKE/bin:$PATH" FAKE="$FAKE" SENHA_ESPERADA="$SENHA_ESP" PYTHON="$PY" HOMOLOG_DB_URL="$URL_OK" SAIDA="$E" "$@" \
-    bash "$R/$AQUI/comparar-esquema-onda.sh" > "$TMP/saida.txt" 2>&1; cod=$?; }
+    bash "$R/$AQUI/comparar-esquema-onda.sh" ${ARGS:-} > "$TMP/saida.txt" 2>&1; cod=$?; }
 fim() { tail -1 "$TMP/saida.txt" | grep -q "^RESULTADO: $1"; }
 intocado() { [ ! -e "$FAKE/args.log" ]; }
 
@@ -266,7 +271,7 @@ roda HOMOLOG_TSV="$FAKE/dif.tsv"; checa "6. esquema diferente: saída 1 e RESULT
 sed '$d' "$FAKE/hist.tsv" > "$FAKE/hist-falta.tsv"
 roda HIST_TSV="$FAKE/hist-falta.tsv"; checa "6. só o histórico diferente (falta uma versão da onda): saída 1" "[ $cod -eq 1 ] && fim DIFERENTE"
 
-recusado() { checa "6. $1: saída 2, sem chamar o docker" "[ $cod -eq 2 ] && fim ENTRADA && intocado"; }
+S=6; recusado() { checa "$S. $1: saída 2, sem chamar o docker" "[ $cod -eq 2 ] && fim ENTRADA && intocado"; }
 roda HOMOLOG_DB_URL="postgresql://postgres.$REF_P:$SENHA_F@$POOL:5432/postgres"; recusado "produção"
 checa "6. produção: motivo dito, sem valor" "grep -q 'PRODUÇÃO' '$TMP/saida.txt' && ! grep -qE '$SENHA_F|$REF_P' '$TMP/saida.txt'"
 roda HOMOLOG_DB_URL="$URL_FALSA"; recusado "alvo desconhecido"
@@ -280,7 +285,7 @@ mkdir -p "$TMP/OneDrive - teste"; roda SAIDA="$TMP/OneDrive - teste/x"; recusado
 mkdir -p "$TMP/cheia"; echo x > "$TMP/cheia/antiga.tsv"; roda SAIDA="$TMP/cheia"; recusado "evidência em pasta não vazia"
 checa "6. pasta não vazia: o arquivo antigo continua lá" "grep -qx x '$TMP/cheia/antiga.tsv'"
 
-parcial() { checa "6. $1: saída 3 e RESULTADO: PARCIAL" "[ $cod -eq 3 ] && fim PARCIAL"; }
+parcial() { checa "$S. $1: saída 3 e RESULTADO: PARCIAL" "[ $cod -eq 3 ] && fim PARCIAL"; }
 roda HOMOLOG_DB_URL=; parcial "sem HOMOLOG_DB_URL (só a parte local)"
 roda SEM_DOCKER=1; parcial "Docker parado"
 roda GUARDA=off; parcial "sessão sem somente leitura"
@@ -294,6 +299,57 @@ roda HOMOLOG_TSV="$FAKE/cortado.tsv"; parcial "catálogo da homologação incomp
 roda HIST_TSV=/dev/null; parcial "histórico vazio"
 cp "$R/$AQUI/comparar-esquema.py" "$TMP/bom.py"; printf 'import sys\nsys.exit(1)\n' > "$R/$AQUI/comparar-esquema.py"
 roda; parcial "comparador que morre com código 1, sem relatório"; cp "$TMP/bom.py" "$R/$AQUI/comparar-esquema.py"
+
+# ---- 7. modo --sequencia-main ------------------------------------------------------------------------------------------
+# O que o modo padrão faz hoje, para provar que não mudou: main e, por cima, as 3 da onda, com a semente entre as duas.
+aplicado() { grep -oE '/m/(main|onda)/[0-9]{14}|insert into catalogo\.lojas' "$FAKE/args.log" | tr '\n' ' '; }
+SEM='insert into catalogo.lojas'
+S=7; roda; checa "7. modo padrão: main, semente e as 3 da onda" \
+  "[ \"\$(aplicado)\" = '/m/main/20990101000001 $SEM /m/onda/20261215090001 /m/onda/20261216000001 /m/onda/20261216000002 ' ]"
+checa "7. modo padrão: a referência diz o modo e o SHA da main" "grep -qx 'modo=onda' '$E/referencia.txt' && grep -qx \"main=\$(git -C '$TMP_W/repo' rev-parse refs/remotes/origin/main)\" '$E/referencia.txt'"
+
+# main regularizada: as 4 versões da onda, uma migration antes e uma depois. A branch da onda deixa de existir.
+MIG="$R/supabase/migrations"; PONTE=20261215234239_arq07_rpc_ponte_public
+REG4=("${ONDA3[0]}" "$PONTE" "${ONDA3[1]}" "${ONDA3[2]}")
+g update-ref -d refs/remotes/origin/feat/onda1-dados
+echo "select 0;" > "$MIG/20000101000001_antes.sql"; echo "select 2;" > "$MIG/$PONTE.sql"
+main_nova() { g add -A; g commit -qm "main $1"; g update-ref refs/remotes/origin/main HEAD; SHA="$(git -C "$TMP_W/repo" rev-parse refs/remotes/origin/main)"; }
+main_nova regularizada; SHA_REG="$SHA"
+{ hist 20000101000001 antes 1 "select 0"; hist 20990101000001 base 1 "select 1"
+  for m in "${REG4[@]}"; do hist "${m%%_*}" "${m#*_}" 1 "select 2"; done; } > "$FAKE/hist-main.tsv"
+ARGS=--sequencia-main
+roda HIST_TSV="$FAKE/hist-main.tsv"
+checa "7. sequência da main igual, sem a branch da onda: saída 0 e RESULTADO: IGUAL" "[ $cod -eq 0 ] && fim IGUAL"
+checa "7. só a main, cada migration uma vez e em ordem; semente logo antes da 20261215090001" \
+  "[ \"\$(aplicado)\" = '/m/main/20000101000001 $SEM /m/main/20261215090001 /m/main/20261215234239 /m/main/20261216000001 /m/main/20261216000002 /m/main/20990101000001 ' ]"
+checa "7. SHA completo da main na saída e na referencia.txt, com o modo" "grep -qF '$SHA' '$TMP/saida.txt' && grep -qx 'main=$SHA' '$E/referencia.txt' && grep -qx 'modo=sequencia-main' '$E/referencia.txt'"
+checa "7. equivalência da ponte contra o arquivo da main" "grep -q 'contra o arquivo da 20261216000001: texto normalizado IGUAL' '$TMP/saida.txt'"
+roda HIST_TSV="$FAKE/hist-main.tsv" HOMOLOG_TSV="$FAKE/dif.tsv"; checa "7. esquema diferente: saída 1" "[ $cod -eq 1 ] && fim DIFERENTE"
+for m in "${REG4[@]}"; do
+  grep -v "^${m%%_*}" "$FAKE/hist-main.tsv" > "$FAKE/hist-x.tsv"
+  roda HIST_TSV="$FAKE/hist-x.tsv"; checa "7. homologação sem o registro da ${m%%_*}: saída 1" "[ $cod -eq 1 ] && fim DIFERENTE"
+done
+roda HOMOLOG_DB_URL=; parcial "sequência da main sem HOMOLOG_DB_URL"
+checa "7. sem HOMOLOG_DB_URL: o SHA da main fica registrado mesmo assim" "grep -qx 'main=$SHA' '$E/referencia.txt'"
+roda QUEBRA_MIG=20261215234239; parcial "migration da main que falha no meio"
+checa "7. migration que falha: diz qual e não aplica as seguintes" "grep -q '20261215234239' '$TMP/saida.txt' && ! grep -q '/m/main/20261216000001' '$FAKE/args.log'"
+
+sem_banco() { checa "7. $1: nenhum banco foi ligado" "! grep -qx run '$FAKE/args.log'"; }
+for m in "${REG4[@]}"; do
+  mv "$MIG/$m.sql" "$TMP/guardada.sql"; main_nova "sem $m"
+  roda HIST_TSV="$FAKE/hist-main.tsv"; parcial "main sem a ${m%%_*}"; sem_banco "main sem a ${m%%_*}"
+  checa "7. main sem a ${m%%_*}: diz qual falta" "grep -q 'PAROU.*${m%%_*}' '$TMP/saida.txt'"
+  mv "$TMP/guardada.sql" "$MIG/$m.sql"
+done
+echo "select 9;" > "$MIG/20261216000001_outra.sql"; main_nova "versão repetida"
+roda HIST_TSV="$FAKE/hist-main.tsv"; parcial "versão repetida na main"; sem_banco "versão repetida na main"
+rm "$MIG/20261216000001_outra.sql"
+mv "$MIG/$PONTE.sql" "$TMP/guardada.sql"; echo "select 1;" > "$MIG/20261215234239_sync_outra_frente.sql"; main_nova "marcador no lugar da ponte"
+roda HIST_TSV="$FAKE/hist-main.tsv"
+checa "7. marcador no lugar da 20261215234239: saída 1, conteúdo e nome diferentes" "[ $cod -eq 1 ] && fim DIFERENTE && grep -q '20261215234239.*conteúdo DIFERENTE, NOME DIFERENTE' '$TMP/saida.txt'"
+checa "7. a main andou: o SHA registrado é o novo, não o anterior" "grep -qx 'main=$SHA' '$E/referencia.txt' && [ '$SHA' != '$SHA_REG' ]"
+ARGS=--outro-modo; roda; recusado "argumento desconhecido"
+ARGS="--sequencia-main --sequencia-main"; roda; recusado "argumento a mais"
 
 echo "== $ok passaram, $falhou falharam"
 [ "$falhou" -eq 0 ]
