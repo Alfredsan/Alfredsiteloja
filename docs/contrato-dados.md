@@ -350,6 +350,27 @@ Descreve o que as migrations da `main` criam, não uma leitura nova da homologa�
 para o resto deste arquivo). **Nada muda para o front público, para o painel nem para o OpenBot:** nenhuma leitura ou
 escrita nova fica disponível pela chave pública nem com a sessão de administrador.
 
+**Tabelas** (migration `20261215090001`), no esquema `catalogo`, que a API não expõe:
+
+| Tabela | Guarda |
+|---|---|
+| `catalogo.pedidos` | pedido: modalidade (`ENTREGA` ou `RETIRADA`), totais em centavos, status e dados do cliente |
+| `catalogo.itens_pedido` | itens do pedido, com quantidade de 1 a 20 e valores em centavos |
+| `catalogo.tentativas_pagamento` | cada tentativa de pagamento de um pedido, com o status |
+| `catalogo.eventos_pagamento` | avisos recebidos do provedor de pagamento, sem repetição (`evento_id` único) |
+
+- **Acesso:** RLS habilitada e forçada, sem nenhuma política; `anon`, `authenticated` e `service_role` não têm privilégio
+  direto nas quatro tabelas.
+- **Funções internas** (`catalogo.criar_pedido`, `registrar_tentativa_pagamento`, `registrar_evento_pagamento`,
+  `atualizar_status_pagamento`): só o `service_role` executa, ou seja, só o servidor.
+- **Dado pessoal:** nome e endereço do cliente ficam em `catalogo.pedidos`. Nunca vão para o front, para relatório nem para
+  dado de teste.
+- **Status do pedido:** `aguardando_pagamento`, `pago`, `recusado`, `cancelado`, `expirado`, `estornado`. **Da tentativa:**
+  `pendente`, `pago`, `recusado`, `cancelado`, `expirado`, `estornado`, `em_analise`.
+- **Cupons do esquema `catalogo`** (não é a tabela `cupons` da seção 4.7, que não muda): cupom ativo passa a exigir
+  categoria, pedido mínimo e validade; os ativos sem algum desses campos são desativados pela migration.
+- O fluxo de checkout de pagamento continua não existindo para o front (seção 9).
+
 **Funções no esquema `public`** (migration `20261215234239`): `criar_pedido`, `registrar_tentativa_pagamento`,
 `registrar_evento_pagamento`, `atualizar_status_pagamento` e `ler_pedido_por_external_reference`.
 
@@ -371,8 +392,8 @@ sem estar na `main` continua fora deste contrato.
 - "Cupom de uso único por aparelho": estado atual, regra só do front, sem garantia no servidor; correção prevista,
   limite de uso no servidor (card ADM-CUPONS), depois do modelo de pedidos.
 - Feedback e relatos de erro não passam pelo banco (AGENTS.md §7.5 do `test.referencia`).
-- Fluxo de checkout de pagamento, com o gateway definido em ADR: ainda não existe no backend. O front não chama gateway
-  de pagamento direto.
+- Fluxo de checkout de pagamento, com o gateway definido em ADR: ainda não existe no backend, só a estrutura interna da
+  seção 8b. O front não chama gateway de pagamento direto.
 
 Quando qualquer um destes entrar, este arquivo ganha uma nova versão.
 
@@ -382,4 +403,5 @@ Quando qualquer um destes entrar, este arquivo ganha uma nova versão.
 |---|---|---|
 | 1 | 15/12/2026 | Primeira versão: schema da homologação conferido no catálogo, regras de `src/lib`, RLS de hoje, SEG-02 e SEG-04 como correções previstas; consultas com lista explícita de campos e sem consulta pronta de cupons. |
 | 1.1 | 18/12/2026 | Parecer GOV-01 de 18/12: o arquivo se identifica como retrato da homologação conferido em 15/12, sujeito à reconciliação da deriva detectada depois (DRIFT-HOM-01); §9 delimitada a esse retrato. Sem mudança de schema, RLS ou regra. |
+| 1.2 | 19/12/2026 | PR da `20261215090001`: seção 8b com as 4 tabelas internas de pedidos e pagamentos (RLS forçada sem política, funções só do `service_role`) e a regra nova dos cupons do `catalogo`. Nenhum recurso novo para o front, o painel ou o OpenBot. |
 | 1.3 | 19/12/2026 | PR da `20261215234239`: seção 8b com as 5 funções-ponte no `public`, executáveis só pelo `service_role`, e a duplicidade intencional com a `20261216000001`. Nenhum recurso novo para o front, o painel ou o OpenBot. |
