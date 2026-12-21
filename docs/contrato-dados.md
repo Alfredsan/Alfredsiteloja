@@ -8,7 +8,7 @@
 
 | Campo | Valor |
 |---|---|
-| Versão | 1.4 (20/12/2026) |
+| Versão | 1.5 (21/12/2026) |
 | Ambiente descrito | **Retrato da homologação conferido em 15/12, sujeito à reconciliação da deriva detectada depois** (card DRIFT-HOM-01): Supabase de homologação, esquema `public` (8 tabelas). A produção não é descrita aqui. |
 | Conferido contra | catálogo do banco (`information_schema`, `pg_constraint`, `pg_policies`), em transação só leitura, em 15/12 |
 | Regras de negócio | `src/lib/pricing.ts`, `src/lib/checkout.ts`, `src/lib/hours.ts`, `src/lib/menu.ts` (seguem a v5, ADR-038) |
@@ -396,8 +396,13 @@ sem estar na `main` continua fora deste contrato.
 - "Cupom de uso único por aparelho": estado atual, regra só do front, sem garantia no servidor; correção prevista,
   limite de uso no servidor (card ADM-CUPONS), depois do modelo de pedidos.
 - Feedback e relatos de erro não passam pelo banco (AGENTS.md §7.5 do `test.referencia`).
-- Fluxo de checkout de pagamento, com o gateway definido em ADR: ainda não existe no backend, só a estrutura interna da
-  seção 8b. O front não chama gateway de pagamento direto.
+- Fluxo de checkout de pagamento, com o gateway definido em ADR: ainda não existe rota no backend, só a estrutura interna
+  da seção 8b e, desde a versão 1.5, módulos do servidor em `src/lib/payments` (tipos, validação da entrada e da
+  cotação, conferência do aviso de pagamento), sem rota e sem gravação. O front não chama esses módulos nem o gateway.
+  Regras já fixadas neles, para quando a rota existir: nenhum preço vem do cliente (o total é o da cotação do
+  servidor, com a taxa de serviço de R$ 0,99 e mínimo de R$ 1,00); online, só Pix e crédito até 12x; o pedido só
+  fica pago com o pagamento consultado no gateway e conferido (referência, valor, moeda, vendedor e meio); um aviso
+  repetido não é aplicado duas vezes.
 
 Quando qualquer um destes entrar, este arquivo ganha uma nova versão.
 
@@ -410,3 +415,4 @@ Quando qualquer um destes entrar, este arquivo ganha uma nova versão.
 | 1.2 | 19/12/2026 | PR da `20261215090001`: seção 8b com as 4 tabelas internas de pedidos e pagamentos (RLS forçada sem política, funções só do `service_role`) e a regra nova dos cupons do `catalogo`. Nenhum recurso novo para o front, o painel ou o OpenBot. |
 | 1.3 | 19/12/2026 | PR da `20261215234239`: seção 8b com as 5 funções-ponte no `public`, executáveis só pelo `service_role`, e a duplicidade intencional com a `20261216000001`. Nenhum recurso novo para o front, o painel ou o OpenBot. |
 | 1.4 | 20/12/2026 | PR da `20261216000001` e da `20261216000002`: seção 8b registra a repetição da `20261215234239` e que a `20261216000002` não muda objeto nem prova que as funções existem (a prova é o teste pgTAP). Nenhum recurso novo para o front, o painel ou o OpenBot. |
+| 1.5 | 21/12/2026 | Checkout, PR A: seção 9 registra os módulos do servidor em `src/lib/payments` (sem rota, sem gravação) e as regras que eles fixam. Sem mudança de schema nem de RLS. Nenhum recurso novo para o front, o painel ou o OpenBot. |
