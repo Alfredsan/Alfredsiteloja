@@ -10,6 +10,12 @@
 #   e tira o catálogo normalizado (esquema-catalogo.sql). Antes da onda planta UMA linha sintética em catalogo.lojas
 #   (a validação final da 20261215090001 depende de dado da carga; ver abaixo).
 #
+# MODO --sequencia-main (20/12, para DEPOIS dos merges dos PRs 1 a 3): a sequência regularizada já está na main, então só as
+#   migrations de origin/main são aplicadas, cada uma uma vez e em ordem; nada é lido de origin/feat/onda1-dados nem aplicado
+#   por cima. A semente sintética entra logo antes da 20261215090001. Para antes de ligar o banco se faltar na main alguma
+#   das 4 versões da onda ou se houver versão repetida. O script não faz git fetch: a referência é o origin/main que está no
+#   computador, e o SHA completo sai na tela e em referencia.txt (nos dois modos), para conferir com o do GitHub.
+#
 # Parte HOMOLOGAÇÃO (só se HOMOLOG_DB_URL existir NO AMBIENTE DA SESSÃO; o script não lê .env*): conecta com
 #   default_transaction_read_only=on (PGOPTIONS e, para o Session pooler, um psqlrc com SET) e abre cada transação READ ONLY; para se a guarda não
 #   confirmar "on". Tira o mesmo catálogo (esquema, pg_policies, grants efetivos) e o histórico de
@@ -24,14 +30,15 @@
 # EVIDÊNCIA: tudo, inclusive os intermediários, fica numa pasta nova, restrita ao usuário e FORA de qualquer repositório.
 #   Os intermediários (histórico em base64, erros brutos do psql) ficam em .intermediarios e são apagados no fim.
 #
-# Uso:   bash scripts/banco-local/comparar-esquema-onda.sh            (Docker Desktop ligado)
+# Uso:   bash scripts/banco-local/comparar-esquema-onda.sh [--sequencia-main]            (Docker Desktop ligado)
 #   SAIDA=<pasta>  opcional; nova ou vazia. Padrão: %LOCALAPPDATA%/chefe-paulista/evidencias/comparacao-<data>-<pid>
 #                  (no Linux, $XDG_STATE_HOME ou ~/.local/state).
 # Código de saída (e última linha "RESULTADO: ..."):
 #   0 IGUAL      as duas comparações rodaram inteiras, sem nenhuma diferença
 #   1 DIFERENTE  as duas comparações rodaram inteiras e há diferença (inclusive as já conhecidas: cada uma pede explicação)
-#   2 ENTRADA    entrada recusada antes de conectar: URL, alvo ou pasta de evidência
-#   3 PARCIAL    não rodou inteira (sem HOMOLOG_DB_URL, Docker parado, falha ou leitura no meio): nada pode ser concluído
+#   2 ENTRADA    entrada recusada antes de conectar: argumento, URL, alvo ou pasta de evidência
+#   3 PARCIAL    não rodou inteira (sem HOMOLOG_DB_URL, Docker parado, main sem a sequência regularizada, falha ou leitura
+#                no meio): nada pode ser concluído
 # =====================================================================================================================
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
@@ -42,13 +49,16 @@ IMG_CLIENTE="postgres:17"
 ONDA_REF="origin/feat/onda1-dados"
 ONDA=(20261215090001_arq07_etapa_b_pedidos_pagamentos.sql 20261216000001_arq07_rpc_ponte_public.sql 20261216000002_validacao_ponte.sql)
 DETALHE=20261215234239
+EXIGE_LOJA=20261215090001   # a validação final dela lê catalogo.lojas (ver semear)
+REGULARIZADAS=("$EXIGE_LOJA" "$DETALHE" 20261216000001 20261216000002)   # o que a main precisa ter no --sequencia-main
 REF_EQUIV=20261216000001   # a DETALHE equivale a esta? (texto normalizado e nomes do que cria/concede)
 SENHA="local-descartavel-$$"
 NOME="comparar-esquema-$$"
 PY="${PYTHON:-python}"
 falha() { echo "PAROU: $*"; echo "RESULTADO: PARCIAL (nada pode ser concluído)"; exit 3; }
 entrada() { echo "RECUSADO: $*; nada foi lido"; echo "RESULTADO: ENTRADA"; exit 2; }
-[ $# -eq 0 ] || entrada "o script não recebe argumentos"
+MODO=onda
+case "$#:${1:-}" in 0:) ;; 1:--sequencia-main) MODO=sequencia-main ;; *) entrada "o único argumento aceito é --sequencia-main" ;; esac
 # Mascara o que pode sair numa mensagem de erro do psql: URL, senha, host completo (*.supabase.co/.com, pooler), usuário
 # postgres.<ref>, a ref (a da própria URL, por literal, e qualquer sequência de 20 minúsculas) e endereços IPv4/IPv6.
 mascara() {
@@ -117,13 +127,26 @@ done
 
 # ---- arquivos: só leitura do git, sem checkout -----------------------------------------------------------------------
 MAIN_SHA="$(git rev-parse origin/main)" || falha "origin/main"
-ONDA_SHA="$(git rev-parse "$ONDA_REF")" || falha "$ONDA_REF"
+printf 'modo=%s\nmain=%s\n' "$MODO" "$MAIN_SHA" > "$SAIDA/referencia.txt" || falha "referencia.txt"
+echo "modo: $MODO; main usada como referência: $MAIN_SHA (origin/main deste computador, sem fetch)"
 mkdir -p "$TMP/main" "$TMP/onda" "$TMP/onda-todas"
 git archive "$MAIN_SHA" supabase/migrations | tar -x -C "$TMP/main" --strip-components=2 || falha "git archive da main"
-git archive "$ONDA_SHA" supabase/migrations | tar -x -C "$TMP/onda-todas" --strip-components=2 || falha "git archive da onda"
-for m in "${ONDA[@]}"; do cp "$TMP/onda-todas/$m" "$TMP/onda/$m" || falha "$m não está em $ONDA_REF"; done
+if [ "$MODO" = onda ]; then
+  ONDA_SHA="$(git rev-parse "$ONDA_REF")" || falha "$ONDA_REF"
+  echo "onda=$ONDA_SHA" >> "$SAIDA/referencia.txt"
+  git archive "$ONDA_SHA" supabase/migrations | tar -x -C "$TMP/onda-todas" --strip-components=2 || falha "git archive da onda"
+  for m in "${ONDA[@]}"; do cp "$TMP/onda-todas/$m" "$TMP/onda/$m" || falha "$m não está em $ONDA_REF"; done
+  echo "onda=$ONDA_REF ${ONDA_SHA:0:7} (${#ONDA[@]} migrations)"
+else   # a pasta da onda fica vazia: nada dela é aplicado nem comparado
+  versoes="$(ls "$TMP/main" | sed -nE 's/^([0-9]{14})_.+\.sql$/\1/p' | sort)"
+  repetidas="$(uniq -d <<<"$versoes" | tr '\n' ' ')"
+  [ -z "$repetidas" ] || falha "versão repetida na main: $repetidas"
+  for v in "${REGULARIZADAS[@]}"; do
+    grep -qx "$v" <<<"$versoes" || falha "a main ainda não tem a sequência regularizada: falta a $v"
+  done
+fi
 cp "$AQUI/esquema-catalogo.sql" "$TMP/catalogo.sql"
-echo "main=${MAIN_SHA:0:7} ($(ls "$TMP/main" | grep -cE '^[0-9]{14}_.+\.sql$') migrations)  onda=$ONDA_REF ${ONDA_SHA:0:7} (${#ONDA[@]} migrations)"
+echo "main=${MAIN_SHA:0:7} ($(ls "$TMP/main" | grep -cE '^[0-9]{14}_.+\.sql$') migrations)"
 
 # ---- PARTE LOCAL -----------------------------------------------------------------------------------------------------
 docker run -d --rm --name "$NOME" --network none -e POSTGRES_PASSWORD="$SENHA" -v "$TMP_W:/m:ro" "$IMG_LOCAL" >/dev/null \
@@ -136,21 +159,27 @@ done
 [ $pronto = 1 ] || falha "o Postgres local não ficou pronto"
 psql_local() { docker exec -i -e PGPASSWORD="$SENHA" "$NOME" psql -U postgres -h localhost -d postgres -X -q -v ON_ERROR_STOP=1 "$@"; }
 
-aplicadas=0
-for m in $(ls "$TMP/main" | grep -E '^[0-9]{14}_.+\.sql$' | sort); do
-  psql_local -1 -f "/m/main/$m" >/dev/null 2>"$TMP/mig.err" || falha "migration da main $m: $(tail -3 "$TMP/mig.err")"
-  aplicadas=$((aplicadas+1))
-done
 # Semente SINTÉTICA mínima (só no banco local): a 20261215090001 termina com uma validação que lê a loja CP-MATRIZ e
 # exige taxa_servico de 99 centavos. Na homologação essa linha veio da carga do catálogo (dados), que não é migration;
 # num banco só com migrations a tabela está vazia e a validação falha. Planta-se só código, nome fictício e a taxa que
 # a própria migration exige; nenhum dado real. Não muda o esquema (não entra no catálogo comparado).
-psql_local -c "insert into catalogo.lojas (codigo, nome, taxa_servico) values ('CP-MATRIZ', 'Loja sintética (comparação local)', 0.99)" \
-  >/dev/null 2>"$TMP/mig.err" || falha "semente sintética: $(tail -2 "$TMP/mig.err")"
-for m in "${ONDA[@]}"; do
-  psql_local -1 -f "/m/onda/$m" >/dev/null 2>"$TMP/mig.err" || falha "migration da onda $m: $(tail -3 "$TMP/mig.err")"
+semear() {
+  psql_local -c "insert into catalogo.lojas (codigo, nome, taxa_servico) values ('CP-MATRIZ', 'Loja sintética (comparação local)', 0.99)" \
+    >/dev/null 2>"$TMP/mig.err" || falha "semente sintética: $(tail -2 "$TMP/mig.err")"
+}
+aplicadas=0
+for m in $(ls "$TMP/main" | grep -E '^[0-9]{14}_.+\.sql$' | sort); do
+  [ "$MODO:${m%%_*}" != "sequencia-main:$EXIGE_LOJA" ] || semear
+  psql_local -1 -f "/m/main/$m" >/dev/null 2>"$TMP/mig.err" || falha "migration da main $m: $(tail -3 "$TMP/mig.err")"
   aplicadas=$((aplicadas+1))
 done
+if [ "$MODO" = onda ]; then
+  semear
+  for m in "${ONDA[@]}"; do
+    psql_local -1 -f "/m/onda/$m" >/dev/null 2>"$TMP/mig.err" || falha "migration da onda $m: $(tail -3 "$TMP/mig.err")"
+    aplicadas=$((aplicadas+1))
+  done
+fi
 echo "local: $aplicadas migrations aplicadas num banco limpo, como postgres (sem superusuário)"
 
 # Cada lado inventaria os PRÓPRIOS esquemas (esquema-catalogo.sql): nenhum recebe a lista do outro.

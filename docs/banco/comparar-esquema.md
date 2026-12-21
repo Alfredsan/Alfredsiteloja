@@ -21,7 +21,20 @@ migrations do repositório produzem num banco limpo, por **nome** e por **compor
 bash scripts/banco-local/testar-comparar-esquema.sh      # testes sintéticos
 bash scripts/banco-local/testar-esquema-catalogo-pg.sh    # testes do catálogo (Docker Desktop ligado)
 bash scripts/banco-local/comparar-esquema-onda.sh         # Docker Desktop ligado; homologação só com HOMOLOG_DB_URL na sessão
+bash scripts/banco-local/comparar-esquema-onda.sh --sequencia-main   # depois dos merges da onda: só as migrations da main
 ```
+
+| Modo | Quando | O que aplica no banco local |
+|---|---|---|
+| padrão (`onda`) | antes de a onda entrar na `main` | as migrations da `main` e, por cima, as 3 da onda lidas de `origin/feat/onda1-dados` |
+| `--sequencia-main` | depois dos merges dos PRs 1 a 3 | só as migrations da `main`, cada uma uma vez e em ordem; a branch da onda não é lida |
+
+No `--sequencia-main` o script para antes de ligar o banco (saída 3) se a `main` não tiver as 4 versões da onda
+(`20261215090001`, `20261215234239`, `20261216000001`, `20261216000002`) ou se houver versão repetida. Com a onda já na `main`,
+o modo padrão não serve: repetiria alterações.
+
+**Referência usada:** o SHA completo da `main` sai na tela e em `referencia.txt`, na pasta de evidência, com o modo. O script não
+faz `git fetch`: rode `git fetch origin` antes e confira o SHA com o do GitHub.
 
 - **Parte local (sempre):** Postgres da imagem da plataforma, já baixada, `--network none`, sem porta publicada; aplica
   as migrations de `origin/main` e as da branch indicada no script, como `postgres` (sem superusuário), e tira o catálogo.
@@ -36,8 +49,8 @@ A última linha é sempre `RESULTADO: ...`, com o mesmo significado do código:
 |---|---|---|
 | 0 | `IGUAL` | as duas comparações (esquema e histórico) rodaram inteiras, sem nenhuma diferença |
 | 1 | `DIFERENTE` | as duas rodaram inteiras e há diferença. As já conhecidas também contam: cada uma pede explicação |
-| 2 | `ENTRADA` | URL, alvo ou pasta de evidência recusados antes de conectar; nada foi lido |
-| 3 | `PARCIAL` | não rodou inteira (sem `HOMOLOG_DB_URL`, Docker parado, leitura ou comparador que falhou): nada pode ser concluído |
+| 2 | `ENTRADA` | argumento, URL, alvo ou pasta de evidência recusados antes de conectar; nada foi lido |
+| 3 | `PARCIAL` | não rodou inteira (sem `HOMOLOG_DB_URL`, Docker parado, `main` sem a sequência regularizada, leitura ou comparador que falhou): nada pode ser concluído |
 
 ## Garantias
 
