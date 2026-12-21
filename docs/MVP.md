@@ -24,6 +24,8 @@
 
 ## Precedência
 
+Esta precedência respeita o CLAUDE.md, os ADRs vigentes e os critérios de liberação registrados nos planos PROD-01 e ARQ-07.
+
 Em conflito, vale o primeiro da lista:
 
 1. `GOVERNANCE.md`
@@ -41,7 +43,7 @@ Em conflito, vale o primeiro da lista:
 | 3 | Janela da Etapa 1 (migration de bairros e 36 bairros inativos) | Claude Code, com OK do Alfredo |
 | 4 | Backend do checkout em sandbox (MP-01 em diante) | Claude Code |
 | 5 | Painel básico, depois da SEG-04 | Alfa nas telas; Claude Code nas rotinas |
-| 6 | Painel de estoque | Alfa, com maquete e dados fictícios; Claude Code, com a proposta do modelo de dados, sem aplicar |
+| 6 | Painel de estoque: é da fase 2, fora do MVP; só a maquete com dados fictícios pode vir antes | Alfa, na maquete; Claude Code, com a proposta do modelo de dados, sem aplicar |
 | 7 | Validação e piloto com a pizzaria | Alfredo |
 
 ## Gates
