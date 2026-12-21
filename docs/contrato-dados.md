@@ -8,7 +8,7 @@
 
 | Campo | Valor |
 |---|---|
-| Versão | 1.3 (19/12/2026) |
+| Versão | 1.4 (20/12/2026) |
 | Ambiente descrito | **Retrato da homologação conferido em 15/12, sujeito à reconciliação da deriva detectada depois** (card DRIFT-HOM-01): Supabase de homologação, esquema `public` (8 tabelas). A produção não é descrita aqui. |
 | Conferido contra | catálogo do banco (`information_schema`, `pg_constraint`, `pg_policies`), em transação só leitura, em 15/12 |
 | Regras de negócio | `src/lib/pricing.ts`, `src/lib/checkout.ts`, `src/lib/hours.ts`, `src/lib/menu.ts` (seguem a v5, ADR-038) |
@@ -380,6 +380,10 @@ escrita nova fica disponível pela chave pública nem com a sessão de administr
   (`GOVERNANCE.md`, seção 2).
 - **Duplicidade intencional:** a migration `20261216000001` repete este mesmo SQL, byte a byte. As duas ficam porque as duas
   estão no histórico do banco; aplicar a segunda depois desta não muda nenhuma função.
+- **Repetição registrada** (migrations `20261216000001` e `20261216000002`): a `20261216000001` é a duplicidade
+  descrita acima. A `20261216000002` não cria nem altera objeto e passa mesmo se faltar alguma das 5 funções do `catalogo`:
+  não vale como prova de que a sequência está completa. A prova é o teste `supabase/tests/onda_pontes_acl_test.sql`,
+  que reprova se faltar qualquer uma das funções.
 
 ## 9. Fora deste contrato (ausente do retrato de 15/12)
 
@@ -405,3 +409,4 @@ Quando qualquer um destes entrar, este arquivo ganha uma nova versão.
 | 1.1 | 18/12/2026 | Parecer GOV-01 de 18/12: o arquivo se identifica como retrato da homologação conferido em 15/12, sujeito à reconciliação da deriva detectada depois (DRIFT-HOM-01); §9 delimitada a esse retrato. Sem mudança de schema, RLS ou regra. |
 | 1.2 | 19/12/2026 | PR da `20261215090001`: seção 8b com as 4 tabelas internas de pedidos e pagamentos (RLS forçada sem política, funções só do `service_role`) e a regra nova dos cupons do `catalogo`. Nenhum recurso novo para o front, o painel ou o OpenBot. |
 | 1.3 | 19/12/2026 | PR da `20261215234239`: seção 8b com as 5 funções-ponte no `public`, executáveis só pelo `service_role`, e a duplicidade intencional com a `20261216000001`. Nenhum recurso novo para o front, o painel ou o OpenBot. |
+| 1.4 | 20/12/2026 | PR da `20261216000001` e da `20261216000002`: seção 8b registra a repetição da `20261215234239` e que a `20261216000002` não muda objeto nem prova que as funções existem (a prova é o teste pgTAP). Nenhum recurso novo para o front, o painel ou o OpenBot. |
