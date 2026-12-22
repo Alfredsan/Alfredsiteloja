@@ -31,6 +31,10 @@ Outros comandos:
 | `npm run build` | gera a versão de produção (também confere os tipos) |
 | `npm run fotos` | recopia as fotos de `../assets/images` para `public/fotos` (roda sozinho antes do `dev` e do `build`) |
 
+**Antes de cada push**, varredura mascarada do que a branch acrescenta (segredo, ref de projeto, e-mail, IP, CPF, telefone):
+`git fetch origin` e `python -I scripts/seguranca/varre.py . <branch>`. Sai 0 se varreu e não achou, 1 com achado e 2 se não conseguiu
+varrer. Ela vê só o diff final; os commits intermediários ficam com o gitleaks. Rodar os dois.
+
 ## O que já está pronto
 
 - **Tema idêntico ao HTML**: mesmas cores, fontes (Anton, Barlow, Barlow Condensed), bordas, sombras e animações — `tailwind.config.ts` + `src/app/globals.css`.
