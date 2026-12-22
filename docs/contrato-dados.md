@@ -400,9 +400,10 @@ sem estar na `main` continua fora deste contrato.
   da seção 8b e, desde a versão 1.5, módulos do servidor em `src/lib/payments` (tipos, validação da entrada e da
   cotação, conferência do aviso de pagamento), sem rota e sem gravação. O front não chama esses módulos nem o gateway.
   Regras já fixadas neles, para quando a rota existir: nenhum preço vem do cliente (o total é o da cotação do
-  servidor, com a taxa de serviço de R$ 0,99 e mínimo de R$ 1,00); online, só Pix e crédito até 12x; o pedido só
-  fica pago com o pagamento consultado no gateway e conferido (referência, valor, moeda, vendedor e meio); um aviso
-  repetido não é aplicado duas vezes.
+  servidor, com a taxa de serviço de R$ 0,99 e mínimo de R$ 1,00); online, só Pix e crédito até 12x
+  (**parcelamento provisório**, a confirmar nos testes do card MP-04); o pedido só fica pago com o pagamento
+  consultado no gateway e conferido (referência, valor, moeda, vendedor e meio); um aviso repetido não é aplicado
+  duas vezes.
 
 Quando qualquer um destes entrar, este arquivo ganha uma nova versão.
 
