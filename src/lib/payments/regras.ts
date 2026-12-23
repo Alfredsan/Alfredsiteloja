@@ -10,18 +10,16 @@ const FAIXAS_PARCELAS = [
   { ateCentavos: Infinity, maximo: 6 },
 ];
 
-/** Valor mínimo de cada parcela, em centavos. PENDENTE de decisão do Alfredo (ADR-085): null = sem mínimo. */
-export const PARCELA_MINIMA_CENTAVOS: number | null = null;
+/** Total cobrado a partir do qual o crédito pode ser parcelado (2x ou mais). PROVISÓRIO: valor exato a confirmar (ADR-085). */
+export const TOTAL_MINIMO_PARCELAR_CENTAVOS = 5000;
 
 /**
  * Máximo de parcelas para o total efetivamente cobrado (itens, frete e taxa, menos descontos), sem os juros.
- * A criação da cobrança e a conferência do pagamento usam esta mesma função. Total inválido fica só com 1x.
+ * A criação da cobrança e a conferência do pagamento usam esta mesma função. Total inválido ou abaixo do mínimo: só 1x.
  */
-export function parcelasMaximas(totalCentavos: number, minimaCentavos: number | null = PARCELA_MINIMA_CENTAVOS): number {
-  if (!Number.isSafeInteger(totalCentavos) || totalCentavos <= 0) return 1;
-  const { maximo } = FAIXAS_PARCELAS.find((f) => totalCentavos <= f.ateCentavos)!;
-  if (minimaCentavos === null) return maximo;
-  return Math.max(1, Math.min(maximo, Math.floor(totalCentavos / minimaCentavos)));
+export function parcelasMaximas(totalCentavos: number): number {
+  if (!Number.isSafeInteger(totalCentavos) || totalCentavos < TOTAL_MINIMO_PARCELAR_CENTAVOS) return 1;
+  return FAIXAS_PARCELAS.find((f) => totalCentavos <= f.ateCentavos)!.maximo;
 }
 
 /**

@@ -2,7 +2,7 @@
    Rodar: npm test */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chaveEvento, conferirPagamento, decidirTransicao, PARCELA_MINIMA_CENTAVOS, parcelasMaximas } from '../src/lib/payments/regras';
+import { chaveEvento, conferirPagamento, decidirTransicao, parcelasMaximas, TOTAL_MINIMO_PARCELAR_CENTAVOS } from '../src/lib/payments/regras';
 import type { PagamentoConsultado, StatusPagamento, StatusPedido } from '../src/lib/payments/tipos';
 
 const ESPERADO = { externalReference: 'ref-1', totalCentavos: 5299, collectorId: '123456' };
@@ -24,7 +24,9 @@ test('chave do evento: mesma para o mesmo pagamento e status; muda quando o stat
 // ---------- parcelamento por valor (ADR-085) ----------
 
 const FRONTEIRAS: Array<[totalCentavos: number, maximo: number]> = [
-  [100, 3],
+  [100, 1],
+  [4999, 1],
+  [5000, 3],
   [5299, 3],
   [15000, 3],
   [15001, 5],
@@ -33,23 +35,16 @@ const FRONTEIRAS: Array<[totalCentavos: number, maximo: number]> = [
   [1000000, 6],
 ];
 
-test('parcelas: até R$ 150,00 são 3x; de R$ 150,01 a R$ 300,00, 5x; acima, 6x', () => {
+test('parcelas: abaixo de R$ 50,00 só 1x; até R$ 150,00, 3x; de R$ 150,01 a R$ 300,00, 5x; acima, 6x', () => {
   for (const [total, maximo] of FRONTEIRAS) assert.equal(parcelasMaximas(total), maximo, `total ${total}`);
 });
 
 test('parcelas: total inválido fica só com 1x', () => {
-  for (const total of [0, -1, 150.5, NaN, Infinity]) assert.equal(parcelasMaximas(total), 1, `total ${total}`);
+  for (const total of [0, -1, 15000.5, NaN, Infinity]) assert.equal(parcelasMaximas(total), 1, `total ${total}`);
 });
 
-test('parcelas: a parcela mínima está pendente (nula) e não limita nada até a decisão', () => {
-  assert.equal(PARCELA_MINIMA_CENTAVOS, null);
-});
-
-test('parcelas: com parcela mínima, vale o menor dos dois limites, e 1x continua sempre', () => {
-  assert.equal(parcelasMaximas(599, 200), 2, 'R$ 5,99 em 3x daria menos de R$ 2,00');
-  assert.equal(parcelasMaximas(600, 200), 3);
-  assert.equal(parcelasMaximas(199, 200), 1, 'abaixo da mínima, ainda paga em 1x');
-  assert.equal(parcelasMaximas(100000, 200), 6, 'a mínima nunca aumenta o limite da faixa');
+test('parcelas: o total mínimo para parcelar é R$ 50,00 (provisório, ADR-085)', () => {
+  assert.equal(TOTAL_MINIMO_PARCELAR_CENTAVOS, 5000);
 });
 
 test('conferência: Pix e crédito até o máximo da faixa, com tudo batendo, não têm divergência', () => {
@@ -67,6 +62,13 @@ test('conferência: uma parcela acima do máximo da faixa é divergência', () =
     const p = pag({ tipoPagamento: 'credit_card', metodoPagamento: 'master', valorCentavos: total, parcelas: maximo + 1 });
     assert.deepEqual(conferirPagamento(p, { ...ESPERADO, totalCentavos: total }), ['parcelas'], `total ${total}`);
   }
+});
+
+test('conferência: 2x só vale a partir do total mínimo para parcelar', () => {
+  const em2x = (total: number) => conferirPagamento(
+    pag({ tipoPagamento: 'credit_card', metodoPagamento: 'visa', valorCentavos: total, parcelas: 2 }), { ...ESPERADO, totalCentavos: total });
+  assert.deepEqual(em2x(4999), ['parcelas']);
+  assert.deepEqual(em2x(5000), []);
 });
 
 test('conferência: a faixa é a do total do pedido, não a do valor que o provedor informou', () => {

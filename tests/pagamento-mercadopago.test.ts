@@ -66,7 +66,7 @@ test('mp: preferência com Pix e crédito até 3x (R$ 52,99), expiração, chave
 });
 
 test('mp: o máximo de parcelas da preferência segue o total cobrado (ADR-085)', async () => {
-  for (const [total, maximo] of [[15000, 3], [15001, 5], [30000, 5], [30001, 6]]) {
+  for (const [total, maximo] of [[4999, 1], [5000, 3], [15000, 3], [15001, 5], [30000, 5], [30001, 6]]) {
     const chamadas: Array<{ url: string; init: any }> = [];
     const mp = new MercadoPagoAdapter({ fetchImpl: fetchQueResponde({ id: 'p', init_point: 'https://www.mercadopago.com.br/x' }, true, chamadas) });
     const itens = [
