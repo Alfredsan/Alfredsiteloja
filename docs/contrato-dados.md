@@ -8,7 +8,7 @@
 
 | Campo | Valor |
 |---|---|
-| Versão | 1.5 (21/12/2026) |
+| Versão | 1.6 (23/12/2026) |
 | Ambiente descrito | **Retrato da homologação conferido em 15/12, sujeito à reconciliação da deriva detectada depois** (card DRIFT-HOM-01): Supabase de homologação, esquema `public` (8 tabelas). A produção não é descrita aqui. |
 | Conferido contra | catálogo do banco (`information_schema`, `pg_constraint`, `pg_policies`), em transação só leitura, em 15/12 |
 | Regras de negócio | `src/lib/pricing.ts`, `src/lib/checkout.ts`, `src/lib/hours.ts`, `src/lib/menu.ts` (seguem a v5, ADR-038) |
@@ -400,10 +400,22 @@ sem estar na `main` continua fora deste contrato.
   da seção 8b e, desde a versão 1.5, módulos do servidor em `src/lib/payments` (tipos, validação da entrada e da
   cotação, conferência do aviso de pagamento), sem rota e sem gravação. O front não chama esses módulos nem o gateway.
   Regras já fixadas neles, para quando a rota existir: nenhum preço vem do cliente (o total é o da cotação do
-  servidor, com a taxa de serviço de R$ 0,99 e mínimo de R$ 1,00); online, só Pix e crédito até 12x
-  (**parcelamento provisório**, a confirmar nos testes do card MP-04); o pedido só fica pago com o pagamento
-  consultado no gateway e conferido (referência, valor, moeda, vendedor e meio); um aviso repetido não é aplicado
-  duas vezes.
+  servidor, com a taxa de serviço de R$ 0,99 e mínimo de R$ 1,00); online, só Pix e crédito; o pedido só fica pago com
+  o pagamento consultado no gateway e conferido (referência, valor, moeda, vendedor, meio e parcelas); um aviso repetido
+  não é aplicado duas vezes.
+- **Parcelamento no crédito** (desde a versão 1.6, nos mesmos módulos): 1x sempre; o máximo depende do **total
+  efetivamente cobrado** (produtos, frete e taxa, menos descontos), sem contar os juros, que são do comprador:
+
+  | Total cobrado | Máximo |
+  |---|---|
+  | abaixo de R$ 50,00 | 1x (sem parcelamento) |
+  | de R$ 50,00 a R$ 150,00 | 3x |
+  | de R$ 150,01 a R$ 300,00 | 5x |
+  | acima de R$ 300,00 | 6x |
+
+  A partir de R$ 50,00, as opções vão de 2x até o máximo da faixa, além do 1x. O total mínimo para parcelar é
+  **R$ 50,00**, valor definitivo (decisão do Alfredo, 23/12/2026). O comportamento do gateway (limite respeitado e juros com o
+  comprador) ainda será confirmado nos testes do card MP-04.
 
 Quando qualquer um destes entrar, este arquivo ganha uma nova versão.
 
@@ -417,3 +429,4 @@ Quando qualquer um destes entrar, este arquivo ganha uma nova versão.
 | 1.3 | 19/12/2026 | PR da `20261215234239`: seção 8b com as 5 funções-ponte no `public`, executáveis só pelo `service_role`, e a duplicidade intencional com a `20261216000001`. Nenhum recurso novo para o front, o painel ou o OpenBot. |
 | 1.4 | 20/12/2026 | PR da `20261216000001` e da `20261216000002`: seção 8b registra a repetição da `20261215234239` e que a `20261216000002` não muda objeto nem prova que as funções existem (a prova é o teste pgTAP). Nenhum recurso novo para o front, o painel ou o OpenBot. |
 | 1.5 | 21/12/2026 | Checkout, PR A: seção 9 registra os módulos do servidor em `src/lib/payments` (sem rota, sem gravação) e as regras que eles fixam. Sem mudança de schema nem de RLS. Nenhum recurso novo para o front, o painel ou o OpenBot. |
+| 1.6 | 23/12/2026 | Checkout, PR A2: seção 9 troca o "até 12x" provisório pelo parcelamento por faixa do total cobrado (3x, 5x e 6x), com juros do comprador e total mínimo para parcelar de R$ 50,00. Sem mudança de schema nem de RLS. Nenhum recurso novo para o front, o painel ou o OpenBot. |
