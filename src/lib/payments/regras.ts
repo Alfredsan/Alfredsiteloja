@@ -10,7 +10,7 @@ const FAIXAS_PARCELAS = [
   { ateCentavos: Infinity, maximo: 6 },
 ];
 
-/** Total cobrado a partir do qual o crédito pode ser parcelado (2x ou mais). PROVISÓRIO: valor exato a confirmar (ADR-085). */
+/** Total cobrado a partir do qual o crédito pode ser parcelado (2x ou mais). Valor definitivo, decisão de 23/12/2026 (ADR-085). */
 export const TOTAL_MINIMO_PARCELAR_CENTAVOS = 5000;
 
 /**

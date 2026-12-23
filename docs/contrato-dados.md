@@ -413,8 +413,8 @@ sem estar na `main` continua fora deste contrato.
   | de R$ 150,01 a R$ 300,00 | 5x |
   | acima de R$ 300,00 | 6x |
 
-  A partir de R$ 50,00, as opções vão de 2x até o máximo da faixa, além do 1x. O total mínimo para parcelar (R$ 50,00) é
-  **provisório**: o valor exato ainda será confirmado. O comportamento do gateway (limite respeitado e juros com o
+  A partir de R$ 50,00, as opções vão de 2x até o máximo da faixa, além do 1x. O total mínimo para parcelar é
+  **R$ 50,00**, valor definitivo (decisão do Alfredo, 23/12/2026). O comportamento do gateway (limite respeitado e juros com o
   comprador) ainda será confirmado nos testes do card MP-04.
 
 Quando qualquer um destes entrar, este arquivo ganha uma nova versão.
@@ -429,4 +429,4 @@ Quando qualquer um destes entrar, este arquivo ganha uma nova versão.
 | 1.3 | 19/12/2026 | PR da `20261215234239`: seção 8b com as 5 funções-ponte no `public`, executáveis só pelo `service_role`, e a duplicidade intencional com a `20261216000001`. Nenhum recurso novo para o front, o painel ou o OpenBot. |
 | 1.4 | 20/12/2026 | PR da `20261216000001` e da `20261216000002`: seção 8b registra a repetição da `20261215234239` e que a `20261216000002` não muda objeto nem prova que as funções existem (a prova é o teste pgTAP). Nenhum recurso novo para o front, o painel ou o OpenBot. |
 | 1.5 | 21/12/2026 | Checkout, PR A: seção 9 registra os módulos do servidor em `src/lib/payments` (sem rota, sem gravação) e as regras que eles fixam. Sem mudança de schema nem de RLS. Nenhum recurso novo para o front, o painel ou o OpenBot. |
-| 1.6 | 23/12/2026 | Checkout, PR A2: seção 9 troca o "até 12x" provisório pelo parcelamento por faixa do total cobrado (3x, 5x e 6x), com juros do comprador e total mínimo para parcelar de R$ 50,00 (provisório). Sem mudança de schema nem de RLS. Nenhum recurso novo para o front, o painel ou o OpenBot. |
+| 1.6 | 23/12/2026 | Checkout, PR A2: seção 9 troca o "até 12x" provisório pelo parcelamento por faixa do total cobrado (3x, 5x e 6x), com juros do comprador e total mínimo para parcelar de R$ 50,00. Sem mudança de schema nem de RLS. Nenhum recurso novo para o front, o painel ou o OpenBot. |

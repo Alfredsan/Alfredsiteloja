@@ -43,7 +43,7 @@ test('parcelas: total inválido fica só com 1x', () => {
   for (const total of [0, -1, 15000.5, NaN, Infinity]) assert.equal(parcelasMaximas(total), 1, `total ${total}`);
 });
 
-test('parcelas: o total mínimo para parcelar é R$ 50,00 (provisório, ADR-085)', () => {
+test('parcelas: o total mínimo para parcelar é R$ 50,00 (definitivo, ADR-085)', () => {
   assert.equal(TOTAL_MINIMO_PARCELAR_CENTAVOS, 5000);
 });
 
