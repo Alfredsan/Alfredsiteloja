@@ -41,7 +41,7 @@ function assinar(id: string, requestId: string, ts: string, segredo = SEGREDO): 
 
 // ---------- criarCheckout ----------
 
-test('mp: preferência com Pix e crédito até 12x, expiração, chave de idempotência e sem marketplace_fee com token do próprio vendedor', async () => {
+test('mp: preferência com Pix e crédito até 3x (R$ 52,99), expiração, chave de idempotência e sem marketplace_fee com token do próprio vendedor', async () => {
   const chamadas: Array<{ url: string; init: any }> = [];
   const mp = new MercadoPagoAdapter({
     fetchImpl: fetchQueResponde({ id: 'pref-1', init_point: 'https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=pref-1' }, true, chamadas),
@@ -54,7 +54,7 @@ test('mp: preferência com Pix e crédito até 12x, expiração, chave de idempo
   assert.equal(chamadas[0].init.headers['X-Idempotency-Key'], cobranca().chaveIdempotencia);
   const corpo = JSON.parse(chamadas[0].init.body);
   assert.equal(corpo.external_reference, cobranca().externalReference);
-  assert.equal(corpo.payment_methods.installments, 12);
+  assert.equal(corpo.payment_methods.installments, 3);
   const excluidos = corpo.payment_methods.excluded_payment_types.map((t: { id: string }) => t.id);
   for (const t of ['debit_card', 'prepaid_card', 'ticket', 'atm']) assert.ok(excluidos.includes(t), `exclui ${t}`);
   assert.ok(!excluidos.includes('credit_card') && !excluidos.includes('bank_transfer'), 'Pix e crédito continuam');
@@ -63,6 +63,20 @@ test('mp: preferência com Pix e crédito até 12x, expiração, chave de idempo
   assert.equal(corpo.date_of_expiration, '2026-12-21T12:30:00.000Z');
   assert.equal('marketplace_fee' in corpo, false, 'sem token de marketplace, sem marketplace_fee');
   assert.equal(corpo.items[0].unit_price, 52.99);
+});
+
+test('mp: o máximo de parcelas da preferência segue o total cobrado (ADR-085)', async () => {
+  for (const [total, maximo] of [[15000, 3], [15001, 5], [30000, 5], [30001, 6]]) {
+    const chamadas: Array<{ url: string; init: any }> = [];
+    const mp = new MercadoPagoAdapter({ fetchImpl: fetchQueResponde({ id: 'p', init_point: 'https://www.mercadopago.com.br/x' }, true, chamadas) });
+    const itens = [
+      { titulo: 'Itens, já com desconto', quantidade: 1, precoUnitarioCentavos: total - 1099 },
+      { titulo: 'Entrega', quantidade: 1, precoUnitarioCentavos: 1000 },
+      { titulo: 'Taxa de serviço', quantidade: 1, precoUnitarioCentavos: 99 },
+    ];
+    await mp.criarCheckout(cobranca({ itens, totalCentavos: total }), VENDEDOR);
+    assert.equal(JSON.parse(chamadas[0].init.body).payment_methods.installments, maximo, `total ${total}`);
+  }
 });
 
 test('mp: com credencial de marketplace (MP-01), a taxa de R$ 0,99 vai como marketplace_fee', async () => {
@@ -119,6 +133,15 @@ test('mp: consulta traz valor, moeda, vendedor, meio e parcelas; id devolvido di
   });
   await assert.rejects(new MercadoPagoAdapter({ fetchImpl: fetchQueResponde({ ...dados, id: 1 }) }).consultarPagamento('987654', VENDEDOR));
   await assert.rejects(new MercadoPagoAdapter({ fetchImpl: fetchQueResponde(dados) }).consultarPagamento('../x', VENDEDOR));
+});
+
+test('mp: no crédito com juros do comprador, o valor conferido é o da cobrança, não o total pago com juros (ADR-085)', async () => {
+  const dados = {
+    id: 5, status: 'approved', transaction_amount: 150, installments: 3, payment_type_id: 'credit_card',
+    transaction_details: { total_paid_amount: 168.3, installment_amount: 56.1 },
+  };
+  const p = await new MercadoPagoAdapter({ fetchImpl: fetchQueResponde(dados) }).consultarPagamento('5', VENDEDOR);
+  assert.equal(p.valorCentavos, 15000);
 });
 
 test('mp: campos ausentes na consulta ficam nulos (a conferência trata como divergência)', async () => {

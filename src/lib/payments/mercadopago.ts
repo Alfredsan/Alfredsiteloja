@@ -16,7 +16,7 @@ import type {
   ResultadoWebhook,
   StatusPagamento,
 } from '@/lib/payments/tipos';
-import { PARCELAS_MAXIMAS } from '@/lib/payments/regras';
+import { parcelasMaximas } from '@/lib/payments/regras';
 
 type RespostaFetch = { ok: boolean; status: number; json: () => Promise<unknown> };
 export type FetchLike = (url: string, init?: Record<string, unknown>) => Promise<RespostaFetch>;
@@ -34,8 +34,8 @@ export interface OpcoesMercadoPago {
 export const HOSTS_MERCADO_PAGO = new Set(['www.mercadopago.com.br', 'www.mercadopago.com', 'mpago.la', 'www.mpago.la']);
 
 /**
- * Online só Pix e crédito até 12x (ADR-032, D4; ADR-047). Ficam fora: débito, pré-pago, boleto, lotérica,
- * carteira digital e moeda digital. MP-04: confirmar no sandbox que só sobram Pix e crédito. A conferência do
+ * Online só Pix e crédito (ADR-032, D4; ADR-047), com parcelas por faixa do total (ADR-085). Ficam fora: débito,
+ * pré-pago, boleto, lotérica, carteira digital e moeda digital. MP-04: confirmar no sandbox que só sobram Pix e crédito. A conferência do
  * pagamento (regras.ts) recusa outro meio de qualquer jeito.
  */
 export const TIPOS_EXCLUIDOS = ['debit_card', 'prepaid_card', 'ticket', 'atm', 'digital_wallet', 'digital_currency'] as const;
@@ -174,7 +174,8 @@ export class MercadoPagoAdapter implements ProvedorPagamento {
       auto_return: 'approved',
       payment_methods: {
         excluded_payment_types: TIPOS_EXCLUIDOS.map((id) => ({ id })),
-        installments: PARCELAS_MAXIMAS,
+        // MP-04: confirmar que o limite é respeitado e que os juros ficam com o comprador (depende da conta do vendedor).
+        installments: parcelasMaximas(cobranca.totalCentavos),
       },
       expires: true,
       expiration_date_to: expira,
