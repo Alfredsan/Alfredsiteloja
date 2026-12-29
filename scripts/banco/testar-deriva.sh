@@ -60,7 +60,8 @@ H=lyxlfhoajxqsdxodlqph; P=rlwmeirtxlocznbpfvff
 POOLER="aws-0-us-west-2.pooler.supabase.com"
 SENHA="senha-que-nao-pode-aparecer"
 URL_H="postgresql://postgres.$H:$SENHA@$POOLER:5432/postgres"
-printf 'HOMOLOG_REF=%s\nHOMOLOG_DB_URL=%s\nPROD_DB_URL=postgresql://postgres.%s:x@aws-0-sa-east-1.pooler.supabase.com:5432/postgres\n' "$H" "$URL_H" "$P" > "$REPO/.env.local"
+export HOMOLOG_REF="$H" HOMOLOG_DB_URL="$URL_H"   # só da sessão; o .env.local é uma isca que o roteiro ignora
+printf 'HOMOLOG_REF=%s\nHOMOLOG_DB_URL=isca\n' "$P" > "$REPO/.env.local"
 CONF="$REPO/supabase/conferencia"
 printf -- '-- conferência falsa (o docker falso não a lê)\nselect 1;\n' > "$CONF/pos-aplicacao.sql"
 REFERENCIA='== 2a. Esquemas: USAGE e CREATE de anon e authenticated
@@ -197,8 +198,8 @@ limpar_evid; rodar "$S/igual.txt" homolog deriva --para-e2e
 SAIDA_E2E="$SAIDA"
 TUDO="$SAIDA$(registro)$(cat "$LOG")$(cat $(fichas) 2>/dev/null)"
 if [ $CODIGO = 0 ] && ! "$GREP_REAL" -qF "$SENHA" <<<"$TUDO" && ! "$GREP_REAL" -qF "$POOLER" <<<"$(registro)$(cat "$LOG")" \
-   && "$GREP_REAL" -qxF "<DB_URL>" "$LOG"; then
-  ok "T15: senha fora da saída, do registro, da ficha e dos argumentos (URL só pelo ambiente)"
+   && "$GREP_REAL" -qxF "<PGPASSWORD>" "$LOG"; then
+  ok "T15: senha fora da saída, do registro, da ficha e dos argumentos (conexão só pelo ambiente)"
 else nok "T15" "$TUDO"; fi
 
 # ---- ficha do E2E (gravação) ----------------------------------------------------------------------------------------

@@ -1,17 +1,24 @@
 #!/usr/bin/env bash
 # =====================================================================================================================
 # Único caminho para mexer no histórico de migrations, aplicar migrations ou rodar a carga num projeto Supabase.
-# Sempre pela CONEXÃO EXPLÍCITA (--remote=<url> do CLI v3, ou psql), lida do .env.local; NUNCA pelo projeto "ligado" (supabase link).
+# Sempre pela CONEXÃO EXPLÍCITA (--remote=<url> do CLI v3, ou psql), lida só de variáveis da SESSÃO; NUNCA do
+# .env.local, de outro arquivo ou de argumento, e NUNCA pelo projeto "ligado" (supabase link).
 #
 # Uso (Git Bash; pode ser chamado de qualquer pasta, trabalha na raiz do repositório):
 #   scripts/banco/supabase-alvo.sh <alvo> <ação> [--simular]
+#   scripts/banco/supabase-alvo.sh homolog push <versão_nome>.sql [--simular]   (UMA migration por chamada)
 #   scripts/banco/supabase-alvo.sh homolog corrigir supabase/correcoes/<AAAAMMDD_nome>.sql [--simular]
 #   scripts/banco/supabase-alvo.sh homolog contar-bairros [--simular]
 #   scripts/banco/supabase-alvo.sh homolog deriva [--simular] [--para-e2e]   (--para-e2e: grava a ficha que o lançador do E2E exige e consome; fatia 2)
 #     alvo:  homolog   → HOMOLOG_DB_URL (+ HOMOLOG_REF obrigatório)
 #            producao  → PROD_DB_URL
+#            As três são variáveis da sessão, postas antes por Read-Host (supabase/reparo-historico.md).
 #     ação:  list | repair | push | carga | conferir | corrigir | deriva
 #            list, conferir e deriva só leem; repair, push e carga escrevem (mostram o alvo e o pendente e pedem confirmação)
+#            push = aplica SÓ a migration nomeada: o CLI trabalha numa cópia temporária com as migrations até ela (LF), e o
+#              dry-run tem de listar exatamente essa. Depois do ref digitado: aplica, confere o histórico, roda o conferir,
+#              registra (REGISTRO_CORRECOES) e PARA. A próxima exige outra chamada e outro OK. Códigos: o do CLI se ele
+#              falhar (não repetir); 10 = aplicou, mas o histórico ou o conferir não bate.
 #            conferir = supabase/conferencia/pos-aplicacao.sql (READ ONLY + ROLLBACK), só na homologação
 #            corrigir = script de correção de deriva (ADR-064 do cofre, card SEG-03), só na homologação; escreve:
 #              - só arquivo supabase/correcoes/<AAAAMMDD_nome>.sql, regular (não link), caminho relativo à raiz;
@@ -56,19 +63,23 @@
 #     --simular: só confere as travas e mostra os comandos, com a conexão mascarada; não conecta em nada.
 #
 # Travas (parecer GOV-01 sobre o #74, 04/12):
-#   - homolog exige HOMOLOG_REF no .env.local: não vazio, 20 letras minúsculas, diferente do ref da produção e igual ao
+#   - homolog exige HOMOLOG_REF na sessão: não vazio, 20 letras minúsculas, diferente do ref da produção e igual ao
 #     ref conhecido da homologação (REF_HOMOLOG_CONHECIDO abaixo; trocar de projeto de homologação = mudar esta linha por PR).
 #   - A URL da homologação só passa se apontar para esse ref: host db.<ref>.supabase.co com usuário postgres, ou host
 #     *.pooler.supabase.com com usuário postgres.<ref>. Qualquer outra forma é recusada, e o ref da produção em qualquer
 #     parte da URL também.
+#   - Senha: nunca é argumento, nem do CLI. O CLI recebe a URL sem a senha e a senha pelo PGPASSWORD; o psql do docker
+#     recebe a conexão por PGHOST, PGUSER, PGPASSWORD etc. (-e NOME). Cada um só recebe a sua, e as variáveis da sessão não passam adiante. A URL
+#     sem senha, com parâmetro (a libpq trocaria o servidor por ali) ou com caractere de controle é recusada.
 #   - producao: a URL tem de ter a mesma forma, com o ref da produção. "producao push", "producao carga" e
 #     "producao conferir" são recusados sempre; "producao repair" exige CONFIRMO_REPAIR_PRODUCAO=<ref da produção>.
 #   - Recusa se existir supabase/.temp/project-ref (projeto ligado): o roteiro não depende nem convive com link.
 #   - Antes de escrever: imprime o alvo (ref, host, usuário; nunca a senha), a lista do que está pendente (consulta só de
 #     leitura) e pede que se digite o ref do alvo. Qualquer outra resposta cancela. O CLI ainda pede a própria confirmação
-#     (SUPABASE_YES é apagado do ambiente para ela não ser pulada).
-#   - Sem eval: cada comando é um array, executado com argumentos diretos. DB_URL e STAGING_DIR são sempre um argumento
-#     só e nunca são lidos como sintaxe de shell (testado por scripts/banco/testar-supabase-alvo.sh).
+#     (SUPABASE_YES é apagado do ambiente para ela não ser pulada). Por isso a escrita só anda num terminal com uma pessoa:
+#     chamado por um agente, o CLI 3.5.0 recusa ("Confirmation required") e nada muda.
+#   - Sem eval: cada comando é um array, executado com argumentos diretos. a URL (sem a senha) e o STAGING_DIR são sempre um
+#     argumento só e nunca são lidos como sintaxe de shell (testado por scripts/banco/testar-supabase-alvo.sh).
 # Nada aqui roda sem o OK explícito do Alfredo na mensagem (CLAUDE.md, regra do Supabase; supabase/reparo-historico.md).
 # =====================================================================================================================
 set -euo pipefail
@@ -84,7 +95,7 @@ ORIGEM_OFICIAL=https://github.com/Alfredsan/Alfredsiteloja.git        # deriva: 
 # (vale também para a contar-bairros)
 VALIDADE_FICHA_S=1800                                                 # deriva --para-e2e: 30 minutos (muda só por PR)
 ALVO="${1:-}"; ACAO="${2:-}"; PARA_E2E=""
-if [ "$ACAO" = corrigir ]; then ARQ="${3:-}"; SIMULAR="${4:-}"; EXTRA="${5:-}"
+if [ "$ACAO" = corrigir ] || { [ "$ACAO" = push ] && [ "$ALVO" = homolog ]; }; then ARQ="${3:-}"; SIMULAR="${4:-}"; EXTRA="${5:-}"
 elif [ "$ACAO" = deriva ]; then
   ARQ=""; SIMULAR=""; EXTRA=""
   for a in "${@:3}"; do
@@ -105,34 +116,37 @@ case "$SIMULAR" in ""|--simular) ;; *) falha "depois da ação (e do arquivo, no
 [ "$ALVO:$ACAO" = producao:deriva ] && falha "deriva na produção ainda não passa por este roteiro (vem com o conferir da produção, PROD-01)"
 [ "$ALVO:$ACAO" = producao:contar-bairros ] && falha "contar-bairros na produção não passa por este roteiro (só homologação; ADM-BAIRROS, OK de 09/12)"
 [ -e supabase/.temp/project-ref ] && falha "há um projeto ligado (supabase/.temp/project-ref); desfaça o link: este roteiro só usa conexão explícita"
-[ -f .env.local ] || falha ".env.local não encontrado na raiz do repositório"
 
-# Lê uma variável do .env.local como TEXTO (a última ocorrência vale). O nome vai por argumento, não dentro do código.
-ler_env() {
-  python -I -c '
-import re, sys
-nome, v = sys.argv[1], None
-for l in open(".env.local", encoding="utf-8"):
-    m = re.match(r"^" + re.escape(nome) + r"=(.*)$", l.rstrip("\r\n"))
-    if m: v = m[1].strip()
-print(v or "", end="")' "$1"
-}
+# A conexão só existe em variável da sessão. Copia o que esta chamada usa e apaga as da sessão: nenhum processo filho as herda.
+REF_SESSAO="${HOMOLOG_REF:-}"; URL="${!VAR:-}"
+unset HOMOLOG_REF HOMOLOG_DB_URL PROD_DB_URL DB_URL PGPASSWORD
 
-# Partes da URL (sem a senha): esquema, host, usuário, porta, banco. Uma por linha.
+# Partes da URL, uma por linha: esquema, host, usuário, porta, banco, URL sem a senha, senha decodificada. Nunca imprimir.
+# Saída 3 = a URL não serve, com o motivo (sem valor dela) na primeira linha.
 partes_url() {
-  DB_URL="$1" python -I -c '
+  ENTRADA="$1" python -I -c '
 import os, sys
-from urllib.parse import urlsplit
-u = urlsplit(os.environ["DB_URL"])
+from urllib.parse import unquote, urlsplit
+def sai(linhas, codigo):
+    sys.stdout.buffer.write("\n".join(linhas).encode() + b"\n")   # \n puro (no Windows, print daria \r\n)
+    sys.exit(codigo)
+url = os.environ["ENTRADA"]
+if any(ord(c) < 32 or ord(c) == 127 for c in unquote(url)): sai(["tem caractere de controle"], 3)
+try: u = urlsplit(url)
+except ValueError: sai(["não pôde ser interpretada"], 3)
+if u.scheme not in ("postgres", "postgresql"): sai(["não é uma URL postgresql://"], 3)
+if "?" in url or "#" in url: sai(["tem parâmetro ou fragmento (? e # na senha vão codificados, %XX)"], 3)
 try: porta = str(u.port or "")
-except ValueError: porta = "invalida"
-partes = [u.scheme, u.hostname or "", u.username or "", porta, u.path.lstrip("/")]
-sys.stdout.buffer.write("\n".join(partes).encode() + b"\n")   # \n puro (no Windows, print daria \r\n)'
+except ValueError: sai(["tem porta inválida (caractere especial na senha precisa ir codificado, %XX)"], 3)
+if not u.password: sai(["não tem senha"], 3)
+antes, depois = u.netloc.rsplit("@", 1)
+limpa = f"{u.scheme}://{antes.split(chr(58), 1)[0]}@{depois}{u.path}"
+sai([u.scheme, u.hostname or "", u.username or "", porta, u.path.lstrip("/"), limpa, unquote(u.password)], 0)'
 }
 
 if [ "$ALVO" = homolog ]; then
-  REF="$(ler_env HOMOLOG_REF)"
-  [ -n "$REF" ] || falha "HOMOLOG_REF vazio ou ausente no .env.local (deve ser o ref da homologação)"
+  REF="$REF_SESSAO"
+  [ -n "$REF" ] || falha "HOMOLOG_REF vazio ou ausente na sessão (deve ser o ref da homologação)"
   [ "$REF" != "$REF_PRODUCAO" ] || falha "HOMOLOG_REF é o ref da PRODUÇÃO"
   [[ "$REF" =~ ^[a-z]{20}$ ]] || falha "HOMOLOG_REF não tem a forma de um ref do Supabase (20 letras minúsculas)"
   [ "$REF" = "$REF_HOMOLOG_CONHECIDO" ] || falha "HOMOLOG_REF não é o ref conhecido da homologação ($REF_HOMOLOG_CONHECIDO)"
@@ -140,12 +154,11 @@ else
   REF="$REF_PRODUCAO"
 fi
 
-URL="$(ler_env "$VAR")"
-[ -n "$URL" ] || falha "$VAR não está no .env.local"
-mapfile -t P < <(partes_url "$URL")
-ESQUEMA="${P[0]:-}"; HOST="${P[1]:-}"; USUARIO="${P[2]:-}"; PORTA="${P[3]:-}"; BANCO="${P[4]:-}"
-case "$ESQUEMA" in postgresql|postgres) ;; *) falha "$VAR não é uma URL postgresql://" ;; esac
-[[ "$PORTA" =~ ^[0-9]*$ ]] || falha "$VAR tem porta inválida (caractere especial na senha precisa ir codificado, %XX)"
+[ -n "$URL" ] || falha "$VAR não está na sessão (ponha por Read-Host, como em supabase/reparo-historico.md; o .env.local não é lido)"
+PARTES="$(partes_url "$URL")" || falha "$VAR ${PARTES:-não pôde ser interpretada}"
+mapfile -t P <<<"$PARTES"; unset PARTES
+HOST="${P[1]:-}"; USUARIO="${P[2]:-}"; PORTA="${P[3]:-}"; BANCO="${P[4]:-}"; URL_SEM_SENHA="${P[5]:-}"; SENHA="${P[6]:-}"
+unset P
 if [ "$ALVO" = homolog ]; then
   case "$URL" in *"$REF_PRODUCAO"*) falha "HOMOLOG_DB_URL contém o ref da PRODUÇÃO" ;; esac
 fi
@@ -168,11 +181,18 @@ if [ "$ALVO" = producao ]; then
   esac
 fi
 
-export DB_URL="$URL"
+DB_URL="$URL"   # sem export; serve só para mascarar a URL numa mensagem de erro
+# Roda um comando com a credencial só no ambiente dele: a senha ao CLI, a conexão inteira ao docker.
+executar() {
+  case "$1" in
+    npx) PGPASSWORD="$SENHA" "$@" ;;
+    docker) PGHOST="$HOST" PGPORT="${PORTA:-5432}" PGUSER="$USUARIO" PGDATABASE="${BANCO:-postgres}" PGPASSWORD="$SENHA" "$@" ;;
+    *) falha "comando inesperado: $1" ;;
+  esac
+}
 RAIZ_W="$(pwd -W 2>/dev/null || pwd)"
-# Dentro do container, o psql recebe a URL pela variável DB_URL; o texto do sh -c é fixo (aspas simples) e só expande
-# "$DB_URL" como valor, sem reinterpretar.
-PSQL_NO_DOCKER=(sh -c 'exec psql "$DB_URL" "$@"' psql)
+# O psql do container recebe a conexão por estas variáveis ("-e NOME" herda o valor, que não aparece em argumento nenhum).
+ENV_PSQL=(-e PGHOST -e PGPORT -e PGUSER -e PGDATABASE -e PGPASSWORD)
 
 # ---- registro (corrigir e contar-bairros): gravável e FORA do checkout -----------------------------------------------
 # Parecer do ChatGPT sobre o #89 (09/12): dentro do checkout, o registro sujaria a árvore e poderia ir para um commit.
@@ -299,34 +319,53 @@ print(achados[0] if len(achados) == 1 else ("DUPLICADO" if achados else ""), end
 PASSOS=()   # nomes dos arrays a executar, em ordem
 case "$ALVO:$ACAO" in
   *:list)
-    C1=("${CLI[@]}" migration list "--remote=$DB_URL"); PASSOS=(C1) ;;
+    C1=("${CLI[@]}" migration list "--remote=$URL_SEM_SENHA"); PASSOS=(C1) ;;
   producao:repair)
-    C1=("${CLI[@]}" migration repair "--remote=$DB_URL" --status applied 20261005120000 20261005130000)
-    C2=("${CLI[@]}" migration repair "--remote=$DB_URL" --status reverted 20261115062110)
+    C1=("${CLI[@]}" migration repair "--remote=$URL_SEM_SENHA" --status applied 20261005120000 20261005130000)
+    C2=("${CLI[@]}" migration repair "--remote=$URL_SEM_SENHA" --status reverted 20261115062110)
     PASSOS=(C1 C2) ;;
   homolog:repair)
-    C1=("${CLI[@]}" migration repair "--remote=$DB_URL" --status applied 20261005120000 20261005130000 20261116112829)
+    C1=("${CLI[@]}" migration repair "--remote=$URL_SEM_SENHA" --status applied 20261005120000 20261005130000 20261116112829)
     PASSOS=(C1) ;;
   homolog:push)
-    C1=("${CLI[@]}" db push "--remote=$DB_URL"); PASSOS=(C1) ;;
+    [[ "$ARQ" =~ ^[0-9]{14}_[a-z0-9_]+\.sql$ ]] || falha "push exige o nome de UMA migration (<versão_nome>.sql, sem a pasta)"
+    [ -f "supabase/migrations/$ARQ" ] || falha "migration não encontrada: supabase/migrations/$ARQ"
+    preparar_registro
+    # O CLI aplica tudo o que está pendente na pasta dele. Por isso trabalha numa cópia que só vai até a migration pedida.
+    COPIA_DIR="$(mktemp -d)"; trap 'rm -rf "$COPIA_DIR"' EXIT
+    mkdir -p "$COPIA_DIR/supabase/migrations"
+    for f in supabase/migrations/*.sql; do
+      nome="${f##*/}"; versao="${nome%%_*}"
+      [[ "$versao" > "${ARQ%%_*}" ]] && continue
+      [ ! -L "$f" ] || falha "$f é um link"
+      [ "$versao" != "${ARQ%%_*}" ] || [ "$nome" = "$ARQ" ] || falha "$nome tem a mesma versão de $ARQ"
+      tr -d '\r' < "$f" > "$COPIA_DIR/supabase/migrations/$nome"   # LF, como no git: é o conteúdo do parecer
+    done
+    HASH="$(sha256sum "$COPIA_DIR/supabase/migrations/$ARQ" | cut -c1-64)"
+    COPIA_W="$(cygpath -m "$COPIA_DIR" 2>/dev/null || echo "$COPIA_DIR")"
+    C1=("${CLI[@]}" db push --workdir "$COPIA_W" "--remote=$URL_SEM_SENHA")
+    C2=("${CLI[@]}" migration list --output-format json --workdir "$COPIA_W" "--remote=$URL_SEM_SENHA")
+    C3=(docker run --rm "${ENV_PSQL[@]}" -v "$RAIZ_W:/repo:ro" postgres:17
+        psql -X -At -v ON_ERROR_STOP=1 -f /repo/supabase/conferencia/pos-aplicacao.sql)
+    PASSOS=(C1 C2 C3) ;;
   homolog:carga)
     [ -n "${STAGING_DIR:-}" ] || falha "defina STAGING_DIR com a pasta dos CSVs da staging (commit db5986f)"
     [ -d "$STAGING_DIR" ] || falha "STAGING_DIR não é uma pasta"
-    C1=(docker run --rm -e DB_URL -v "$RAIZ_W:/repo:ro" -v "$STAGING_DIR:/stg:ro" postgres:17
-        "${PSQL_NO_DOCKER[@]}" -X -v ON_ERROR_STOP=1 -1 -v dir=/stg -f /repo/supabase/carga/carga_staging.sql)
+    C1=(docker run --rm "${ENV_PSQL[@]}" -v "$RAIZ_W:/repo:ro" -v "$STAGING_DIR:/stg:ro" postgres:17
+        psql -X -v ON_ERROR_STOP=1 -1 -v dir=/stg -f /repo/supabase/carga/carga_staging.sql)
     PASSOS=(C1) ;;
   homolog:conferir)
-    C1=(docker run --rm -e DB_URL -v "$RAIZ_W:/repo:ro" postgres:17
-        "${PSQL_NO_DOCKER[@]}" -X -At -v ON_ERROR_STOP=1 -f /repo/supabase/conferencia/pos-aplicacao.sql)
+    C1=(docker run --rm "${ENV_PSQL[@]}" -v "$RAIZ_W:/repo:ro" postgres:17
+        psql -X -At -v ON_ERROR_STOP=1 -f /repo/supabase/conferencia/pos-aplicacao.sql)
     PASSOS=(C1) ;;
   homolog:contar-bairros)
     travas_contagem
-    C1=(docker run --rm -e DB_URL -v "$COPIA_W:/contagem:ro" postgres:17
-        "${PSQL_NO_DOCKER[@]}" -X -q -A -t -F '|' -v ON_ERROR_STOP=1 -f /contagem/contar-bairros.sql)
+    C1=(docker run --rm "${ENV_PSQL[@]}" -v "$COPIA_W:/contagem:ro" postgres:17
+        psql -X -q -A -t -F '|' -v ON_ERROR_STOP=1 -f /contagem/contar-bairros.sql)
     PASSOS=(C1) ;;
   homolog:deriva)
-    C1=(docker run --rm -e DB_URL -v "$RAIZ_W:/repo:ro" postgres:17
-        "${PSQL_NO_DOCKER[@]}" -X -At -v ON_ERROR_STOP=1 -f /repo/supabase/conferencia/pos-aplicacao.sql)
+    C1=(docker run --rm "${ENV_PSQL[@]}" -v "$RAIZ_W:/repo:ro" postgres:17
+        psql -X -At -v ON_ERROR_STOP=1 -f /repo/supabase/conferencia/pos-aplicacao.sql)
     PASSOS=(C1)
     travas_git_deriva     # 1. repositório
     conferir_referencia   # 2. referência
@@ -370,20 +409,20 @@ print(achados[0] if len(achados) == 1 else ("DUPLICADO" if achados else ""), end
       || falha "$ARQ e supabase/correcoes/SHA256SUMS têm de estar no git"
     HASH_WRAPPER="$(sha256sum scripts/banco/supabase-alvo.sh | cut -c1-64)"
     preparar_registro
-    C1=(docker run --rm -e DB_URL -v "$COPIA_W:/correcao:ro" postgres:17
-        "${PSQL_NO_DOCKER[@]}" -X -v ON_ERROR_STOP=1 -f "/correcao/$NOME")
-    C2=(docker run --rm -e DB_URL -v "$RAIZ_W:/repo:ro" postgres:17
-        "${PSQL_NO_DOCKER[@]}" -X -At -v ON_ERROR_STOP=1 -f /repo/supabase/conferencia/pos-aplicacao.sql)
+    C1=(docker run --rm "${ENV_PSQL[@]}" -v "$COPIA_W:/correcao:ro" postgres:17
+        psql -X -v ON_ERROR_STOP=1 -f "/correcao/$NOME")
+    C2=(docker run --rm "${ENV_PSQL[@]}" -v "$RAIZ_W:/repo:ro" postgres:17
+        psql -X -At -v ON_ERROR_STOP=1 -f /repo/supabase/conferencia/pos-aplicacao.sql)
     PASSOS=(C1 C2) ;;
 esac
 
 # Mostra um comando com cada argumento entre aspas de shell e a URL trocada por <DB_URL> (a senha nunca sai).
 mostrar() {
   local a saida=()
-  for a in "$@"; do a="${a//"$DB_URL"/<DB_URL>}"; saida+=("$(printf '%q' "$a")"); done
+  for a in "$@"; do a="${a//"$URL_SEM_SENHA"/<DB_URL>}"; saida+=("$(printf '%q' "$a")"); done
   echo "  ${saida[*]}"
 }
-rodar_passos() { local n; for n in "${PASSOS[@]}"; do local -n arr="$n"; "${arr[@]}"; done; }
+rodar_passos() { local n; for n in "${PASSOS[@]}"; do local -n arr="$n"; executar "${arr[@]}"; done; }
 
 echo "alvo: $ALVO · ref $REF · conexão $FORMA · host $HOST · usuário $USUARIO · porta ${PORTA:-padrão} · banco ${BANCO:-padrão} (senha não exibida)"
 echo "comandos:"; for n in "${PASSOS[@]}"; do declare -n arr="$n"; mostrar "${arr[@]}"; done
@@ -398,7 +437,7 @@ if [ "$ACAO" = contar-bairros ]; then
     printf '%s contar-bairros alvo=%s ramo=%s commit=%s sql_sha256=%s wrapper_sha256=%s contagens=%s codigo=%s\n' \
       "$QUANDO" "$ALVO" "$RAMO" "$COMMIT" "$HASH_SQL" "$HASH_WRAPPER" "$1" "$2" >> "$REGISTRO"
   }
-  set +e; BRUTA="$("${C1[@]}" 2>"$ERRO_ARQ")"; RC=$?; set -e
+  set +e; BRUTA="$(executar "${C1[@]}" 2>"$ERRO_ARQ")"; RC=$?; set -e
   if [ $RC != 0 ]; then
     linha_contagem - "$RC" || true
     echo "a contagem falhou (código $RC do psql); nada foi contado. Mensagem do psql:" >&2
@@ -453,7 +492,7 @@ if [ "$ACAO" = deriva ]; then
   }
   erro_registrado() { linha_deriva ERRO "${SAIDA_SHA:--}" " motivo=$1" || true; erro_comparacao "$1"; }
   # 5. Conferir (só leitura). psql com erro: para com o código dele e não declara nem "nenhuma" nem "deriva".
-  set +e; "${C1[@]}" > "$SAIDA"; RC=$?; set -e
+  set +e; executar "${C1[@]}" > "$SAIDA"; RC=$?; set -e
   SAIDA_SHA=""
   if [ $RC != 0 ]; then
     linha_deriva ERRO "$(sha_de "$SAIDA" || echo -)" " psql_codigo=$RC" || true
@@ -516,33 +555,76 @@ if [ $ESCREVE = 1 ] && [ "$ACAO" = corrigir ]; then
   QUANDO="$(date -u +%Y%m%dT%H%M%SZ)"
   registrar() { printf '%s %s\n' "$QUANDO" "$*" >> "$REGISTRO" || falha "não deu para gravar em $REGISTRO"; echo "registro: $QUANDO $*"; }
   registrar "início alvo=$ALVO ref_digitado=$RESPOSTA commit=$COMMIT arquivo=$ARQ sha256=$HASH wrapper_sha256=$HASH_WRAPPER"
-  set +e; "${C1[@]}"; RC1=$?; set -e
+  set +e; executar "${C1[@]}"; RC1=$?; set -e
   registrar "correção código=$RC1"
   if [ $RC1 != 0 ]; then
     echo "A CORREÇÃO FALHOU (código $RC1): a transação voltou. Não rode o conferir nem o E2E; traga o erro inteiro." >&2
     exit $RC1
   fi
   SAIDA_CONFERIR="$DIR_REGISTRO/conferir-$QUANDO.txt"
-  set +e; "${C2[@]}" > "$SAIDA_CONFERIR"; RC2=$?; set -e
+  set +e; executar "${C2[@]}" > "$SAIDA_CONFERIR"; RC2=$?; set -e
   cat "$SAIDA_CONFERIR"
   registrar "conferir código=$RC2 saída=$SAIDA_CONFERIR sha256=$(sha256sum "$SAIDA_CONFERIR" | cut -c1-64)"
   echo "E2E DA HOMOLOGAÇÃO CONTINUA BLOQUEADO: compare $SAIDA_CONFERIR com a referência (ação deriva, SEG-03). Se divergir, pare."
   exit $RC2
+elif [ "$ACAO" = push ]; then
+  L=("${CLI[@]}" db push --dry-run --output-format json --workdir "$COPIA_W" "--remote=$URL_SEM_SENHA")
+  echo "migration: $ARQ · SHA-256 $HASH (LF)"
+  echo "registro: $REGISTRO"
+  echo "pendente (db push --dry-run, só leitura; tem de ser só essa):"; mostrar "${L[@]}"
+  if [ "$SIMULAR" = --simular ]; then
+    echo "SIMULAÇÃO: travas ok; aqui pediria que se digitasse '$REF'. Nada foi executado."; exit 0
+  fi
+  PENDENTE="$(executar "${L[@]}")" || falha "a consulta do pendente falhou; nada foi escrito"
+  python -I -c '
+import json, sys
+try: r = json.loads(sys.argv[1])
+except ValueError: sys.exit(1)
+sys.exit(not (r.get("dryRun") is True and r.get("migrations") == [sys.argv[2]] and r.get("seeds") == [] and r.get("roles") == []))' \
+    "$PENDENTE" "$ARQ" || falha "o pendente não é só $ARQ; nada foi escrito. Resposta do CLI: ${PENDENTE:-vazia}"
+  printf 'Para aplicar %s em %s (%s), digite o ref do alvo: ' "$ARQ" "$ALVO" "$REF"
+  RESPOSTA=""; read -r RESPOSTA || true
+  [ "$RESPOSTA" = "$REF" ] || falha "confirmação não confere; nada foi escrito"
+  QUANDO="$(date -u +%Y%m%dT%H%M%SZ)"
+  registrar() { printf '%s %s\n' "$QUANDO" "$*" >> "$REGISTRO" || falha "não deu para gravar em $REGISTRO"; echo "registro: $QUANDO $*"; }
+  registrar "push alvo=$ALVO migration=$ARQ sha256=$HASH commit=$(git rev-parse HEAD 2>/dev/null || echo -)"
+  set +e; executar "${C1[@]}"; RC1=$?; set -e   # sem pipe: o CLI ainda pede a própria confirmação no terminal
+  registrar "push código=$RC1"
+  if [ $RC1 != 0 ]; then
+    echo "O PUSH FALHOU (código $RC1). Não repita nem corrija à mão: traga o erro inteiro." >&2
+    exit $RC1
+  fi
+  # Aplicou: daqui para baixo, só leitura. Qualquer diferença é código 10, e nada é repetido nem desfeito.
+  HISTORICO="$(executar "${C2[@]}")" || HISTORICO=""
+  if ! python -I -c '
+import json, sys
+try: l = json.loads(sys.argv[1])["migrations"]
+except (ValueError, KeyError, TypeError): sys.exit(1)
+sys.exit(not (all(m["local"] == m["remote"] for m in l) and sys.argv[2] in [m["remote"] for m in l]))' "$HISTORICO" "${ARQ%%_*}"; then
+    registrar "histórico código=10"
+    echo "PARE: o push deu certo, mas o histórico não bate com o repositório. Resposta do CLI: ${HISTORICO:-vazia}" >&2
+    exit 10
+  fi
+  SAIDA_CONFERIR="$DIR_REGISTRO/conferir-$QUANDO.txt"
+  set +e; executar "${C3[@]}" > "$SAIDA_CONFERIR"; RC3=$?; set -e
+  registrar "conferir código=$RC3 saída=$SAIDA_CONFERIR sha256=$(sha256sum "$SAIDA_CONFERIR" | cut -c1-64)"
+  if [ $RC3 != 0 ] || ! grep -q '^3e veredito: OK' "$SAIDA_CONFERIR"; then
+    echo "PARE: a migration foi aplicada, mas o conferir falhou (código $RC3) ou não trouxe \"3e veredito: OK\". Saída em $SAIDA_CONFERIR" >&2
+    exit 10
+  fi
+  echo "$ARQ aplicada, no histórico, e conferir com \"3e veredito: OK\" ($SAIDA_CONFERIR)."
+  echo "PARE AQUI: compare o esquema (comparar-esquema-onda.sh). A próxima migration exige outro OK e outra chamada."
+  exit 0
 elif [ $ESCREVE = 1 ]; then
   # O que está pendente, por consulta só de leitura, antes de pedir a confirmação.
-  if [ "$ACAO" = push ]; then
-    L=("${CLI[@]}" db push --dry-run "--remote=$DB_URL")
-    TITULO="migrations pendentes (db push --dry-run, só leitura):"
-  else
-    L=("${CLI[@]}" migration list "--remote=$DB_URL")
-    TITULO="histórico de migrations, local × remoto (pendente = sem versão no remoto; só leitura):"
-  fi
+  L=("${CLI[@]}" migration list "--remote=$URL_SEM_SENHA")
+  TITULO="histórico de migrations, local × remoto (pendente = sem versão no remoto; só leitura):"
   [ "$ACAO" = carga ] && echo "carga: supabase/carga/carga_staging.sql numa transação, CSVs de $(printf '%q' "$STAGING_DIR")"
   if [ "$SIMULAR" = --simular ]; then
     echo "$TITULO"; mostrar "${L[@]}"
     echo "SIMULAÇÃO: travas ok; aqui pediria que se digitasse '$REF'. Nada foi executado."; exit 0
   fi
-  echo "$TITULO"; "${L[@]}"
+  echo "$TITULO"; executar "${L[@]}"
   printf 'Para escrever em %s (%s), digite o ref do alvo: ' "$ALVO" "$REF"
   RESPOSTA=""; read -r RESPOSTA || true
   [ "$RESPOSTA" = "$REF" ] || falha "confirmação não confere; nada foi escrito"

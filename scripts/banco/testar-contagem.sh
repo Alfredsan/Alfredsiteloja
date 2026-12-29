@@ -35,7 +35,8 @@ chmod +x "$BIN/docker"
 H=lyxlfhoajxqsdxodlqph; P=rlwmeirtxlocznbpfvff
 SENHA="senha-que-nao-pode-aparecer"
 URL_H="postgresql://postgres.$H:$SENHA@aws-0-us-west-2.pooler.supabase.com:5432/postgres"
-printf 'HOMOLOG_REF=%s\nHOMOLOG_DB_URL=%s\nPROD_DB_URL=postgresql://postgres.%s:%s@aws-0-sa-east-1.pooler.supabase.com:5432/postgres\n' "$H" "$URL_H" "$P" "$SENHA" > "$REPO/.env.local"
+export HOMOLOG_REF="$H" HOMOLOG_DB_URL="$URL_H"   # só da sessão; o .env.local é uma isca que o roteiro ignora
+printf 'HOMOLOG_REF=%s\nHOMOLOG_DB_URL=isca\n' "$P" > "$REPO/.env.local"
 cp "$RAIZ/supabase/conferencia/contar-bairros.sql" "$RAIZ/supabase/conferencia/SHA256SUMS" "$REPO/supabase/conferencia/"
 HASH_SQL="$(grep ' \*contar-bairros\.sql$' "$REPO/supabase/conferencia/SHA256SUMS" | cut -c1-64)"
 printf '.env.local\n' > "$REPO/.gitignore"
@@ -109,7 +110,7 @@ if grep -qxF "<-X>" "$LOG" && grep -qxF "<-q>" "$LOG" && grep -qxF "<-A>" "$LOG"
 else nok "psql" "$(cat "$LOG")"; fi
 if [ "$(grep '^COPIA ' "$LOG")" = "COPIA contar-bairros.sql $HASH_SQL" ]; then ok "a cópia montada é só o SQL, com o hash registrado"
 else nok "cópia" "$(grep '^COPIA ' "$LOG")"; fi
-if grep -qxF "<DB_URL>" "$LOG" && sem_senha; then ok "a URL vai pela variável DB_URL; a senha não aparece na saída nem no registro"
+if grep -qxF "<PGPASSWORD>" "$LOG" && ! grep -qF "$SENHA" "$LOG" && sem_senha; then ok "a conexão vai pelo ambiente (PGPASSWORD…); a senha não aparece na saída nem no registro"
 else nok "senha" "$SAIDA"; fi
 
 # ---- simulação -----------------------------------------------------------------------------------------------------
