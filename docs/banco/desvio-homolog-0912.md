@@ -1,5 +1,9 @@
 # Desvio na homologação em 09/12: políticas de leitura do `anon` e o 401 do build da Vercel (proposta, sem executar)
 
+> **Quem executa (GOVERNANCE v3.2, seção 0, item 3(c)):** toda escrita e todo dump em banco remoto são executados **só pelo
+> Alfredo**, em terminal próprio, sem agente na sessão, um OK por etapa. Onde este documento sugerir outra coisa, vale a
+> GOVERNANCE.
+
 > **Autor:** Claude Code, 09/12/2026, a pedido do Alfredo. **Estado:** proposta. **Nada foi alterado** na homologação, na
 > Vercel ou na produção. Os passos que escrevem só rodam com o OK do Alfredo, e os que leem fora da `conferir` também.
 >

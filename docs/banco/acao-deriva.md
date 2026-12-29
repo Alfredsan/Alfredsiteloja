@@ -1,5 +1,9 @@
 # Ação `deriva` do `supabase-alvo.sh`: desenho para implementar (SEG-03, ADR-064)
 
+> **Quem executa (GOVERNANCE v3.2, seção 0, item 3(c)):** toda escrita e todo dump em banco remoto são executados **só pelo
+> Alfredo**, em terminal próprio, sem agente na sessão, um OK por etapa. Onde este documento sugerir outra coisa, vale a
+> GOVERNANCE.
+
 Estado: **desenho v5 + fatia 1 implementada (08/12), sem merge.** A versão 5 é de 07/12/2026 (noite), com o parecer v4 do
 ChatGPT (GOV-01) sobre o PR #83. A v4, do mesmo dia, aplicou o parecer v3; a v3 aplicou o v2; e a v2, de 06/12, o primeiro.
 Em 08/12, o Alfredo autorizou implementar a ação `deriva` **neste PR, sem merge, só com testes locais e sem tocar em banco

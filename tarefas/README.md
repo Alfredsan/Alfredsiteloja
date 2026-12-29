@@ -6,7 +6,7 @@ Sequência de trabalho do que falta no projeto, na ordem do `tasks/plan.md`. A t
 
 1. Faça as tarefas **em ordem**. Só comece uma quando as dependências estiverem com merge na `main`.
 2. **DeepSeek** (OpenCode): `Leia o AGENTS.md e execute tarefas/NNN-....md` na branch `deepseek/NNN`.
-3. **Claude Code**: tarefas de banco, login, regras de negócio e julgamento visual, na branch `claude/NNN`, sempre com OK do Alfredo para mexer no Supabase.
+3. **Claude Code**: tarefas de banco, login, regras de negócio e julgamento visual, na branch `claude/NNN`, sempre com OK do Alfredo para mexer no Supabase; em banco remoto, quem executa escrita e dump é só o Alfredo (`GOVERNANCE.md`, seção 0, item 3(c)).
 4. O Claude Code revisa o diff das tarefas do DeepSeek; o Alfredo faz todos os merges.
 5. Tarefas de tela que dependem do servidor usam **só** as assinaturas que o Claude Code documentou no fim da tarefa anterior.
 

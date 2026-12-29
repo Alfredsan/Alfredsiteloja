@@ -40,7 +40,7 @@ Em conflito, vale o primeiro da lista:
 |---|---|---|
 | 1 | Fechar a regularização da homologação | Claude Code e Alfredo |
 | 2 | Front do cardápio e do carrinho alinhado ao contrato (CTR-01) | Alfa |
-| 3 | Janela da Etapa 1 (migration de bairros e 36 bairros inativos) | Claude Code, com OK do Alfredo |
+| 3 | Janela da Etapa 1 (migration de bairros e 36 bairros inativos) | Claude Code prepara; Alfredo executa |
 | 4 | Backend do checkout em sandbox (MP-01 em diante) | Claude Code |
 | 5 | Painel básico, depois da SEG-04 | Alfa nas telas; Claude Code nas rotinas |
 | 6 | Painel de estoque: é da fase 2, fora do MVP; só a maquete com dados fictícios pode vir antes | Alfa, na maquete; Claude Code, com a proposta do modelo de dados, sem aplicar |

@@ -1,7 +1,7 @@
 # GOVERNANCE.md: protocolo de governança (Pizzaria Chefe Paulista)
 
-> **Versão:** v3.1, 19/12/2026 (em vigor desde 19/12/2026, merge do PR #110; a v3.1 só corrige este cabeçalho, sem mudar
-> regra).
+> **Versão:** v3.2, 29/12/2026 (vale a partir do merge do PR que a traz; antes dele, vale a v3.1). Muda quem executa em banco
+> remoto: só o Alfredo (seção 0, R5 e itens 3 e 5).
 > **A cópia do OpenBot deve ser idêntica a esta**, byte a byte, conferida por SHA-256 contra a versão da `main` depois
 > do merge. Mudança só por PR neste repositório, com versão e data novas neste cabeçalho.
 
@@ -24,23 +24,32 @@ visibilidade.
    - **R2** migration (ou script de correção) versionada no repositório **e já na `main`, por PR mergeado**;
    - **R3** CI verde no SHA exato que será aplicado;
    - **R4** parecer do ChatGPT (GOV-01);
-   - **R5** aplicação pelo Claude Code, pelo wrapper com a trava do ref.
+   - **R5** aplicação **pelo Alfredo**, pelo wrapper com a trava do ref, conforme o item 3(c).
    O único afastamento é a exceção temporária do item 3, e só nos requisitos que ela disser expressamente que dispensa.
 3. **SQL e migration, em três situações distintas:**
    - **(a) Banco local descartável, com dados sintéticos:** permitido a **qualquer agente**. Banco criado e apagado na
      própria máquina (por exemplo, Postgres em Docker sem porta publicada), sem backup, dump ou dado real, sem rede para
      banco remoto e sem credencial de banco remoto. Serve para testar migration, pgTAP e consulta antes do PR.
-   - **(b) Diagnóstico somente leitura em banco remoto** (homologação, produção ou outro projeto): **só o Claude Code**,
-     com OK do Alfredo para aquela leitura, credencial fornecida por ele numa variável da sessão (nunca em arquivo) e
-     sessão com `default_transaction_read_only=on`. Não escreve nada, nem tabela temporária.
-   - **(c) Aplicação em banco remoto** (migration, script de correção ou qualquer escrita): **só o Claude Code**, com
-     os requisitos R1 a R5 do item 2. **Nenhum outro agente** executa SQL em banco remoto, abre conexão direta com ele
-     nem guarda credencial de banco remoto (URL de conexão, senha ou chave de serviço), em arquivo, variável ou pasta
-     acessível a ele.
-   - **Exceção temporária**, só quando o Claude Code estiver indisponível: OK **escrito** do Alfredo, registrado em ADR
+   - **(b) Diagnóstico somente leitura em banco remoto** (homologação, produção ou outro projeto): **o Alfredo**,
+     por script versionado, **ou o Claude Code**, com OK do Alfredo para aquela leitura, credencial fornecida por ele numa
+     variável da sessão (nunca em arquivo) e sessão com `default_transaction_read_only=on`. Não escreve nada, nem tabela
+     temporária. **Dump não é diagnóstico:** segue o item 3(c), embora só leia.
+   - **(c) Escrita e dump em banco remoto** (migration, reparo do histórico, carga, script de correção, qualquer outra
+     escrita e todo dump), na homologação ou na produção: **só o Alfredo executa**, em terminal próprio, **sem agente na
+     sessão**, com os requisitos R1 a R5 do item 2. Em cada etapa:
+     - alvo e conteúdo conferidos antes (ref, commit e SHA-256 do arquivo), uma migration por vez;
+     - um OK para aquela etapa, que não vale para a seguinte;
+     - a confirmação do CLI do Supabase é respondida por ele, na hora. É **vedado** passar `--yes` ao CLI do Supabase,
+       definir `SUPABASE_YES` ou automatizar essa confirmação de qualquer outra forma;
+     - **parada na primeira divergência**: nada é repetido nem corrigido na hora, e a correção vem por PR.
+     A senha do banco fica **sob custódia do Alfredo**. O Claude Code prepara o comando, o resultado esperado e o critério
+     de parada, e confere depois a saída já sem dado sensível. **Nenhum agente** executa escrita ou dump em banco remoto
+     nem guarda credencial dele (URL de conexão, senha ou chave de serviço), em arquivo, variável ou pasta acessível a ele.
+     Fora a leitura do item 3b feita pelo Claude Code, nenhum agente abre conexão direta com banco remoto.
+   - **Exceção temporária**, só quando o Alfredo não puder executar pelo wrapper: OK **escrito** do Alfredo, registrado em ADR
      **antes** da mudança, com **escopo** (o que pode mudar, em qual banco), **prazo**, **qual agente** executa e
      **quais requisitos do item 2 ele dispensa, nomeados um a um** (por exemplo: "dispensa R2, R3 e R5"). Requisito não
-     nomeado continua valendo; R1 nunca é dispensado. O que passar do escopo, do prazo ou dos requisitos dispensados é
+     nomeado continua valendo; R1 nunca é dispensado, e a vedação de automatizar a confirmação do CLI também não. O que passar do escopo, do prazo ou dos requisitos dispensados é
      deriva (ADR-064). A mudança feita pela exceção entra depois por PR, com CI e parecer GOV-01.
 4. **Merge na `main` é só do Alfredo** (regra 10 do `CLAUDE.md`).
 5. **Nenhuma alteração direta no banco remoto** fora de PR revisado e do wrapper com a trava do ref (ADR-064): nem SQL

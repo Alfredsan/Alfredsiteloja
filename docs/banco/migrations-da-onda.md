@@ -1,5 +1,9 @@
 # Migrations da onda (DRIFT-HOM-01): o que saber antes de aplicar ou revisar
 
+> **Quem executa (GOVERNANCE v3.2, seção 0, item 3(c)):** toda escrita e todo dump em banco remoto são executados **só pelo
+> Alfredo**, em terminal próprio, sem agente na sessão, um OK por etapa. Onde este documento sugerir outra coisa, vale a
+> GOVERNANCE.
+
 As quatro migrations abaixo já estão no histórico da homologação e entram na `main` por três PRs, nesta ordem. **Migration já
 aplicada não se reescreve:** o que precisar mudar vira migration nova. O `scripts/banco-local/testar-onda.sh` confere o
 SHA-256 de cada uma.

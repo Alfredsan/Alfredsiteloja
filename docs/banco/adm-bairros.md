@@ -1,5 +1,9 @@
 # ADM-BAIRROS: bairros e taxas no painel, mais o script de ativação (só desenho)
 
+> **Quem executa (GOVERNANCE v3.2, seção 0, item 3(c)):** toda escrita e todo dump em banco remoto são executados **só pelo
+> Alfredo**, em terminal próprio, sem agente na sessão, um OK por etapa. Onde este documento sugerir outra coisa, vale a
+> GOVERNANCE.
+
 > **Autor:** Claude Code, 07/12/2026, a pedido do Alfredo. **Só documento:** nada foi implementado, nenhuma migration foi
 > escrita e nada mudou no Supabase.
 >
