@@ -172,7 +172,7 @@ por isso, a referência (seção 8). Seções novas, todas só leitura e com `or
 - **Hash registrado:** em `supabase/conferencia/SHA256SUMS`, uma linha `<sha256> *referencia-<alvo>.txt`. LF forçado pelo
   `.gitattributes`.
 - **Normalização** (a mesma para gerar e para comparar):
-  - a saída do psql do `conferir` (só o stdout do `docker run`, sem o cabeçalho do wrapper), **sem as linhas exatamente
+  - a saída do psql do `conferir` (só o stdout do `psql`, sem o cabeçalho do wrapper), **sem as linhas exatamente
     iguais** a `BEGIN`, `ROLLBACK` e `DO`;
   - nada mais muda: não se ordena, não se tira espaço, não se tira seção;
   - implementação: `grep -v -x -E 'BEGIN|ROLLBACK|DO'`. O código 1 do `grep` (nenhuma linha sobrou) é tratado como **saída
@@ -341,7 +341,7 @@ O lançador não tem acesso ao banco (só a chave pública), então depende de u
 Cada etapa do plano PROD-01 começa pela `deriva` da produção, quando o `conferir` da produção existir. Nas escritas, a
 sequência é a do `push` acima: pré, ref, deriva de novo, escrita, pós.
 
-## 10. Testes (no estilo do `testar-supabase-alvo.sh`: docker falso, git num repositório temporário, sem rede, TAP)
+## 10. Testes (no estilo do `testar-supabase-alvo.sh`: `psql` falso, git num repositório temporário, sem rede, TAP)
 
 | # | Caso | Esperado |
 |---|---|---|
@@ -351,11 +351,11 @@ sequência é a do `push` acima: pré, ref, deriva de novo, escrita, pós.
 | T4 | `2d` diferente (privilégio padrão) | 10 |
 | T5 | saída vazia, só `BEGIN`/`ROLLBACK`, ou sem `3e veredito: OK` | 10, "conferir incompleto" |
 | T6 | psql falso sai com 2 | 2, sem "nenhuma" nem "DERIVA" no registro |
-| T7 | referência ausente, link, fora do git ou modificada localmente | 9, docker não chamado |
+| T7 | referência ausente, link, fora do git ou modificada localmente | 9, `psql` não chamado |
 | T8 | hash diferente do `SHA256SUMS`, `SHA256SUMS` com duas linhas, referência em CRLF | 9 |
 | T9 | `producao deriva` | 9 |
 | T10 | registro sem pasta gravável | 9 antes de conectar |
-| T11 | `--simular` | mostra referência e hashes, não chama docker, não grava registro |
+| T11 | `--simular` | mostra referência e hashes, não chama o `psql`, não grava registro |
 | **T12** | **Determinismo de verdade** (substitui o teste estático): o `pos-aplicacao.sql` roda **duas vezes** em dois Postgres locais descartáveis com o mesmo esquema, criados com os objetos em **ordem diferente** e com *collations* diferentes (`C` e `pt_BR.UTF-8`/`en_US.UTF-8`), depois de um `VACUUM FULL` num deles. As duas saídas normalizadas têm de ser **idênticas byte a byte**. Mais o estático: toda ordenação de texto usa `collate "C"` | passa |
 | T13 | pré-condição do `push`: estado = anterior / = atual / outro | segue / 9 "já aplicado?" / 10 |
 | T14 | lançador do E2E: sem ficha, ficha vencida (31 min), ficha de outro commit, de outra referência, sem a linha do registro, linha com `resultado=DERIVA`, ficha já `.usada` | recusa em todos; ficha certa = segue e marca `.usada` |
@@ -363,13 +363,13 @@ sequência é a do `push` acima: pré, ref, deriva de novo, escrita, pós.
 | **T16** | **Referência alterada não mascara deriva:** num commit local (não no `origin/main`) a referência é trocada pelo estado com deriva | 9 (HEAD ≠ `origin/main`); com a referência alterada só na árvore, 9 (árvore suja); nunca 0 |
 | **T17** | **Referência anterior num commit de atualização:** repositório temporário com dois commits da `main` que mudam a referência; o estado = anterior | a pré-condição acha a anterior pelo `git log --first-parent` (seção 8) e o `SHA256SUMS` daquele commit; segue. Com o `SHA256SUMS` antigo adulterado: 9 |
 | **T18** | **Erro do diff nunca vira sucesso:** `diff` falso sai com 2; `sha256sum` falso falha; `grep` da normalização falha com 2 | **exatamente 11** nos três casos (nunca o código da ferramenta), registro com `resultado=ERRO`, nunca "nenhuma", e nenhuma ficha do E2E |
-| **T19** | Travas de repositório: branch ≠ `main`, HEAD ≠ `origin/main`, arquivo não rastreado, arquivo modificado | 9, docker não chamado |
+| **T19** | Travas de repositório: branch ≠ `main`, HEAD ≠ `origin/main`, arquivo não rastreado, arquivo modificado | 9, `psql` não chamado |
 | **T20** | `push`: a segunda deriva (depois do ref) dá diferente da primeira (psql falso muda a saída entre as chamadas) | não escreve; código 10; o `supabase db push` falso não é chamado |
 | **T21** | `push`: o psql falha na segunda deriva | não escreve; código do psql |
 | **T22** | PR só de referência: o verificador do PR (script de CI ou local) recusa referência nova sem `diff` contra a anterior na descrição ou idêntica à anterior | recusa |
 | **T23** | `carga`: a segunda deriva (depois do ref) dá diferente da primeira; e, noutro caso, o psql falha na segunda deriva (equivalentes do T20 e do T21 para a carga) | não carrega; código 10 no primeiro caso e o do psql no segundo; o `psql` da carga falso não é chamado |
-| **T24** | `origin` com URL diferente da oficial (outro repositório, espelho local `file://`, fork) | 9, docker não chamado |
-| **T25** | `git fetch` falso falha (rede ou autenticação); e `origin/main` local desatualizado (o `ls-remote` falso devolve outro commit) | 9 nos dois, docker não chamado |
+| **T24** | `origin` com URL diferente da oficial (outro repositório, espelho local `file://`, fork) | 9, `psql` não chamado |
+| **T25** | `git fetch` falso falha (rede ou autenticação); e `origin/main` local desatualizado (o `ls-remote` falso devolve outro commit) | 9 nos dois, `psql` não chamado |
 | **T26** | **Referência anterior com o formato real de merge:** repositório temporário com a `main` recebendo dois PRs por merge `--no-ff` (mensagem "Merge pull request #N …") que mudam a referência, um deles com um commit interno na branch que tem um `SHA256SUMS` de rascunho; e um terceiro PR por *squash* | a anterior é a do segundo commit do `--first-parent` da `main`, com o `SHA256SUMS` daquele merge; o commit interno nunca é escolhido; no caso do squash, idem |
 | **T27** | **Ficha usada ao mesmo tempo:** dois lançadores falsos disputam a mesma ficha em paralelo (50 repetições) | em cada repetição, **no máximo um** segue; o outro recusa; sobra só a `.usada` |
 | **T28** | **Gate por fase**, um subcaso por linha (v4): (a) falta a linha de uma verificação V1–V8; (b) `resultado=DIFERENTE`; (c) `resultado=ERRO`; (d) evidência sem hash na linha; (e) **hash de evidência incorreto** (o arquivo foi alterado depois do registro: o wrapper recalcula e não bate); (f) **evidência inexistente** ou link; (g) linha de **outro alvo**; (h) de **outra fase**; (i) de **outro commit**; (j) **gate duplicado** (duas linhas da mesma verificação na mesma fase, inclusive duas `ok`); (k) `nao_se_aplica` **sem** entrada no `nao-se-aplica.txt` ou com `decisao=` de outro PR; (l) `consulta_sha256` ou `gabarito_sha256` diferente do `origin/main`. Controle: as oito linhas certas, com evidências íntegras, e um `nao_se_aplica` previsto no arquivo com o PR certo | (a) a (l): a fase não começa (9), nada é escrito, e o `push`, a `carga` ou o `corrigir` falso não é chamado. Controle: segue |
@@ -410,7 +410,7 @@ banco real. Nenhum comando foi rodado contra a homologação nem contra a produ�
   `referencia_sha256`, `saida_sha256`) é escrita à parte e renomeada no fim. O mesmo id vai na linha do registro
   (`ficha=<id>`). Com deriva, erro ou psql falhando, não há ficha.
 
-**Testes** (`scripts/banco/testar-deriva.sh`, TAP, sem rede: docker falso, git de verdade num repositório temporário com
+**Testes** (`scripts/banco/testar-deriva.sh`, TAP, sem rede: `psql` falso, git de verdade num repositório temporário com
 `origin` local, e `ls-remote`, `sha256sum`, `grep` e `diff` falsos só quando o caso pede): **43/43** em 08/12. Cobre
 T1 a T11, T15, T16, T18, T19, T24, T25 e a gravação da ficha. O caso de link simbólico do T7 fica `SKIP` no Windows sem
 permissão de link. **Prova de que o teste pega erro:** com duas mutações no wrapper (o `diff` com código 2 virando
@@ -444,7 +444,7 @@ usa `eval` (42); o wrapper de verdade fixa o `origin` oficial (43). **Resumo:** 
 T11, T15, T16, T18, T19, T24, T25; o T7 com um caso em `SKIP` no Windows), 1 parcial (T14), 14 para as fatias 2, 3, 5 e 6.
 
 **Nenhum banco real foi tocado (conferido em 08/12):**
-- o teste põe um `docker` **falso** na frente do `PATH` (`$BIN/docker`): ele só grava os argumentos num log e devolve a
+- o teste usa um `psql` **falso** (até 29/12, um `docker` falso no `PATH`): ele só grava os argumentos num log e devolve a
   saída de um arquivo do próprio teste. Nenhum `psql` roda, e nenhuma conexão é aberta;
 - o arquivo de ambiente do teste é **gerado** por ele, com senha `x` de mentira; o `.env` e o KeePassXC não são lidos;
 - o `origin` é um repositório local temporário (`ORIGEM_OFICIAL` trocado na **cópia** do wrapper); o caso 43 confere que o

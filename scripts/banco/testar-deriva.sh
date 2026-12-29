@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # =====================================================================================================================
 # Testes da ação "deriva" do scripts/banco/supabase-alvo.sh (SEG-03, desenho v5 em docs/banco/acao-deriva.md, seção 10).
-# NÃO conecta em nada: docker falso (devolve uma saída escolhida pelo teste e um código), git de verdade num repositório
+# NÃO conecta em nada: psql falso (devolve uma saída escolhida pelo teste e um código), git de verdade num repositório
 # temporário com um "origin" local (bare), e ferramentas falsas (git ls-remote, sha256sum, grep, diff) que só mudam de
 # comportamento quando o teste pede. Na cópia do wrapper, a constante ORIGEM_OFICIAL aponta para esse origin local
 # (o resto do script é o de verdade).
@@ -18,15 +18,16 @@ TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 REPO="$TMP/repo"; BIN="$TMP/bin"; LOG="$TMP/args.log"; EVID="$TMP/evidencias"
 export REGISTRO_CORRECOES="$EVID/registro-correcoes.log"
 mkdir -p "$REPO/scripts/banco" "$REPO/supabase/conferencia" "$BIN" "$EVID"
+REPO_W="$(cygpath -m "$REPO" 2>/dev/null || echo "$REPO")"; SENHA_T="senha-que-nao-pode-aparecer"
 GIT_REAL="$(command -v git)"; GREP_REAL="$(command -v grep)"; DIFF_REAL="$(command -v diff)"; SHA_REAL="$(command -v sha256sum)"
 ORIGEM_GIT="$(cygpath -m "$TMP/origem.git" 2>/dev/null || echo "$TMP/origem.git")"
-sed "s|^ORIGEM_OFICIAL=https://github.com/Alfredsan/Alfredsiteloja.git |ORIGEM_OFICIAL=$ORIGEM_GIT |" "$ORIGEM" > "$REPO/scripts/banco/supabase-alvo.sh"
-grep -q "^ORIGEM_OFICIAL=$ORIGEM_GIT " "$REPO/scripts/banco/supabase-alvo.sh" || { echo "Bail out! não deu para trocar o ORIGEM_OFICIAL na cópia"; exit 1; }
 
 # ---- ferramentas falsas ------------------------------------------------------------------------------------------
-cat > "$BIN/docker" <<EOF
+printf '#!/usr/bin/env bash\necho "== docker" >> "%s"\n' "$LOG" > "$BIN/docker"
+printf '#!/usr/bin/env bash\necho "== cli" >> "%s"\n' "$LOG" > "$BIN/cli-falso"
+cat > "$BIN/psql-falso" <<EOF
 #!/usr/bin/env bash
-{ echo "== docker"; for a in "\$@"; do printf '<%s>\n' "\$a"; done; } >> "$LOG"
+{ echo "== psql"; for a in "\$@"; do printf '<%s>\n' "\$a"; done; echo "SENHA_NO_AMBIENTE=\$([ "\${PGPASSWORD-}" = "$SENHA_T" ] && echo sim || echo nao)"; } >> "$LOG"
 if [ -n "\${SAIDA_FALSA_SEQ:-}" ]; then   # uma saída por chamada (não usado hoje; reservado para T20)
   :
 fi
@@ -54,16 +55,27 @@ cat > "$BIN/diff" <<EOF
 exec "$DIFF_REAL" "\$@"
 EOF
 chmod +x "$BIN"/*
+# Na cópia, as constantes do wrapper apontam para o origin local e para ferramentas falsas (com o SHA-256 delas).
+# O wrapper de verdade não tem variável que troque isso: só a edição do arquivo troca.
+copiar_wrapper() {  # destino
+  sed -e "s|^ORIGEM_OFICIAL=https://github.com/Alfredsan/Alfredsiteloja.git |ORIGEM_OFICIAL=$ORIGEM_GIT |" \
+      -e "s|^CLI_EXE=.*|CLI_EXE='$BIN/cli-falso'|" -e "s|^CLI_SHA256=.*|CLI_SHA256=$(sha256sum "$BIN/cli-falso" | cut -c1-64)|" \
+      -e "s|^PSQL_EXE=.*|PSQL_EXE='$BIN/psql-falso'|" -e "s|^PSQL_SHA256=.*|PSQL_SHA256=$(sha256sum "$BIN/psql-falso" | cut -c1-64)|" \
+      "$ORIGEM" > "$1"
+  [ "$(grep -cE "^(ORIGEM_OFICIAL=$ORIGEM_GIT |CLI_EXE='$BIN/cli-falso'|PSQL_EXE='$BIN/psql-falso')" "$1")" = 3 ] \
+    || { echo "Bail out! não deu para trocar as constantes na cópia"; exit 1; }
+}
+copiar_wrapper "$REPO/scripts/banco/supabase-alvo.sh"
 
 # ---- repositório falso -------------------------------------------------------------------------------------------
 H=lyxlfhoajxqsdxodlqph; P=rlwmeirtxlocznbpfvff
 POOLER="aws-0-us-west-2.pooler.supabase.com"
-SENHA="senha-que-nao-pode-aparecer"
+SENHA="$SENHA_T"
 URL_H="postgresql://postgres.$H:$SENHA@$POOLER:5432/postgres"
 export HOMOLOG_REF="$H" HOMOLOG_DB_URL="$URL_H"   # só da sessão; o .env.local é uma isca que o roteiro ignora
 printf 'HOMOLOG_REF=%s\nHOMOLOG_DB_URL=isca\n' "$P" > "$REPO/.env.local"
 CONF="$REPO/supabase/conferencia"
-printf -- '-- conferência falsa (o docker falso não a lê)\nselect 1;\n' > "$CONF/pos-aplicacao.sql"
+printf -- '-- conferência falsa (o psql falso não a lê)\nselect 1;\n' > "$CONF/pos-aplicacao.sql"
 REFERENCIA='== 2a. Esquemas: USAGE e CREATE de anon e authenticated
 2a catalogo  anon          usage=f create=f
 2a catalogo  authenticated usage=t create=f
@@ -99,7 +111,7 @@ rodar() {  # rodar <saída falsa> args… → $SAIDA, $CODIGO
 }
 registro() { cat "$REGISTRO_CORRECOES" 2>/dev/null; }
 fichas() { ls "$EVID"/deriva-e2e-*.ficha 2>/dev/null; }
-espera_recusa() {  # descrição, trecho esperado, args… (docker não pode ser chamado, nada registrado)
+espera_recusa() {  # descrição, trecho esperado, args… (o psql não pode ser chamado, nada registrado)
   local d="$1" t="$2"; shift 2; limpar_evid; rodar "$S/igual.txt" "$@"
   if [ $CODIGO = 9 ] && "$GREP_REAL" -qF "RECUSADO: " <<<"$SAIDA" && "$GREP_REAL" -qF -- "$t" <<<"$SAIDA" && [ ! -s "$LOG" ] \
      && [ ! -e "$REGISTRO_CORRECOES" ]; then ok "$d"
@@ -116,7 +128,7 @@ echo "TAP version 13"
 limpar_evid; rodar "$S/igual.txt" homolog deriva
 if [ $CODIGO = 0 ] && "$GREP_REAL" -qF "deriva: nenhuma (referência ${HASH_REF:0:12}, commit ${COMMIT_T:0:12})" <<<"$SAIDA" \
    && [ "$(registro | wc -l)" = 1 ] && registro | "$GREP_REAL" -qE "^[0-9]{8}T[0-9]{6}Z deriva alvo=homolog commit=$COMMIT_T referencia_sha256=$HASH_REF conferencia_sha256=[0-9a-f]{64} saida=.*deriva-homolog-[0-9]{8}T[0-9]{6}Z\.txt saida_sha256=[0-9a-f]{64} resultado=nenhuma\$" \
-   && "$GREP_REAL" -qxF "</repo/supabase/conferencia/pos-aplicacao.sql>" "$LOG" && [ -z "$(fichas)" ]; then
+   && "$GREP_REAL" -qxF "<$REPO_W/supabase/conferencia/pos-aplicacao.sql>" "$LOG" && [ -z "$(fichas)" ]; then
   ok "T1: igual à referência (com BEGIN/DO/ROLLBACK): 0, \"deriva: nenhuma\", uma linha resultado=nenhuma, sem ficha"
 else nok "T1" "código $CODIGO; $SAIDA; registro: $(registro)"; fi
 SAIDA_ARQ="$(ls "$EVID"/deriva-homolog-*.txt 2>/dev/null | head -1)"
@@ -152,7 +164,7 @@ else nok "T6" "código $CODIGO; $SAIDA; $(registro)"; fi
 
 # ---- T7 e T8: referência -------------------------------------------------------------------------------------------
 mv "$CONF/referencia-homolog.txt" "$TMP/ref.bak"
-espera_recusa "T7: referência ausente: 9 (árvore suja ou arquivo ausente), docker não chamado" "RECUSADO" homolog deriva
+espera_recusa "T7: referência ausente: 9 (árvore suja ou arquivo ausente), psql não chamado" "RECUSADO" homolog deriva
 mv "$TMP/ref.bak" "$CONF/referencia-homolog.txt"
 echo "linha a mais" >> "$CONF/referencia-homolog.txt"
 espera_recusa "T7: referência modificada localmente: 9" "a árvore não está limpa" homolog deriva
@@ -188,7 +200,7 @@ REGISTRO_CORRECOES="$TMP/sem-pasta/registro.log" espera_recusa "T10: registro se
 limpar_evid; rodar "$S/igual.txt" homolog deriva --simular
 if [ $CODIGO = 0 ] && [ ! -s "$LOG" ] && [ ! -e "$REGISTRO_CORRECOES" ] && "$GREP_REAL" -qF "SIMULAÇÃO" <<<"$SAIDA" \
    && "$GREP_REAL" -qF "SHA-256 $HASH_REF (= SHA256SUMS)" <<<"$SAIDA" && "$GREP_REAL" -qF "wrapper SHA-256" <<<"$SAIDA"; then
-  ok "T11: --simular mostra referência e hashes, não chama docker, não grava registro"
+  ok "T11: --simular mostra referência e hashes, não chama psql, não grava registro"
 else nok "T11" "código $CODIGO; $SAIDA"; fi
 espera_recusa "argumento desconhecido: recusa" "argumentos demais" homolog deriva --qualquer
 espera_recusa "--simular repetido: recusa" "argumentos demais" homolog deriva --simular --simular
@@ -198,8 +210,8 @@ limpar_evid; rodar "$S/igual.txt" homolog deriva --para-e2e
 SAIDA_E2E="$SAIDA"
 TUDO="$SAIDA$(registro)$(cat "$LOG")$(cat $(fichas) 2>/dev/null)"
 if [ $CODIGO = 0 ] && ! "$GREP_REAL" -qF "$SENHA" <<<"$TUDO" && ! "$GREP_REAL" -qF "$POOLER" <<<"$(registro)$(cat "$LOG")" \
-   && "$GREP_REAL" -qxF "<PGPASSWORD>" "$LOG"; then
-  ok "T15: senha fora da saída, do registro, da ficha e dos argumentos (conexão só pelo ambiente)"
+   && "$GREP_REAL" -qxF "SENHA_NO_AMBIENTE=sim" "$LOG" && ! "$GREP_REAL" -q "== docker" "$LOG"; then
+  ok "T15: senha fora da saída, do registro, da ficha e dos argumentos (conexão só pelo ambiente do psql local; nenhum container)"
 else nok "T15" "$TUDO"; fi
 
 # ---- ficha do E2E (gravação) ----------------------------------------------------------------------------------------
@@ -286,7 +298,7 @@ mv "$TMP/origem-fora.git" "$TMP/origem.git"
 limpar_evid; : > "$LOG"
 SAIDA="$(cd "$TMP" && LS_REMOTE_FALSO=1111111111111111111111111111111111111111 SAIDA_FALSA="$S/igual.txt" PATH="$BIN:$PATH" bash "$REPO/scripts/banco/supabase-alvo.sh" homolog deriva 2>&1)"; CODIGO=$?
 if [ $CODIGO = 9 ] && "$GREP_REAL" -qF "não bate com o remoto" <<<"$SAIDA" && [ ! -s "$LOG" ]; then
-  ok "T25: origin/main local diferente do remoto (ls-remote): 9, docker não chamado"
+  ok "T25: origin/main local diferente do remoto (ls-remote): 9, psql não chamado"
 else nok "T25: ls-remote" "código $CODIGO; $SAIDA"; fi
 
 # ---- controle final: tudo de volta, passa ---------------------------------------------------------------------------

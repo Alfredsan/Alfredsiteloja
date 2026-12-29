@@ -10,8 +10,11 @@
 Tudo passa por `scripts/banco/supabase-alvo.sh <alvo> <ação>`, que:
 
 - lê a conexão **só de variáveis da sessão** (`HOMOLOG_DB_URL` ou `PROD_DB_URL`; desde 29/12). O `.env.local` é ignorado.
-  A senha nunca é argumento nem aparece na saída: o CLI (v3, versão fixa `supabase@3.5.0`) recebe `--remote=<url sem a
-  senha>` e a senha por `PGPASSWORD`; o `psql` recebe `PGHOST`, `PGUSER`, `PGPASSWORD` etc. **Nunca usa `supabase link`** nem `--remote`
+  A senha nunca é argumento nem aparece na saída, e **nenhum container é usado** (a senha ficaria na configuração dele): o
+  CLI do Supabase (3.5.0) recebe `--remote=<url sem a senha>` e a senha por `PGPASSWORD`; o `psql` (18, instalado nesta
+  máquina) recebe `PGHOST`, `PGUSER`, `PGPASSWORD` etc. Nada é baixado na hora: os dois executáveis têm caminho fixo e só
+  rodam se o SHA-256 for o fixado no roteiro. As variáveis `PG*` que já estiverem na sessão são ignoradas, e os
+  dois só conectam com TLS (`PGSSLMODE=require`). **Nunca usa `supabase link`** nem `--remote`
   sem URL (que iria para o projeto ligado);
 - **recusa** se houver projeto ligado (`supabase/.temp/project-ref`);
 - **recusa** push, repair ou carga se a URL tiver o ref da produção (`rlwmeirtxlocznbpfvff`), com uma exceção: o repair
@@ -25,6 +28,10 @@ Tudo passa por `scripts/banco/supabase-alvo.sh <alvo> <ação>`, que:
   `postgres`, ou um host `*.pooler.supabase.com` com usuário `postgres.<ref>`. O ref só na senha, no banco ou num
   pedaço do host não serve. A URL da produção passa pela mesma regra, com o ref dela;
 - recusa a URL sem senha, com parâmetro (`?host=` trocaria o servidor depois da conferência) ou com caractere de controle;
+- **`push` exige o commit e o conteúdo aprovados** (`--commit=<SHA completo>` e `--sha256=<64 dígitos>`) e confere por
+  código, antes de conectar: `origin` oficial, HEAD igual ao commit aprovado, à `main` local do `origin` e à `main` do GitHub
+  naquele momento, e árvore limpa. A migration é copiada do commit byte a byte, sem converter fim de linha; o SHA-256 da
+  cópia é conferido antes de conectar e de novo logo antes da escrita;
 - **`push` aplica uma migration por chamada**, a que for nomeada, e só se ela for a única pendente até a versão dela. Depois
   confere o histórico, roda o `conferir`, registra tudo e **para**. Sai com o código do CLI se ele falhar, e com 10 se a
   migration entrou mas a conferência não bate. Nos dois casos: não repetir, não corrigir à mão;
@@ -32,33 +39,39 @@ Tudo passa por `scripts/banco/supabase-alvo.sh <alvo> <ação>`, que:
   senha) e o que está pendente, por consulta só de leitura (`db push --dry-run` no push; `migration list` no repair e
   na carga). Depois pede que se **digite o ref do alvo**. Qualquer outra resposta, ou nenhuma, cancela sem escrever;
 - **sem `eval`**: cada comando é um array executado com argumentos diretos. A URL (sem a senha) e o `STAGING_DIR` chegam
-  como um argumento só e nunca são lidos como sintaxe de shell. No `docker`, a conexão vai só pelo ambiente;
-- aceita `--simular`: confere as travas e mostra os comandos com a conexão como `<DB_URL>`, sem conectar.
+  como um argumento só e nunca são lidos como sintaxe de shell;
+- aceita `--simular`: confere as travas e **só mostra** os comandos, com a conexão como `<DB_URL>`, sem conectar. Não é o
+  dry-run. O dry-run real acontece na aplicação: antes de pedir o ref, o `push` mostra o resultado validado e a migration
+  exata (nome, SHA-256, tamanho e commit).
 
-Testes das travas: `scripts/banco/testar-supabase-alvo.sh` (91 casos, TAP). Não conecta em nada: usa `npx` e
-`docker` falsos que só gravam os argumentos recebidos. Inclui URL e `STAGING_DIR` com espaço, aspas, `;`, `$(...)` e
+Testes das travas: `scripts/banco/testar-supabase-alvo.sh` (121 casos, TAP). Não conecta em nada: usa CLI e
+`psql` falsos que só gravam o que receberam, e prova que `npx` e `docker` nunca são chamados. Inclui URL e `STAGING_DIR` com espaço, aspas, `;`, `$(...)` e
 crase; nada disso é executado.
 
-O próprio CLI v3 ainda pede confirmação no terminal antes de escrever no histórico ("Confirmation required"). O
-roteiro apaga `SUPABASE_YES` do ambiente para essa confirmação não ser pulada. **Rodado por um agente, sem terminal, o CLI
+O próprio CLI do Supabase ainda pede confirmação no terminal antes de escrever ("Confirmation required"). **A opção `--yes`
+do CLI do Supabase nunca é passada**, e o roteiro apaga `SUPABASE_YES` do ambiente, para essa confirmação não ser pulada. **Rodado por um agente, sem terminal, o CLI
 recusa a escrita** e nada muda (medido em 29/12, num Postgres local): `repair` e `push` só andam num terminal com uma pessoa.
 
 ### Pôr a conexão na sessão (PowerShell 7)
 
-O `Read-Host` esconde o que se digita e não deixa o valor no histórico. Nunca escreva a URL na linha de comando.
+O `Read-Host` esconde o que se digita e não deixa o valor no histórico. Nunca escreva a URL na linha de comando. O `finally`
+limpa as variáveis também em erro ou cancelamento (Ctrl+C). Fechar a janela do terminal também as descarta.
 
 ```powershell
-$env:HOMOLOG_REF = '<ref da homologação: REF_HOMOLOG_CONHECIDO no supabase-alvo.sh>'
-$env:HOMOLOG_DB_URL = Read-Host -MaskInput 'URL do banco da homologação'
-& 'C:\Program Files\Git\bin\bash.exe' scripts/banco/supabase-alvo.sh homolog list
-# ao terminar, com ou sem erro:
-Remove-Item Env:HOMOLOG_DB_URL, Env:HOMOLOG_REF
+try {
+  $env:HOMOLOG_REF = '<ref da homologação: REF_HOMOLOG_CONHECIDO no supabase-alvo.sh>'
+  $env:HOMOLOG_DB_URL = Read-Host -MaskInput 'URL do banco da homologação'
+  & 'C:\Program Files\Git\bin\bash.exe' scripts/banco/supabase-alvo.sh homolog list
+  "código de saída: $LASTEXITCODE"
+} finally {
+  Remove-Item Env:HOMOLOG_DB_URL, Env:HOMOLOG_REF -ErrorAction SilentlyContinue
+}
 ```
 
-**Estado em 03/12:** o CLI do Supabase não está instalado nesta máquina (nem no PATH, nem como dependência do projeto) e
-**não há projeto ligado** (não existe `supabase/.temp/project-ref` no app nem na Produção). O roteiro chama
-`npx --yes supabase@3.5.0`. Conferido num Postgres local: `migration list --remote=<url local>` funciona sem
-`config.toml` e sem link.
+**Estado em 29/12:** o CLI do Supabase 3.5.0 já está nesta máquina, no cache do npm, e o SHA-512 do pacote foi conferido com o
+do registro do npm. Se o cache for limpo, o roteiro recusa (não baixa outro): reinstalar a mesma versão e conferir de novo é
+passo à parte. Em 03/12, **não havia projeto ligado** (não existe `supabase/.temp/project-ref` no app nem na Produção).
+Conferido num Postgres local: `migration list --remote=<url local>` funciona sem `config.toml` e sem link.
 
 ## Por quê
 
@@ -87,7 +100,8 @@ scripts/banco/supabase-alvo.sh homolog list              # guardar a saída
 scripts/banco/supabase-alvo.sh homolog repair            # applied: 20261005120000 20261005130000 20261116112829
 scripts/banco/supabase-alvo.sh homolog list              # as 5 da Fase 1 pendentes; nada mais
 # depois da auditoria do GOV-01 e do OK:
-scripts/banco/supabase-alvo.sh homolog push 20261203200001_….sql   # uma por chamada, com OK e conferência entre elas
+scripts/banco/supabase-alvo.sh homolog push 20261203200001_….sql --commit=<SHA aprovado> --sha256=<hash aprovado>
+#   uma por chamada, com OK e conferência entre elas
 STAGING_DIR=C:/caminho/da/staging-db5986f scripts/banco/supabase-alvo.sh homolog carga   # psql -1, uma transação
 scripts/banco/supabase-alvo.sh homolog conferir          # só leitura: checklist da seção abaixo
 ```

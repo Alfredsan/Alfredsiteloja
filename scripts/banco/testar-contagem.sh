@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # =====================================================================================================================
 # Testes da ação "contar-bairros" do scripts/banco/supabase-alvo.sh (ADM-BAIRROS, PR #89; OK do Alfredo em 09/12).
-# NÃO conecta em nada: docker falso (grava os argumentos e devolve uma saída escolhida pelo teste e um código), git de
+# NÃO conecta em nada: psql falso (grava os argumentos e devolve uma saída escolhida pelo teste e um código), git de
 # verdade num repositório temporário com um "origin" local (bare); na cópia do wrapper, ORIGEM_OFICIAL aponta para ele.
 # Cobre: produção recusada; travas de git (só o ramo main, publicado, origin oficial, árvore limpa); registro fora do checkout; SQL no git com o SHA-256
 # registrado e rodado a partir do commit; psql com -X -q -A -t e ON_ERROR_STOP; o SQL abre a transação READ ONLY com
@@ -17,23 +17,33 @@ TMP="$(mktemp -d)"; trap 'rm -rf "${TMP:?}"' EXIT
 REPO="$TMP/repo"; BIN="$TMP/bin"; LOG="$TMP/args.log"; EVID="$TMP/evidencias"
 export REGISTRO_CORRECOES="$EVID/registro.log"
 mkdir -p "$REPO/scripts/banco" "$REPO/supabase/conferencia" "$BIN" "$EVID"
-GIT_REAL="$(command -v git)"
+GIT_REAL="$(command -v git)"; ORIGEM="$DIR/supabase-alvo.sh"; SENHA="senha-que-nao-pode-aparecer"
 ORIGEM_GIT="$(cygpath -m "$TMP/origem.git" 2>/dev/null || echo "$TMP/origem.git")"
-sed "s|^ORIGEM_OFICIAL=https://github.com/Alfredsan/Alfredsiteloja.git |ORIGEM_OFICIAL=$ORIGEM_GIT |" "$DIR/supabase-alvo.sh" > "$REPO/scripts/banco/supabase-alvo.sh"
-grep -q "^ORIGEM_OFICIAL=$ORIGEM_GIT " "$REPO/scripts/banco/supabase-alvo.sh" || { echo "Bail out! não deu para trocar o ORIGEM_OFICIAL na cópia"; exit 1; }
 
-cat > "$BIN/docker" <<EOF
+printf '#!/usr/bin/env bash\necho "== docker" >> "%s"\n' "$LOG" > "$BIN/docker"
+printf '#!/usr/bin/env bash\necho "== cli" >> "%s"\n' "$LOG" > "$BIN/cli-falso"
+cat > "$BIN/psql-falso" <<EOF
 #!/usr/bin/env bash
-{ echo "== docker"; for a in "\$@"; do printf '<%s>\n' "\$a"; done; } >> "$LOG"
-for a in "\$@"; do case "\$a" in *:/contagem:ro) d="\${a%:/contagem:ro}"; for x in "\$d"/*; do echo "COPIA \${x##*/} \$(sha256sum "\$x" | cut -c1-64)"; done >> "$LOG" ;; esac; done
+{ echo "== psql"; for a in "\$@"; do printf '<%s>\n' "\$a"; done; echo "SENHA_NO_AMBIENTE=\$([ "\${PGPASSWORD-}" = "$SENHA" ] && echo sim || echo nao)"; } >> "$LOG"
+for a in "\$@"; do case "\$a" in */contar-bairros.sql) for x in "\${a%/*}"/*; do echo "COPIA \${x##*/} \$(sha256sum "\$x" | cut -c1-64)"; done >> "$LOG" ;; esac; done
 [ -n "\${ERRO_FALSO:-}" ] && printf '%s\n' "\$ERRO_FALSO" >&2
 [ -n "\${SAIDA_FALSA:-}" ] && printf '%b' "\$SAIDA_FALSA"
 exit "\${RC_FALSO:-0}"
 EOF
-chmod +x "$BIN/docker"
+chmod +x "$BIN"/*
+# Na cópia, as constantes do wrapper apontam para o origin local e para ferramentas falsas (com o SHA-256 delas).
+# O wrapper de verdade não tem variável que troque isso: só a edição do arquivo troca.
+copiar_wrapper() {  # destino
+  sed -e "s|^ORIGEM_OFICIAL=https://github.com/Alfredsan/Alfredsiteloja.git |ORIGEM_OFICIAL=$ORIGEM_GIT |" \
+      -e "s|^CLI_EXE=.*|CLI_EXE='$BIN/cli-falso'|" -e "s|^CLI_SHA256=.*|CLI_SHA256=$(sha256sum "$BIN/cli-falso" | cut -c1-64)|" \
+      -e "s|^PSQL_EXE=.*|PSQL_EXE='$BIN/psql-falso'|" -e "s|^PSQL_SHA256=.*|PSQL_SHA256=$(sha256sum "$BIN/psql-falso" | cut -c1-64)|" \
+      "$ORIGEM" > "$1"
+  [ "$(grep -cE "^(ORIGEM_OFICIAL=$ORIGEM_GIT |CLI_EXE='$BIN/cli-falso'|PSQL_EXE='$BIN/psql-falso')" "$1")" = 3 ] \
+    || { echo "Bail out! não deu para trocar as constantes na cópia"; exit 1; }
+}
+copiar_wrapper "$REPO/scripts/banco/supabase-alvo.sh"
 
 H=lyxlfhoajxqsdxodlqph; P=rlwmeirtxlocznbpfvff
-SENHA="senha-que-nao-pode-aparecer"
 URL_H="postgresql://postgres.$H:$SENHA@aws-0-us-west-2.pooler.supabase.com:5432/postgres"
 export HOMOLOG_REF="$H" HOMOLOG_DB_URL="$URL_H"   # só da sessão; o .env.local é uma isca que o roteiro ignora
 printf 'HOMOLOG_REF=%s\nHOMOLOG_DB_URL=isca\n' "$P" > "$REPO/.env.local"
@@ -55,9 +65,9 @@ rodar() {  # rodar args… (SAIDA_FALSA, RC_FALSO e ERRO_FALSO pelo ambiente) �
   : > "$LOG"; limpar_evid
   SAIDA="$(cd "$TMP" && PATH="$BIN:$PATH" bash "$REPO/scripts/banco/supabase-alvo.sh" "$@" 2>&1)"; CODIGO=$?
 }
-espera_recusa() {  # descrição, trecho, args…: código 9, docker não chamado, nada registrado
+espera_recusa() {  # descrição, trecho, args…: código 9, psql não chamado, nada registrado
   local d="$1" t="$2"; shift 2; SAIDA_FALSA="$NORMAL" rodar "$@"
-  if [ $CODIGO = 9 ] && grep -qF "RECUSADO: " <<<"$SAIDA" && grep -qF -- "$t" <<<"$SAIDA" && ! grep -q '^== docker' "$LOG" \
+  if [ $CODIGO = 9 ] && grep -qF "RECUSADO: " <<<"$SAIDA" && grep -qF -- "$t" <<<"$SAIDA" && ! grep -qE '^== (psql|docker)' "$LOG" \
      && [ ! -e "$REGISTRO_CORRECOES" ]; then ok "$d"
   else nok "$d" "código $CODIGO; saída: $SAIDA; log: $(cat "$LOG")"; fi
 }
@@ -104,19 +114,19 @@ if [ "$(registro | wc -l)" = 1 ] && registro | grep -qE "^[0-9]{8}T[0-9]{6}Z con
   ok "registro: uma linha com ramo, commit, hashes, contagens, número de linhas e hash do detalhe (sem nome de bairro)"
 else nok "registro" "$(registro)"; fi
 if grep -qxF "<-X>" "$LOG" && grep -qxF "<-q>" "$LOG" && grep -qxF "<-A>" "$LOG" && grep -qxF "<-t>" "$LOG" \
-   && grep -qxF "<ON_ERROR_STOP=1>" "$LOG" && grep -qxF "</contagem/contar-bairros.sql>" "$LOG" \
-   && ! grep -qxF -- "<-1>" "$LOG" && [ "$(grep -c '^== docker' "$LOG")" = 1 ]; then
-  ok "psql: -X -q -A -t, ON_ERROR_STOP=1, o arquivo da cópia; um só docker"
+   && grep -qxF "<ON_ERROR_STOP=1>" "$LOG" && grep -qE '^<.*/contar-bairros\.sql>$' "$LOG" \
+   && ! grep -qxF -- "<-1>" "$LOG" && [ "$(grep -c '^== psql' "$LOG")" = 1 ] && ! grep -q '^== docker' "$LOG"; then
+  ok "psql: -X -q -A -t, ON_ERROR_STOP=1, o arquivo da cópia; um só psql, sem container"
 else nok "psql" "$(cat "$LOG")"; fi
-if [ "$(grep '^COPIA ' "$LOG")" = "COPIA contar-bairros.sql $HASH_SQL" ]; then ok "a cópia montada é só o SQL, com o hash registrado"
+if [ "$(grep '^COPIA ' "$LOG")" = "COPIA contar-bairros.sql $HASH_SQL" ]; then ok "a pasta da cópia só tem o SQL, com o hash registrado"
 else nok "cópia" "$(grep '^COPIA ' "$LOG")"; fi
-if grep -qxF "<PGPASSWORD>" "$LOG" && ! grep -qF "$SENHA" "$LOG" && sem_senha; then ok "a conexão vai pelo ambiente (PGPASSWORD…); a senha não aparece na saída nem no registro"
+if grep -qxF "SENHA_NO_AMBIENTE=sim" "$LOG" && ! grep -qF "$SENHA" "$LOG" && sem_senha; then ok "a conexão vai pelo ambiente (PGPASSWORD…); a senha não aparece na saída nem no registro"
 else nok "senha" "$SAIDA"; fi
 
 # ---- simulação -----------------------------------------------------------------------------------------------------
 SAIDA_FALSA="$NORMAL" rodar homolog contar-bairros --simular
-if [ $CODIGO = 0 ] && grep -qF "SIMULAÇÃO: travas ok" <<<"$SAIDA" && ! grep -q '^== docker' "$LOG" && [ ! -e "$REGISTRO_CORRECOES" ] \
-   && grep -qF "SHA-256 $HASH_SQL (= SHA256SUMS)" <<<"$SAIDA"; then ok "--simular: travas ok, docker não chamado, nada registrado"
+if [ $CODIGO = 0 ] && grep -qF "SIMULAÇÃO: travas ok" <<<"$SAIDA" && ! grep -qE '^== (psql|docker)' "$LOG" && [ ! -e "$REGISTRO_CORRECOES" ] \
+   && grep -qF "SHA-256 $HASH_SQL (= SHA256SUMS)" <<<"$SAIDA"; then ok "--simular: travas ok, psql não chamado, nada registrado"
 else nok "--simular" "código $CODIGO; $SAIDA"; fi
 
 # ---- saídas inesperadas do psql -------------------------------------------------------------------------------------

@@ -69,7 +69,7 @@ jobs:
         if: steps.caminho.outputs.caminho == 'completo'
         run: npm test
 
-      # SEG-03 (#83): os roteiros do banco, sem rede e sem banco (docker falso, origin local). No Linux, nenhum caso
+      # SEG-03 (#83): os roteiros do banco, sem rede e sem banco (CLI e psql falsos, origin local). No Linux, nenhum caso
       # pode ficar em SKIP: o link simbólico do T7 só pula no Windows sem permissão de link.
       - name: Testes dos roteiros do banco (bash, sem banco)
         id: roteiros
