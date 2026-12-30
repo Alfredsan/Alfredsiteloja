@@ -10,6 +10,8 @@
 # mas sai numa linha "EXCEÇÃO" com o motivo, e a contagem de exceções aparece no total de cada branch.
 #   - IPv4 na faixa 203.0.113.0/24 (TEST-NET-3, RFC 5737): reservada para documentação, nunca roteada.
 #     Pedido do Alfredo em 21/12/2026 (PR A do checkout: IPs fictícios nos testes do limitador).
+#   - A tag da imagem do Postgres do Supabase usada nos testes locais (só ela, exata): tem a forma de um IPv4, mas não é
+#     um endereço. Pedido do Alfredo em 30/12/2026 (3 falsos positivos nos testes da ONDA-ACL-01 e do PR B).
 import re, subprocess, sys
 
 sys.stdout.reconfigure(encoding="utf8")
@@ -53,7 +55,8 @@ P = {
     "20 minúsculas (forma de ref)": r"(?<![a-z0-9_])[a-z]{20}(?![a-z0-9_])",
 }
 EXCECOES = {
-    "IPv4": [(r"^203\.0\.113\.\d{1,3}$", "RFC 5737 (TEST-NET-3, documentação)")],
+    "IPv4": [(r"^203\.0\.113\.\d{1,3}$", "RFC 5737 (TEST-NET-3, documentação)"),
+             (r"^17\.11\.0\.002$", "tag da imagem do Postgres do Supabase, não é endereço")],
 }
 
 falhou = incompleta = False

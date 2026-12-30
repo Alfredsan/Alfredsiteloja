@@ -17,6 +17,9 @@ const REF_A = 'ab'.repeat(10);
 const REF_B = 'cd'.repeat(10);
 const IP_COMUM = [10, 20, 30, 40].join('.');
 const IP_DOC = [203, 0, 113, 7].join('.');
+// Tag da imagem do Postgres do Supabase usada nos testes locais (tem a forma de um IPv4) e um IP quase igual.
+const TAG_IMAGEM = ['17', '11', '0', '002'].join('.');
+const IP_PARECIDO = [17, 11, 0, 2].join('.');
 const CHAVE_FALSA = ['sb', 'secret', 'x'.repeat(12)].join('_');
 
 let repo = '';
@@ -51,6 +54,8 @@ before(() => {
   branch('com-ref', `alvo ${REF_A}`);
   branch('com-ip', `servidor ${IP_COMUM}`);
   branch('com-ip-doc', `servidor ${IP_DOC}`);
+  branch('com-tag-imagem', `IMG="supabase/postgres:${TAG_IMAGEM}"`);
+  branch('com-ip-parecido', `servidor ${IP_PARECIDO}`);
   git('checkout', '-q', '--orphan', 'sem-base');
   git('commit', '-q', '-m', 'sem ancestral comum');
 });
@@ -104,4 +109,12 @@ test('IP da faixa de documentação (RFC 5737): sai 0, mas a exceção aparece',
   assert.equal(r.codigo, 0, r.saida);
   assert.match(r.saida, /EXCEÇÃO IPv4/);
   assert.match(r.saida, /0 achado\(s\), 1 exceção/);
+});
+
+test('tag da imagem do Postgres do Supabase: sai 0 com a exceção à vista; um IP parecido continua achado', () => {
+  const r = varre(repo, 'com-tag-imagem');
+  assert.equal(r.codigo, 0, r.saida);
+  assert.match(r.saida, /EXCEÇÃO IPv4/);
+  assert.match(r.saida, /0 achado\(s\), 1 exceção/);
+  assert.equal(varre(repo, 'com-ip-parecido').codigo, 1);
 });
