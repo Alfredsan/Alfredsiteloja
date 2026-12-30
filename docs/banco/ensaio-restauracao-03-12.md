@@ -1,5 +1,9 @@
 # Ensaio de restauração do backup de 03/12
 
+> **Quem executa (GOVERNANCE v3.2, seção 0, item 3(c)):** toda escrita e todo dump em banco remoto são executados **só pelo
+> Alfredo**, em terminal próprio, sem agente na sessão, um OK por etapa. Onde este documento sugerir outra coisa, vale a
+> GOVERNANCE.
+
 > **Atualização de 11/12, ~09h (parecer do ChatGPT sobre `5ee08fb`, condições 2 a 5; NÃO executar):** a leitura do
 > despejo ao vivo passou para um **passo elevado só de leitura**, separado (`ensaio-leitura-elevada.ps1`), e o roteiro
 > roda **sem** elevação; os metadados das pastas trazem o `LastWriteTimeUtc` dos arquivos; relatório de **cobertura**;

@@ -1,5 +1,9 @@
 # Acerto do histórico de migrations do Supabase — SÓ ESCRITO, NÃO EXECUTAR
 
+> **Quem executa (GOVERNANCE v3.2, seção 0, item 3(c)):** toda escrita e todo dump em banco remoto são executados **só pelo
+> Alfredo**, em terminal próprio, sem agente na sessão, um OK por etapa. Onde este documento sugerir outra coisa, vale a
+> GOVERNANCE.
+
 > 03/12/2026 · Claude Code · etapa 4 · card MIG-01. **Nenhum comando abaixo foi rodado.**
 > Escrever no histórico de migrations de qualquer projeto (produção ou homologação), aplicar migration ou rodar a carga
 > exige o **OK explícito do Alfredo na hora**; as migrations da Fase 1 só vão para a homologação depois da auditoria do

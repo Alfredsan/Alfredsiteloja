@@ -71,18 +71,21 @@ A fase só começa com os três cumpridos e registrados no cofre:
 - **Credencial da produção fora do `.env.local` e do `.env.homolog*`:** fica só no KeePassXC e entra no ambiente do
   processo na hora de rodar (mesmo mecanismo do `scripts/e2e-homolog.mjs`: `keepassxc-cli show`, senha mestra no
   terminal, valor só em memória). O roteiro nunca a imprime nem a grava (nem em log, nem em evidência).
-- **Quem escreve é o Alfredo, no terminal dele.** O roteiro exige terminal interativo (`[ -t 0 ]` e leitura de
-  `/dev/tty`) para qualquer passo que escreve: confirmação por pipe, arquivo ou variável de ambiente é recusada. O
-  Claude Code só roda o modo de leitura, e só com OK.
+- **Quem escreve e quem faz dump é o Alfredo, em terminal próprio, sem agente na sessão** (GOVERNANCE, seção 0, item
+  3(c)): `repair`, `push`, `carga`, `desfazer-carga`, `backup` e `reexportar`, um passo por vez, com R1 a R5, alvo e
+  conteúdo conferidos, um OK por etapa e parada na primeira divergência. O roteiro exige terminal interativo (`[ -t 0 ]`
+  e leitura de `/dev/tty`) para esses passos: confirmação por pipe, arquivo ou variável de ambiente é recusada, e
+  automatizar a confirmação do CLI do Supabase é vedado. A senha fica sob custódia do Alfredo. O Claude Code prepara cada
+  passo, confere só manifesto, hashes e contagens, e só roda `inventario` e `previa-push`, com OK na hora.
 - **Um passo por execução.** Cada passo é um subcomando próprio; não há "rodar tudo".
 
 ## 3. Desenho do roteiro `scripts/banco/producao.sh`
 
 ```
 scripts/banco/producao.sh inventario            # só leitura (etapa 1 e todas as conferências)
-scripts/banco/producao.sh backup                # dump lógico dos esquemas cobertos + manifesto de hashes (só lê o banco; seção 7.1)
+scripts/banco/producao.sh backup                # dump lógico dos esquemas cobertos + manifesto de hashes (só lê o banco; seção 7.1); Alfredo, terminal interativo
 scripts/banco/producao.sh ensaio-restauracao    # restaura o dump num Postgres local descartável e confere (não conecta na produção; 7.2)
-scripts/banco/producao.sh reexportar            # as 8 tabelas do public, logo antes da carga, congelado (só lê; 7.3)
+scripts/banco/producao.sh reexportar            # as 8 tabelas do public, logo antes da carga, congelado (só lê; 7.3); Alfredo, terminal interativo
 scripts/banco/producao.sh previa-push           # db push --dry-run (só lê; mostra o que seria aplicado)
 scripts/banco/producao.sh repair | push | carga | desfazer-carga  # escrevem; Alfredo, terminal interativo, uma por vez
 ```
@@ -339,13 +342,13 @@ Nenhuma alteração direta no banco (SQL Editor, `psql` à mão, painel de tabel
 | Etapa | O que | Quem roda | Prova esperada |
 |---|---|---|---|
 | 1 | **Inventário só de leitura** (pode rodar antes da decisão (e), com OK na hora) | Claude Code | `deriva` da homologação limpa (referência dela); três lados comparados pela seção 4.4; diferenças registradas no cofre (critério 3); a saída da produção vira a proposta de referência da `deriva` da produção (PR). |
-| 2 | **Ensaio do procedimento de dump e restauração** (pode ser dias antes; prova que o caminho funciona) | Claude Code (`backup` só lê; `ensaio-restauracao` é local) | Seções 7.1 e 7.2 completas, com um dump de ensaio: dump único com SHA-256; cópia cifrada fora da máquina **baixada de volta** e conferida contra o hash guardado fora do pacote; restauração **da cópia baixada** num Postgres 17 descartável; contagens e hashes por tabela iguais aos da produção. Este dump **não** é o backup da fase. |
-| 3 | **Início do congelamento → inventário → dump da fase → ensaio da cópia baixada** (07/12: congelamento **antes** do dump) | Alfredo congela; Claude Code lê e ensaia | Congelamento de pé (seção 5) **antes** do `backup`; inventário com hashes iguais aos da etapa 1 (ou diferenças da 4.4 aceitas); **dump da fase** (7.1) com a cópia baixada conferida e **ensaiada** (7.2). Janela entre o fim do dump e a primeira escrita registrada na evidência (início e fim). **Sem esta prova, nenhuma etapa de escrita (4 em diante) roda.** Se o Alfredo preferir não congelar antes do dump, a janela entre o dump e o congelamento vira **risco aceito por escrito no ADR-066**, com a duração máxima. |
+| 2 | **Ensaio do procedimento de dump e restauração** (pode ser dias antes; prova que o caminho funciona) | Alfredo (`backup` e `ensaio-restauracao`; o ensaio é local, mas abre dado real) | Seções 7.1 e 7.2 completas, com um dump de ensaio: dump único com SHA-256; cópia cifrada fora da máquina **baixada de volta** e conferida contra o hash guardado fora do pacote; restauração **da cópia baixada** num Postgres 17 descartável; contagens e hashes por tabela iguais aos da produção. Este dump **não** é o backup da fase. |
+| 3 | **Início do congelamento → inventário → dump da fase → ensaio da cópia baixada** (07/12: congelamento **antes** do dump) | Alfredo congela, faz o dump e ensaia; Claude Code faz o inventário | Congelamento de pé (seção 5) **antes** do `backup`; inventário com hashes iguais aos da etapa 1 (ou diferenças da 4.4 aceitas); **dump da fase** (7.1) com a cópia baixada conferida e **ensaiada** (7.2). Janela entre o fim do dump e a primeira escrita registrada na evidência (início e fim). **Sem esta prova, nenhuma etapa de escrita (4 em diante) roda.** Se o Alfredo preferir não congelar antes do dump, a janela entre o dump e o congelamento vira **risco aceito por escrito no ADR-066**, com a duração máxima. |
 | 4 | **MIG-01: repair do histórico** | Alfredo (duas confirmações) | `applied 20261005120000 20261005130000` e `reverted 20261115062110`. Só a tabela do histórico muda. |
 | 5 | **Prévia do push** (`previa-push`: `db push --dry-run`) | Claude Code (só lê) | A lista do que seria aplicado é **exatamente** a lista fechada da seção 3.4: mesmas versões, mesma ordem, mesma quantidade. Qualquer outra versão, a mais ou a menos = parar. |
 | 6 | **Push da lista fechada** | Alfredo (uma confirmação) | `list` com local = remoto. |
 | 7 | **Conferência completa depois do push** | Claude Code (`inventario` + `conferencia/pos-aplicacao.sql`) | **Todos** os controles da seção 4.2 comparados com a etapa 3, não só o `2d`: o que mudou tem de ser exatamente o que as migrations da lista fechada criam (lista fechada: schema `catalogo` e seus objetos, `vw_bairros_web`, `vw_bairros_web_dono` e o vínculo aceito no ADR-060, `fn_cotar_pedido`, `salvar_loja` de três argumentos, `loja_id` + constraint + índices nas 8 tabelas, grants explícitos). `3e veredito: OK`; `2d` igual; `catalogo` com `406 PGRST106`; impressão digital sem `loja_id` igual; `loja_id` nulo em todas as linhas; cardápio do app com o mesmo SHA-256. |
-| 8 | **Gate da carga** | Claude Code lê; Alfredo decide | Triggers e publicações das 8 tabelas relidos (iguais aos da etapa 3 e aceitos pela 4.4); staging `298343d` com hashes conferidos; congelamento ainda de pé; **reexportação das 8 tabelas feita agora** (seção 7.3), com SHA-256 e cópia fora da máquina, e impressão sem `loja_id` igual à da etapa 7; `desfazer-carga.sql` testado no restaurado da etapa 3 (seção 8). Sem este OK, a carga não roda. |
+| 8 | **Gate da carga** | Claude Code relê os controles; Alfredo reexporta e decide | Triggers e publicações das 8 tabelas relidos (iguais aos da etapa 3 e aceitos pela 4.4); staging `298343d` com hashes conferidos; congelamento ainda de pé; **reexportação das 8 tabelas feita agora** (seção 7.3), com SHA-256 e cópia fora da máquina, e impressão sem `loja_id` igual à da etapa 7; `desfazer-carga.sql` testado no restaurado da etapa 3 (seção 8). Sem este OK, a carga não roda. |
 | 9 | **Carga** | Alfredo (uma confirmação) | Numa transação (`psql -1`). Depois: `catalogo` com a mesma impressão digital da homologação depois da re-carga de 04/12 (se a collation for a mesma); no `public`, **só `loja_id` mudou** nas 8 tabelas (impressão sem `loja_id` igual à de antes, `loja_id` preenchido em todas as linhas) e nenhuma outra tabela mudou; cardápio do app com o mesmo SHA-256. **Sem segunda carga na produção**, salvo pedido do Alfredo. |
 | 10 | **Conferência final e fim do congelamento** | Claude Code (só leitura) | `conferencia/pos-aplicacao.sql` inteiro e `3e`; cotações da homologação repetidas, só leitura (`set local role service_role`), com os mesmos valores; todos os controles da 4.2 iguais aos da etapa 7, exceto `loja_id`. Só então o Alfredo reabre a loja e o painel. |
 
@@ -710,7 +713,7 @@ hashes nem no veredito do inventário:
 
 | Item | O que é | Quem faz | Esperado | Situação |
 |---|---|---|---|---|
-| S1. Ensaio contra o backup restaurado de 03/12 | O mesmo `inventario.sql` contra o backup de 03/12 restaurado num Postgres local descartável (o "lado backup" da 4.1), para medir o que mudou desde o gabarito | Claude Code, quando a pasta com `roles.sql`, `schema.sql` e `data.sql` estiver montada nesta máquina | Comparação linha a linha com a produção ao vivo, por seção | **Pendente**: a pasta não está nesta máquina |
+| S1. Ensaio contra o backup restaurado de 03/12 | O mesmo `inventario.sql` contra o backup de 03/12 restaurado num Postgres local descartável (o "lado backup" da 4.1), para medir o que mudou desde o gabarito | Alfredo (abre dado real) | Comparação linha a linha com a produção ao vivo, por seção | **Pendente**: a pasta não está nesta máquina |
 | S2. `Accept-Profile: catalogo` | Chamada HTTP de leitura com a chave pública pedindo o perfil `catalogo` (4.2, item 10) | Alfredo ou Claude Code, com OK | **406 com `PGRST106`**; repete-se depois do push | **Pendente** |
 | S3. `/graphql/v1` | `POST /graphql/v1` com a chave pública e a introspecção `__schema { types { name } }` (4.2, item 10) | Alfredo ou Claude Code, com OK | "pg_graphql extension is not enabled" **ou** nenhum tipo do `catalogo` | **Pendente** |
 | S4. Painel | Settings → API → Exposed schemas, lido pelo Alfredo (4.2, item 10) | Alfredo | Igual ao `pgrst.db_schemas` do inventário | **Pendente** |

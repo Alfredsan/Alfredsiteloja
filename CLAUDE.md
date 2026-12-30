@@ -196,7 +196,7 @@ O Codex é o responsável pela **referência visual** (decisão do Alfredo em 02
 ## Equipe de IAs e tarefas
 
 - A sequência de trabalho fica em `tarefas/` (ver `tarefas/README.md`). DeepSeek (OpenCode) faz as tarefas marcadas para ele; você faz as marcadas como Claude Code e revisa o diff das do DeepSeek.
-- Banco, autenticação e pagamentos: só nas tarefas marcadas como Claude Code, com OK do Alfredo antes de aplicar qualquer coisa no Supabase. `.env` e segredos: nunca.
+- Banco, autenticação e pagamentos: só nas tarefas marcadas como Claude Code, com OK do Alfredo antes de aplicar qualquer coisa no Supabase. Escrita e dump em banco remoto: **só o Alfredo executa** (`GOVERNANCE.md`, seção 0, item 3(c)); o Claude Code prepara e confere. `.env` e segredos: nunca.
 - Merges na `main` só com OK do Alfredo (ver regra 10).
 
 ## Arquitetura-alvo (v3.6)
