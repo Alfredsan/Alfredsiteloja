@@ -25,8 +25,9 @@
 #
 # ALVO (GOV-01, 19/12): antes de ligar qualquer coisa, o alvo-homolog.py confere que a URL é a da homologação conhecida; a
 #   produção e qualquer alvo desconhecido são recusados sem conectar.
-# SENHA: a URL é separada em partes e o psql recebe PGHOST, PGUSER, PGPASSWORD etc. pelo ambiente ("docker run -e NOME",
-#   sem valor). Nem a URL nem a senha aparecem em linha de comando, no computador ou dentro do contêiner.
+# SENHA (parecer do ChatGPT, 29/12; mesmo padrão do supabase-alvo.sh): a homologação é lida pelo psql desta máquina, com
+#   caminho e SHA-256 fixos, TLS obrigatório e a conexão só no ambiente dele (PGHOST, PGUSER, PGPASSWORD...). Nada dela vai
+#   para contêiner (a configuração dele guardaria a senha) nem para linha de comando. O Docker só roda o banco local.
 # EVIDÊNCIA: tudo, inclusive os intermediários, fica numa pasta nova, restrita ao usuário e FORA de qualquer repositório.
 #   Os intermediários (histórico em base64, erros brutos do psql) ficam em .intermediarios e são apagados no fim.
 #
@@ -45,7 +46,9 @@ export MSYS_NO_PATHCONV=1
 cd "$(dirname "$0")/../.."
 AQUI="scripts/banco-local"
 IMG_LOCAL="public.ecr.aws/supabase/postgres:17.11.0.002"
-IMG_CLIENTE="postgres:17"
+# psql 18.6 do PostgreSQL instalado em Arquivos de Programas: o mesmo caminho e SHA-256 do supabase-alvo.sh (muda por PR)
+PSQL_EXE="/c/Program Files/PostgreSQL/18/bin/psql.exe"
+PSQL_SHA256=fde952534f520909c02db04675588ecb1da8d618b6e5c93e106f42a752daf720
 ONDA_REF="origin/feat/onda1-dados"
 ONDA=(20261215090001_arq07_etapa_b_pedidos_pagamentos.sql 20261216000001_arq07_rpc_ponte_public.sql 20261216000002_validacao_ponte.sql)
 DETALHE=20261215234239
@@ -78,6 +81,7 @@ mascara() {
 }
 
 # ---- 1. alvo: identificado ANTES de ligar qualquer coisa (nenhum valor é impresso) -----------------------------------
+for v in ${!PG@}; do unset "$v"; done; unset v   # PGHOSTADDR, PGSERVICE... da sessão mudariam o alvo; nada disso vai ao Docker
 H_HOST=""; H_PORTA=""; H_USUARIO=""; H_BANCO=""; H_SENHA=""
 export -n HOMOLOG_DB_URL 2>/dev/null || true   # daqui em diante nenhum processo filho herda a URL
 if [ -n "${HOMOLOG_DB_URL:-}" ]; then
@@ -87,6 +91,9 @@ if [ -n "${HOMOLOG_DB_URL:-}" ]; then
   [ "${#P[@]}" -eq 6 ] || entrada "alvo não identificado"
   H_HOST="${P[0]}"; H_PORTA="${P[1]}"; H_USUARIO="${P[2]}"; H_BANCO="${P[3]}"; H_SENHA="${P[5]}"
   unset partes P
+  [ -f "$PSQL_EXE" ] || entrada "psql não encontrado em $PSQL_EXE (o script não baixa nem instala nada)"
+  h="$(sha256sum < "$PSQL_EXE")" || entrada "não deu para ler o psql em $PSQL_EXE"
+  [ "${h:0:64}" = "$PSQL_SHA256" ] || entrada "o psql em $PSQL_EXE não é o conferido (SHA-256 diferente)"
   echo "alvo: homologação conhecida (host, usuário e banco conferidos)"
 fi
 
@@ -121,9 +128,7 @@ trap 'docker rm -f "$NOME" >/dev/null 2>&1; rm -rf "${TMP:?}"' EXIT
 echo "evidência: $SAIDA_W"
 
 docker version >/dev/null 2>&1 || falha "Docker não está rodando"
-for img in "$IMG_LOCAL" "$IMG_CLIENTE"; do
-  docker image inspect "$img" >/dev/null 2>&1 || falha "imagem $img não está no computador (o script não baixa nada)"
-done
+docker image inspect "$IMG_LOCAL" >/dev/null 2>&1 || falha "imagem $IMG_LOCAL não está no computador (o script não baixa nada)"
 
 # ---- arquivos: só leitura do git, sem checkout -----------------------------------------------------------------------
 MAIN_SHA="$(git rev-parse origin/main)" || falha "origin/main"
@@ -196,18 +201,17 @@ fi
 # "set default_transaction_read_only = on" antes de -c, -f ou stdin (o Session pooler/Supavisor não repassa PGOPTIONS).
 # Sem -X, para o psqlrc rodar; o PSQLRC aponta só para esse arquivo. A guarda abaixo confere "on" antes de ler.
 printf '%s\n' '\set ON_ERROR_STOP 1' 'set default_transaction_read_only = on;' > "$TMP/psqlrc-somente-leitura"
-homolog() { # psql só leitura, num cliente descartável; a conexão vem do ambiente ("-e NOME", sem valor na linha de comando)
+homolog() { # psql desta máquina, só leitura; a conexão vai só no ambiente dele. O sed tira o CR que o psql do Windows põe no fim da linha
   PGHOST="$H_HOST" PGPORT="$H_PORTA" PGUSER="$H_USUARIO" PGDATABASE="$H_BANCO" PGPASSWORD="$H_SENHA" PGSSLMODE=require \
-  docker run --rm -i -e PGHOST -e PGPORT -e PGUSER -e PGDATABASE -e PGPASSWORD -e PGSSLMODE -e PGCONNECT_TIMEOUT=20 \
-    -e PGOPTIONS='-c default_transaction_read_only=on' -e PSQLRC=/m/psqlrc-somente-leitura \
-    -e PGAPPNAME=comparar-esquema-somente-leitura -v "$TMP_W:/m:ro" "$IMG_CLIENTE" \
-    psql -q -v ON_ERROR_STOP=1 "$@"
+  PGCONNECT_TIMEOUT=20 PGCLIENTENCODING=UTF8 PGOPTIONS='-c default_transaction_read_only=on' \
+  PSQLRC="$TMP_W/psqlrc-somente-leitura" PGAPPNAME=comparar-esquema-somente-leitura \
+    "$PSQL_EXE" -q -w -v ON_ERROR_STOP=1 "$@" | sed 's/\r$//'
 }
 parcial=0   # uma leitura secundária que falha não para o resto, mas impede concluir
 g="$(homolog -At -c "show default_transaction_read_only" 2>"$TMP/h.err")" || falha "conexão: $(tail -2 "$TMP/h.err" | mascara)"
 [ "$g" = "on" ] || falha "a sessão da homologação não ficou somente leitura (default_transaction_read_only=$g); nada foi lido"
 echo "homologação: sessão somente leitura confirmada"
-homolog -f /m/catalogo.sql > "$SAIDA/homolog.tsv" 2>"$TMP/h.err" \
+homolog -f "$TMP_W/catalogo.sql" > "$SAIDA/homolog.tsv" 2>"$TMP/h.err" \
   || falha "catálogo da homologação: $(tail -3 "$TMP/h.err" | mascara)"
 grep -qx $'guarda\ttransacao\tread_only\ton' "$SAIDA/homolog.tsv" || falha "a transação do catálogo não estava READ ONLY"
 homolog -At -F $'\t' > "$TMP/historico.tsv" 2>"$TMP/h.err" <<'SQL' || falha "histórico: $(tail -3 "$TMP/h.err" | mascara)"
