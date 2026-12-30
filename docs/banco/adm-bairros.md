@@ -139,7 +139,7 @@
     `nome|taxa|ativo` vão para um arquivo **fora do repositório**, ao lado do registro, para o comparador local
     `scripts/banco/comparar-bairros.py` (chave = nome; compara taxa e ativo; 0 = igual, 1 = diferença, 2 = erro).
     Saída fora do formato = código 11, e nada dela aparece. Uma linha no registro, com o SHA-256 do arquivo do detalhe;
-  - **testes:** `scripts/banco/testar-contagem.sh` (docker falso, **43** casos: produção recusada, travas de git (só a
+  - **testes:** `scripts/banco/testar-contagem.sh` (`psql` falso, **43** casos: produção recusada, travas de git (só a
     `main`; outro ramo publicado recusado) e do hash, registro dentro do checkout recusado (raiz, subpasta, `..` e
     maiúsculas trocadas), flags do psql, formatos inválidos, detalhe fora da tela e do registro, senha nunca impressa, comparador) e
     `scripts/banco/testar-contagem-pg.sh` (Postgres 17 **local** e descartável, **6** casos: o arquivo de verdade dá
