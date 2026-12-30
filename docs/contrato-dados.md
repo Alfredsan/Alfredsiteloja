@@ -8,7 +8,7 @@
 
 | Campo | Valor |
 |---|---|
-| Versão | 1.6 (23/12/2026) |
+| Versão | 1.7 (21/12/2026) |
 | Ambiente descrito | **Retrato da homologação conferido em 15/12, sujeito à reconciliação da deriva detectada depois** (card DRIFT-HOM-01): Supabase de homologação, esquema `public` (8 tabelas). A produção não é descrita aqui. |
 | Conferido contra | catálogo do banco (`information_schema`, `pg_constraint`, `pg_policies`), em transação só leitura, em 15/12 |
 | Regras de negócio | `src/lib/pricing.ts`, `src/lib/checkout.ts`, `src/lib/hours.ts`, `src/lib/menu.ts` (seguem a v5, ADR-038) |
@@ -385,6 +385,18 @@ escrita nova fica disponível pela chave pública nem com a sessão de administr
   não vale como prova de que a sequência está completa. A prova é o teste `supabase/tests/onda_pontes_acl_test.sql`,
   que reprova se faltar qualquer uma das funções.
 
+**Dono dedicado e leitura restrita** (migration `20261221120001`, card ONDA-ACL-01; **ainda não aplicada**: só depois de
+fechada a DRIFT-HOM-01 e com OK do Alfredo):
+
+- As 10 funções (as 5 do `catalogo` e as 5 pontes do `public`) passam a pertencer a um papel próprio, sem login e sem
+  atributo de poder. Quem pode executá-las não muda: só o `service_role`.
+- Esse papel deixa de ler todas as tabelas do `catalogo`. Fica só com as colunas que as funções usam nas quatro tabelas
+  acima, e com o identificador e o código da loja, que as políticas usam. Nenhuma exclusão.
+- **Políticas de RLS novas, só para esse papel:** pedidos só da loja matriz do MVP; itens e tentativas só de pedido
+  visível; avisos do provedor só de tentativa visível ou sem tentativa. Nenhuma política libera todas as linhas.
+- Para o front, o painel e o OpenBot nada muda: as quatro tabelas continuam sem acesso pela chave pública nem pela
+  sessão de administrador.
+
 ## 9. Fora deste contrato (ausente do retrato de 15/12)
 
 Esta seção se limita ao retrato de 15/12: lista o que não existia na homologação naquela conferência. Não afirma nada
@@ -430,3 +442,4 @@ Quando qualquer um destes entrar, este arquivo ganha uma nova versão.
 | 1.4 | 20/12/2026 | PR da `20261216000001` e da `20261216000002`: seção 8b registra a repetição da `20261215234239` e que a `20261216000002` não muda objeto nem prova que as funções existem (a prova é o teste pgTAP). Nenhum recurso novo para o front, o painel ou o OpenBot. |
 | 1.5 | 21/12/2026 | Checkout, PR A: seção 9 registra os módulos do servidor em `src/lib/payments` (sem rota, sem gravação) e as regras que eles fixam. Sem mudança de schema nem de RLS. Nenhum recurso novo para o front, o painel ou o OpenBot. |
 | 1.6 | 23/12/2026 | Checkout, PR A2: seção 9 troca o "até 12x" provisório pelo parcelamento por faixa do total cobrado (3x, 5x e 6x), com juros do comprador e total mínimo para parcelar de R$ 50,00. Sem mudança de schema nem de RLS. Nenhum recurso novo para o front, o painel ou o OpenBot. |
+| 1.7 | 21/12/2026 | ONDA-ACL-01 (`20261221120001`, ainda não aplicada): seção 8b com o dono dedicado das 10 funções, a leitura restrita às colunas usadas e as políticas de RLS só desse papel, limitadas à loja matriz. Quem executa as funções não muda. Nenhum recurso novo para o front, o painel ou o OpenBot. |

@@ -55,3 +55,10 @@ Por migration nova, depois da regularização e antes da integração operaciona
   `catalogo` (`grant select on all tables in schema catalogo`). Trocar por permissão só nas tabelas e colunas usadas.
 - **Dono das funções:** as funções da Etapa B e as pontes são `security definer` e pertencem ao `postgres`. Passar para um papel
   dedicado, com o mínimo de permissão.
+
+**Preparado (21/12, ONDA-ACL-01, ainda não aplicado):** a migration `20261221120001_onda_acl_01_dono_dedicado.sql` faz os dois.
+O papel `fn_pedido_repositorio_dono` passa a ser dono das 10 funções. Perde o `SELECT` amplo e fica só com as colunas que
+as funções usam, mais `id` e `codigo` de `catalogo.lojas`, que as políticas usam. As políticas novas valem só para esse
+papel, limitadas à loja `CP-MATRIZ`, e nenhuma é `using(true)`. O `EXECUTE` continua só do `service_role`. Teste:
+`supabase/tests/onda_acl_01_test.sql`. No `scripts/banco-local/testar-onda.sh`, o pgTAP de cada migration da
+regularização passa a rodar logo depois dela, no estado que ela deixa, porque a ONDA-ACL-01 muda esse estado depois.

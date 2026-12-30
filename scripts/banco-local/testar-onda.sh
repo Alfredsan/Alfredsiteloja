@@ -5,7 +5,11 @@
 #   1. o SHA-256 das migrations já aplicadas na homologação (não podem ser reescritas);
 #   2. a 20261215090001 falha sem a loja matriz (depende da carga) e passa com a linha sintética, que sai em seguida;
 #   3. quando a 20261215234239 e a 20261216000001 existem: a segunda não muda nenhuma função (definição, dono e ACL);
-#   4. o pgTAP de cada migration da onda presente (supabase/tests/onda_*_test.sql).
+#   4. o pgTAP de cada migration da onda presente (supabase/tests/onda_*_test.sql). Os da regularização rodam logo depois
+#      da própria migration, no estado que ela deixa (Etapa B: onda_etapa_b_test.sql; 20261215234239:
+#      onda_ponte_234239_test.sql; 20261216000002: onda_pontes_acl_test.sql). A ONDA-ACL-01 (20261221120001) muda depois o
+#      dono das 10 funções, a ACL e as políticas das 4 tabelas; o estado final é conferido pelo onda_acl_01_test.sql.
+#      Os demais rodam no fim.
 # Nunca conecta na homologação nem na produção. Sem dado real.
 # Uso: bash scripts/banco-local/testar-onda.sh   (Docker ligado)
 # =====================================================================================================================
@@ -49,6 +53,20 @@ done
 funcoes() { sql -At -c "select md5(string_agg(pg_get_functiondef(p.oid) || p.proowner::text || coalesce(p.proacl::text, '-'), '|' order by p.oid::regprocedure::text))
   from pg_proc p where p.pronamespace in ('public'::regnamespace, 'catalogo'::regnamespace) and p.prokind = 'f'"; }
 aplica() { sql -1 -f "/repo/supabase/migrations/$1" >/dev/null 2>"$TMP/mig.err"; }
+roda_pgtap() {
+  local t="$1"
+  sql -At -f "/repo/$t" > "$TMP/tap.txt" 2>&1; local rc=$?
+  local total ruins
+  total="$(grep -cE '^(not )?ok ' "$TMP/tap.txt")"; ruins="$(grep -cE '^not ok ' "$TMP/tap.txt")"
+  if [ $rc = 0 ] && [ "$ruins" = 0 ] && [ "$total" -gt 0 ] && grep -qx "1\.\.$total" "$TMP/tap.txt"; then ok "pgTAP $(basename "$t")${2:-}: $total de $total"
+  else nok "pgTAP $(basename "$t")${2:-}: $ruins falha(s) em $total (saída $rc)" "$(grep -vE '^ok ' "$TMP/tap.txt")"; fi
+}
+teste_de() { case "$1" in
+  "$ETAPA_B") echo supabase/tests/onda_etapa_b_test.sql;;
+  "$P234") echo supabase/tests/onda_ponte_234239_test.sql;;
+  "$P002") echo supabase/tests/onda_pontes_acl_test.sql;;
+esac; }
+NO_PONTO=" $(for x in "$ETAPA_B" "$P234" "$P002"; do teste_de "$x"; done | tr '\n' ' ')"
 for m in $(ls supabase/migrations | grep -E '^[0-9]{14}_.+\.sql$' | sort); do
   if [ "$m" = "$ETAPA_B" ]; then
     if aplica "$m"; then nok "a Etapa B passou sem a loja matriz (esperado: parar)"
@@ -57,15 +75,16 @@ for m in $(ls supabase/migrations | grep -E '^[0-9]{14}_.+\.sql$' | sort); do
   fi
   antes=""; [ "$m" = "$P001" ] && [ -f "supabase/migrations/$P234" ] && antes="$(funcoes)"
   aplica "$m" && ok "migration $m" || { nok "migration $m" "$(cat "$TMP/mig.err")"; para "migration $m"; }
-  [ "$m" = "$ETAPA_B" ] && { sql -c "delete from catalogo.lojas where codigo = 'CP-MATRIZ'" >/dev/null || para "limpeza da loja sintética"; }
+  if [ "$m" = "$ETAPA_B" ]; then
+    sql -c "delete from catalogo.lojas where codigo = 'CP-MATRIZ'" >/dev/null || para "limpeza da loja sintética"
+  fi
   if [ -n "$antes" ]; then [ "$antes" = "$(funcoes)" ] && ok "a 20261216000001 não muda nada depois da 20261215234239 (definição, dono e ACL das funções)" || nok "a 20261216000001 mudou alguma função"; fi
+  t="$(teste_de "$m")"; [ -n "$t" ] && [ -f "$t" ] && roda_pgtap "$t" " (logo depois da $m)"
 done
 
 for t in supabase/tests/onda_*_test.sql; do
-  sql -At -f "/repo/$t" > "$TMP/tap.txt" 2>&1; rc=$?
-  total="$(grep -cE '^(not )?ok ' "$TMP/tap.txt")"; ruins="$(grep -cE '^not ok ' "$TMP/tap.txt")"
-  if [ $rc = 0 ] && [ "$ruins" = 0 ] && [ "$total" -gt 0 ] && grep -qx "1\.\.$total" "$TMP/tap.txt"; then ok "pgTAP $(basename "$t"): $total de $total"
-  else nok "pgTAP $(basename "$t"): $ruins falha(s) em $total (saída $rc)" "$(grep -vE '^ok ' "$TMP/tap.txt")"; fi
+  case "$NO_PONTO" in *" $t "*) continue;; esac
+  roda_pgtap "$t"
 done
 echo "1..$n"
 [ $falhas = 0 ] && echo "# todos os $n passaram" || echo "# $falhas de $n falharam"

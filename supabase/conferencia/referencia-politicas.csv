@@ -14,6 +14,10 @@ catalogo,cupons,cupons_cotacao_web,SELECT,{fn_cotacao_web_dono},PERMISSIVE,"(loj
    FROM catalogo.lojas l
   WHERE (l.codigo = 'CP-MATRIZ'::text)))",null
 catalogo,cupons,cupons_so_dono,ALL,{authenticated},PERMISSIVE,(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text),(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text)
+catalogo,eventos_pagamento,eventos_pagamento_repositorio_insert,INSERT,{fn_pedido_repositorio_dono},PERMISSIVE,null,"((tentativa_id IS NULL) OR (tentativa_id IN ( SELECT t.id
+   FROM catalogo.tentativas_pagamento t)))"
+catalogo,eventos_pagamento,eventos_pagamento_repositorio_select,SELECT,{fn_pedido_repositorio_dono},PERMISSIVE,"((tentativa_id IS NULL) OR (tentativa_id IN ( SELECT t.id
+   FROM catalogo.tentativas_pagamento t)))",null
 catalogo,ficha_base,ficha_base_so_dono,ALL,{authenticated},PERMISSIVE,(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text),(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text)
 catalogo,ficha_produto,ficha_produto_so_dono,ALL,{authenticated},PERMISSIVE,(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text),(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text)
 catalogo,fornecedores,fornecedores_so_dono,ALL,{authenticated},PERMISSIVE,(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text),(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text)
@@ -27,10 +31,15 @@ catalogo,horarios,horarios_cotacao_web,SELECT,{fn_cotacao_web_dono},PERMISSIVE,"
 catalogo,horarios,horarios_so_dono,ALL,{authenticated},PERMISSIVE,(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text),(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text)
 catalogo,insumos,insumos_so_dono,ALL,{authenticated},PERMISSIVE,(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text),(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text)
 catalogo,inventario_inicial,inventario_inicial_so_dono,ALL,{authenticated},PERMISSIVE,(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text),(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text)
+catalogo,itens_pedido,itens_pedido_repositorio_insert,INSERT,{fn_pedido_repositorio_dono},PERMISSIVE,null,"(pedido_id IN ( SELECT p.id
+   FROM catalogo.pedidos p))"
+catalogo,itens_pedido,itens_pedido_repositorio_select,SELECT,{fn_pedido_repositorio_dono},PERMISSIVE,"(pedido_id IN ( SELECT p.id
+   FROM catalogo.pedidos p))",null
 catalogo,limites_sabores,limites_sabores_cotacao_web,SELECT,{fn_cotacao_web_dono},PERMISSIVE,"(loja_id IN ( SELECT l.id
    FROM catalogo.lojas l
   WHERE (l.codigo = 'CP-MATRIZ'::text)))",null
 catalogo,lojas,lojas_cotacao_web,SELECT,{fn_cotacao_web_dono},PERMISSIVE,(codigo = 'CP-MATRIZ'::text),null
+catalogo,lojas,lojas_repositorio_select,SELECT,{fn_pedido_repositorio_dono},PERMISSIVE,(codigo = 'CP-MATRIZ'::text),null
 catalogo,lojas,lojas_view_publica,SELECT,{vw_bairros_web_dono},PERMISSIVE,ativo,null
 catalogo,mapeamento_legado,mapeamento_legado_cotacao_web,SELECT,{fn_cotacao_web_dono},PERMISSIVE,"(loja_id IN ( SELECT l.id
    FROM catalogo.lojas l
@@ -42,6 +51,17 @@ catalogo,opcoes,opcoes_cotacao_web,SELECT,{fn_cotacao_web_dono},PERMISSIVE,"(loj
   WHERE (l.codigo = 'CP-MATRIZ'::text)))",null
 catalogo,opcoes,opcoes_so_dono,ALL,{authenticated},PERMISSIVE,(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text),(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text)
 catalogo,parametros_custo,parametros_custo_so_dono,ALL,{authenticated},PERMISSIVE,(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text),(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text)
+catalogo,pedidos,pedidos_repositorio_insert,INSERT,{fn_pedido_repositorio_dono},PERMISSIVE,null,"(loja_id IN ( SELECT l.id
+   FROM catalogo.lojas l
+  WHERE (l.codigo = 'CP-MATRIZ'::text)))"
+catalogo,pedidos,pedidos_repositorio_select,SELECT,{fn_pedido_repositorio_dono},PERMISSIVE,"(loja_id IN ( SELECT l.id
+   FROM catalogo.lojas l
+  WHERE (l.codigo = 'CP-MATRIZ'::text)))",null
+catalogo,pedidos,pedidos_repositorio_update,UPDATE,{fn_pedido_repositorio_dono},PERMISSIVE,"(loja_id IN ( SELECT l.id
+   FROM catalogo.lojas l
+  WHERE (l.codigo = 'CP-MATRIZ'::text)))","(loja_id IN ( SELECT l.id
+   FROM catalogo.lojas l
+  WHERE (l.codigo = 'CP-MATRIZ'::text)))"
 catalogo,precos_produto_canal,precos_produto_canal_cotacao_web,SELECT,{fn_cotacao_web_dono},PERMISSIVE,"(loja_id IN ( SELECT l.id
    FROM catalogo.lojas l
   WHERE (l.codigo = 'CP-MATRIZ'::text)))",null
@@ -51,6 +71,13 @@ catalogo,produtos,produtos_cotacao_web,SELECT,{fn_cotacao_web_dono},PERMISSIVE,"
   WHERE (l.codigo = 'CP-MATRIZ'::text)))",null
 catalogo,produtos,produtos_so_dono,ALL,{authenticated},PERMISSIVE,(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text),(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text)
 catalogo,receitas_producao,receitas_producao_so_dono,ALL,{authenticated},PERMISSIVE,(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text),(catalogo.fn_papel_na_loja(loja_id) = 'dono'::text)
+catalogo,tentativas_pagamento,tentativas_pagamento_repositorio_insert,INSERT,{fn_pedido_repositorio_dono},PERMISSIVE,null,"(pedido_id IN ( SELECT p.id
+   FROM catalogo.pedidos p))"
+catalogo,tentativas_pagamento,tentativas_pagamento_repositorio_select,SELECT,{fn_pedido_repositorio_dono},PERMISSIVE,"(pedido_id IN ( SELECT p.id
+   FROM catalogo.pedidos p))",null
+catalogo,tentativas_pagamento,tentativas_pagamento_repositorio_update,UPDATE,{fn_pedido_repositorio_dono},PERMISSIVE,"(pedido_id IN ( SELECT p.id
+   FROM catalogo.pedidos p))","(pedido_id IN ( SELECT p.id
+   FROM catalogo.pedidos p))"
 public,admins,admin vê a própria linha,SELECT,{authenticated},PERMISSIVE,(user_id = ( SELECT auth.uid() AS uid)),null
 public,bairros,admin altera,UPDATE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),( SELECT is_admin() AS is_admin)
 public,bairros,admin apaga,DELETE,{authenticated},PERMISSIVE,( SELECT is_admin() AS is_admin),null
