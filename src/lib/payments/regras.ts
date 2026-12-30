@@ -3,8 +3,24 @@
 
 import type { PagamentoConsultado, StatusPagamento, StatusPedido } from '@/lib/payments/tipos';
 
-/** Parcelamento máximo no cartão de crédito (ADR-032, D4; ADR-047). */
-export const PARCELAS_MAXIMAS = 12;
+/** Máximo de parcelas no crédito por faixa do total cobrado (ADR-085). 1x existe sempre; os juros são do comprador. */
+const FAIXAS_PARCELAS = [
+  { ateCentavos: 15000, maximo: 3 },
+  { ateCentavos: 30000, maximo: 5 },
+  { ateCentavos: Infinity, maximo: 6 },
+];
+
+/** Total cobrado a partir do qual o crédito pode ser parcelado (2x ou mais). Valor definitivo, decisão de 23/12/2026 (ADR-085). */
+export const TOTAL_MINIMO_PARCELAR_CENTAVOS = 5000;
+
+/**
+ * Máximo de parcelas para o total efetivamente cobrado (itens, frete e taxa, menos descontos), sem os juros.
+ * A criação da cobrança e a conferência do pagamento usam esta mesma função. Total inválido ou abaixo do mínimo: só 1x.
+ */
+export function parcelasMaximas(totalCentavos: number): number {
+  if (!Number.isSafeInteger(totalCentavos) || totalCentavos < TOTAL_MINIMO_PARCELAR_CENTAVOS) return 1;
+  return FAIXAS_PARCELAS.find((f) => totalCentavos <= f.ateCentavos)!.maximo;
+}
 
 /**
  * Chave de repetição do evento (eventos_pagamento.evento_id, única no banco).
@@ -33,7 +49,7 @@ export type MotivoDivergencia =
 
 /**
  * Confere o pagamento consultado contra o pedido. Campo ausente é divergência (antes, valor ausente passava).
- * Meio aceito online: Pix (bank_transfer/pix) ou crédito até 12x. Débito, boleto, saldo e outros: divergência.
+ * Meio aceito online: Pix (bank_transfer/pix) ou crédito até o máximo da faixa. Débito, boleto, saldo e outros: divergência.
  */
 export function conferirPagamento(pag: PagamentoConsultado, esperado: Esperado): MotivoDivergencia[] {
   const motivos: MotivoDivergencia[] = [];
@@ -47,7 +63,7 @@ export function conferirPagamento(pag: PagamentoConsultado, esperado: Esperado):
     const pix = pag.tipoPagamento === 'bank_transfer' && pag.metodoPagamento === 'pix';
     const credito = pag.tipoPagamento === 'credit_card';
     if (!pix && !credito) motivos.push('meio_de_pagamento');
-    if (credito && (pag.parcelas === null || pag.parcelas < 1 || pag.parcelas > PARCELAS_MAXIMAS)) motivos.push('parcelas');
+    if (credito && (pag.parcelas === null || pag.parcelas < 1 || pag.parcelas > parcelasMaximas(esperado.totalCentavos))) motivos.push('parcelas');
   }
   return motivos;
 }
