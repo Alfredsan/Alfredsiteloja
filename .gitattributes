@@ -30,3 +30,9 @@ supabase/conferencia/contar-bairros.sql text eol=lf
 # Migrations da onda (DRIFT-HOM-01): já aplicadas na homologação; o SHA-256 conferido é do arquivo com LF.
 supabase/migrations/20261215* text eol=lf
 supabase/migrations/20261216* text eol=lf
+
+# ONDA-ACL-01, reversões e provas de comportamento: o SHA-256 conferido antes de rodar é do arquivo com LF, e o corpo das
+# funções não pode depender do computador (com CRLF, a definição gravada no banco muda).
+supabase/migrations/20261221* text eol=lf
+supabase/reversao/* text eol=lf
+supabase/conferencia/*-comportamento.sql text eol=lf
