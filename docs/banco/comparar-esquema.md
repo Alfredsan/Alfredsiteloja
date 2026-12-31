@@ -12,7 +12,7 @@ migrations do repositório produzem num banco limpo, por **nome** e por **compor
 | `scripts/banco-local/esquema-catalogo.sql` | extrai o catálogo normalizado (namespaces, colunas, constraints, índices, funções, políticas, grants efetivos, ACLs explícitas, privilégios padrão, papéis) |
 | `scripts/banco-local/comparar-esquema.py` | compara dois catálogos (saída 0 = iguais, 1 = diferenças, 2 = erro de entrada) |
 | `scripts/banco-local/comparar-migrations.py` | compara o histórico registrado (`supabase_migrations.schema_migrations`) com os arquivos e, opcionalmente, a equivalência entre duas versões |
-| `scripts/banco-local/testar-comparar-esquema.sh` | testes sintéticos (sem banco, sem rede; o wrapper inteiro roda com um `docker` falso) |
+| `scripts/banco-local/testar-comparar-esquema.sh` | testes sintéticos (sem banco, sem rede; o wrapper inteiro roda com `docker` e `psql` falsos) |
 | `scripts/banco-local/testar-esquema-catalogo-pg.sh` | testes do catálogo num Postgres 17 local descartável (Docker, sem rede) |
 
 ## Como roda
@@ -61,10 +61,10 @@ A última linha é sempre `RESULTADO: ...`, com o mesmo significado do código:
 - **Somente leitura em três camadas:** `PGOPTIONS` (conexão direta) e um `psqlrc` com
   `set default_transaction_read_only = on` em cada sessão (o Session pooler não repassa `PGOPTIONS`); a guarda lê
   `show default_transaction_read_only` e **para** se não for `on`; toda consulta abre `begin transaction read only`.
-- **Senha fora de toda linha de comando:** a URL é separada em partes e o `psql` recebe `PGHOST`, `PGUSER`, `PGPASSWORD`
-  etc. pelo ambiente (`docker run -e NOME`, sem valor). **Correção:** a versão anterior deste documento dizia que a URL não
-  ia na linha de comando, mas dentro do contêiner ela era argumento do `psql`. Limite que continua: enquanto o contêiner do
-  cliente existe (segundos por consulta), quem já controla o Docker desta máquina consegue ver o ambiente dele.
+- **Senha fora de contêiner e de toda linha de comando** (parecer do ChatGPT, 29/12): a homologação é lida pelo `psql` desta
+  máquina, o mesmo do `supabase-alvo.sh`, com caminho e SHA-256 fixos. Ausente ou diferente, o script recusa. A conexão vai
+  só no ambiente do `psql`, com TLS obrigatório, e o Docker só roda o banco local. **Correção:** até então a senha ficava na
+  configuração do contêiner do cliente enquanto ele existia (segundos por consulta).
 - **Evidência em pasta restrita, fora de repositório:** pasta nova por execução, só com permissão do usuário atual, em
   `%LOCALAPPDATA%/chefe-paulista/evidencias/` (ou em `SAIDA`). Recusada se estiver dentro de um repositório git, no
   OneDrive, se for um link ou se não estiver vazia. Os arquivos intermediários ficam dentro dela, em `.intermediarios`,

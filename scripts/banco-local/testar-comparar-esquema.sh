@@ -15,9 +15,11 @@
 #      entre aspas dos statements (canário) nunca aparece na saída;
 #   5. travas estáticas da parte da homologação: guarda "show default_transaction_read_only" que exige "on", psqlrc com
 #      SET por sessão (o pooler não repassa PGOPTIONS), homolog() sem -X (senão o psqlrc não roda), transações
-#      "begin transaction read only", conexão só por "-e NOME" sem valor, nada de .env;
-#   6. o wrapper inteiro, num repositório git temporário e com um "docker" falso que registra cada argumento: senha e URL
-#      nunca na linha de comando; evidência fora de repositório, restrita e sem intermediários no fim; códigos de saída
+#      "begin transaction read only", leitura pelo psql desta máquina (caminho e SHA-256 fixos, TLS) e nunca por
+#      contêiner, nada de .env;
+#   6. o wrapper inteiro, num repositório git temporário, com um "docker" e um "psql" falsos que registram argumentos e
+#      ambiente: senha e URL nunca na linha de comando, e nada da conexão chega ao docker (nem quando a leitura falha);
+#      psql ausente ou diferente do conferido recusa antes de conectar; evidência fora de repositório, restrita e sem intermediários no fim; códigos de saída
 #      0 (igual), 1 (diferente), 2 (entrada) e 3 (parcial);
 #   7. o modo --sequencia-main (depois dos merges da onda): só as migrations da main, cada uma uma vez e em ordem, com a
 #      semente sintética logo antes da 20261215090001; não usa a branch da onda; registra o SHA da main. Negativos: main
@@ -204,9 +206,11 @@ corpo="$(sed -n '/^homolog() {/,/^}/p' "$ALVO")"
 checa "5. guarda lê default_transaction_read_only" "grep -q 'show default_transaction_read_only' '$ALVO'"
 checa "5. guarda exige 'on' antes de ler" "grep -qF '[ \"\$g\" = \"on\" ] || falha' '$ALVO'"
 checa "5. psqlrc com SET default_transaction_read_only = on" "grep -qF \"'set default_transaction_read_only = on;'\" '$ALVO'"
-checa "5. homolog() usa o psqlrc" "grep -q 'PSQLRC=/m/psqlrc-somente-leitura' <<<\"\$corpo\""
+checa "5. homolog() usa o psqlrc" "grep -qF 'PSQLRC=\"\$TMP_W/psqlrc-somente-leitura\"' <<<\"\$corpo\""
 checa "5. homolog() sem -X (o psqlrc precisa rodar)" "! grep -qE 'psql[^|]*[[:space:]]-X' <<<\"\$corpo\""
-checa "5. conexão só por '-e NOME', sem valor; a URL não entra no contêiner" "grep -q -- '-e PGPASSWORD -e' <<<\"\$corpo\" && ! grep -qE -- '-e (PGPASSWORD|PGHOST|PGUSER)=' <<<\"\$corpo\" && ! grep -q 'HOMOLOG_DB_URL' <<<\"\$corpo\""
+checa "5. homolog() usa o psql desta máquina, com TLS, e nunca o docker" "grep -qF '\"\$PSQL_EXE\" -q' <<<\"\$corpo\" && grep -q 'PGSSLMODE=require' <<<\"\$corpo\" && ! grep -q docker <<<\"\$corpo\""
+checa "5. nenhum outro ponto do script põe a conexão num contêiner" "! grep -vE '^[[:space:]]*#' '$ALVO' | grep -E 'docker' | grep -qE 'H_SENHA|H_HOST|H_USUARIO|PGHOST|HOMOLOG'"
+checa "5. o caminho e o SHA-256 do psql são os do wrapper do banco" "[ -n \"\$(grep -E '^PSQL_SHA256=[0-9a-f]{64}' '$ALVO')\" ] && grep -qxF 'PSQL_EXE=\"/c/Program Files/PostgreSQL/18/bin/psql.exe\"' '$ALVO'"
 checa "5. toda consulta por stdin abre transação READ ONLY" "[ \$(grep -c '^begin transaction read only;' '$ALVO') -ge 3 ]"
 checa "5. o script não lê .env (fora dos comentários)" "! grep -v '^[[:space:]]*#' '$ALVO' | grep -qE '\\.env'"
 
@@ -224,12 +228,21 @@ cat > "$FAKE/bin/docker" <<'DOCKER'
 #!/usr/bin/env bash
 printf '%s\n' "$@" >> "$FAKE/args.log"
 [ -n "${HOMOLOG_DB_URL+x}" ] && echo "URL herdada" >> "$FAKE/ambiente.log"
+env | grep -E '^(PG|H_)' | cut -d= -f1 | sed 's/^/docker viu /' >> "$FAKE/ambiente.log"
 case "$1" in version) [ -z "${SEM_DOCKER:-}" ]; exit ;; image|rm) exit 0 ;; esac
 [ "$1 $2" = "run -d" ] && exit 0
 if [ "$1" = exec ]; then
   [ -n "${QUEBRA_MIG:-}" ] && case "$*" in *"/m/main/$QUEBRA_MIG"*) echo "erro sintético" >&2; exit 3 ;; esac
   case "$*" in *catalogo.sql*) cat "$FAKE/local.tsv" ;; esac; exit 0; fi
+echo "docker inesperado: $*" >> "$FAKE/ambiente.log"; exit 99
+DOCKER
+cat > "$FAKE/bin/psql-falso" <<'PSQL'
+#!/usr/bin/env bash
+printf '%s\n' "$@" >> "$FAKE/psql-args.log"
+[ -n "${HOMOLOG_DB_URL+x}" ] && echo "URL herdada" >> "$FAKE/ambiente.log"
 [ "$PGPASSWORD" = "$SENHA_ESPERADA" ] && echo "senha recebida" >> "$FAKE/ambiente.log"
+echo "psql: tls=$PGSSLMODE opcoes=$PGOPTIONS host=${PGHOSTADDR-ausente} servico=${PGSERVICE-ausente} rc=$(tr '\n' ';' < "$PSQLRC")" >> "$FAKE/ambiente.log"
+[ -n "${CRLF:-}" ] && exec > >(sed 's/$/\r/')   # o psql do Windows termina as linhas em CRLF
 quebra() { [ "${QUEBRA:-}" = "$1" ] && { echo "erro em db.abcdefghijklmnopqrst.supabase.co" >&2; exit 2; }; }
 case "$*" in
   *"show default_transaction_read_only"*) quebra conexao; echo "${GUARDA:-on}"; exit 0 ;;
@@ -241,22 +254,29 @@ case "$entrada" in
   *created_by*) quebra autoria; printf '20990101000001\tvazio\t\n' ;;
   *catalogo.cupons*) quebra cupons; printf '3\t0\t3\t3\n' ;;
 esac
-DOCKER
-chmod +x "$FAKE/bin/docker"
+PSQL
+chmod +x "$FAKE/bin/docker" "$FAKE/bin/psql-falso"
+# Só na cópia de teste: o psql conferido passa a ser o falso
+COPIA="$R/$AQUI/comparar-esquema-onda.sh"
+sed -i -e "s|^PSQL_EXE=.*|PSQL_EXE='$FAKE/bin/psql-falso'|" -e "s|^PSQL_SHA256=.*|PSQL_SHA256=$(sha256sum "$FAKE/bin/psql-falso" | cut -c1-64)|" "$COPIA"
 SENHA_ESP='s3nh@ falsa%'; URL_OK="postgresql://postgres.$REF_H:s3nh%40%20falsa%25@$POOL:5432/postgres"
 k=0
 roda() { # variáveis extras... ; deixa $cod, $E (pasta de evidência) e saida.txt
-  k=$((k+1)); E="$EV/r$k"; rm -f "${FAKE:?}/args.log" "${FAKE:?}/ambiente.log"
+  k=$((k+1)); E="$EV/r$k"; rm -f "${FAKE:?}/args.log" "${FAKE:?}/psql-args.log" "${FAKE:?}/ambiente.log"
   env PATH="$FAKE/bin:$PATH" FAKE="$FAKE" SENHA_ESPERADA="$SENHA_ESP" PYTHON="$PY" HOMOLOG_DB_URL="$URL_OK" SAIDA="$E" "$@" \
     bash "$R/$AQUI/comparar-esquema-onda.sh" ${ARGS:-} > "$TMP/saida.txt" 2>&1; cod=$?; }
 fim() { tail -1 "$TMP/saida.txt" | grep -q "^RESULTADO: $1"; }
-intocado() { [ ! -e "$FAKE/args.log" ]; }
+intocado() { [ ! -e "$FAKE/args.log" ] && [ ! -e "$FAKE/psql-args.log" ]; }
 
 roda
 checa "6. tudo igual: saída 0 e RESULTADO: IGUAL" "[ $cod -eq 0 ] && fim IGUAL"
 checa "6. o psql da homologação recebeu a senha decodificada pelo ambiente" "grep -q 'senha recebida' '$FAKE/ambiente.log'"
-checa "6. senha (crua ou codificada), ref e URL fora de toda linha de comando do docker" "[ -s '$FAKE/args.log' ] && ! grep -qF -e '$SENHA_ESP' -e 's3nh%40' -e 'postgresql://' -e '$REF_H' '$FAKE/args.log'"
-checa "6. o docker não herda a HOMOLOG_DB_URL" "! grep -q 'URL herdada' '$FAKE/ambiente.log'"
+sem_segredo() { [ -s "$FAKE/args.log" ] && [ -s "$FAKE/psql-args.log" ] && ! grep -qF -e "$SENHA_ESP" -e 's3nh%40' -e 'postgresql://' -e "$REF_H" -e "$POOL" "$FAKE/args.log" "$FAKE/psql-args.log"; }
+sem_container() { ! grep -qE 'docker viu|docker inesperado' "$FAKE/ambiente.log" && [ "$(grep -cx run "$FAKE/args.log")" = 1 ]; }
+checa "6. senha (crua ou codificada), ref, host e URL fora de toda linha de comando, do docker e do psql" "sem_segredo"
+checa "6. nada da conexão chega ao docker: o único contêiner é o banco local" "sem_container"
+checa "6. toda conexão com TLS, somente leitura e o psqlrc" "[ \$(grep -c '^psql: ' '$FAKE/ambiente.log') -ge 5 ] && ! grep '^psql: ' '$FAKE/ambiente.log' | grep -qvF 'psql: tls=require opcoes=-c default_transaction_read_only=on host=ausente servico=ausente rc=\set ON_ERROR_STOP 1;set default_transaction_read_only = on;'"
+checa "6. nem o docker nem o psql herdam a HOMOLOG_DB_URL" "! grep -q 'URL herdada' '$FAKE/ambiente.log'"
 checa "6. senha, ref e host fora da saída" "! grep -qF -e 's3nh' -e '$REF_H' -e 'pooler.supabase' '$TMP/saida.txt'"
 checa "6. evidência completa na pasta" "[ -s '$E/local.tsv' ] && [ -s '$E/homolog.tsv' ] && [ -s '$E/diferencas-esquema.txt' ] && [ -s '$E/diferencas-migrations.txt' ]"
 checa "6. intermediários apagados no fim" "[ ! -e '$E/.intermediarios' ]"
@@ -266,12 +286,20 @@ if command -v icacls >/dev/null 2>&1; then
   checa "6. pasta de evidência restrita a um único usuário" "[ '$acl' -eq 1 ]"
 else checa "6. pasta de evidência restrita (700)" "[ \"\$(stat -c %a '$E')\" = 700 ]"; fi
 
+roda PGHOSTADDR=203.0.113.9 PGSERVICE=alheio PGPASSWORD=alheia PGOPTIONS=-cx=y
+checa "6. variáveis PG* da sessão não chegam ao docker nem mudam o alvo do psql" "[ $cod -eq 0 ] && sem_container && ! grep -qE 'host=203|servico=alheio|opcoes=-cx' '$FAKE/ambiente.log'"
+roda CRLF=1; checa "6. saída do psql em CRLF (Windows): continua IGUAL" "[ $cod -eq 0 ] && fim IGUAL"
+
 sed 's/\trls\ttrue/\trls\tfalse/' "$TMP/l.tsv" > "$FAKE/dif.tsv"
 roda HOMOLOG_TSV="$FAKE/dif.tsv"; checa "6. esquema diferente: saída 1 e RESULTADO: DIFERENTE" "[ $cod -eq 1 ] && fim DIFERENTE"
 sed '$d' "$FAKE/hist.tsv" > "$FAKE/hist-falta.tsv"
 roda HIST_TSV="$FAKE/hist-falta.tsv"; checa "6. só o histórico diferente (falta uma versão da onda): saída 1" "[ $cod -eq 1 ] && fim DIFERENTE"
 
-S=6; recusado() { checa "$S. $1: saída 2, sem chamar o docker" "[ $cod -eq 2 ] && fim ENTRADA && intocado"; }
+S=6; psql_errado() { checa "6. $1: saída 2, sem conectar e sem ligar o banco local" "[ $cod -eq 2 ] && fim ENTRADA && intocado && grep -q 'psql' '$TMP/saida.txt'"; }
+cp "$COPIA" "$TMP/copia-boa.sh"
+sed -i "s|^PSQL_SHA256=.*|PSQL_SHA256=$(printf '0%.0s' {1..64})|" "$COPIA"; roda; psql_errado "psql com SHA-256 diferente"; cp "$TMP/copia-boa.sh" "$COPIA"
+sed -i "s|^PSQL_EXE=.*|PSQL_EXE='$FAKE/bin/nao-existe'|" "$COPIA"; roda; psql_errado "psql ausente"; cp "$TMP/copia-boa.sh" "$COPIA"
+recusado() { checa "$S. $1: saída 2, sem chamar o docker" "[ $cod -eq 2 ] && fim ENTRADA && intocado"; }
 roda HOMOLOG_DB_URL="postgresql://postgres.$REF_P:$SENHA_F@$POOL:5432/postgres"; recusado "produção"
 checa "6. produção: motivo dito, sem valor" "grep -q 'PRODUÇÃO' '$TMP/saida.txt' && ! grep -qE '$SENHA_F|$REF_P' '$TMP/saida.txt'"
 roda HOMOLOG_DB_URL="$URL_FALSA"; recusado "alvo desconhecido"
@@ -293,6 +321,7 @@ checa "6. sessão sem somente leitura: o catálogo não foi lido" "[ ! -e '$E/ho
 for q in conexao catalogo historico autoria cupons; do
   roda QUEBRA=$q; parcial "leitura que falha ($q)"
   checa "6. leitura que falha ($q): erro mascarado e sem intermediários" "! grep -q 'abcdefghijklmnopqrst' '$TMP/saida.txt' && [ ! -e '$E/.intermediarios' ]"
+  checa "6. leitura que falha ($q): senha fora do docker e das linhas de comando" "sem_segredo && sem_container"
 done
 printf 'guarda\ttransacao\tread_only\ton\n' > "$FAKE/cortado.tsv"
 roda HOMOLOG_TSV="$FAKE/cortado.tsv"; parcial "catálogo da homologação incompleto"
