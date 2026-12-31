@@ -7,12 +7,17 @@
 --      service_role; definição e search_path não mudam;
 --   2. saem as 11 políticas *_repositorio_* (a RLS continua ligada e forçada);
 --   3. fn_pedido_repositorio_dono perde os privilégios de coluna e volta a ter SELECT nas tabelas do catalogo.
--- Não mexe em dado, tabela, coluna nem no histórico de migrations. O histórico continuaria dizendo "aplicada": o acerto
--- (repair para reverted) é passo separado, com OK próprio, depois de conferido o estado.
+-- Não mexe em dado, tabela, coluna nem no histórico de migrations.
+--
+-- É a BASE ensaiada, não o comando: na homologação, a volta é migration compensatória, com versão nova e PR próprio, pelo
+-- wrapper (hash, TLS e OK separado). A versão original continua registrada como aplicada, e a nova a desfaz: sem "repair" e
+-- sem psql com COMMIT.
 --
 -- Volta também o problema que a migration corrige (leitura ampla do papel): é recuperação, não estado de destino.
 -- Recusa rodar se a migration não estiver aplicada ou se o papel for dono de função fora das 10 (PR B aplicado: reverter
--- o PR B primeiro). Rodar em UMA transação (psql -1, ou begin/commit no editor). Ensaio local:
+-- o PR B primeiro). Recusa também se as tabelas e views do catalogo não forem exatamente as 29 esperadas, em nome e em tipo:
+-- o passo 3 devolve SELECT em TODAS elas, e uma que entrou depois não pode ir junto. A migration compensatória leva esta
+-- guarda, com a lista revista no PR dela. Rodar em UMA transação (no ensaio, psql -1). Ensaio local:
 -- scripts/banco-local/testar-reversao-acl01.sh (o retrato depois é igual ao de antes da migration).
 -- =====================================================================================================================
 set local lock_timeout = '5s';
@@ -38,6 +43,32 @@ begin
   end if;
   if v_dono <> 10 then
     raise exception 'REVERSÃO ONDA-ACL-01: a migration não está aplicada (o papel é dono de % das 10 funções)', v_dono;
+  end if;
+end $$;
+
+-- 0b. O conjunto exato que o "on all tables" do passo 3 alcança: 28 tabelas (r) e 1 view (v), por nome E tipo
+do $$
+declare v_dif text;
+begin
+  with esperado(nome, tipo) as (
+    select unnest(array['bairros', 'canais', 'categorias', 'combo_itens', 'combos', 'cupons', 'eventos_pagamento', 'ficha_base',
+                        'ficha_produto', 'fornecedores', 'grupos_opcoes', 'horarios', 'insumos', 'inventario_inicial', 'itens_pedido',
+                        'limites_sabores', 'lojas', 'mapeamento_legado', 'membros_loja', 'movimentos_estoque', 'opcoes',
+                        'parametros_custo', 'pedidos', 'precos_produto_canal', 'produtos', 'receitas_producao',
+                        'tentativas_pagamento', 'variacoes']), 'r'
+    union all select 'vw_saldo_estoque', 'v'
+  ), atual(nome, tipo) as (
+    select c.relname::text, c.relkind::text from pg_class c
+     where c.relnamespace = 'catalogo'::regnamespace and c.relkind in ('r', 'v', 'm', 'p', 'f')
+  ), dif(ordem, lado, item) as (
+    select 1, 'a mais', format('%s (%s)', nome, tipo) from (table atual except table esperado) x
+    union all
+    select 2, 'a menos', format('%s (%s)', nome, tipo) from (table esperado except table atual) y
+  )
+  select string_agg(l.txt, '; ' order by l.ordem) into v_dif
+    from (select ordem, lado || ': ' || string_agg(item, ', ' order by item) as txt from dif group by ordem, lado) l;
+  if v_dif is not null then
+    raise exception 'REVERSÃO ONDA-ACL-01: o catalogo não tem exatamente as 29 tabelas e views esperadas. %', v_dif;
   end if;
 end $$;
 

@@ -7,7 +7,8 @@
 #   2. a prova de comportamento (supabase/conferencia/onda-acl-01-comportamento.sql) passa depois da migration, acusa o
 #      estado de antes e não deixa linha nenhuma;
 #   3. depois da reversão as funções continuam atendendo o service_role, e a migration pode ser aplicada de novo;
-#   4. a reversão recusa rodar fora de hora (sem a migration, ou com função a mais do mesmo dono).
+#   4. a reversão recusa rodar fora de hora (sem a migration, com função a mais do mesmo dono, ou com o conjunto de tabelas e
+#      views do catalogo diferente do esperado, em nome ou em tipo).
 # Nunca conecta na homologação nem na produção. Sem dado real. Uso: bash scripts/banco-local/testar-reversao-acl01.sh
 # =====================================================================================================================
 set -uo pipefail
@@ -83,7 +84,21 @@ sql -c "begin; grant fn_pedido_repositorio_dono to postgres; grant create on sch
 if aplica "$REV"; then nok "a reversão rodou com função a mais do mesmo dono"
 elif grep -q 'fora das 10' "$TMP/err"; then ok "com função a mais do mesmo dono (PR B aplicado), a reversão recusa"; else nok "recusa com função a mais" "$(cat "$TMP/err")"; fi
 sql -c "begin; grant fn_pedido_repositorio_dono to postgres; drop function public.extra_ensaio(); revoke fn_pedido_repositorio_dono from postgres; commit" || para "limpeza"
-estado limpo; cmp -s "$TMP/depois" "$TMP/limpo" && ok "a recusa não mudou nada" || nok "a recusa deixou resto" "$(diff "$TMP/depois" "$TMP/limpo")"
+# O conjunto do catalogo tem de ser exatamente o esperado, por nome E tipo: a reversão devolve SELECT em TODAS as tabelas do esquema
+conjunto() {  # caso, preparo, volta, trecho esperado no erro
+  sql -1 -c "$2" || para "preparo: $1"
+  if aplica "$REV"; then nok "$1: a reversão rodou"
+  elif grep -qF "$4" "$TMP/err"; then ok "$1: a reversão recusa"; else nok "$1" "$(cat "$TMP/err")"; fi
+  sql -1 -c "$3" || para "volta: $1"
+}
+sql -c "create schema ensaio" || para "esquema de apoio"
+conjunto "tabela a mais no catalogo" "create table catalogo.extra_ensaio (id int)" "drop table catalogo.extra_ensaio" 'a mais: extra_ensaio (r)'
+conjunto "view a mais no catalogo" "create view catalogo.extra_ensaio as select 1 as id" "drop view catalogo.extra_ensaio" 'a mais: extra_ensaio (v)'
+conjunto "tabela a menos no catalogo" "alter table catalogo.insumos set schema ensaio" "alter table ensaio.insumos set schema catalogo" 'a menos: insumos (r)'
+conjunto "mesmo nome, outro tipo (a view virou tabela)" "alter view catalogo.vw_saldo_estoque set schema ensaio; create table catalogo.vw_saldo_estoque (id int)" \
+  "drop table catalogo.vw_saldo_estoque; alter view ensaio.vw_saldo_estoque set schema catalogo" 'a mais: vw_saldo_estoque (r); a menos: vw_saldo_estoque (v)'
+sql -c "drop schema ensaio" || para "limpeza do esquema de apoio"
+estado limpo; cmp -s "$TMP/depois" "$TMP/limpo" && ok "as recusas não mudaram nada" || nok "as recusas deixaram resto" "$(diff "$TMP/depois" "$TMP/limpo")"
 
 # Mutação: uma reversão que esquece uma política tem de ser acusada pelo retrato
 sed "s/drop policy lojas_repositorio_select on catalogo.lojas;//" "$REV" > "$TMP/mut.sql"
